@@ -71,7 +71,7 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   const native = taskFieldsDriver(config).readIssue(config.repository, number);
   return { intake: observeTaskIntake(config, observation.issue), native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver(config).priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver(config).dependencies(native), now,
     number => statusPullSchema.parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType, workflow),
-    ...(workflow ? { workflowCandidate: { pull: workflow.pull, ci: workflow.ci } } : {}) };
+    ...(workflow ? { workflowCandidate: { pull: workflow.pull, ci: workflow.ci, delivered: workflow.task?.delivered } } : {}) };
 }
 
 /** Shared projection for single-task and project-wide observations. */
