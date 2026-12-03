@@ -23,7 +23,8 @@ const confirmedCiFailure = failure === 'declarative-ci-confirmed-failure';
 const declarativeStartupOutage = failure === 'declarative-ci-startup-outage';
 const decisionRevisionMoves = failure === 'declarative-decision-revision-change';
 const resumeReplacement = failure === 'resume-replacement-head';
-const declarative = resumeReplacement || declarativeQueue || stopOnReviewRework || declarativeReadFailure || confirmedCiFailure || declarativeStartupOutage || decisionRevisionMoves || ['declarative-green', 'declarative-rework'].includes(failure);
+const resumeConflict = failure === 'resume-review-conflict';
+const declarative = resumeConflict || resumeReplacement || declarativeQueue || stopOnReviewRework || declarativeReadFailure || confirmedCiFailure || declarativeStartupOutage || decisionRevisionMoves || ['declarative-green', 'declarative-rework'].includes(failure);
 const configuredRoute = {
   initial: 'edit-docs',
   stages: [
@@ -37,6 +38,11 @@ const configuredRoute = {
     { id: 'ship', operation: 'delivery', transitions: [{ when: 'base-ci-refresh-required', to: 'verify-head' }] },
   ],
 };
+if (resumeConflict) {
+  configuredRoute.stages[0].transitions[0].to = 'independent-review';
+  configuredRoute.stages[1].transitions[0].to = 'ship';
+  configuredRoute.stages[2].transitions[0].to = 'verify-head';
+}
 const reworkLimit = failure === 'infinite' ? 'infinite' : failure === 'acceptance-limit' ? 5 : 1;
 const sandbox = mkdtempSync(join(tmpdir(), 'i247-task-loop-'));
 const before = declarativeQueue ? documentationCommit(sandbox) : 'a'.repeat(40);
@@ -347,6 +353,7 @@ const fixture = {
       }
       return checked;
     }
+    if (resumeConflict && selected.head === before) return { ...checked, base: null, tested: null, status: 'stale', reason: 'pr_conflicts', rework: conflictRework };
     if (failure === 'pr-conflict' && selected.head === before) {
       return { ...checked, status: 'stale', reason: 'pr_conflicts', rework: conflictRework };
     }
@@ -473,7 +480,7 @@ async function checkQueueDelivery(input) {
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   adapter('ci/workflow-ci.js', { checkWorkflowCi: 'ci' });
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', validateWorkflowDecision: 'validateDecision', publishWorkflowDecision: 'publish', restoreWorkflowDecision: 'restoreDecision' });
-  const { queuePasses } = await import('../../../workflows/v49/management/queue.ts');
+  const { queuePasses } = await import('../../../workflows/v50/management/queue.ts');
   const passes = queuePasses(queueLane(input));
   assert.equal(await execute(passes[Symbol.iterator]()), 'STOP is active');
   if (cancelledOnStop) {
@@ -561,7 +568,7 @@ async function checkQueueContinuity(input) {
   adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass' });
   adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', admitManagementQueueIssue: 'admitQueue', recoverManagementQueueIssue: 'recoverQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
-  const { queuePasses } = await import('../../../workflows/v49/management/queue.ts');
+  const { queuePasses } = await import('../../../workflows/v50/management/queue.ts');
   const passes = queuePasses(queueLane(input));
   assert.equal(await runEffect(passes), 'STOP is active');
   assert.deepEqual([...released].sort(), [firstIssue, firstIssue + 1, firstIssue + 2]);
@@ -662,7 +669,7 @@ async function checkDeclarativeReadyDocs(input) {
     };
     adapter('runtime/workflow-check-process.js', { runWorkflowCheck: 'batchCommand' });
   }
-  const { queuePasses } = await import('../../../workflows/v49/management/queue.ts');
+  const { queuePasses } = await import('../../../workflows/v50/management/queue.ts');
   assert.equal(await runEffect(queuePasses({ ...queueLane(input), delivery })), 'STOP is active');
   assert.equal(deliveries.length, 1);
   const batchPair = ['stageAcceptedWorkflowDelivery', 'deliverAcceptedWorkflowBatch'];
@@ -719,7 +726,7 @@ async function checkExamplePeriodicReport(input) {
     assert.deepEqual(options.model, role.model);
     return { outcome: 'done', value: { report: content, sectionsRead: coreSections } };
   });
-  const { periodicRolePasses } = await import('../../../workflows/v49/management/periodic-role.ts');
+  const { periodicRolePasses } = await import('../../../workflows/v50/management/periodic-role.ts');
   await runEffect(periodicRolePasses(input, 'fixture', 'management-run', role, supervisor));
   assert(acknowledged);
   console.log(JSON.stringify({ periodicRole: role.role, reportTo: role.reportTo, reportId: 'example-daily-report', acknowledged }));
@@ -769,7 +776,7 @@ async function checkInvalidQueue(input) {
   adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', admitManagementQueueIssue: 'admitQueue', releaseManagementQueueSlot: 'releaseSlot', assignWorkflowTask: 'assign' });
   adapter('runtime/management-observation.js', { recordManagementTaskOutcome: 'recordOutcome' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
-  const { queuePasses } = await import('../../../workflows/v49/management/queue.ts');
+  const { queuePasses } = await import('../../../workflows/v50/management/queue.ts');
   assert.equal(await runEffect(queuePasses(queueLane(input))), 'STOP is active');
   const request = events.find(event => event.name === 'rework-implementation-1');
   const blocker = events.find(event => event.name === 'reported');
@@ -784,7 +791,7 @@ async function checkQueueIntake(input) {
   let reads = 0;
   fixture.observeQueue = async () => ({ stopped: ++reads > 1, candidates: [], triage: [901, 902], slots: 1, cursor: null });
   adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue' });
-  const { queuePasses } = await import('../../../workflows/v49/management/queue.ts');
+  const { queuePasses } = await import('../../../workflows/v50/management/queue.ts');
   assert.equal(await runEffect(queuePasses(queueLane(input))), 'STOP is active');
   assert.deepEqual(events.map(event => event.name), ['restore-queue-candidates', 'queue-1', 'queue-1-intake-triage', 'queue-1-wait', 'queue-2']);
 }
@@ -797,7 +804,7 @@ async function checkReadyObservation(input) {
     return { stopped: reads > 3, candidates: [], slots: 1, cursor: null, unverified: [43], skipped: [{ issue: 44, reason: 'Missing type:* label. Set the type with i247 task-edit --type.' }] };
   };
   adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue' });
-  const { queuePasses } = await import('../../../workflows/v49/management/queue.ts');
+  const { queuePasses } = await import('../../../workflows/v50/management/queue.ts');
   assert.equal(await runEffect(queuePasses(queueLane(input))), 'STOP is active');
   const output = events.filter(event => event.name.endsWith('-ready-observation')).map(event => event.brief);
   assert.deepEqual(output, [
@@ -840,7 +847,7 @@ async function checkSupervisorHandoff(input) {
     assert.doesNotMatch(brief, /briefing --/);
     return { value: { action: 'handoff', report: 'Return the blocker' } };
   });
-  const { continuousRolePasses } = await import('../../../workflows/v49/management/role-pass.ts');
+  const { continuousRolePasses } = await import('../../../workflows/v50/management/role-pass.ts');
   const loop = continuousRolePasses({
     ...input, run: assignment.run, issue: assignment.issue, audience: 'supervisor',
     direction: 'scope', thread: worker, waitMs: 1, sensors: [], contextBudget: {},
@@ -857,7 +864,7 @@ async function checkSupervisorHandoff(input) {
 
 async function checkManagementRoleContext(input) {
   const { cliInput } = await import('../../../src/cli/input.ts');
-  const { default: management } = await import('../../../workflows/v49/management.ts');
+  const { default: management } = await import('../../../workflows/v50/management.ts');
   const configPath = "role's config.yaml";
   const launcherPath = join(sandbox, "release $name's i247.mjs");
   writeFileSync(launcherPath, `
@@ -982,7 +989,7 @@ async function checkManagementRoleContext(input) {
   for (const name of ['queue-1-select', 'blockers-1-report', 'periodic-schedule-guard-pass-1', 'periodic-schedule-guard-pass-2-report',
     'periodic-schedule-coordination-1', 'periodic-schedule-coordination-2', 'periodic-schedule-coordination-3', 'resume-878-deliver-1-project-merge']) assert(calls.some(call => call.name === name), name);
   await checkBriefingCaptureInBackground(coordinatorCapture);
-  const { roleAgent } = await import('../../../workflows/v49/management/role-thread.ts');
+  const { roleAgent } = await import('../../../workflows/v50/management/role-thread.ts');
   const entered = Promise.withResolvers();
   const hold = Promise.withResolvers();
   const queuedOptions = { thread: startup.get('coordinator'), brief: 'Test turn', returns: Schema.String };
@@ -1106,7 +1113,7 @@ try {
   adapter('publication/workflow-decisions.js', { decisionRoute: 'decisionRoute', validateWorkflowDecision: 'validateDecision', publishWorkflowDecision: 'publish', restoreWorkflowDecision: 'restoreDecision', checkWorkflowDeliveryAdmission: 'admit' });
 
   writeFileSync(join(sandbox, 'runtime/workflow-check-process.js'), 'export const runWorkflowCheck = async () => globalThis.i247Fixture.stage?.() ?? false;');
-  const { task } = await import('../../../workflows/v49/task-implementation/task.ts');
+  const { task } = await import('../../../workflows/v50/task-implementation/task.ts');
   const input = { assignment, configPath: 'sandbox.yaml', launcherPath: 'i247', runtimeRoot: pathToFileURL(join(sandbox, 'runtime') + sep).href };
   const expectOutcome = async (blocker) => {
     const run = execute(task.run(input));
@@ -1114,7 +1121,7 @@ try {
     else assert.equal((await run).status, 'accepted');
   };
   if (failure === 'periodic-role') {
-    const { periodicRolePasses } = await import('../../../workflows/v49/management/periodic-role.ts');
+    const { periodicRolePasses } = await import('../../../workflows/v50/management/periodic-role.ts');
     const scenario = { running: true, attempts: [], receipts: new Map() };
     globalThis.periodicFixture = scenario;
     writeFileSync(join(sandbox, 'runtime/management-periodic-roles.js'), `
@@ -1191,7 +1198,7 @@ try {
     scenario.running = true;
     await execute(periodicRolePasses(input, 'fixture', 'management-replacement', managed, undefined, supervisor)[Symbol.iterator]());
     assert.equal(scenario.acknowledged, 'fact-1');
-    const { deliverManagementBlockers } = await import('../../../workflows/v49/management/blockers.ts');
+    const { deliverManagementBlockers } = await import('../../../workflows/v50/management/blockers.ts');
     let receipts = 0;
     T3.agent.try = (_key, options) => effect(() => {
       assert.equal(options.thread, supervisor);
@@ -1207,7 +1214,7 @@ try {
   } else if (managementContext) {
     await checkManagementRoleContext(input);
   } else if (failure === 'management-title') {
-    const { default: management } = await import('../../../workflows/v49/management.ts');
+    const { default: management } = await import('../../../workflows/v50/management.ts');
     for (const id of ['7c19e4a2aaaaaaaa', '7c19e4a2aaaaaaaa', '1b27a963aaaaaaaa']) {
       const run = management.run({ ...input, project: 'fixture' }, { id });
       await run.next().value();
@@ -1242,6 +1249,17 @@ try {
     assert.equal(retry.thread, worker.threadId);
     assert.match(retry.brief, /Previous submission refused: Expected a positive PR number, received 0/);
     assert.equal(recorded?.head, failure === 'invalid-exhausted' ? undefined : after);
+  } else if (resumeConflict) {
+    for (const stage of ['independent-review', 'verify-head']) {
+      recorded = candidate(before);
+      const resume = { candidate: recorded, worker, progress: { ...checked, delivery: false, stage } };
+      const result = await execute(task.run({ ...input, resume }));
+      assert.equal(result.head, after);
+    }
+    const rework = events.filter(event => event.name === 'rework-implementation-1');
+    assert.equal(rework.length, 2);
+    assert(rework.every(event => event.thread === worker.threadId && event.brief.includes(conflictRework)));
+    assert.deepEqual(events.filter(event => event.name === 'decision-receipt').map(event => event.head), [after, after]);
   } else if (resumeReplacement) {
     recorded = candidate(before);
     let stopped = true;
