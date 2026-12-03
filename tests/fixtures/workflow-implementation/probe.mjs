@@ -412,7 +412,7 @@ async function checkDeliveryNotice(input) {
   if (!legacy) lane.delivery = { role: 'publisher', thread: supervisor, stage: 'ship' };
   const saved = { assignment, worker, candidate: candidate(before) };
   const initial = { ...checked, delivery: true };
-  const reason = 'Guard refused the merge';
+  const reason = 'The accepted pull request was closed without merging.';
   const notices = () => events.filter(event => event.name.endsWith('-notify-delivery-outcome'));
   let progress = initial;
   let attempts = 0;
@@ -434,7 +434,7 @@ async function checkDeliveryNotice(input) {
     deliver: (_path, actor) => {
       assert.deepEqual(actor, legacy ? { role: lane.role, sessionId: coordinator.threadId } : { role: lane.delivery.role, sessionId: supervisor.threadId });
       attempts++;
-      if (refusal) return { status: 'blocked', reason };
+      if (refusal) return { status: 'refused', reason };
       return { status: 'delivered', reason: null };
     },
     observeQueue: async () => {
@@ -468,7 +468,7 @@ async function checkDeliveryNotice(input) {
       if (!name.endsWith('-wait-delivery-notice')) return wait(name, options);
       return effect(async () => {
         assert.equal(released, refusal);
-        assert.equal(attempts, refusal ? 5 : 1);
+        assert.equal(attempts, 1);
         assert.equal(progress.terminal.notified, false);
         assert.equal(progress.terminal.receipt.name, notices()[0].name);
         await installDeliveryJournal(lane.run, confirmedOnRetry ? notices()[0] : undefined);
@@ -502,13 +502,13 @@ async function checkDeliveryNotice(input) {
     if (!confirmedOnRetry) assert.notEqual(notices()[0].name, notices()[1].name);
   }
   assert.equal(escalations, refusal ? 1 : 0);
-  assert.equal(attempts, refusal ? 5 : 1);
+  assert.equal(attempts, 1);
   const [notice] = notices();
   assert.equal(notice.thread, beforeNotice ? lane.coordinator.threadId : coordinator.threadId);
   assert(notice.brief.includes(`https://github.com/team/target/issues/${assignment.issue}`));
   assert(notice.brief.includes('https://github.com/team/target/pull/17'));
   assert(notice.brief.includes(refusal ? reason : 'pull request merged and the issue closed'));
-  assert.equal(events.filter(event => event.name.endsWith('-retry')).length, refusal ? 4 : 0);
+  assert(!events.some(event => event.name.endsWith('-retry')));
   if (!beforeNotice) assert(events.indexOf(notice) < events.findIndex(event => event.name === 'queue-1'));
 }
 
@@ -630,6 +630,7 @@ async function checkQueueDelivery(input) {
   assert(!events.some(event => event.name === 'open-implementer'));
   assert.equal(released.length, failure === 'delivery-stop' ? 0 : count);
   if (stageFailure) {
+    assert(!events.some(event => event.name.endsWith('-notify-delivery-outcome')));
     assert.equal(attempts, 0);
     assert.deepEqual(events.filter(event => event.name.endsWith('-retry')).map(event => event.timeout), ['1 millis', '2 millis', '4 millis', '8 millis']);
     assert.match(events.find(event => event.name === 'reported').reason, /Delivery retry budget exhausted.*batch staging/);

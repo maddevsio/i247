@@ -8,11 +8,10 @@ import { sha, withBatchDelivery, work } from '../fixtures/workflow-implementatio
 vi.mock('node:child_process', { spy: true });
 vi.mock('../../src/github/process.js', { spy: true });
 
-it.each`
-  stateChange
-  ${'draft'}
-  ${'closed'}
-`('rejects a PR that becomes $stateChange while batch CI is running', async ({ stateChange }) => {
+it.each([
+  { stateChange: 'draft', status: 'blocked', reason: 'Delivery requires an open, ready PR.' },
+  { stateChange: 'closed', status: 'refused', reason: 'The accepted pull request was closed without merging.' },
+])('rejects a PR that becomes $stateChange while batch CI is running', async ({ stateChange, status, reason }) => {
   await withBatchDelivery(async ({ write, read, merges, closes, stage, deliver }) => {
     const observe = read.getMockImplementation()!;
     read.mockImplementation(endpoint => {
@@ -23,7 +22,7 @@ it.each`
       return response;
     });
     await stage();
-    await expect(deliver()).resolves.toMatchObject({ status: 'blocked', reason: 'Delivery requires an open, ready PR.' });
+    await expect(deliver()).resolves.toMatchObject({ status, reason });
     expect({ merges, closes }).toEqual({ merges: [], closes: [] });
     expect(write.mock.calls.map(([, args]) => args.at(-1))).not.toContain(`${work[0].prefix}:refs/heads/main`);
   });

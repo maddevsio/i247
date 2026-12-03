@@ -210,6 +210,25 @@ it('distinguishes changed exact evidence from transport failures and recovers th
   });
 });
 
+it('reports a definitive refusal when the accepted pull request was closed without merging', async () => {
+  await withDeliveryFixture(async ({ native, path, assignment, candidate }) => {
+    native.state.pullClosed = true;
+    const actor = { role: 'dispatcher', sessionId: 'coordinator' };
+    const attempt = () => attemptAcceptedWorkflowDelivery(path, actor, { assignment, candidate }, { base, tested });
+    await expect(attempt()).resolves.toEqual({
+      status: 'refused', reason: 'The accepted pull request was closed without merging.',
+    });
+    const read = native.read.getMockImplementation()!;
+    native.read.mockImplementation(endpoint => {
+      const result = read(endpoint);
+      if (endpoint.endsWith('/pulls/17') && result && typeof result === 'object') return { ...result, number: 18 };
+      return result;
+    });
+    await expect(attempt()).resolves.toMatchObject({ status: 'blocked' });
+    expect(mutations(native)).toEqual([]);
+  });
+});
+
 it('recovers a retained merge through closure and cleanup failures even after main advances', async () => {
   await withDeliveryDatabase(async ({ native, path, assignment, candidate, verified }, database) => {
     const actor = { role: 'dispatcher', sessionId: 'coordinator' };

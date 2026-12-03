@@ -152,6 +152,7 @@ function* finishDelivery(lane: Lane, round: string, assignment: typeof scope.Typ
   if (saved?.terminal) return yield* completeDelivery(lane, round, assignment, { ...saved, terminal: saved.terminal }, released);
   const outcome = yield* deliverAcceptedCandidate(lane, round, assignment, candidate);
   if (outcome.status === 'stopped') return 'STOP is active';
+  if (outcome.status === 'blocked') return yield* blockQueueTask(lane, round, assignment, outcome.reason);
   const progress = terminalDeliveryProgress(assignment.issue, outcome.candidate, lane.delivery?.stage, outcome.reason);
   return yield* completeDelivery(lane, round, assignment, progress);
 }
@@ -195,7 +196,7 @@ async function saveDeliveryOnStop(lane: Lane, assignment: typeof scope.Type, acc
 
 type Accepted = Pick<typeof candidateReceipt.Type, 'repository' | 'pr' | 'head'> & { ci: { base: string | null; tested: string | null } };
 const deliveryResult = Schema.Struct({
-  status: Schema.Union([Schema.Literal('delivered'), Schema.Literal('stale'), Schema.Literal('blocked'), Schema.Literal('stopped'), Schema.Literal('correction')]),
+  status: Schema.Union([Schema.Literal('delivered'), Schema.Literal('refused'), Schema.Literal('stale'), Schema.Literal('blocked'), Schema.Literal('stopped'), Schema.Literal('correction')]),
   reason: Schema.NullOr(Schema.String),
 });
 
@@ -208,18 +209,18 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
   for (let attempt = 1; attempt <= deliveryAttempts; attempt++) {
     const step = `${round}-deliver-${attempt}`;
     const { base, tested } = accepted.ci;
-    if (!base || !tested) return { status: 'blocked', reason: 'Accepted candidate has no exact CI revision', candidate: accepted };
+    if (!base || !tested) return { status: 'blocked' as const, reason: 'Accepted candidate has no exact CI revision', candidate: accepted };
     const approval = { base, tested };
     const outcome = yield* attemptDelivery(step, lane, { assignment, candidate: accepted, approval });
-    if (outcome.status === 'stopped' || outcome.status === 'delivered') return { ...outcome, candidate: accepted };
+    if (concludesDelivery(outcome.status)) return { status: outcome.status, reason: outcome.reason, candidate: accepted };
     if (outcome.reason) reason = outcome.reason;
     if ((outcome.status === 'stale' || outcome.status === 'correction') && attempt < deliveryAttempts) {
       const refreshed: { outcome: 'completed'; value: Accepted } | { outcome: 'stopped' | 'skipped' | 'cancelled'; reason: string }
         = yield* invokeRecheck(lane, assignment, accepted, attempt, outcome.status === 'correction' ? reason : undefined);
       if (refreshed.outcome !== 'completed') {
         if (refreshed.reason === savedForRestart || (yield* T3.step(`${step}-recheck-stop`, { returns: Schema.Boolean },
-          Effect.tryPromise(() => saveDeliveryOnStop(lane, assignment, approval))))) return { status: 'stopped', reason: null, candidate: accepted };
-        return { status: 'blocked', reason: refreshed.reason, candidate: accepted };
+          Effect.tryPromise(() => saveDeliveryOnStop(lane, assignment, approval))))) return { status: 'stopped' as const, reason: null, candidate: accepted };
+        return { status: 'blocked' as const, reason: refreshed.reason, candidate: accepted };
       }
       accepted = refreshed.value;
     } else if (attempt < deliveryAttempts) {
@@ -227,13 +228,17 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
       yield* T3.wait(`${step}-retry`, { returns: Schema.String, timeout: `${waitMs} millis` });
     }
   }
-  return { status: 'blocked', reason: `Delivery retry budget exhausted. ${reason}`, candidate: accepted };
+  return { status: 'blocked' as const, reason: `Delivery retry budget exhausted. ${reason}`, candidate: accepted };
+}
+
+function concludesDelivery(status: typeof deliveryResult.Type.status) {
+  return status === 'stopped' || status === 'delivered' || status === 'refused';
 }
 
 function* attemptDelivery(step: string, lane: Lane, selected: Selected) {
   const staged = yield* stageDelivery(step, lane, selected);
-  if (staged.stopped) return { status: 'stopped', reason: null };
-  if (staged.reason) return { status: 'blocked', reason: staged.reason };
+  if (staged.stopped) return { status: 'stopped' as const, reason: null };
+  if (staged.reason) return { status: 'blocked' as const, reason: staged.reason };
   if (lane.delivery?.projectMerge) yield* requestProjectMerge(step, lane, selected, lane.delivery.thread);
   if (staged.batch) yield* T3.wait(`${step}-collect`, { returns: Schema.String, timeout: '5 seconds' });
   return yield* deliver(step, lane, selected, staged.batch);

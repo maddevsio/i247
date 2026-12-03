@@ -235,7 +235,7 @@ function matchesDeliveryRevision(candidate: WorkflowCandidate, intent: WorkflowD
 }
 
 export async function attemptAcceptedWorkflowDelivery(path: string, actor: Actor, selected: Selected,
-  accepted: { base: string; tested: string }, signal?: AbortSignal): Promise<{ status: 'delivered' | 'stale' | 'blocked' | 'correction'; reason: string | null }> {
+  accepted: { base: string; tested: string }, signal?: AbortSignal): Promise<{ status: 'delivered' | 'refused' | 'stale' | 'blocked' | 'correction'; reason: string | null }> {
   if (signal) return runWorkflowCheck(new URL(import.meta.url), 'attemptAcceptedWorkflowDelivery', [path, actor, selected, accepted], signal);
   const { assignment, candidate } = selected;
   try {
@@ -258,8 +258,14 @@ function classifyDeliveryRefusal(path: string, assignment: WorkflowAssignment, c
   try {
     const root = `repos/${candidate.repository}`;
     const pull = github(`${root}/pulls/${candidate.pr}`);
-    if (deliveryPullResponse.parse(pull).merged) return blocked;
-    const ref = verifyWorkflowPull(implementationRoute(path, assignment.issue), assignment.issue, candidate, pull);
+    const observedPull = deliveryPullResponse.parse(pull);
+    if (observedPull.merged) return blocked;
+    const route = implementationRoute(path, assignment.issue);
+    if (observedPull.state === 'closed' && observedPull.number === candidate.pr) {
+      requireSelectedPull(observedPull, route, candidate);
+      return { status: 'refused', reason: 'The accepted pull request was closed without merging.' } as const;
+    }
+    const ref = verifyWorkflowPull(route, assignment.issue, candidate, pull);
     if (config.workflow?.management && unmergeablePull.safeParse(pull).success) {
       return { status: 'correction', reason: `Resolve the confirmed PR conflicts against origin/${ref}, then push a new head. ${reason}` } as const;
     }
