@@ -7,10 +7,10 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { temporaryDirectory } from './fixtures/temp-directory.js';
 
-const buildPath = resolve('bin/build.mjs');
+const buildPath = resolve('scripts/build/build.mjs');
 const launcherPath = resolve('bin/i247.mjs');
-import { run, sourceStamp, savedStamp, lockHash, requireCleanPrimary } from '../bin/launcher-state.mjs';
-import { build } from '../bin/build.mjs';
+import { run, sourceStamp, savedStamp, lockHash, requireCleanPrimary } from '../scripts/build/launcher-state.mjs';
+import { build } from '../scripts/build/build.mjs';
 import { prepare } from '../bin/i247.mjs';
 vi.mock('node:child_process');
 vi.mock('node:fs', async original => ({ ...await original<typeof fs>() }));
@@ -280,7 +280,7 @@ it('refuses dirty tracked primary build inputs before compiling and names every 
   expect(() => prepare(temp.path)).toThrow('Inspect the edits; preserve legitimate work by committing, stashing, or moving it to your linked worktree, then retry when the primary checkout is clean.');
   expect(() => prepare(temp.path)).toThrow('If git pull is updating the checkout, wait for it to finish and retry.');
   expect(commands.some(args => args.includes('--outDir'))).toBe(false);
-  expect(child.spawnSync).toHaveBeenCalledWith('git', ['status', '--porcelain', '--untracked-files=no', '--', 'src', 'bin', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.build.json'], expect.objectContaining({ cwd: temp.path }));
+  expect(child.spawnSync).toHaveBeenCalledWith('git', ['status', '--porcelain', '--untracked-files=no', '--', 'src', 'bin', 'scripts/build', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.build.json'], expect.objectContaining({ cwd: temp.path }));
 });
 
 it('builds clean primary sources with ignored launcher state and skips status in linked worktrees', () => {

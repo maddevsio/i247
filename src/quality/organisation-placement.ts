@@ -1,0 +1,55 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+type Rules = {
+  maxFilesPerDirectory: number;
+  sourceEntryPoints: string[];
+  binaryEntryPoints: string[];
+  t3RuntimeFiles: string[];
+  migrations: Record<string, { pattern: string; example: string }>;
+};
+
+export function checkPlacement(root: string) {
+  const rules = JSON.parse(readFileSync(join(root, '.organisation.json'), 'utf8')) as Rules;
+  const files = (directory: string) => readdirSync(join(root, directory), { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile()).map(entry => join(entry.parentPath, entry.name).slice(join(root, directory).length + 1));
+  const source = files('src');
+  const tests = files('tests');
+  const errors: string[] = [];
+  if (existsSync(join(root, 'bin'))) {
+    for (const path of readdirSync(join(root, 'bin'))) {
+      if (!rules.binaryEntryPoints.includes(path)) errors.push(`Invalid placement: bin/${path}; put build helpers in scripts/build/.`);
+    }
+  }
+  const counts = new Map<string, number>();
+  errors.push(...migrationPlacementErrors(source, rules.migrations));
+  for (const file of rules.t3RuntimeFiles.filter(name => source.includes(`runtime/${name}`))) {
+    errors.push(`Invalid placement: src/runtime/${file}; use src/t3/${file.replace('t3-', '')}.`);
+  }
+  for (const path of source) {
+    if (dirname(path) === '.' && !rules.sourceEntryPoints.includes(path)) errors.push(`Top-level domain file: src/${path}; use src/<domain>/<file>`);
+  }
+  for (const path of tests.filter(path => path.endsWith('.test.ts'))) {
+    const owner = path.slice(0, -'.test.ts'.length).split('.')[0] + '.ts';
+    if (!source.includes(owner)) errors.push(`Orphan test: tests/${path} (expected src/${owner})`);
+  }
+  for (const path of [...source.map(path => `src/${path}`), ...tests.map(path => `tests/${path}`)]) {
+    const directory = dirname(path);
+    counts.set(directory, (counts.get(directory) ?? 0) + 1);
+  }
+  for (const [directory, count] of counts) {
+    if (count > rules.maxFilesPerDirectory) errors.push(`Directory file limit: ${directory} (${count} > ${rules.maxFilesPerDirectory})`);
+  }
+  return { source, errors };
+}
+
+function migrationPlacementErrors(source: string[], rules: Rules['migrations']) {
+  const errors: string[] = [];
+  for (const [directory, rule] of Object.entries(rules)) {
+    const pattern = new RegExp(rule.pattern);
+    for (const path of source.filter(file => file.startsWith(directory + '/'))) {
+      if (!pattern.test(path.slice(directory.length + 1))) errors.push(`Invalid migration placement: src/${path}; use src/${directory}/${rule.example}.`);
+    }
+  }
+  return errors;
+}

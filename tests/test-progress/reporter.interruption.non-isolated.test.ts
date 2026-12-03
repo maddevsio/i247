@@ -17,13 +17,13 @@ it.each(['SIGINT', 'SIGTERM'] as const)('keeps final interruption evidence after
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
   const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   vi.spyOn(process, 'kill').mockReturnValue(true);
-  vi.spyOn(process, 'listenerCount').mockReturnValue(0);
   const intervals = vi.spyOn(globalThis, 'setInterval');
   const reporter = TestProgress();
   const hung = { relativeModuleId: 'tests/hung.test.ts', state: () => 'failed', diagnostic: () => ({ duration: 100 }) } as TestModule;
   reporter.onTestRunStart!([{}] as TestSpecification[]);
   reporter.onTestModuleQueued!(hung);
-  process.listeners(signal).at(-1)!(signal);
+  // Run the once wrapper so Node removes the signal handler before invoking it.
+  process.rawListeners(signal).at(-1)!.call(process, signal);
   const artifact = join(temporary.path, 'test-progress.json');
   const finalArtifact = readFileSync(artifact, 'utf8');
   const finalSummary = readFileSync(summary, 'utf8');

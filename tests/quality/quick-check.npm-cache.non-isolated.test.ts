@@ -99,14 +99,14 @@ async function seedCacheProject(scratch: string) {
   }
   await files.copyFile('Makefile', paths.join(project, 'Makefile'));
 
-  await files.mkdir(paths.join(project, 'scripts'));
+  await files.mkdir(paths.join(project, 'scripts/build'), { recursive: true });
 
   await files.copyFile('scripts/check-prerequisites.sh', paths.join(project, 'scripts/check-prerequisites.sh'));
 
   const bin = paths.join(project, 'bin');
 
   await files.mkdir(bin);
-  await files.copyFile('bin/launcher-state.mjs', paths.join(bin, 'launcher-state.mjs'));
+  await files.copyFile('scripts/build/launcher-state.mjs', paths.join(project, 'scripts/build/launcher-state.mjs'));
 
   await files.writeFile(paths.join(bin, 'gh'), '#!/bin/sh\nif [ "$1" = --version ]; then echo gh version 2.45.0; fi\n', { mode: 0o755 });
 

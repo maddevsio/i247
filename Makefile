@@ -1,7 +1,7 @@
 .PHONY: help setup dependencies build typecheck lint lint-fix test conformance duplicates deadcode health quick check ci-check docs docs-refresh
 
 help:
-	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | typecheck | lint | lint-fix | test | duplicates | deadcode | health | docs | docs-refresh' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
+	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | typecheck | lint | lint-fix | test | duplicates | deadcode | health | placement | docs | docs-refresh | update-from-source' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
 
 setup:
 	@sh scripts/check-prerequisites.sh
@@ -49,3 +49,16 @@ BINDIR ?=
 .PHONY: install
 install: build
 	@node --experimental-strip-types --input-type=module -e 'import { installCli } from "./src/runtime/install-cli.ts"; console.log(installCli(process.cwd(), process.argv[1]))' "$(BINDIR)"
+
+# Project runtime built and verified from a pinned source revision.
+.PHONY: update-from-source
+update-from-source: export CONFIG := $(value CONFIG)
+update-from-source: export RUNTIME := $(value RUNTIME)
+update-from-source: export REF := $(value REF)
+update-from-source:
+	@test -n "$$CONFIG" && test -n "$$RUNTIME" && test -n "$$REF" || { printf '%s\n' 'Set CONFIG, RUNTIME and REF for update-from-source.' >&2; exit 2; }
+	@bin/i247 harness-update --config "$$CONFIG" --runtime "$$RUNTIME" --ref "$$REF"
+
+.PHONY: placement
+placement:
+	@node --experimental-strip-types --input-type=module -e 'import { checkPlacement } from "./src/quality/organisation-placement.ts"; const { errors } = checkPlacement(process.cwd()); if (errors.length) { console.error(errors.join("\n")); process.exitCode = 1; }'

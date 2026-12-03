@@ -35,7 +35,7 @@ export function currentBuild(root, stamp = sourceStamp(root)) {
 export function requireCleanPrimary(root) {
   const git = join(root, '.git');
   if (!existsSync(git) || !statSync(git).isDirectory()) return;
-  const status = run(root, 'git', ['status', '--porcelain', '--untracked-files=no', '--', 'src', 'bin', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.build.json']);
+  const status = run(root, 'git', ['status', '--porcelain', '--untracked-files=no', '--', 'src', 'bin', 'scripts/build', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.build.json']);
   const files = status.split('\n').filter(Boolean).map(line => line.slice(3));
   if (files.length) throw new Error(`primary checkout has uncommitted changes in ${files.join(', ')}; a worker may be writing outside its worktree. Inspect the edits; preserve legitimate work by committing, stashing, or moving it to your linked worktree, then retry when the primary checkout is clean. If git pull is updating the checkout, wait for it to finish and retry.`);
 }

@@ -1,0 +1,17 @@
+{
+  "maxFilesPerDirectory": 64,
+  "sourceEntryPoints": ["main.ts"],
+  "binaryEntryPoints": ["i247", "i247.mjs"],
+  "t3RuntimeFiles": [
+    "t3-orchestration-rpc.ts",
+    "t3-read-session.ts",
+    "t3-read-transport.ts",
+    "t3-thread-projection.ts"
+  ],
+  "migrations": {
+    "state/work-migrations": {
+      "pattern": "^[0-9]{4}-[a-z][a-z0-9-]*\\.ts$",
+      "example": "0001-purpose.ts"
+    }
+  }
+}

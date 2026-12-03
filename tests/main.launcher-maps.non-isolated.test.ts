@@ -8,6 +8,7 @@ it('maps an error thrown by a compiled module back to its source line through th
   const temp = temporaryDirectory('launcher-source-map-');
   try {
     cpSync(resolve('bin'), join(temp.path, 'bin'), { recursive: true, verbatimSymlinks: true });
+    cpSync(resolve('scripts/build'), join(temp.path, 'scripts/build'), { recursive: true, verbatimSymlinks: true });
     mkdirSync(join(temp.path, 'dist'));
     writeFileSync(join(temp.path, 'package.json'), '{"type":"module"}');
     writeFileSync(join(temp.path, 'dist/main.js'), 'import "./error.js";');
