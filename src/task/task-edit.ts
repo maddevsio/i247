@@ -12,7 +12,7 @@ import { z } from 'zod';
 import * as fs from 'node:fs';
 import { historyProtection } from '../runtime/history-protection.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
-import { checkTaskBodyHeadroom, newTaskState } from './task-metadata.js';
+import { newTaskState } from './task-metadata.js';
 import { github, readinessForIssue, verifyBodyWriter } from '../pr/pr-observation.js';
 import * as commandLifecycle from '../cli/command-receipt.js';
 import * as bodyState from '../publication/github-body.js';
@@ -154,7 +154,7 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
     state.requests.push(receipt);
     state.version++;
     state.updatedAt = receipt.command!.startedAt;
-    checkTaskBodyHeadroom(body, state, settings.metadataBudgetBytes, settings.taskSections, protection);
+    bodyState.checkTaskBodyHeadroom(body, state, settings.metadataBudgetBytes, settings.taskSections, protection);
   }
   // Budget the requested requirements and receipt before persisting any start.
   body = bodyState.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
