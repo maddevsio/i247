@@ -42,7 +42,7 @@ export function edit(number: number, change: (state: BodyState) => void) {
   issue.body = replaceBodyState(canonicalText, state);
 }
 
-export const run = (max?: number) => deliverQueue(queueState.config, 'example', actors.coordinator, max);
+export const run = (max?: number, issues?: number[]) => deliverQueue(queueState.config, 'example', actors.coordinator, max, undefined, issues);
 
 export async function withQueueRoot(action: () => Promise<void>) {
   const temp = temporaryDirectory('queue-state-');

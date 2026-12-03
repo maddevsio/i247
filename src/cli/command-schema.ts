@@ -17,6 +17,7 @@ const integers = new Set(['issue', 'pr', 'row', 'max', 'run']);
 
 const flag = z.boolean();
 const text = z.string().min(1);
+const issueList = z.string().regex(/^[1-9]\d*(,[1-9]\d*)*$/, 'Use comma-separated positive issue numbers');
 const optionalText = text.optional();
 const identity = z.string().regex(/\S/, 'trusted identity must be non-empty');
 const configCommands = z.enum(['show', 'status', 'set', 'unset', 'apply', 'reference', 'check', 'labels']);
@@ -29,6 +30,7 @@ const configFormatSchema = z.enum(outputFormats('config'));
 function fieldSchema(name: string, command: string): z.ZodType {
   if (booleans.has(name)) return flag;
   if (integers.has(name)) return positiveSelector;
+  if (name === 'issues') return issueList;
   if (['role', 'session'].includes(name)) return identity;
   if (name === 'verdict' && ['review', 'decide'].includes(command)) return verdictSchema(command, {})!;
   if (name === 'format') return command === 'config' ? configFormatSchema : formatSchema;

@@ -28,7 +28,7 @@ export function queueCandidates(context: QueueContext) {
   const { issues, projectId, settings, project, native } = context;
   const entries: Entry[] = [];
   const candidates: { issue: number; pr: number; priority: number; at: string; sha: string }[] = [];
-  for (const issue of issues.filter(issue => issue.pull_request === undefined)) {
+  for (const issue of issues.filter(isOpenIssue)) {
     const state = readBodyState(issue.body, issue.html_url);
     if (!state?.assignment?.active) continue;
     const pending = pendingPublications(state);
@@ -50,8 +50,20 @@ export function queueCandidates(context: QueueContext) {
     const rank = metadata.policy ? priorities.findIndex(value => value.name === metadata.policy!.name) : -1;
     candidates.push({ issue: issue.number, pr, at, priority: rank < 0 ? priorities.length : rank, sha: state.progress.sha });
   }
+  if (context.explicitScope) reportUnapprovedIssues(issues, entries, candidates);
   candidates.sort((a, b) => a.priority - b.priority || a.at.localeCompare(b.at) || a.issue - b.issue);
   return { entries, candidates };
 }
 export type QueueCandidate = ReturnType<typeof queueCandidates>['candidates'][number];
 
+
+function isOpenIssue(issue: QueueContext['issues'][number]) {
+  return issue.pull_request === undefined && issue.state === 'open';
+}
+
+function reportUnapprovedIssues(issues: QueueContext['issues'], entries: Entry[], candidates: QueueCandidate[]) {
+  const reported = new Set([...entries, ...candidates].map(entry => entry.issue));
+  for (const issue of issues.filter(issue => !reported.has(issue.number))) {
+    entries.push({ issue: issue.number, pr: null, status: 'skipped', next: 'No approved open candidate for this selected issue; inspect task-status before the next delivery' });
+  }
+}

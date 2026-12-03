@@ -20,8 +20,8 @@ import * as queuePreparation from './delivery-queue-candidate.js';
 type QueueCandidate = queueSelection.QueueCandidate;
 
 /** Explicit bounded coordinator batch. Existing publishers retain ownership and retry guards. */
-export function deliverQueue(config: FactoryConfig, projectId: string, actor: Actor, max?: number, adopted?: () => void) {
-  const context = queueContext(config, projectId, actor, max);
+export function deliverQueue(config: FactoryConfig, projectId: string, actor: Actor, max?: number, adopted?: () => void, selectedIssues?: readonly number[]) {
+  const context = queueContext(config, projectId, actor, max, selectedIssues);
   adopted?.();
   const { limit, settings } = context;
   const { candidates, entries } = queueSelection.queueCandidates(context);
@@ -66,7 +66,7 @@ async function deliverSerial(context: QueueContext, candidates: QueueCandidate[]
           requireQueueCi(context, item, ci, facts, status);
           verified.set(facts.pull.head.sha, ci);
         }
-        const delivered = runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr }, undefined, { ci: verified, briefs: new Map() });
+        const delivered = runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr }, undefined, { ci: verified, briefs: new Map(), scopedDelivery: context.explicitScope });
         step('merged');
         entries.push({ issue: item.issue, pr: item.pr, status: 'delivered', next: `Verified merge and issue closure at ${facts.pull.head.sha}; ${delivered.branchCleanup}${delivered.verification?.warning ? '; ' + delivered.verification.warning : ''}` });
       });
