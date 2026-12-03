@@ -314,7 +314,7 @@ scheduling:
       contents:
         kind: prompt
         prompt: |
-          Read i247 briefing --role coordinator for current role rules.
+          For this recurring tick, read i247 briefing --role coordinator for current role rules.
           Check i247 board and reconcile worker replies, review and CI.
           Choose permitted work within known capacity and yield when waiting.
     owner-feed:

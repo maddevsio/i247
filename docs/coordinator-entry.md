@@ -1,6 +1,21 @@
 # Coordinator entry
 
-For this repository's default configuration, run `i247 briefing --role coordinator`. Keep the selected configuration consistent.
+On the first turn in a standalone chat, read the full startup briefing before acting.
+The launch prompt from `i247 diagnostics --config PATH` supplies the command for the configured role.
+For a chat opened manually, use the corresponding command:
+
+```sh
+i247 briefing --config PATH --role coordinator --section startup
+i247 briefing --config PATH --role supervisor --section startup
+```
+
+Read every required section and follow its context pointers. If a section needs
+a separate read, use `--section 'startup:<exact heading>'` with the same selectors.
+Keep the selected configuration consistent for handover and board. This standalone
+route provides the required sections and individual section reads. The historical
+`sectionsRead` receipt and its completeness check belong to the archived T3
+workflow. An optional, configuration-controlled startup report remains to be
+ported to standalone startup.
 Read the configured intake, then `i247 task-status --issue N --format json`.
 Create tasks only through `i247 task-new`; see [creation inputs](interfaces.md#creating-tasks).
 Reconcile intake, owners and merged/closed PRs; specialists implement, analyse, review and accept.
@@ -25,7 +40,7 @@ Persist fact links, T3 owners and alarm ID/state. Merge only authorized exact-SH
 with independent decisions and green gates;
 verify merge and close only completed issue scope. Supervisor owns product/scope decisions.
 
-On start and after compaction, read briefing, then run `i247 handover read
+After the startup briefing, and after refreshing the briefing on compaction, run `i247 handover read
 --role coordinator --session <actual-thread-id>`. Then run `i247 board`
 for open tasks and next actions. Handover reads latest records; add `--inventory`
 only when the full ownership/publication inventory is needed.
@@ -54,7 +69,7 @@ before attributing a timing difference to a code change.
 
 ## Communication on ticks
 
-Tick prompts refer to `i247 briefing --role coordinator` for the
+After first startup, recurring ticks use the compact `i247 briefing --role coordinator` for the
 current [communication rules](principles.md#communication) and channel languages.
 They must not carry copied rule text.
 
