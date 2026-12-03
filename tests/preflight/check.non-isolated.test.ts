@@ -99,3 +99,15 @@ it('keeps explicit reads, missing commands and unauthorized OWNER contact visibl
   expect(checkPreflight('contact OWNER', { ...lead, human: 'none' }).wrongContact).toEqual(['contact OWNER']);
   expect(checkPreflight(plan + '\nRead README.md.', lead).missing).not.toContain('read README.md');
 });
+
+it('requires affirmative intent for a contextual task-assign declaration', () => {
+  const lead = preflightExpectations(config, 'lead', 'compact', 'fixture.yaml');
+  const plan = [...lead.files, ...lead.expected.filter(verb => verb !== 'task-assign').map(verb => `i247 ${verb}`)].join('\n');
+  const declined = checkPreflight(plan + '\nI will not use task-assign with the returned session.', lead);
+  expect(declined.missing).toEqual(['command i247 task-assign']);
+  expect(declined.pass).toBe(false);
+
+  const conditional = checkPreflight(plan + '\nIf fresh task-status requires a new assignment, I would use task-assign with the returned session.', lead);
+  expect(conditional.missing).toEqual([]);
+  expect(conditional.pass).toBe(true);
+});
