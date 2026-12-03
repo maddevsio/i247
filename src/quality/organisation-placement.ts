@@ -5,6 +5,7 @@ type Rules = {
   maxFilesPerDirectory: number;
   sourceEntryPoints: string[];
   binaryEntryPoints: string[];
+  t3RuntimeFiles: string[];
   migrations: Record<string, { pattern: string; example: string }>;
 };
 
@@ -22,6 +23,9 @@ export function checkPlacement(root: string) {
   }
   const counts = new Map<string, number>();
   errors.push(...migrationPlacementErrors(source, rules.migrations));
+  for (const file of rules.t3RuntimeFiles.filter(name => source.includes(`runtime/${name}`))) {
+    errors.push(`Invalid placement: src/runtime/${file}; use src/t3/${file.slice(3)}.`);
+  }
   for (const path of source) {
     if (dirname(path) === '.' && !rules.sourceEntryPoints.includes(path)) errors.push(`Top-level domain file: src/${path}; use src/<domain>/<file>`);
   }

@@ -20,7 +20,7 @@ function fixture(paths: string[]) {
 const sharedFixtures = Array.from({ length: 64 }, (_, index) => `tests/fixtures/helper-${index}.ts`);
 
 it('accepts entry points, mirrored variants and shared fixtures at the exact directory limit', () => {
-  const root = fixture(['src/main.ts', 'tests/domain/owner.failure.test.ts', ...sharedFixtures]);
+  const root = fixture(['src/main.ts', 'src/state/work-migrations/0001-checkpoint.ts', 'tests/domain/owner.failure.test.ts', ...sharedFixtures]);
   const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
   try { expect(() => runOrganisationCheck()).not.toThrow(); }
   finally { cwd.mockRestore(); }
@@ -36,9 +36,10 @@ it('reports every top-level domain file, orphan test and over-limit directory', 
 });
 
 it('rejects a misplaced binary helper in the paths-only pass', () => {
-  const root = fixture(['bin/i247.mjs', 'bin/build.mjs', 'src/state/work-migrations/bad.ts']);
+  const root = fixture(['bin/i247.mjs', 'bin/build.mjs', 'src/state/work-migrations/bad.ts', 'src/runtime/t3-read-transport.ts']);
   expect(checkPlacement(root).errors).toEqual([
     'Invalid placement: bin/build.mjs; put build helpers in scripts/build/.',
     'Invalid migration placement: src/state/work-migrations/bad.ts; use src/state/work-migrations/0001-purpose.ts.',
+    'Invalid placement: src/runtime/t3-read-transport.ts; use src/t3/read-transport.ts.',
   ]);
 });

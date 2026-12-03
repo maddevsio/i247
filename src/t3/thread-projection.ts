@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { discoverT3Reader, t3ReadRequest, t3Refusal } from './t3-read-transport.js';
-import { withT3Session } from './t3-read-session.js';
+import { discoverT3Reader, t3ReadRequest, t3Refusal } from './read-transport.js';
+import { withT3Session } from './read-session.js';
 
 export const threadLifecycle = z.object({
   id: z.string().min(1), archivedAt: z.iso.datetime().nullable(), deletedAt: z.iso.datetime().nullable(),
