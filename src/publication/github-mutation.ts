@@ -1,3 +1,6 @@
+import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { admissionRefusal } from '../task/task-state.js';
+import { requireIntakeApproval } from '../task/intake-approval.js';
 import { selectedConfigSource } from '../config/config-source.js';
 import { readWorkflow } from '../config/workflow.js';
 import { retainedOperation, retainedDigest } from './mutation-retry.js';
@@ -42,6 +45,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
     return resumeMutation(input, current!, previous, retainedHash, context, observations, complete);
   }
   if ((current?.version ?? 0) !== input.expectedVersion) throw new Error('Stale BODY version; reconcile before explicit retry');
+  if (input.action === 'assign') requireAssignmentAdmission(context);
   const now = clock().toISOString();
   validateFreshRequirements(current, input, before, settings);
   const state = createMutationState(actor, input, context, now);
@@ -62,15 +66,32 @@ function observeMutation(config: FactoryConfig, actor: Actor, input: Update | De
   if (!observations?.writerVerified) verifyBodyWriter(settings);
   if (observations) observations.writerVerified = true;
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
-  const before = observations?.issue ?? issueResponse.parse(github(endpoint));
+  const rawIssue = observations?.issue ?? github(endpoint);
+  const before = observations?.issue ?? issueResponse.parse(rawIssue);
   if (before.number !== input.issue) throw new Error('GitHub returned another issue');
   const current = readBodyState(before.body, before.html_url, settings.taskSections);
   supersedePublications(settings, current, observations?.candidate ? number => number === observations.candidate!.pull.number ? observations.candidate!.pull : observePull(settings, number) : undefined, before.body);
   refusePendingPublication(current, input.requestId, actor);
-  return { settings, endpoint, before, current, config };
+  return { settings, endpoint, before, current, config, rawIssue };
 }
 
 type MutationContext = ReturnType<typeof observeMutation>;
+
+const assignmentIssueSchema = z.object({
+  state: z.enum(['open', 'closed']),
+  labels: z.array(z.object({ name: z.string() })),
+});
+
+function requireAssignmentAdmission({ settings, before, config, rawIssue }: MutationContext) {
+  const { state, labels } = assignmentIssueSchema.parse(rawIssue);
+  if (state !== 'open') throw new VerbRefusal('Only open tasks may be assigned');
+  const refusal = admissionRefusal(labels.map(label => label.name), config.policy);
+  if (refusal) throw new VerbRefusal(refusal);
+  if (settings.trustedApprovers) requireIntakeApproval(settings, before, config.policy.taskReadyLabel);
+  const fields = taskFieldsDriver(config);
+  fields.requireDependencies(fields.readIssue(settings.repository, settings.issue));
+}
+
 function resumeMutation(input: Update | Decision, state: BodyState, previous: BodyState['requests'][number], hash: string, context: MutationContext, observations: PublicationObservations | undefined, complete: boolean) {
   const { settings, endpoint, before } = context;
   if (previous.publication?.status === 'superseded') {

@@ -1,3 +1,5 @@
+import { intakeStatus } from '../task/intake-approval.js';
+import { admissionRefusal } from '../task/task-state.js';
 import { selectedConfigSource } from '../config/config-source.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { readWorkflow, workflowStages } from '../config/workflow.js';
@@ -31,6 +33,28 @@ export function projectBoard(config: FactoryConfig, projectId: string, now = Dat
   const blocked = (task: typeof tasks[number]) => !task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied);
   const ordered = tasks.sort((a, b) => rank(a) - rank(b) || Number(blocked(a)) - Number(blocked(b)) || a.issue - b.issue);
   const findingState = localInventory(config, now);
-  return { version: 1, kind: 'board', openPrs: pulls.length, project: projectId, repository: settings.repository, ...(settings.workflow ? { workflowStages: workflowStages(settings.workflow).map(stage => stage.id) } : {}), tasks: ordered, findings: findingState.items, findingState,
+  const unapprovedReady = settings.trustedApprovers ? unapprovedIssues(project, issues, ordered) : undefined;
+  for (const task of ordered) {
+    if (!unapprovedReady?.includes(task.issue)) continue;
+    task.actionable = false;
+    task.next.action = 'Obtain trusted READY approval before assignment';
+  }
+  return { version: 1, kind: 'board', openPrs: pulls.length, project: projectId, repository: settings.repository, ...(settings.workflow ? { workflowStages: workflowStages(settings.workflow).map(stage => stage.id) } : {}), tasks: ordered, ...(unapprovedReady && { unapprovedReady }), findings: findingState.items, findingState,
     actionable: ordered.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
+}
+
+function unapprovedIssues(project: FactoryConfig, issues: ReturnType<typeof observeBoard>['issues'],
+  tasks: ReturnType<typeof boardRow>[]) {
+  const bodies = new Map(issues.map(issue => [issue.number, issue.body ?? '']));
+  return tasks.filter(task => !task.assignment?.active && !admissionRefusal(task.labels, project.policy))
+    .filter(task => lacksIntakeApproval(project.githubReadiness!, task.issue, bodies.get(task.issue)!, project.policy.taskReadyLabel))
+    .map(task => task.issue).sort((a, b) => a - b);
+}
+
+function lacksIntakeApproval(settings: NonNullable<FactoryConfig['githubReadiness']>, number: number, body: string, label: string) {
+  try {
+    return !intakeStatus(settings, { number, body }, label, true).approved;
+  } catch {
+    return true;
+  }
 }

@@ -10,6 +10,7 @@ import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 import { boardSensor } from '../../src/sensors/board-summary.js';
+import * as githubGraphql from '../../src/github/github-graphql.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { throttleSnapshot } from '../fixtures/throttle-fixture.js';
 import { humanDigest } from '../../src/notifications/human-digest.js';
@@ -159,4 +160,56 @@ it('keeps independent declarations quiet or sending from their own inputs and re
       expect(receipt('owner', 'owner', 'owner-controlled')).toMatchObject({ at: now + 4505000, failed: false });
     } finally { restore(); }
   } finally { vi.restoreAllMocks(); vi.useRealTimers(); directory.remove(); }
+});
+
+it('notifies SUP when the unapproved READY issue list changes, including at the same count', async () => {
+  const { config, directory } = scheduleFixture('changed');
+  mockSharedSensorWorker();
+  config.sensors = { 'ready-intake': sensorConfigSchema.parse({ audience: ['supervisor'] }) };
+  const declaration = config.scheduling!.schedules.quota;
+  assert(declaration.contents.kind === 'sensors');
+  declaration.audience = ['supervisor'];
+  declaration.contents.sensors = ['ready-intake'];
+  boardState.config.githubReadiness!.trustedApprovers = ['trusted'];
+  const request = githubGraphql.githubGraphqlRequest;
+  const approved = issue(12);
+  const history = vi.spyOn(githubGraphql, 'githubGraphqlRequest').mockImplementation((query, variables) => {
+    if (!query.includes('timelineItems')) return request(query, variables);
+    if (variables.issue === 7) throw new Error('Label history unavailable');
+    return { repository: { issue: { body: variables.issue === 12 ? approved.body : issue(Number(variables.issue)).body,
+      state: 'OPEN', lastEditedAt: null, timelineItems: {
+        nodes: [{ __typename: 'LabeledEvent', createdAt: bodyTime, label: { name: 'ready' },
+          actor: { login: variables.issue === 12 ? 'trusted' : 'external' } }],
+        pageInfo: { hasPreviousPage: false, startCursor: null },
+      } } } };
+  });
+  const read = builtinSensors['ready-intake'].read;
+  const observation = vi.spyOn(builtinSensors['ready-intake'], 'read')
+    .mockImplementation(() => read(boardState.config, 'example'));
+  const sent: DigestMessage[] = [];
+  const start = Date.parse(bodyTime);
+  const pass = (offset: number) => runSchedules(config, 'example', false, {
+    now: () => start + offset, driver: { send(message) { sent.push(message); } },
+  });
+  try {
+    boardState.issues = [issue(10), issue(7), issue(8, owned(8)), approved, { ...issue(13, null, null), labels: [{ name: 'waiting' }] }];
+    await pass(0);
+    expect(sent.map(message => message.role)).toEqual(['supervisor']);
+    expect(sent[0].message).toContain('READY without trusted approval: #7, #10');
+    await pass(10000);
+    expect(sent).toHaveLength(1);
+    boardState.issues = [issue(10), issue(9), approved];
+    await pass(20000);
+    expect(sent[1].message).toContain('READY without trusted approval: #9, #10');
+    boardState.issues = [approved];
+    await pass(30000);
+    expect(sent[2].message).toContain('READY without trusted approval: none');
+    delete boardState.config.githubReadiness!.trustedApprovers;
+    await pass(40000);
+    expect(sent).toHaveLength(3);
+  } finally {
+    history.mockRestore();
+    observation.mockRestore();
+    directory.remove();
+  }
 });

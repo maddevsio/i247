@@ -1,3 +1,4 @@
+import { projectBoard } from '../board/board.js';
 import { hostLoadSensor } from './host-load.js';
 import { flowSensor } from './flow.js';
 import { telemetrySensors } from './telemetry-sensors.js';
@@ -19,6 +20,11 @@ export const builtinSensors = {
     read: (config: FactoryConfig, project: string) => throttleCapacity(config, project),
   },
   board: boardSensor,
+  'ready-intake': {
+    defaultEnabled: false,
+    schema: z.object({ issues: z.array(z.number()) }),
+    read: (config: FactoryConfig, project: string) => ({ issues: projectBoard(config, project).unapprovedReady ?? [] }),
+  },
   'local-findings': localFindingsSensor,
   'schedule-health': { defaultEnabled: false, schema: z.record(z.string(), z.json()), read: (config: FactoryConfig) => scheduleStatus(config) },
   conflicts: conflictsSensor,
