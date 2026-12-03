@@ -88,7 +88,7 @@ function refreshDispatchMerge(config: FactoryConfig, projectId: string, pr: numb
   withIssueWriter(initial.repository!, pr, () => {
     verifyCandidate?.(initial);
     mergeArtifacts.publishGithubMerge(config, pair, beforeWrite);
-    mergeArtifacts.cleanupGithubMerges(initial.repository!, pair, undefined, beforeWrite);
+    mergeArtifacts.cleanupGithubMerges(initial.repository!, pair, undefined, beforeWrite, config.root);
   });
   return ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) });
 }

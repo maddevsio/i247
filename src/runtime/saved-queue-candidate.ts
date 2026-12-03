@@ -16,8 +16,10 @@ const progressSchema = z.object({
   base: commitShaSchema.nullable(), tested: commitShaSchema.nullable(), runId: githubNumberSchema.nullable(), delivery: z.boolean(), stage: z.string().min(1).optional(),
 });
 
+const localRecovery = z.object({ recoveryHead: commitShaSchema });
 const reconciliationSchema = z.object({ retiredHead: commitShaSchema });
-const savedProgressSchema = z.union([progressSchema, reconciliationSchema]);
+const replacement = z.object({ replacementHead: commitShaSchema });
+const savedProgressSchema = z.union([progressSchema, reconciliationSchema, localRecovery, replacement]);
 
 export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssignment, progress?: z.infer<typeof savedProgressSchema>) {
   const config = loadConfig(path);
@@ -26,21 +28,51 @@ export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssig
     const parent = recordedManagementRun(database, key);
     const stopped = managementStopped(database);
     const suspended = checkpoint + assignment.issue;
+    const retained = database.prepare('SELECT progress FROM workflow_queue_checkpoint WHERE run = ?').get(assignment.run);
+    const existing = typeof retained?.progress === 'string' ? savedProgressSchema.parse(JSON.parse(retained.progress)) : undefined;
+    const recovery = existing && 'recoveryHead' in existing ? existing : undefined;
+    if (!stopped && recovery && !database.prepare('SELECT 1 FROM workflow_candidate WHERE run = ?').get(assignment.run)) return false;
     const reconciliation = progress !== undefined && 'retiredHead' in progress;
     const marked = database.prepare(`
       UPDATE workflow_queue_task SET checkpoint = ?
       WHERE run = ? AND parent = ? AND finished = 0
         AND (? OR EXISTS (SELECT 1 FROM workflow_candidate WHERE run = ?))
         AND (? OR checkpoint = ?)
-    `).run(stopped ? suspended : `resumed-candidate-${assignment.issue}`, assignment.run, parent, Number(reconciliation), assignment.run, Number(stopped), suspended);
+    `).run(stopped ? suspended : `resumed-candidate-${assignment.issue}`, assignment.run, parent, Number(reconciliation || recovery !== undefined), assignment.run, Number(stopped), suspended);
     if (!stopped) return false;
     if (marked.changes !== 1) throw new VerbRefusal('STOP could not save the current queue candidate.');
-    if (progress) database.prepare(`
+    const preserved = progress ?? retainedRecovery(database, assignment.run, existing);
+    if (preserved) database.prepare(`
       INSERT INTO workflow_queue_checkpoint (run, progress) VALUES (?, ?)
       ON CONFLICT(run) DO UPDATE SET progress = excluded.progress
-    `).run(assignment.run, JSON.stringify(savedProgressSchema.parse(progress)));
+    `).run(assignment.run, JSON.stringify(savedProgressSchema.parse(preserved)));
     else database.prepare('DELETE FROM workflow_queue_checkpoint WHERE run = ?').run(assignment.run);
     return stopped;
+  });
+}
+
+function retainedRecovery(database: DatabaseSync, run: string, progress: z.infer<typeof savedProgressSchema> | undefined) {
+  if (!progress) return undefined;
+  if ('recoveryHead' in progress) return progress;
+  if (!('replacementHead' in progress)) return undefined;
+  const current = database.prepare('SELECT head FROM workflow_candidate WHERE run = ?').get(run);
+  return current?.head === progress.replacementHead ? undefined : progress;
+}
+
+/** STOP takes precedence over reporting and releasing an interrupted child. */
+export function retainInterruptedQueueTask(path: string, assignment: WorkflowAssignment) {
+  const config = loadConfig(path);
+  const key = managementKey(path);
+  return updateManagement(config, key, database => {
+    if (!managementStopped(database)) return false;
+    const parent = recordedManagementRun(database, key);
+    database.prepare(`
+      UPDATE workflow_queue_task SET checkpoint = ?
+      WHERE run = ? AND parent = ? AND finished = 0
+        AND (EXISTS (SELECT 1 FROM workflow_candidate WHERE run = ?)
+          OR EXISTS (SELECT 1 FROM workflow_queue_checkpoint WHERE run = ?))
+    `).run(checkpoint + assignment.issue, assignment.run, parent, assignment.run, assignment.run);
+    return true;
   });
 }
 
@@ -74,15 +106,19 @@ export function resumeQueueCandidates(path: string, parent: string, coordinator:
       if (!environment || coordinator.environment && coordinator.environment !== environment) throw new VerbRefusal('Coordinator receipt belongs to another environment.');
       bindWorkflowCoordinator(database, parent, { ...coordinator, environment, run: parent });
     }
-    return saved.map(({ run, issue, requirements, repository, pr, head, threadId, environment, progress }) => {
-      const assignment = { run, issue, requirements };
-      const worker = { threadId, environment };
-      const candidate = repository && pr && head ? { repository, pr, head } : null;
-      if (progress && 'retiredHead' in progress) return { assignment, candidate, worker, progress: null, reconciliation: progress };
-      if (!candidate) throw new VerbRefusal(`Issue #${issue} has no candidate in its saved checkpoint.`);
-      return { assignment, candidate, worker, progress };
-    });
+    return saved.map(resumeSavedCandidate);
   });
+}
+
+function resumeSavedCandidate({ run, issue, requirements, repository, pr, head, threadId, environment, progress }: z.infer<typeof savedCandidate>) {
+  const assignment = { run, issue, requirements };
+  const worker = { threadId, environment };
+  const candidate = repository && pr && head ? { repository, pr, head } : null;
+  if (progress && 'retiredHead' in progress) return { assignment, candidate, worker, progress: null, reconciliation: progress };
+  if (!candidate && progress && 'recoveryHead' in progress) return { assignment, candidate, worker, progress: null, recoveryHead: progress.recoveryHead };
+  if (!candidate) throw new VerbRefusal(`Issue #${issue} has no candidate in its saved checkpoint.`);
+  if (progress && 'replacementHead' in progress) return { assignment, candidate, worker, progress: null, replacementHead: progress.replacementHead };
+  return { assignment, candidate, worker, progress: progress && 'recoveryHead' in progress ? null : progress };
 }
 
 export function moveSuspendedCandidates(database: DatabaseSync, parent: string, replacement: string) {

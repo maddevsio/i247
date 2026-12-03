@@ -31,7 +31,7 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
     merge: head => mergeGithubDelivery(settings, pr, head),
     pull: () => observeDeliveryPull(settings, pr),
     verification: pull => mergeVerification.verifyDeliveryMerge(settings, pr, pull),
-    cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository); return deleteDeliveredBranch(settings.repository, head); },
+    cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository, undefined, undefined, undefined, settings.root); return deleteDeliveredBranch(settings.repository, head); },
     issue: () => deliveryIssueSchema.parse(github(`${root}/issues/${settings.issue}`)),
     close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
     record: (sha, body) => recordDelivery(settings, pr, sha, body, observations),

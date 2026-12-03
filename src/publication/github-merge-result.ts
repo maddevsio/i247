@@ -47,7 +47,7 @@ function pushMergeResult(repository: string, ref: string, merge: string, project
 }
 
 /** Only obsolete, fully named factory pairs are retired; lease against the observed object. */
-export function cleanupGithubMerges(repository: string, keep?: MergePair, onlyPr?: number, beforeWrite?: () => void) {
+export function cleanupGithubMerges(repository: string, keep?: MergePair, onlyPr?: number, beforeWrite?: () => void, cwd?: string) {
   for (const item of githubMergeArtifacts(repository)) {
     if (onlyPr !== undefined && !item.ref.startsWith(`refs/i247/merge-result/pr-${onlyPr}/`)) continue;
     const match = /^refs\/i247\/merge-result\/pr-([1-9][0-9]*)\/[a-f0-9]{12}\/[a-f0-9]{12}$/.exec(item.ref);
@@ -61,7 +61,7 @@ export function cleanupGithubMerges(repository: string, keep?: MergePair, onlyPr
     }
     beforeWrite?.();
     try {
-      githubExec('git', ['push', `--force-with-lease=${item.ref}:${item.object.sha}`, `https://github.com/${repository}.git`, `:${item.ref}`], { encoding: 'utf8', timeout: 30000 });
+      githubExec('git', ['push', `--force-with-lease=${item.ref}:${item.object.sha}`, `https://github.com/${repository}.git`, `:${item.ref}`], { cwd, encoding: 'utf8', timeout: 30000 });
     } catch (error) {
       if (githubMergeArtifacts(repository).find(retained => retained.ref === item.ref)?.object.sha === item.object.sha) throw error;
       process.stderr.write(`NOTICE: merge-result cleanup skipped ${item.ref}: ref already gone or moved; continuing.\n`);

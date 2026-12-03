@@ -157,6 +157,12 @@ function readCandidatePull(repository: string, pr: number) {
   }
 }
 
+export function verifyReplacementWorkflowHead(configPath: string, issue: number, repository: string, submission: Submission) {
+  const route = resolveImplementationRoute(configPath, issue, loadConfig(configPath));
+  if (route.repository !== repository) throw new VerbRefusal('Replacement head must belong to the assigned repository.');
+  verifyWorkflowPull(route, issue, submission);
+}
+
 export function verifyWorkflowPull(route: ReturnType<typeof implementationRoute>, issue: number, { pr, head }: Submission, observed?: unknown) {
   const selected = pullSchema.safeParse(observed ?? readCandidatePull(route.repository, pr));
   if (!selected.success) throw new RejectedCandidate(`GitHub PR #${pr} must be open and ready for review with a valid head and base.`);

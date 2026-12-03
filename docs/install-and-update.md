@@ -26,9 +26,9 @@ pending reports. See the [configuration guide](configuration.md#declarative-mana
 for role routing and schedule fields.
 
 The updater mounts a new workflow revision alongside earlier revisions in
-the same T3 data directory. An update from v43 to v44 uses the usual
+the same T3 data directory. An update from v44 to v45 uses the usual
 STOP, update and start sequence with the existing declarative state
-directory. Leave the mounted v43 files and their forwarding entries in place
+directory. Leave the mounted v44 files and their forwarding entries in place
 so earlier runs can still resolve their workflow definitions.
 
 ## Inspect installed workflow files
@@ -43,7 +43,7 @@ To preview the recorded files, set `workflow_home` to the T3 data directory
 used by the installation and read its marker:
 
 ```sh
-jq -r '.files | to_entries[] | [.key, .value] | @tsv' "$workflow_home/workflows/v44/.i247-install.json"
+jq -r '.files | to_entries[] | [.key, .value] | @tsv' "$workflow_home/workflows/v45/.i247-install.json"
 ```
 
 The preview establishes the recorded installation contents. Before planning
@@ -304,3 +304,82 @@ graph determines which operation follows a recorded candidate, an exact CI
 result, or an independent decision. A rework edge can return the task to the
 bound implementer. Delivery is complete after observation verifies the exact
 merge and issue closure. See the [task lifecycle](architecture.md#task-lifecycle).
+
+### Recover a v44 decision paused on an invalid revision field
+
+Keep STOP active and retain the child journal, including the reviewer notes.
+Check that the queue entry has a suspended candidate checkpoint before
+cancelling the paused run. A saved candidate includes the assignment,
+implementer, candidate head and the current stage. If it is missing, the
+replacement startup refuses the unfinished task. Preserve the installation and
+have the operator checkpoint the task before cancelling it. Do not clear its
+queue entry or retry the malformed v44 decision receipt.
+
+Once the checkpoint is verified and the old management run and its children
+are terminal, update to v45 and start with the same declarative state directory.
+Saved candidates resume serially before fresh READY work. The replacement reuses
+published decisions only when the exact revision still matches. A review that
+never published requires an independent reviewer to confirm the findings.
+
+For an unsuspended v44 queue, keep STOP active, back up the state and retain
+each worker worktree and T3 journal. Prepare a JSON manifest with the
+management run ID in `parent` and a `tasks` array. Each row contains the
+numeric `issue` and full `head`. Include `child` for the registered candidate
+with a failed review record. For a local commit without a registered PR,
+retain the commit at `refs/i247-recovery/<first eight parent characters>/issue-N`
+in the source repository. Set `repositoryPath` to its absolute checkout path
+if the management checkout has a separate Git database.
+
+From a verified build of the recovery release, run the preview before applying.
+Apply writes and reads back the checkpoints atomically.
+
+```sh
+i247 start --config /absolute/i247.yaml --mode plan-queue-recovery --input-file /absolute/recovery.json
+i247 start --config /absolute/i247.yaml --mode apply-queue-recovery --input-file /absolute/recovery.json
+```
+
+Check the returned worker, scope, head and stage for every issue. The review
+notes are available in the preview for the independent reviewer and are never
+published by the recovery command. After apply, cancel only the identified old
+children and bring the old management run to a terminal state. Start v46 with
+the same installation and `tasks.maxActive: 1` to continue one task at a time.
+Local work continues on its assigned thread and passes through ordinary PR
+registration, CI and decisions.
+
+### Recover a decision worktree collision on v46
+
+Keep STOP active. Use the recovery manifest with the current management run,
+the exact registered head, and the child whose review briefing failed before
+the decision turn. Preview the manifest. The affected issue must retain its
+review stage and previous progress. Other suspended candidates remain in place.
+
+After verifying the preview, apply the checkpoint change and compare its
+readback. Terminate the old paused child and management run only after the
+checkpoint is suspended again. Start v47 with the same declarative state
+directory. The replacement uses a fresh decision worktree branch and observes
+current CI before recording the review. Leave existing branches and worktrees
+in place.
+
+Starting with v48, cancelling a queued child under STOP preserves its existing
+checkpoint. The management workflow stops processing the queue without reporting
+the cancellation as a blocker or releasing the task slot.
+
+### Re-register a changed head after an interrupted review
+
+With STOP active, provide the prior registered `head`, the interrupted
+`child`, and `replacementHead` in the queue recovery manifest. The preview
+verifies the new head on the same assigned GitHub PR. Use the v49 CLI to apply the reviewed plan
+before cancelling the old child and terminating management. The replacement
+management asks the original implementer to submit that exact head on the
+same PR. CI and independent decisions run for the new candidate.
+
+### Recover a finished pre-review conflict refusal
+
+Under STOP, use the queue recovery manifest with `recoverConflictRefusal: true`
+for each explicitly selected issue. Include the exact registered `head` and the
+`child` that stopped before review on a confirmed `pr_conflicts` observation.
+Keep `tasks.maxActive` at 1. Preview, verify the original worker and open PR,
+then apply and check the readback. Delivered tasks are refused. Other suspended
+tasks can appear in the same manifest without the flag to check that they are
+unchanged. Restart with the conflict-routing workflow and the same state
+directory to resume the suspended tasks serially.
