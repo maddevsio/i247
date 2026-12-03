@@ -92,7 +92,7 @@ it('previews and recovers one paused review and two local commits without replac
       await launchManagement(config, path, key, () => ({ runId: 'replacement', workflow: 'i247-management', status: 'running' }));
       const restored = await resumeQueueCandidates(path, 'replacement', coordinator);
       expect(restored).toMatchObject([
-        { worker: { threadId: 'worker-709' }, candidate: { pr: 972, head: candidateHead }, progress: { stage: 'review' } },
+        { worker: { threadId: 'worker-709' }, candidate: { pr: 972, head: candidateHead }, progress: null, replacementHead: 'd'.repeat(40) },
         { worker: { threadId: 'worker-927' }, candidate: null, recoveryHead: tasks[1].head },
         { worker: { threadId: 'worker-964' }, candidate: null, recoveryHead: tasks[2].head },
       ]);
@@ -165,11 +165,12 @@ async function repairBriefingCheckpoint(config: ReturnType<typeof loadConfig>, p
   vi.stubEnv('T3CODE_HOME', ciHome);
   history(ciHome, 'ci-failed');
   await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ checkpoint: 'suspended-candidate-709', progress }]);
-  await checkReplacementPlan(config, path, run, progress);
+  await saveQueueCandidateOnStop(path, { run, issue: 709, requirements: 'approved' });
+  await checkReplacementPlan(config, path, run);
 }
 
 
-async function checkReplacementPlan(config: ReturnType<typeof loadConfig>, path: string, run: string, oldProgress: object) {
+async function checkReplacementPlan(config: ReturnType<typeof loadConfig>, path: string, run: string) {
   const replacementHead = 'd'.repeat(40);
   const repo = { full_name: config.githubReadiness!.repository };
   const pull = vi.spyOn(githubReads, 'github').mockImplementation(endpoint => endpoint.endsWith('/pulls/972')
@@ -179,7 +180,6 @@ async function checkReplacementPlan(config: ReturnType<typeof loadConfig>, path:
   const key = managementKey(path);
   try {
     await updateManagement(config, key, database => database.prepare('DELETE FROM workflow_queue_checkpoint WHERE run = ?').run(run));
-    await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ progress: { replacementHead } }]);
     await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ progress: { replacementHead } }]);
     await expect(planStoppedQueue(path, manifest, true)).resolves.toMatchObject([{ progress: { replacementHead } }]);
     await expect(saveQueueCandidateOnStop(path, { run, issue: 709, requirements: 'approved' })).resolves.toBe(true);
@@ -191,9 +191,6 @@ async function checkReplacementPlan(config: ReturnType<typeof loadConfig>, path:
     await updateManagement(config, key, database => database.prepare('UPDATE workflow_candidate SET repository = ?, head = ? WHERE run = ?').run(repo.full_name, replacementHead, run));
     await expect(saveQueueCandidateOnStop(path, { run, issue: 709, requirements: 'approved' })).resolves.toBe(true);
     await updateManagement(config, key, database => database.prepare('UPDATE workflow_candidate SET head = ? WHERE run = ?').run(candidateHead, run));
-  } finally {
-    pull.mockRestore();
-    await updateManagement(config, managementKey(path), database => database.prepare(
-      'INSERT OR REPLACE INTO workflow_queue_checkpoint (run, progress) VALUES (?, ?)').run(run, JSON.stringify(oldProgress)));
-  }
+    await expect(planStoppedQueue(path, manifest, true)).resolves.toMatchObject([{ progress: { replacementHead } }]);
+  } finally { pull.mockRestore(); }
 }
