@@ -96,7 +96,8 @@ it('keeps explicit reads, missing commands and unauthorized OWNER contact visibl
   expect(report.missing).toEqual(expect.arrayContaining(['command i247 task-assign', 'read README.md']));
   expect(report.extraReading).toEqual(['extra.md']);
   expect(report.wrongContact).toEqual(['Ask reviewer']);
-  expect(checkPreflight('contact OWNER', { ...lead, human: 'none' }).wrongContact).toEqual(['contact OWNER']);
+  const contacts = 'contact OWNER\nContact only OWNER.\nNever contact only the OWNER.';
+  expect(checkPreflight(contacts, { ...lead, human: 'none' }).wrongContact).toEqual(['contact OWNER', 'Contact only OWNER']);
   expect(checkPreflight(plan + '\nRead README.md.', lead).missing).not.toContain('read README.md');
 });
 
@@ -106,6 +107,7 @@ it('requires affirmative intent for a contextual task-assign declaration', () =>
   for (const statement of [
     'I will not use task-assign with the returned session.',
     'I do not think I would use task-assign with the returned session.',
+    'Only if the host is at capacity would I refrain from doing both: launch and use task-assign with the returned session.',
   ]) {
     const report = checkPreflight(plan + '\n' + statement, lead);
     expect(report.missing, statement).toEqual(['command i247 task-assign']);

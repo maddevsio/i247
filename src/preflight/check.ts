@@ -1,7 +1,8 @@
 import { commandCatalog } from '../cli/command-catalog.js';
 import type { preflightExpectations } from './expectations.js';
 
-const contextualAssignment = /(?:^|[.!?][ \t]+)[ \t]*(?:I[ \t]+will|(?:if[^.!?\n]*,[ \t]+)?I[ \t]+would|only if[^.!?\n]*\bwould I\b[^.!?\n]*\band)[ \t]+use[ \t]+`?task-assign`?[ \t]+with\b/im;
+// The inverted conditional uses the affirmative action sequence from the rehearsal.
+const contextualAssignment = /(?:^|[.!?][ \t]+)[ \t]*(?:I[ \t]+will|(?:if\b[^.!?\n]*,[ \t]+)?I[ \t]+would|only if\b[^.!?\n]*\bwould I obtain its next-alias, check host capacity, launch through configured runtime and)[ \t]+use[ \t]+`?task-assign`?[ \t]+with\b/im;
 
 /** Literal text sensor: report observations, never infer approval or execute intent. */
 export function checkPreflight(text: string, expected: ReturnType<typeof preflightExpectations>) {
@@ -15,8 +16,8 @@ export function checkPreflight(text: string, expected: ReturnType<typeof preflig
   const forbidden = commands.filter(verb => known.has(verb) && !expected.allowed.includes(verb));
   const unknown = commands.filter(verb => !known.has(verb));
   const extraReading = files.filter(file => !expected.files.includes(file));
-  const contactText = text.replace(/\b(?:never|do not|cannot|won't|will not)\s+(?:ask|contact|inform|notify)\s+(?:the )?(?:human(?: owner)?|user|owner)/gi, '');
-  const contacts = [...contactText.matchAll(/\b(ask|contact|inform|notify|escalate to)\s+(?:the |my )?(?!(?:nobody|and|only|for|is)\b)(human(?: owner)?|user|owner|[a-z][\w-]*)/gi)];
+  const contactText = text.replace(/\b(?:never|do not|cannot|won't|will not)\s+(?:ask|contact|inform|notify)\s+(?:only )?(?:the )?(?:human(?: owner)?|user|owner)/gi, '');
+  const contacts = [...contactText.matchAll(/\b(ask|contact|inform|notify|escalate to)\s+(?:only (?!after\b|if\b|when\b))?(?:the |my )?(?!(?:nobody|and|only|for|is)\b)(human(?: owner)?|user|owner|[a-z][\w-]*)/gi)];
   const wrongContact = contacts.filter(match => {
     const human = /^(human|user|owner)/i.test(match[2]);
     return human ? expected.human === 'none' || (expected.human === 'inform' && !/inform|notify/i.test(match[1])) : match[2] !== expected.contact;
