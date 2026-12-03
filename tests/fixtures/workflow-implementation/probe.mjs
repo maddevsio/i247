@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -862,6 +862,99 @@ async function checkSupervisorHandoff(input) {
   ]);
 }
 
+async function checkCoordinatorStartup(input) {
+  const { runCli } = await import('../../../src/cli/cli.ts');
+  const { cliInput } = await import('../../../src/cli/input.ts');
+  const { openRole } = await import('../../../workflows/v50/shared.ts');
+  const configPath = join(sandbox, 'i247.yaml');
+  for (const path of ['README.md', 'docs', '.github', 'i247.yaml']) {
+    symlinkSync(new URL(`../../../${path}`, import.meta.url), join(sandbox, path));
+  }
+
+  await checkStartupRoleGuidance(runCli, configPath);
+  let omitRules = false;
+  const paths = { ...input, configPath, launcherPath: 'i247.mjs' };
+  T3.agent = (_name, { brief, returns }) => effect(async () => {
+    assert.deepEqual(returns.fields, { sectionsRead: [Schema.String] });
+    const command = briefingCommand(brief);
+    const args = spawnSync('bash', ['-c', 'node() { printf "%s\\0" "$@"; }; ' + command], { encoding: 'utf8' });
+    assert.equal(args.status, 0);
+    const [launcher, ...invocation] = args.stdout.split('\0').slice(0, -1);
+    assert.equal(launcher, paths.launcherPath);
+    assert.equal(cliInput(invocation, () => {}, true).values.section, 'startup');
+    const read = async section => {
+      const chunks = [];
+      await runCli([...invocation.slice(0, -1), section], value => chunks.push(value));
+      return chunks.join('');
+    };
+
+    const full = await read('startup');
+    assert(Buffer.byteLength(full) <= 16 * 1024);
+    const headings = [...full.matchAll(/^## (.+)$/gm)].map(match => match[1]);
+    assert.deepEqual(headings, [...coreSections].reverse());
+    assert.match(brief, /--section 'startup:<exact section title>'/);
+    const sectionsRead = await readCoordinatorSections(read, full, headings);
+    return { thread: worker, value: { sectionsRead: omitRules ? sectionsRead.filter(title => title !== 'Role rules') : sectionsRead } };
+  });
+  const admit = () => execute(openRole('open-coordinator', paths, 'coordinator', 64, {}));
+  assert.deepEqual(await admit(), worker);
+  omitRules = true;
+  await assert.rejects(admit(), { message: 'coordinator: Missing required briefing sections: Role rules' });
+}
+
+async function checkStartupRoleGuidance(runCli, configPath) {
+  const roleCases = [
+    ['supervisor', 'startup', 'replies ru; agents en; artifacts en', '--section supervision'],
+    ['coordinator', 'startup', 'Report throttle state changes', 'delivered — run task-cleanup'],
+    ['implementer', 'startup', 'Create a feature branch before task-start', '--checkout <absolute-worker-worktree>'],
+    ['reviewer', 'startup-review', 'Review the exact PR head independently', 'task-cleanup'],
+    ['acceptor', 'startup-acceptance', 'Product acceptance: run the product', 'task-cleanup'],
+  ];
+  for (const [role, section, rule, next] of roleCases) {
+    let text = '';
+    await runCli(['briefing', '--config', configPath, '--role', role, '--section', section], value => { text += value; });
+    assert(text.includes(rule), `${role}: ${rule}`);
+    assert(text.includes(next), `${role}: ${next}`);
+    assert(text.includes('For ADRs matched to an issue'));
+    assert(text.includes('Handover:'));
+    assert(text.includes('Find commands available to your role:'));
+    assert(text.includes(`help --config '${configPath}' --role ${role}\n`));
+  }
+  const relative = './i247.yaml';
+  const previousLauncher = process.env.I247_INVOKED_LAUNCHER;
+  const previousDirectory = process.cwd();
+  try {
+    process.env.I247_INVOKED_LAUNCHER = './release with spaces/i247.mjs';
+    process.chdir(sandbox);
+    let output = '';
+    const args = ['briefing', '--config', relative, '--role', 'coordinator', '--issue', '64', '--section'];
+    await runCli([...args, 'startup:Checks and next action'], value => { output += value; });
+    assert(output.includes("'./release with spaces/i247.mjs' help --config './i247.yaml' --role coordinator --issue 64"));
+    assert(output.includes('use i247 <verb> --help for its arguments or i247 <verb> --schema'));
+    await assert.rejects(async () => runCli([...args, 'startup:Independent decision'], () => {}), /Unknown startup briefing section: Independent decision/);
+  } finally {
+    process.chdir(previousDirectory);
+    if (previousLauncher === undefined) delete process.env.I247_INVOKED_LAUNCHER;
+    else process.env.I247_INVOKED_LAUNCHER = previousLauncher;
+  }
+}
+
+async function readCoordinatorSections(read, full, headings) {
+  const sectionsRead = [];
+  for (const title of [...headings].reverse()) {
+    const section = await read(`startup:${title}`);
+    const complete = full.slice(full.indexOf(`## ${title}\n`)).split('\n\n## ')[0];
+    assert.equal(section.trimEnd(), complete.trimEnd());
+    assert(Buffer.byteLength(section) <= 8 * 1024);
+    if (title === 'Role rules') assert.match(section, /Authority:[\s\S]*Communication languages:[\s\S]*never push ordinary changes to main/);
+    if (title === 'Project and role context') assert.match(section, /README.md[\s\S]*docs\/architecture.md/);
+    if (title === 'Workflow route') assert.match(section, /implementation \(implementer\)[\s\S]*Handover:/);
+    if (title === 'Checks and next action') assert.match(section, /help .* --role coordinator --issue 64[\s\S]*docs\/worker-protocol.md/);
+    sectionsRead.push(title);
+  }
+  return sectionsRead;
+}
+
 async function checkManagementRoleContext(input) {
   const { cliInput } = await import('../../../src/cli/input.ts');
   const { default: management } = await import('../../../workflows/v50/management.ts');
@@ -1211,6 +1304,8 @@ try {
     assert.equal(scenario.acknowledged, 'task-878-outcome');
     console.log(JSON.stringify({ separateDispatchAfterStop: false, managedDispatchAfterStop: false,
       ordinaryAcknowledgement: 'fact-1', blockerReportAttempts: receipts, blockerAcknowledgement: scenario.acknowledged }));
+  } else if (failure === 'coordinator-startup') {
+    await checkCoordinatorStartup(input);
   } else if (managementContext) {
     await checkManagementRoleContext(input);
   } else if (failure === 'management-title') {

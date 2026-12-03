@@ -7,8 +7,9 @@ export const runtime = Schema.Struct({ configPath: Schema.String, runtimeRoot: S
 export const model = Schema.Struct({ instanceId: Schema.String, model: Schema.String });
 export function briefingInstructions(launcherPath: string, configPath: string, role: string, issue?: number, revision?: number, purpose?: 'review' | 'acceptance') {
   const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
+  const section = purpose ? `startup-${purpose}` : 'startup';
   const command = ['node', quote(launcherPath), 'briefing', '--config', quote(configPath), '--role', quote(role),
-    ...(issue === undefined ? [] : ['--issue', String(issue)]), '--section', purpose ? `startup-${purpose}` : 'startup'].join(' ');
+    ...(issue === undefined ? [] : ['--issue', String(issue)]), '--section', section].join(' ');
   const briefing = revision === undefined ? command : `I247_POLICY_REVISION=${revision} ${command}`;
   return [
     'Run this startup briefing command once before acting:',
@@ -16,6 +17,7 @@ export function briefingInstructions(launcherPath: string, configPath: string, r
     'If the command tool returns a background command ID, wait for that same command by ID until it exits.',
     'After exit 0, read the required briefing sections and list their titles in sectionsRead.',
     'If your command tool limits output, you may capture stdout and stderr in separate temporary files on the initial invocation.',
+    `To read any required section independently, replace the section selector with --section '${section}:<exact section title>' using the headings in the output.`,
     'Report any command failure.',
   ].join('\n');
 }
