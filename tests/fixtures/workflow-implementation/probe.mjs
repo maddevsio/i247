@@ -1039,7 +1039,7 @@ async function checkManagementRoleContext(input) {
         status: routed.filter(turn => turn.role === 'supervisor').length > 1 ? 'unknown' : 'disabled' }] : [],
     readAssigned: (_path, _run, role, pass) => role === 'coordinator' && pass === 1
       ? { status: 'blocked', issue: 878, reason: 'T3 reports a pending runtime request', next: 'Inspect with the assigned implementer',
-        sample: { assignmentRun: assignment.run, threadId: worker.threadId, environment: worker.environment } }
+        sample: { assignmentRun: assignment.run, threadId: worker.threadId, environment: worker.environment, activeRunId: 'stalled-turn' } }
       : null,
     routeReport: (_path, turn) => {
       routed.push(turn);

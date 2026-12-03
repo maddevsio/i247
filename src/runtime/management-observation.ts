@@ -184,7 +184,7 @@ function checkCoordinatorFlow(path: string, run: string, recorded: readonly numb
 }
 
 type ManagementReport = {
-  run: string; issue: number; role: string; sessionId: string; id: string; action: 'handoff' | 'escalate'; report: string; sample?: SampledImplementer;
+  run: string; issue: number; role: string; sessionId: string; id: string; action: 'handoff' | 'escalate'; report: string; sample?: SampledImplementer & { activeRunId: string };
 };
 
 export async function routeManagementReport(path: string, turn: ManagementReport) {
@@ -210,7 +210,8 @@ export async function routeManagementReport(path: string, turn: ManagementReport
 
 async function recordRoutedReport(config: FactoryConfig, key: string, turn: ManagementReport, audience: string) {
   const { run, issue, sample, report } = turn;
-  const id = createHash('sha256').update(JSON.stringify([turn.role, turn.id])).digest('hex');
+  const identity = sample ? ['sampled-blocker', run, issue, sample.assignmentRun, sample.threadId, sample.environment, sample.activeRunId] : [turn.role, turn.id];
+  const id = createHash('sha256').update(JSON.stringify(identity)).digest('hex');
   const fact = { audience, id };
   const read = () => ({ source: 'management-report' as const, observedAt: new Date().toISOString(), issue, report });
   if (!sample) await recordRoleFact(config, key, run, fact, read);
@@ -304,7 +305,7 @@ export async function readManagementAssignedWork(path: string, run: string, role
   const reading = await observeImplementer(config, issue, threadId);
   if (reading.status !== 'blocked') return reading;
   return readActiveImplementer(config, path, run, issue, sample)
-    ? { ...reading, issue, sample }
+    ? { ...reading, issue, sample: { ...sample, activeRunId: reading.activeRunId } }
     : unavailable('The sampled assignment or implementer binding is no longer active', issue);
 }
 
@@ -318,14 +319,14 @@ async function observeImplementer(config: FactoryConfig, issue: number, threadId
   if (!runtime) return unavailable(observation.acquisitionReason, issue);
   if (runtime.activeRunId && runtime.pendingRuntimeRequests > 0) {
     return {
-      status: 'blocked', issue,
+      status: 'blocked' as const, issue, activeRunId: runtime.activeRunId,
       reason: `T3 reports ${runtime.pendingRuntimeRequests} pending runtime request(s) on the assigned implementer’s active turn.`,
       next: 'Inspect the pending request with the assigned implementer. Escalate if it requires an owner decision.',
     };
   }
-  return { status: 'observed', issue, reason: 'The sampled implementer has no confirmed pending request on an active turn' };
+  return { status: 'observed' as const, issue, reason: 'The sampled implementer has no confirmed pending request on an active turn' };
 }
 
 function unavailable(reason: string, issue: number | null = null) {
-  return { status: 'unavailable', issue, reason };
+  return { status: 'unavailable' as const, issue, reason };
 }

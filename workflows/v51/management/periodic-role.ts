@@ -11,7 +11,7 @@ export const periodicRoute = Schema.Struct({
 });
 const pendingQuestion = Schema.Struct({ id: Schema.String, issue: Schema.Number, report: Schema.String, status: Schema.String });
 const sampledBlocker = Schema.Struct({
-  issue: Schema.Number, assignmentRun: Schema.String, threadId: Schema.String, environment: Schema.String,
+  issue: Schema.Number, assignmentRun: Schema.String, threadId: Schema.String, environment: Schema.String, activeRunId: Schema.String,
 });
 const escalationReceipt = Schema.Struct({ ...notificationReceipt.fields, retained: Schema.Boolean });
 const escalation = Schema.Struct({ issue: Schema.Number, reason: Schema.String });
@@ -100,10 +100,10 @@ type RoutingContext = {
   pendingQuestions: readonly typeof pendingQuestion.Type[];
 };
 
-function escalationTarget(context: RoutingContext, key: string, { issue, reason }: typeof escalation.Type) {
+function escalationTarget(context: RoutingContext, { issue, reason }: typeof escalation.Type) {
   const pending = context.pendingQuestions.find(question => question.issue === issue && question.report === reason.trim());
   if (pending) return { id: pending.id, needsReconciliation: pending.status === 'unknown' };
-  if (issue === context.sampledBlocker?.issue) return { id: key, sample: context.sampledBlocker };
+  if (issue === context.sampledBlocker?.issue) return { id: context.sampledBlocker.activeRunId, sample: context.sampledBlocker };
   return { id: issue === context.factIssue ? context.factId : null };
 }
 
@@ -112,7 +112,7 @@ function* escalate(paths: Runtime, run: string, role: string, key: string, threa
   const { issue, reason } = request;
   const question = `Issue #${issue} — ${reason}`;
   const matchesFact = context.factIssue === issue;
-  const { id, sample, needsReconciliation } = escalationTarget(context, key, request);
+  const { id, sample, needsReconciliation } = escalationTarget(context, request);
   if (needsReconciliation) {
     return { report: `${question}\nNotification remains unconfirmed. Reconcile the prior send before another attempt.`, holdsFact: false };
   }

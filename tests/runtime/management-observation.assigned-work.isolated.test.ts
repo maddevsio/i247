@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config/file.js';
-import { readManagementAssignedWork, readManagementRolePass, routeManagementReport } from '../../src/runtime/management-observation.js';
+import { acknowledgeManagementRolePass, readManagementAssignedWork, readManagementRolePass, routeManagementReport } from '../../src/runtime/management-observation.js';
 import { finishQueueAssignment, recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
 import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowCandidate, requireWorkflowRework, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
 import { readThreadMetadata } from '../../src/sensors/thread-observation/thread-reader.js';
@@ -100,6 +100,17 @@ it('checks the sampled binding after sensing and checks the active slot again wh
       action: 'escalate' as const, report: reading.reason, sample: reading.sample };
     const receipt = await routeManagementReport(path, turn);
     expect(receipt.status).toBe('recorded');
+    await acknowledgeManagementRolePass(path, run, 'supervisor', receipt.id!, true);
+    thread.mockResolvedValueOnce(blocked);
+    const repeated = await read();
+    if (!repeated || !('sample' in repeated)) throw new Error('Expected the same blocked assignment');
+    await expect(routeManagementReport(path, { ...turn, id: 'next-pass', sample: repeated.sample })).resolves.toEqual(receipt);
+    await expect(readManagementRolePass(path, run, 'supervisor')).resolves.toMatchObject({ fact: null });
+    thread.mockResolvedValueOnce(observation({ activeRunId: 'new-turn-42', pendingRuntimeRequests: 1 }));
+    const next = await read();
+    if (!next || !('sample' in next)) throw new Error('Expected the new blocked turn');
+    const nextReceipt = await routeManagementReport(path, { ...turn, sample: next.sample });
+    expect(nextReceipt.id).not.toBe(receipt.id);
     thread.mockImplementationOnce(async () => {
       await finishQueueAssignment(config, key, assignment);
       return blocked;
@@ -107,6 +118,6 @@ it('checks the sampled binding after sensing and checks the active slot again wh
     await expect(read()).resolves.toMatchObject({ status: 'unavailable', issue: 42 });
     await expect(routeManagementReport(path, { ...turn, id: 'stale-blocker' }))
       .rejects.toThrow('sampled assignment or implementer binding is no longer active');
-    await expect(readManagementRolePass(path, run, 'supervisor')).resolves.toMatchObject({ fact: { id: receipt.id } });
+    await expect(readManagementRolePass(path, run, 'supervisor')).resolves.toMatchObject({ fact: { id: nextReceipt.id } });
   });
 });
