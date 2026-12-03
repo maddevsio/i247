@@ -61,24 +61,26 @@ it.each(['head', 'closed', 'decision', 'base'])('rechecks every member after CI 
   });
 });
 
-it('rechecks the batch after persisting merge intent and delivers unaffected PRs separately', async () => {
+it('rechecks the batch after persisting merge intent and leaves its next composition to CRD', async () => {
   const transport = batchWithTwoTasks();
   add(3);
-  transport.hooks.onFirstIssueWrite = () => {
+  add(4);
+  transport.hooks.afterCommand = args => {
+    if (args?.[1] !== `${transport.root}/issues/1` || !args.includes('PATCH')) return;
     const issue = queueState.issues.get(1)!;
     if (!readBodyState(issue.body, issue.html_url)?.deliveryVerification?.batch) return;
-    delete transport.hooks.onFirstIssueWrite;
+    delete transport.hooks.afterCommand;
     edit(2, state => { state.decisions[0].verdict = 'failed'; });
   };
   await withQueueRoot(async () => {
     const result = await runWithTimers(() => run());
-    expect(transport.hooks.onFirstIssueWrite).toBeUndefined();
-    expect(result, JSON.stringify(result)).toMatchObject({ delivered: 2, skipped: 1 });
-    expect(result.entries.find(entry => entry.pr === 2)?.next).toContain('re-check');
-    expect(queueState.merged).toEqual([1, 3]);
-    expect(transport.refs.size).toBe(0);
+    expect(transport.hooks.afterCommand).toBeUndefined();
+    expect(result, JSON.stringify(result)).toMatchObject({ delivered: 1, skipped: 3 });
+    expect(result.entries.find(entry => entry.pr === 2)?.next).toContain('choose a fresh deliver-queue run or an individual deliver');
+    expect(queueState.merged).toEqual([4]);
+    expect(transport.refs.size).toBe(1);
     const issue = queueState.issues.get(1)!;
-    expect(readBodyState(issue.body, issue.html_url)?.deliveryVerification?.batch).toBeUndefined();
+    expect(readBodyState(issue.body, issue.html_url)?.deliveryVerification?.status).toBe('pending');
   });
 });
 
