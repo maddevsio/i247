@@ -359,3 +359,7 @@ checkpoint is suspended again. Start v47 with the same declarative state
 directory. The replacement uses a fresh decision worktree branch and observes
 current CI before recording the review. Leave existing branches and worktrees
 in place.
+
+Starting with v48, cancelling a queued child under STOP preserves its existing
+checkpoint. The management workflow stops processing the queue without reporting
+the cancellation as a blocker or releasing the task slot.

@@ -149,10 +149,21 @@ function* releaseSlot(lane: Lane, round: string, assignment: typeof scope.Type, 
 }
 
 function* blockQueueTask(lane: Lane, round: string, assignment: typeof scope.Type, reason: string) {
-  yield* T3.step(`${round}-report-blocker`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
-    (await observationOperations(lane.runtimeRoot)).recordManagementTaskOutcome(lane.configPath, assignment, { reason })));
-  yield* releaseSlot(lane, round, assignment, false);
-  return null;
+  const stopped = yield* T3.step(`${round}-report-blocker`, { returns: Schema.Boolean }, Effect.tryPromise(async signal => {
+    const operations = await taskOperations(lane.runtimeRoot);
+    const retain = () => operations.retainInterruptedQueueTask(lane.configPath, assignment);
+    if (await retain()) return true;
+    try {
+      await (await observationOperations(lane.runtimeRoot)).recordManagementTaskOutcome(lane.configPath, assignment, { reason });
+      await operations.releaseManagementQueueSlot(lane.configPath, assignment, false);
+      return false;
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof Error && error.message === 'STOP is active for this installation.' && await retain()) return true;
+      throw error;
+    }
+  }));
+  return stopped ? 'STOP is active' : null;
 }
 
 async function saveDeliveryOnStop(lane: Lane, assignment: typeof scope.Type, accepted: { base: string; tested: string }) {

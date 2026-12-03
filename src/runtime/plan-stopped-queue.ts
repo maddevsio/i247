@@ -44,18 +44,20 @@ function reviewProgress(parent: string, request: Request, row: Row, stage: strin
     throw new VerbRefusal('T3 did not confirm the child for the assigned queue entry.');
   }
   const steps = stepSchema.array().parse(child.steps);
-  const retained = interruptedBriefingProgress(steps, child.run.status, row, stage);
+  const retained = interruptedReviewProgress(steps, child.run.status, row, stage);
   if (retained) return retained;
   return reviewEvidence(steps, row.head, stage);
 }
 
-function interruptedBriefingProgress(steps: z.infer<typeof stepSchema>[], status: unknown, row: Row, stage: string) {
-  if (steps.some(step => step.name === 'briefing-review' && step.kind === 'agent' && step.status === 'failed')
+function interruptedReviewProgress(steps: z.infer<typeof stepSchema>[], status: unknown, row: Row, stage: string) {
+  const failedBeforeDecision = steps.some(step => step.status === 'failed'
+    && (step.name === 'briefing-review' && step.kind === 'agent' || step.name === 'review-ci-0-initial' && step.kind === 'step'));
+  if (failedBeforeDecision
     && !steps.some(step => step.name === 'decision-review' || step.name === 'record-review')) {
     if (status !== 'paused' && status !== 'cancelled') throw new VerbRefusal('The review child must be paused or cancelled.');
     const progress = retainedReview.parse(JSON.parse(row.progress ?? 'null'));
     if (progress.stage !== stage) throw new VerbRefusal('The retained checkpoint is not at the configured review stage.');
-    return { progress, interruptedBriefing: true as const };
+    return { progress, interruptedReview: true as const };
   }
   return null;
 }
@@ -115,7 +117,7 @@ export async function planStoppedQueue(path: string, input: unknown, apply = fal
         ? { progress: localProgress(repositoryPath ?? config.root, parent, request) }
         : reviewProgress(parent, request, row, review);
       const { progress } = recovered;
-      if (row.progress && (!sameProgress(row.progress, progress) || (row.checkpoint !== target && !('interruptedBriefing' in recovered)))) {
+      if (row.progress && (!sameProgress(row.progress, progress) || (row.checkpoint !== target && !('interruptedReview' in recovered)))) {
         throw new VerbRefusal(`Recovery would overwrite existing progress for #${request.issue}.`);
       }
       return { issue: request.issue, ...row, ...recovered, target };
