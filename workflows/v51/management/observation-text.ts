@@ -4,6 +4,10 @@ type Reading = {
 type Unverified = { input: string; reason: string | null; retry?: string };
 type Fact = { id: string; observation: object };
 
+export function ownerQuestionReading({ issue, report, status }: { issue: number; report: string; status: string }) {
+  return { id: 'pending-owner-question', data: { issue, report, notification: status }, thresholds: [], actionable: true };
+}
+
 export function observationText(fact: Fact | null, confirmed: readonly Reading[], unverified: readonly Unverified[]) {
   if (!fact && !confirmed.length && !unverified.length) return 'Observations: no new facts or sensor readings.';
   const status = unverified.length === 0 ? 'complete' : fact || confirmed.length ? 'partial' : 'unavailable';

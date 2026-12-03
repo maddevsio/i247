@@ -1,6 +1,6 @@
-import { observationOperations, sensorOperations } from './observation.ts';
+import { observationOperations, pendingQuestion, sensorOperations } from './observation.ts';
 import { notificationReceipt } from '../notification.ts';
-import { observationText } from './observation-text.ts';
+import { observationText, ownerQuestionReading } from './observation-text.ts';
 import { roleAgent, roleTurn } from './role-thread.ts';
 import { briefingInstructions, briefingOmission, model, runtime } from '../shared.ts';
 
@@ -9,7 +9,6 @@ export const periodicRoute = Schema.Struct({
   role: Schema.String, waitMs: Schema.Number, prompt: Schema.String, permissions: Schema.Array(Schema.String),
   model, reportTo: Schema.NullOr(Schema.String),
 });
-const pendingQuestion = Schema.Struct({ id: Schema.String, issue: Schema.Number, report: Schema.String, status: Schema.String });
 const sampledBlocker = Schema.Struct({
   issue: Schema.Number, assignmentRun: Schema.String, threadId: Schema.String, environment: Schema.String, activeRunId: Schema.String,
 });
@@ -178,9 +177,7 @@ function managedObservations(paths: Runtime, run: string, role: string, key: str
       { id: 'assigned-work', data: assigned, thresholds: [], actionable: assigned.status === 'blocked' },
     ];
     const pendingQuestions = operations.readManagementOwnerQuestions(paths.configPath, run, role);
-    const questions = pendingQuestions.map(({ issue, report, status }) => ({
-      id: 'pending-owner-question', data: { issue, report, notification: status }, thresholds: [], actionable: true,
-    }));
+    const questions = pendingQuestions.map(ownerQuestionReading);
     const fact = state.fact?.observation;
     return {
       paused: false, factId: state.fact?.id ?? null, factIssue: fact && 'issue' in fact ? fact.issue : null,

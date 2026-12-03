@@ -828,9 +828,10 @@ async function checkSupervisorHandoff(input) {
     },
     readSensors: () => [],
     readBudget: () => ({ pause: false }),
+    readQuestions: () => [],
     language: () => 'en',
   });
-  adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass', managementReportLanguage: 'language' });
+  adapter('runtime/management-observation.js', { readManagementRolePass: 'readPass', managementReportLanguage: 'language', readManagementOwnerQuestions: 'readQuestions' });
   adapter('runtime/management-sensors.js', { readManagementSensors: 'readSensors' });
   mkdirSync(join(sandbox, 'sensors/thread-observation'), { recursive: true });
   adapter('sensors/thread-observation/role-budget.js', { readRoleContextBudget: 'readBudget' });
@@ -860,6 +861,56 @@ async function checkSupervisorHandoff(input) {
     'supervisor-pass-2-language', 'supervisor-pass-2', 'supervisor-pass-2-disposition', 'supervisor-pass-2-handoff-refused',
     'supervisor-pass-3-wait', 'supervisor-pass-3-pending',
   ]);
+}
+
+async function checkContinuousOwnerQuestion(input) {
+  const issue = assignment.issue;
+  const question = 'Should issue #' + issue + ' keep its approved scope?';
+  let reads = 0;
+  let passes = 0;
+  let fact = { id: 'blocked', observation: { source: 'management-report', issue, report: 'Scope blocker' } };
+  const questions = [];
+  Object.assign(fixture, {
+    readPass: () => ({ stopped: ++reads === 4, revision: 1, fact }),
+    readQuestions: () => questions,
+    readSensors: () => [],
+    readBudget: () => ({ pause: false }),
+    language: () => 'en',
+    routeReport: (_path, route) => {
+      assert.equal(route.issue, issue);
+      assert.equal(route.report, question);
+      questions.push({ id: 'question', issue, report: question, status: 'disabled' });
+      return { id: null, status: 'disabled' };
+    },
+    ack: (_path, _run, _role, id) => {
+      assert.equal(id, 'blocked');
+      assert.equal(questions.length, 1);
+      fact = null;
+      return true;
+    },
+  });
+  adapter('runtime/management-observation.js', {
+    readManagementRolePass: 'readPass', managementReportLanguage: 'language', readManagementOwnerQuestions: 'readQuestions',
+    routeManagementReport: 'routeReport', acknowledgeManagementRolePass: 'ack',
+  });
+  adapter('runtime/management-sensors.js', { readManagementSensors: 'readSensors' });
+  mkdirSync(join(sandbox, 'sensors/thread-observation'), { recursive: true });
+  adapter('sensors/thread-observation/role-budget.js', { readRoleContextBudget: 'readBudget' });
+  T3.agent = (_name, { brief }) => effect(() => {
+    if (++passes === 1) return { value: { action: 'escalate', report: question } };
+    assert.doesNotMatch(brief, /Retained fact/);
+    assert(brief.includes(question));
+    assert.match(brief, /Notification: "disabled"/);
+    return { value: { action: 'no-action', report: 'Question remains visible' } };
+  });
+  const { continuousRolePasses } = await import('../../../workflows/v51/management/role-pass.ts');
+  assert.equal(await runEffect(continuousRolePasses({
+    ...input, run: assignment.run, issue, audience: 'supervisor',
+    direction: 'scope', thread: worker, waitMs: 1, sensors: [], contextBudget: {},
+  })), 'STOP is active');
+  assert.equal(passes, 2);
+  assert(events.some(event => event.name === 'supervisor-pass-2-wait'));
+  assert(events.some(event => event.name === 'supervisor-pass-3-disposition'));
 }
 
 async function checkCoordinatorStartup(input) {
@@ -1478,6 +1529,8 @@ try {
     }
   } else if (failure === 'supervisor-handoff') {
     await checkSupervisorHandoff(input);
+  } else if (failure === 'continuous-owner-question') {
+    await checkContinuousOwnerQuestion(input);
   } else if (['delivery', 'delivery-stage-exhausted', 'delivery-stop', 'delivery-recheck-stopped', 'resume-delivery', 'resume-cancel-stop', 'resume-cancel-stop-race', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
     await checkQueueDelivery(input);
   } else if (['queue-admission-failure', 'queue-refill'].includes(failure)) {

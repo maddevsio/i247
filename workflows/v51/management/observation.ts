@@ -25,3 +25,5 @@ export function readHost(name: string, runtimeRoot: string) {
     return (await observationOperations(runtimeRoot)).readManagementHostObservation();
   }));
 }
+
+export const pendingQuestion = Schema.Struct({ id: Schema.String, issue: Schema.Number, report: Schema.String, status: Schema.String });
