@@ -203,3 +203,79 @@ async function checkReplacementPlan(config: ReturnType<typeof loadConfig>, path:
     vi.stubEnv('T3CODE_HOME', home);
   } finally { pull.mockRestore(); }
 }
+
+function conflictHistory(root: string) {
+  const step = { status: 'completed', kind: 'step' as const, threadId: null, environmentId: null };
+  writeT3WorkflowJournal(root, [
+    { run: { runId: parent, workflow: 'i247-management', parentRunId: null, status: 'stopped' },
+      steps: [{ ...step, name: 'run-queued-task-709/start', result: child }] },
+    { run: { runId: child, workflow: 'i247-task-implementation', parentRunId: parent, status: 'stopped', detail: 'Configured decision lacks current CI evidence.' },
+      steps: [{ ...step, name: 'review-ci-0-initial', result: { stopped: false,
+        value: { status: 'stale', reason: 'pr_conflicts', rework: 'Resolve the PR conflict.' } } }] },
+  ], parent);
+}
+
+it('reopens only an exact undelivered conflict refusal while STOP is active', async () => {
+  await withStartupFixture(async ({ config: base, path, root }) => {
+    const yaml = declarativeStartupYaml(base, { environmentId: 'fixture', ref: 'i247-management', project: 'fixture', taskBase: 'main' });
+    yaml.setIn(['tasks', 'maxActive'], 1);
+    writeFileSync(path, String(yaml));
+    const config = loadConfig(path);
+    const key = managementKey(path);
+    const issue = 709;
+    const repository = config.githubReadiness!.repository;
+    const candidate = { repository, pr: 972, head: candidateHead };
+    const request = { issue, head: candidateHead, child, recoverConflictRefusal: true };
+    const manifest = { parent, tasks: [request] };
+    const repo = { full_name: repository };
+    const pull = { number: candidate.pr, state: 'open', draft: false, body: 'Closes #709',
+      head: { sha: candidateHead, ref: 'i247/issue-709', repo }, base: { ref: 'main', repo } };
+    vi.stubEnv('T3CODE_HOME', root);
+    const github = vi.spyOn(githubReads, 'github').mockReturnValue(pull);
+    try {
+      await recordManagementRun(config, key, () => ({ runId: parent, workflow: 'i247-management', status: 'running' }));
+      const assignment = (await recordQueueAssignment(config, key, { parent, checkpoint: 'resumed-candidate-709', coordinator, issue },
+        () => ({ requirements: 'approved', external: [] })))!;
+      const worker = { ...coordinator, threadId: 'original-worker' };
+      await bindWorkflowImplementer(config, key, assignment, worker);
+      await recordWorkflowCandidate(config, key, assignment, worker, candidate);
+      await expect(planStoppedQueue(path, manifest, true)).rejects.toThrow('requires STOP');
+      await stopManagement(config, key);
+      yaml.setIn(['tasks', 'maxActive'], 2);
+      writeFileSync(path, String(yaml));
+      await expect(planStoppedQueue(path, manifest)).rejects.toThrow('tasks.maxActive: 1');
+      yaml.setIn(['tasks', 'maxActive'], 1);
+      writeFileSync(path, String(yaml));
+      await expect(planStoppedQueue(path, manifest, true)).rejects.toThrow('finished assignment');
+      await updateManagement(config, key, db => db.prepare('UPDATE workflow_queue_task SET finished = 1 WHERE run = ?').run(assignment.run));
+
+      history(root, 'ci-stopped', undefined, 'stopped');
+      await expect(planStoppedQueue(path, manifest)).rejects.toThrow('terminal conflict refusal');
+      conflictHistory(root);
+      await refuseDeliveredConflict(config, path, manifest, assignment.run, candidate);
+      github.mockReturnValueOnce({ ...pull, state: 'closed' });
+      await expect(planStoppedQueue(path, manifest, true)).rejects.toThrow('must be open');
+      github.mockReturnValueOnce({ ...pull, head: { ...pull.head, sha: revision.base } });
+      await expect(planStoppedQueue(path, manifest, true)).rejects.toThrow('does not match the current');
+      await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ finished: 1, thread: worker.threadId, pr: candidate.pr }]);
+      await expect(planStoppedQueue(path, manifest, true)).resolves.toMatchObject([{ finished: 0, checkpoint: 'suspended-candidate-709', progress: null }]);
+
+      await launchManagement(config, path, key, () => ({ runId: 'replacement', workflow: 'i247-management', status: 'running' }));
+      await expect(resumeQueueCandidates(path, 'replacement', coordinator)).resolves.toMatchObject([{ worker, candidate, progress: null }]);
+    } finally { github.mockRestore(); vi.unstubAllEnvs(); }
+  });
+});
+
+
+
+
+async function refuseDeliveredConflict(config: ReturnType<typeof loadConfig>, path: string, manifest: unknown,
+  run: string, candidate: { repository: string; pr: number; head: string }) {
+  const key = managementKey(path);
+  await updateManagement(config, key, db => db.prepare(`
+    INSERT INTO workflow_delivery (run, repository, pr, head, base_ref, base, tested, completed)
+    VALUES (?, ?, ?, ?, 'main', ?, ?, 1)
+  `).run(run, candidate.repository, candidate.pr, candidate.head, revision.base, revision.tested));
+  await expect(planStoppedQueue(path, manifest, true)).rejects.toThrow('undelivered assigned PR');
+  await updateManagement(config, key, db => db.prepare('DELETE FROM workflow_delivery WHERE run = ?').run(run));
+}

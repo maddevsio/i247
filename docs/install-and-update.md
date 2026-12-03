@@ -372,3 +372,14 @@ verifies the new head on the same assigned GitHub PR. Use the v49 CLI to apply t
 before cancelling the old child and terminating management. The replacement
 management asks the original implementer to submit that exact head on the
 same PR. CI and independent decisions run for the new candidate.
+
+### Recover a finished pre-review conflict refusal
+
+Under STOP, use the queue recovery manifest with `recoverConflictRefusal: true`
+for each explicitly selected issue. Include the exact registered `head` and the
+`child` that stopped before review on a confirmed `pr_conflicts` observation.
+Keep `tasks.maxActive` at 1. Preview, verify the original worker and open PR,
+then apply and check the readback. Delivered tasks are refused. Other suspended
+tasks can appear in the same manifest without the flag to check that they are
+unchanged. Restart with the conflict-routing workflow and the same state
+directory to resume the suspended tasks serially.
