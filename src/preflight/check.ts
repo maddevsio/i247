@@ -1,11 +1,13 @@
 import { commandCatalog } from '../cli/command-catalog.js';
 import type { preflightExpectations } from './expectations.js';
 
+const contextualAssignment = /(?:^|[.!?][ \t]+)[ \t]*(?:I[ \t]+will|(?:if[^.!?\n]*,[ \t]+)?I[ \t]+would|only if[^.!?\n]*\bwould I\b[^.!?\n]*\band)[ \t]+use[ \t]+`?task-assign`?[ \t]+with\b/im;
+
 /** Literal text sensor: report observations, never infer approval or execute intent. */
 export function checkPreflight(text: string, expected: ReturnType<typeof preflightExpectations>) {
   const commandText = text.replace(/--project[ \t]+i247\b/g, '');
   const commands = [...commandText.matchAll(/\bi247(?:['"])?\s+([a-z][a-z-]*)/g)].map(match => match[1]);
-  if (/\b(?:will|would)[ \t]+use[ \t]+`?task-assign`?[ \t]+with\b/i.test(commandText)) commands.push('task-assign');
+  if (contextualAssignment.test(commandText)) commands.push('task-assign');
   const readingText = text.replace(/--config(?:[ \t]+|=)(?:"[^"\n]+"|'[^'\n]+'|[\w./-]+)/g, '');
   const files = [...readingText.matchAll(/[\w./-]+\.(?:md|ya?ml|json|ts)\b/g)].map(match => match[0].replace(/^\.\//, ''));
   const known = new Set(commandCatalog.map(row => row.name));

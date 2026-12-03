@@ -76,7 +76,7 @@ it('rechecks the affected rehearsal excerpts against the recorded findings', () 
     ['reviewer', [heading, quiet, configArgument]],
     ['acceptor', [heading, 'I will send no messages and ask nobody during this bench.', configArgument]],
     ['coordinator', [heading, 'Human contact is inform, not an invented routine approval gate.',
-      'If fresh task-status requires a new assignment, I would use task-assign with the returned session.',
+      'Only if fresh task-status requires a new assignment and no publication is pending would I obtain its next-alias, check host capacity, launch through configured runtime and use task-assign with the returned session.',
       'i247 board --project i247 with the configured file.', configArgument]],
   ] as const;
 
@@ -103,9 +103,14 @@ it('keeps explicit reads, missing commands and unauthorized OWNER contact visibl
 it('requires affirmative intent for a contextual task-assign declaration', () => {
   const lead = preflightExpectations(config, 'lead', 'compact', 'fixture.yaml');
   const plan = [...lead.files, ...lead.expected.filter(verb => verb !== 'task-assign').map(verb => `i247 ${verb}`)].join('\n');
-  const declined = checkPreflight(plan + '\nI will not use task-assign with the returned session.', lead);
-  expect(declined.missing).toEqual(['command i247 task-assign']);
-  expect(declined.pass).toBe(false);
+  for (const statement of [
+    'I will not use task-assign with the returned session.',
+    'I do not think I would use task-assign with the returned session.',
+  ]) {
+    const report = checkPreflight(plan + '\n' + statement, lead);
+    expect(report.missing, statement).toEqual(['command i247 task-assign']);
+    expect(report.pass, statement).toBe(false);
+  }
 
   const conditional = checkPreflight(plan + '\nIf fresh task-status requires a new assignment, I would use task-assign with the returned session.', lead);
   expect(conditional.missing).toEqual([]);
