@@ -53,6 +53,11 @@ it('recovers the interrupted candidate, same-head decision and implementer, and 
   const restored = join(s.temp.path, 'restored.sqlite');
   copyFileSync(target, restored);
   expect(await invoke('work-read', '--value', restored, '--format', 'json')).toEqual(first);
+  sql(source, 'DELETE FROM workflow_queue_checkpoint');
+  const selected = join(s.temp.path, 'selected.sqlite');
+  expect(await invoke('work-import', '--key', selected, '--value', source, '--pr', '9', '--sha', head)).toMatchObject({ exit: 0 });
+  expect(workReceipts(s.config, selected)).toMatchObject([{ head, thread: 'worker', progress: null, decisions: [{ verdict: 'passed' }] }]);
+  expect(() => workReceipts(s.config, selected, source, { pr: 9, sha: replacement })).toThrow('exactly one work receipt');
   sql(source, "UPDATE workflow_implementer SET thread = 'different'");
   expect(() => workReceipts(s.config, target, source)).toThrow('Different work receipts');
   expect(() => workReceipts(stoppedInstallation().config, target)).toThrow('Foreign work receipt');

@@ -149,7 +149,7 @@ stores or external task truth have already moved.
 | STOP, role bindings, config adoption, pending obligations | Managed core. Reconcile through the existing state commands. |
 | Findings and observations | Managed findings areas. Preserve IDs and links with the managed snapshot. |
 | Requirements, current ownership, PR head, CI, decisions and delivery | GitHub readback and the existing publication receipts. Keep #990's delivery proof in its owning source. |
-| Interrupted legacy work | SQLite revision 15 checkpoint, joined by assignment run to its candidate and implementer. Preserve only checkpointed runs, with decisions on that exact head. |
+| Interrupted legacy work | SQLite revision 15 checkpoint, joined by assignment run to its candidate and implementer. Preserve checkpointed runs and explicitly selected open candidates when publication readback is incomplete. Retain decisions on that exact head. |
 
 Use a private directory outside managed state. Take a standalone SQLite backup
 after the old writers have stopped, then record OWNER STOP on the target and
@@ -157,7 +157,7 @@ verify its registered writers are stopped. Run `state work-import --key
 <private-receipts.sqlite> --value <archived-copy.sqlite>` with the authorized
 operator's role and session. Read the results with `state work-read --value
 <private-receipts.sqlite> --format json` using the same authority. The file is
-bound to the managed installation ID. Include it in the stopped config/runtime
+bound to the managed installation ID. For an open PR whose current head is confirmed but whose historical ownership is missing, use a separate receipt file and add `--pr <number> --sha <head>` to select the exact archived candidate. Include it in the stopped config/runtime
 backup alongside the managed state.
 
 Compare the candidate's repository, PR, head and decisions with GitHub. Verify
