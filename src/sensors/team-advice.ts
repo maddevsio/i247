@@ -134,7 +134,7 @@ function assignedWorkers(input: Input) {
 
 function opportunityAdvice(input: Input, assigned: number, team: ReturnType<typeof workers>, targetKnown: boolean) {
   const capacity = capacityKnown(input, assigned);
-  const candidates = input.board!.tasks.filter(row => !row.assignment?.active && !admissionRefusal(row.labels, input.config.policy))
+  const candidates = input.board!.tasks.filter(row => !row.assignment?.active && !input.board!.unapprovedReady?.includes(row.issue) && !admissionRefusal(row.labels, input.config.policy))
     .map(row => ({ issue: row.issue, state: candidateEvidence(row, input, capacity, assigned, targetKnown).state }));
   const confirmed = candidates.filter(candidate => candidate.state === 'confirmed').slice(0, 1).map(candidate => candidate.issue);
   const uncertain = candidates.filter(candidate => candidate.state === 'uncertain').slice(0, uncertainIssueLimit).map(candidate => candidate.issue);

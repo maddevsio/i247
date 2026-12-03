@@ -206,3 +206,31 @@ it.each(['stopped', 'completed'])('releases a %s decision owner without changing
   expect(f.state().decisionAssignments.map(a => [a.id, a.active])).toEqual([['review-old', false], ['review-new', true]]);
   expect(f.state().assignment).toEqual(original.assignment);
 });
+
+it('verifies optional trusted READY at the canonical assignment boundary', async () => {
+  const graphql = await import('../../src/github/github-graphql.js');
+  f.config.githubReadiness!.trustedApprovers = ['trusted'];
+  updateGithubTask(f.config, actors.coordinator, release());
+  const body = f.issues.get(8)!.body;
+  const input = {
+    projectId: 'example', issue: 8, expectedVersion: f.state().version, requestId: 'trusted-assignment', action: 'assign',
+    targetId: 'trusted-assignment', targetOwner: 'next-worker', targetRole: 'implementer', targetSession: 'next-session',
+    targetReference: 't3-thread://v2/environment/next', scope: ['SCOPE'],
+  };
+  const response = (login: string) => ({ repository: { issue: { body, state: 'OPEN', lastEditedAt: null, timelineItems: {
+    nodes: [{ __typename: 'LabeledEvent', createdAt: bodyTime, label: { name: f.config.policy.taskReadyLabel }, actor: { login } }],
+    pageInfo: { hasPreviousPage: false, startCursor: null },
+  } } } });
+  const history = vi.spyOn(graphql, 'githubGraphqlRequest').mockReturnValueOnce(response('external'))
+    .mockReturnValueOnce(response('trusted'));
+  try {
+    expect(() => updateGithubTask(f.config, actors.coordinator, input)).toThrow('untrusted GitHub user external');
+    expect(f.issues.get(8)!.body).toBe(body);
+    updateGithubTask(f.config, actors.coordinator, input);
+    expect(f.state().assignment).toMatchObject({ id: input.targetId, active: true, workCycle: 2 });
+    updateGithubTask(f.config, actors.coordinator, input);
+    expect(history).toHaveBeenCalledTimes(2);
+  } finally {
+    history.mockRestore();
+  }
+});

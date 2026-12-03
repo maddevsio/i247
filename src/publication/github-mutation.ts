@@ -1,3 +1,4 @@
+import { requireIntakeApproval } from '../task/intake-approval.js';
 import { selectedConfigSource } from '../config/config-source.js';
 import { readWorkflow } from '../config/workflow.js';
 import { retainedOperation, retainedDigest } from './mutation-retry.js';
@@ -42,6 +43,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
     return resumeMutation(input, current!, previous, retainedHash, context, observations, complete);
   }
   if ((current?.version ?? 0) !== input.expectedVersion) throw new Error('Stale BODY version; reconcile before explicit retry');
+  if (input.action === 'assign' && settings.trustedApprovers) requireIntakeApproval(settings, before, config.policy.taskReadyLabel);
   const now = clock().toISOString();
   validateFreshRequirements(current, input, before, settings);
   const state = createMutationState(actor, input, context, now);

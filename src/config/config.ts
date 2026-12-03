@@ -168,6 +168,7 @@ export const configSchema = z.strictObject({
     delivery: deliverySchema,
     githubReadiness: z.strictObject({
       taskSections: taskSectionsSchema.optional(),
+      trustedApprovers: z.array(z.string().regex(/^[A-Za-z0-9-]+$/)).min(1).optional().describe("GitHub logins trusted to apply READY after the latest issue edit."),
       testFixture: z.boolean().default(false).describe("Isolated fixture permission boundary; never enable for live work."),
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).describe("GitHub owner/repository."),
       metadataBudgetBytes: metadataBudgetSchema,

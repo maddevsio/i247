@@ -405,3 +405,16 @@ zero-size or invalid filesystem counters remain null. For example, a generic
 available; `above` keeps its existing direction (it is not a low-space rule).
 No disk threshold, restriction, deletion or cleanup is enabled by this change.
 Standalone local load admission still selects only `load5`, without a disk stat.
+
+### Trusted READY intake
+
+Set `githubReadiness.trustedApprovers` to a non-empty list of GitHub logins
+to require a trusted application of the configured READY label after the
+latest issue edit. Assignment refuses absent, stale or unverified evidence.
+Reapply READY after preparing the final issue requirements.
+
+To notify SUP of changes to the unapproved READY list, enable
+`sensors.ready-intake` with `audience: [supervisor]`. Select
+`ready-intake` as the sole sensor in a supervisor schedule with
+`contents.condition: changed`. The snapshot is a sorted list of issue numbers
+so repeated observations of the same list stay quiet.
