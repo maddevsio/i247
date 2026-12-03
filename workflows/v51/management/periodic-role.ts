@@ -16,7 +16,7 @@ const sampledBlocker = Schema.Struct({
 const escalationReceipt = Schema.Struct({ ...notificationReceipt.fields, retained: Schema.Boolean });
 const escalation = Schema.Struct({ issue: Schema.Number, reason: Schema.String });
 const report = Schema.Struct({
-  report: Schema.String, sectionsRead: Schema.optional(Schema.Array(Schema.String)), escalation: Schema.optional(escalation),
+  report: Schema.String, handledFactId: Schema.optional(Schema.String), sectionsRead: Schema.optional(Schema.Array(Schema.String)), escalation: Schema.optional(escalation),
 });
 type Runtime = typeof runtime.Type;
 type Route = typeof periodicRoute.Type;
@@ -70,6 +70,7 @@ function* rolePass(paths: Runtime, project: string, run: string, role: Route, ke
       ...(context ? [
         context.observations,
         'Issue facts are scoped to the named issue. Continue unrelated role work within your authority.',
+        'Return handledFactId with the exact retained fact ID only after you address that fact or determine that it needs no action. Omit it if you handle a different observation and leave the retained fact for a later pass.',
         'Retry a pending owner question only when notification was disabled and a route is now available. Use its issue and exact report text. An unknown notification needs reconciliation before another send.',
         'For a blocker requiring escalation, return escalation with the observed issue number and the specific reason or owner question. The workflow routes it. If observations are incomplete, describe what could not be verified. If no action is needed, report no action.',
       ] : []),
@@ -91,7 +92,7 @@ function* completePass(paths: Runtime, run: string, role: Route, key: string, op
     : null;
   yield* retainPassResult(paths, run, role, key, operations, routed ? `${text}\n${routed.report}` : text, role.reportTo);
   const factId = context?.factId;
-  if (factId && !routed?.holdsFact) yield* T3.step(`${key}-acknowledge`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
+  if (factId && value.handledFactId === factId && !routed?.holdsFact) yield* T3.step(`${key}-acknowledge`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
     (await observationOperations(paths.runtimeRoot)).acknowledgeManagementRolePass(paths.configPath, run, role.role, factId, true)));
 }
 
