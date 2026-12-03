@@ -1,7 +1,7 @@
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { readStartupBriefing } from './bootstrap.js';
 
-const startupSections = {
+export const startupSections = {
   context: 'Project and role context',
   rules: 'Role rules',
   route: 'Workflow route',
@@ -75,7 +75,7 @@ function renderSection({ title, purpose, lines }: Section) {
   return [`## ${title}`, purpose, ...lines].join('\n');
 }
 
-export function renderStartupBriefing(source: string, workingRules: readonly string[], title?: string) {
+export function renderStartupBriefing(source: string, workingRules: readonly string[], title?: string, reportHint?: string) {
   const status = readStartupBriefing(source);
   const sections: Section[] = [
     readingContext(status), roleRules(status, workingRules), workflowRoute(status), ...decisionSection(status),
@@ -96,5 +96,6 @@ export function renderStartupBriefing(source: string, workingRules: readonly str
     `Startup briefing · ${status.role} · ${status.project.id}`,
     'Read all of the following required sections.',
     ...sections.map(renderSection),
+    ...(reportHint ? [reportHint] : []),
   ].join('\n\n') + '\n';
 }

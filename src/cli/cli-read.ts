@@ -1,3 +1,4 @@
+import { checkStartupReport, startupReportHint } from '../bootstrap/startup-report.js';
 import { prettyJson } from '../output/json.js';
 import { briefingMode } from '../bootstrap/briefing-mode.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
@@ -60,6 +61,7 @@ export function showBoard(context: CliContext) {
 export function showBriefing(invocation: CliContext) {
   const { values, explicitConfig, positionals, write } = invocation;
   if (!values.config || !values.role || !values.project) throw new VerbRefusal('briefing requires --config PATH --role ROLE');
+  if (values['check-startup']) return checkStartupReport(invocation, positionals.length);
   if (positionals.length !== 1 || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config and --role; task context is optional separate input');
   validateBriefingPlan(values);
   const mode = briefingMode(values);
@@ -71,7 +73,7 @@ export function showBriefing(invocation: CliContext) {
     const source = prettyJson(context) + '\n';
     const rules = briefingRules(config, values.role!, values.project!, explicitConfig);
     if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
-    if (mode.section) return write(renderBriefingSection(source, mode.section, rules));
+    if (mode.section) return write(renderBriefingSection(source, mode.section, rules, startupReportHint(config, values.config!, values.role!, values.issue)));
     if (values.format !== 'json' && context.configuration) write(context.configuration.text);
     write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules));
   };

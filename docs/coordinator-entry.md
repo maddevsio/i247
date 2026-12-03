@@ -11,11 +11,25 @@ i247 briefing --config PATH --role supervisor --section startup
 
 Read every required section and follow its context pointers. If a section needs
 a separate read, use `--section 'startup:<exact heading>'` with the same selectors.
-Keep the selected configuration consistent for handover and board. This standalone
-route provides the required sections and individual section reads. The historical
-`sectionsRead` receipt and its completeness check belong to the archived T3
-workflow. An optional, configuration-controlled startup report remains to be
-ported to standalone startup.
+Keep the selected configuration consistent for handover and board.
+
+### Optional startup report
+
+Set `startupReport: true` in the factory YAML to show report instructions after
+the full startup briefing. Create a JSON file with `sectionsRead` containing the
+exact headings you read and, for assigned work, `assignmentId` from
+`task-status`. Add `--issue N` when reporting for assigned work.
+
+```sh
+i247 briefing --config PATH --role coordinator --session ACTUAL_THREAD \
+  --check-startup report.json
+```
+
+The check compares the required headings, registered session, and current
+assignment when scoped to an issue. A delegate needs a registered task
+placement and a current assignment. The report is a self-attestation and the
+check returns a read-only result. It neither opens a workflow nor gates startup.
+
 Read the configured intake, then `i247 task-status --issue N --format json`.
 Create tasks only through `i247 task-new`; see [creation inputs](interfaces.md#creating-tasks).
 Reconcile intake, owners and merged/closed PRs; specialists implement, analyse, review and accept.
