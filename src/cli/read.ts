@@ -1,3 +1,5 @@
+import { configCommandFlag } from '../config/source.js';
+import { quote } from '../onboarding/process.js';
 import { activeManagementConfig } from '../runtime/active-management-policy.js';
 import { prettyJson } from '../output/json.js';
 import { briefingMode, startupDecision } from '../bootstrap/briefing-mode.js';
@@ -77,7 +79,10 @@ export function showBriefing(invocation: CliContext) {
     if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
     const policyLine = revision === null ? '' : `T3 policy revision ${revision}. Host-load load5 above ${above}.\n`;
     const taskLine = workflowBriefingLine(workflow);
-    if (mode.section) return write(renderBriefingSection(source, mode.section, rules) + (mode.section === 'all' ? policyLine + taskLine : ''));
+    if (mode.section) {
+      const discovery = commandDiscovery(values.config, values.role!, values.issue);
+      return write(renderBriefingSection(source, mode.section, rules, discovery) + (mode.section === 'all' ? policyLine + taskLine : ''));
+    }
     if (values.format !== 'json' && context.configuration) write(context.configuration.text);
     write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules) + policyLine + taskLine);
   };
@@ -132,4 +137,14 @@ function briefingContext(config: FactoryConfig, { values, explicitConfig }: CliC
   }
   if (task) context.adrs = adrOwner.matchedAdrs(config, task.labels);
   return { context, task };
+}
+
+function commandDiscovery(config: string | undefined, role: string, issue?: string) {
+  const launcher = process.env.I247_INVOKED_LAUNCHER;
+  return [
+    issue ? "Find commands for your role and this issue's current stage:" : 'Find commands available to your role:',
+    `${launcher ? quote(launcher) : 'i247'} help${configCommandFlag(config, 'as-selected')} --role ${role}${issue ? ` --issue ${issue}` : ''}`,
+    '',
+    'After choosing a command, use i247 <verb> --help for its arguments or i247 <verb> --schema for its input and output contract.',
+  ];
 }

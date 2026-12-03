@@ -37,9 +37,14 @@ function describeContextPath(key: string, path: string): string {
 
 export { renderBriefing } from './render-briefing-compact.js';
 
-export function renderBriefingSection(source: string, section: string, workingRules: readonly string[] = []): string {
+export function renderBriefingSection(source: string, section: string, workingRules: readonly string[] = [], commands: readonly string[] = []): string {
   const independent = startupDecision(section) !== undefined;
-  if (section === 'startup' || independent) return renderStartupBriefing(source, workingRules, independent);
+  const delimiter = section.indexOf(':');
+  const group = delimiter < 0 ? section : section.slice(0, delimiter);
+  if (group === 'startup' || independent) {
+    const title = delimiter < 0 ? undefined : section.slice(delimiter + 1);
+    return renderStartupBriefing(source, workingRules, independent, commands, title);
+  }
   if (section === 'all') return renderBriefingDetails(source);
   const context = JSON.parse(source) as Record<string, unknown>;
   if (!Object.hasOwn(context, section)) throw new VerbRefusal(`Unknown briefing section: ${section}`);

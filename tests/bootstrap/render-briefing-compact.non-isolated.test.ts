@@ -144,3 +144,28 @@ it('prints the required startup sections without shortening their content', asyn
   const local = startupContext(config, 'implementer', 'example', undefined, undefined, false);
   expect(renderBriefingSection(local, 'startup')).toContain('## Checks and next action');
 });
+
+it('renders a selected startup section with copyable help and rejects unknown titles', async () => {
+  const { path } = scopedConfigFile();
+  const read = async (section: string, ...options: string[]) => {
+    const output: string[] = [];
+    await runCli(['briefing', '--config', path, '--role', 'reviewer', '--section', section, ...options], value => output.push(value));
+    return output.join('');
+  };
+  vi.stubEnv('I247_INVOKED_LAUNCHER', undefined);
+  try {
+    const full = await read('startup-review');
+    const decision = await read('startup-review:Independent decision');
+    expect(full).toContain(decision.trimEnd());
+    expect(decision).toMatch(/^## Independent decision\n/);
+    expect(await read('startup-review:Checks and next action')).toContain(`i247 help --config '${path}' --role reviewer\n`);
+
+    vi.stubEnv('I247_INVOKED_LAUNCHER', './release with spaces/i247.mjs');
+    expect(await read('startup-review:Checks and next action', '--issue', '64')).toContain(
+      `'./release with spaces/i247.mjs' help --config '${path}' --role reviewer --issue 64\n`,
+    );
+    await expect(read('startup:Independent decision')).rejects.toThrow('Unknown startup briefing section: Independent decision');
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

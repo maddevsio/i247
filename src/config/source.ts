@@ -27,8 +27,8 @@ export function copyConfigSource(source: FactoryConfig, target: FactoryConfig): 
 }
 
 /** Shell selector for a handoff generated in the current invocation directory. */
-export function configCommandFlag(path?: string | null): string {
-  return path ? ` --config '${resolve(path).replaceAll("'", "'\\''")}'` : '';
+export function configCommandFlag(path?: string | null, display: 'absolute' | 'as-selected' = 'absolute'): string {
+  return path ? ` --config '${(display === 'as-selected' ? path : resolve(path)).replaceAll("'", "'\\''")}'` : '';
 }
 
 /** A recovery command must target the file used for the original invocation. */
