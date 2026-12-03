@@ -280,11 +280,14 @@ one host. Writers on different
 hosts or external GitHub clients still require operational single-writer routing;
 GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
 
-`i247 deliver-queue --role coordinator --session actual-thread-id [--max n]`
+`i247 deliver-queue --role coordinator --session actual-thread-id [--max n] [--issues 12,34]`
 processes published approved candidates in configured native Priority rank order.
 Unprioritized tasks follow configured priorities; ties use oldest completed approval and then
 issue number. `MAX` limits candidate attempts, including skipped candidates; pending
 publications are always reported separately with their owner and exact retry input.
+Use `--issues` to restrict delivery to explicit issue numbers. Scoped batches stay within that selection while CI is queued.
+Scoped delivery skips repository-wide PR label refresh and dependent promotion.
+CRD can choose a new scoped batch or an individual `deliver` after a scoped batch is refused.
 The command prints one line per item and a summary; `--format json` exposes the same facts.
 
 With `head-contains-base`, the queue prepares behind-base candidates with Git object commands, without changing

@@ -86,6 +86,24 @@ it.each(['decision', 'transport'])('leaves the next batch to CRD when %s changes
   });
 });
 
+it.each(['success', 'failure', 'changed'] as const)('keeps explicit issue scope when the batch CI is %s', mode => {
+  const transport = batchWithTwoTasks();
+  add(3);
+  add(4);
+  queueState.issues.get(4)!.state = 'closed';
+  onGreenBatch(value => {
+    if (mode === 'failure') value.status = 'failure';
+    if (mode === 'changed') edit(2, state => { state.decisions[0].verdict = 'failed'; });
+  });
+  return withQueueRoot(async () => {
+    const result = await runWithTimers(() => run(undefined, [1, 2, 4]));
+    expect(result.entries.map(entry => entry.issue).sort()).toEqual([1, 2, 4]);
+    expect(result.entries.find(entry => entry.issue === 4)?.next).toContain('No approved open candidate');
+    expect(queueState.merged).toEqual(mode === 'success' ? [1, 2] : []);
+    expect(transport.runs).toHaveLength(1);
+  });
+});
+
 function batchWithTwoTasks() {
   const transport = batchTransport();
   add(1);

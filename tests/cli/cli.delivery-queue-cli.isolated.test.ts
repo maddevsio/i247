@@ -26,6 +26,13 @@ it('routes CLI text and JSON and refuses extraneous selectors', async () => {
     const write = vi.fn<(text: string) => void>();
     await cliOwner.runCli(args, write); expect(write.mock.calls[0][0]).toContain('delivered 0; skipped 0');
     await cliOwner.runCli([...args, '--max', '2', '--format', 'json'], write); expect(JSON.parse(write.mock.calls[1][0]) as unknown).toHaveProperty(['entries'], []);
+    add(17);
+    add(23);
+    queueState.issues.get(23)!.state = 'closed';
+    await cliOwner.runCli([...args, '--issues', '23,23', '--format', 'json'], write);
+    expect(JSON.parse(write.mock.calls[2][0]) as unknown).toMatchObject({ entries: [{ issue: 23, status: 'skipped' }] });
+    expect(queueState.merged).toEqual([]);
+    expect(() => cliOwner.runCli([...args, '--issues', '17,0'], write)).toThrow('comma-separated positive issue numbers');
     const invalid = [args.concat('extra'), args.concat('--summary', 'x'),
       ...['--config', '--role', '--session'].map(flag => args.filter((_, index) => ![args.indexOf(flag), args.indexOf(flag) + 1].includes(index)))];
     invalid.forEach(selectors => expect(() => cliOwner.runCli(selectors, write)).toThrow('requires'));

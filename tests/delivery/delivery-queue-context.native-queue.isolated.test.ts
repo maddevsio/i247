@@ -31,7 +31,7 @@ it('orders approved queue candidates by native priority and refuses missing nati
   const issues = [1, 2, 3].map(number => ({ ...nativeFixture(number), url: `https://github.com/maddevsio/i247/issues/${number}` }));
   for (const [index, option] of ['High', 'Low'].entries()) issues[index].issueFieldValues.nodes = [{ __typename: 'IssueFieldSingleSelectValue', field: { id: 'p', name: 'Priority' }, value: option, optionId: option }];
   const project = queueState.config;
-  const context: QueueContext = { config: queueState.config, projectId: 'example', actor: actors.coordinator, project, limit: Infinity,
+  const context: QueueContext = { config: queueState.config, projectId: 'example', actor: actors.coordinator, project, limit: Infinity, explicitScope: false,
     settings: { ...project.githubReadiness!, tasks: project.tasks, priorities: project.priorities, root: project.root, policy: project.policy }, root: 'repos/maddevsio/i247',
     issues: [...queueState.issues.values()], native: new Map(issues.map((issue, index) => [issue.number, { ...issue, policy: index < 2 ? { name: ['high', 'low'][index], rank: 2 - index } : undefined }])) };
   expect(queueCandidates(context).candidates.map(item => item.issue)).toEqual([1, 2, 3]);

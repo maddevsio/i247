@@ -41,8 +41,8 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
     issue: () => deliveryIssueSchema.parse(github(`${root}/issues/${settings.issue}`)),
     close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
     record: (sha, body) => recordDelivery(settings, pr, sha, body, observations),
-    labels: base => refreshDeliveredLabels(settings, pr, base),
-    dependents: () => readyDependents(settings),
+    labels: base => refreshDeliveredLabels(settings, pr, base, observations.scopedDelivery),
+    dependents: () => observations.scopedDelivery ? { promoted: [], deferred: [], discoveryError: null } : readyDependents(settings),
   };
 }
 
@@ -86,11 +86,12 @@ function observeReadyDelivery(settings: ReadinessConfig, pr: number, observation
   return snapshot;
 }
 
-function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: string) {
+function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: string, scoped?: boolean) {
   let target: 'issue' | 'prs' = 'issue';
   try {
     progress.commandPhase('issue-label');
     syncIssueStateLabel(settings);
+    if (scoped) return null;
     target = 'prs';
     progress.commandPhase('base-labels');
     refreshOtherPrStateLabels(settings, pr, base);
