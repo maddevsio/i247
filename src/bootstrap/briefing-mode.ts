@@ -1,6 +1,7 @@
 export function startupDecision(section?: string) {
-  if (section === 'startup-review') return 'review';
-  if (section === 'startup-acceptance') return 'acceptance';
+  const group = section?.split(':', 1)[0];
+  if (group === 'startup-review') return 'review';
+  if (group === 'startup-acceptance') return 'acceptance';
   return undefined;
 }
 
