@@ -232,7 +232,8 @@ export const configSchema = z.strictObject({
   return { ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
   topology: resolveExecutionTopology(config.roles, config.topology),
   githubReadiness: config.githubReadiness ? { ...config.githubReadiness, localCheck: config.ci.localCheck,
-    delivery: { freshness: config.delivery.freshness, carryCiAcrossCleanBaseMerge: config.delivery.carryCiAcrossCleanBaseMerge, batch: config.delivery.batch } as z.infer<typeof contractDeliverySchema> } : undefined };
+    delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch,
+      ...(config.delivery.carryCiAcrossCleanBaseMerge ? { carryCiAcrossCleanBaseMerge: true } : {}) } as z.infer<typeof contractDeliverySchema> } : undefined };
 });
 
 export type Capability = z.infer<typeof capabilitySchema>;
