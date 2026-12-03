@@ -203,7 +203,7 @@ it.each(['success', 'wrong-checkout', 'missing-archive'] as const)('uses pinned 
   vi.mocked(spawnSync).mockImplementation((command, args, options) => {
     if (command === 'git') {
       if (args?.[0] === 'clone') {
-        expect(args).toContain(repo);
+        expect(args).toContain(scenario === 'success' ? process.cwd() : repo);
         checkout = args.at(-1)!;
         mkdirSync(checkout);
       } else if (args?.[0] === 'checkout') {
@@ -219,7 +219,7 @@ it.each(['success', 'wrong-checkout', 'missing-archive'] as const)('uses pinned 
     }
     return transport(command, args, options);
   });
-  const args = ['update', '--runtime', root, '--config', config, '--ref', firstSha, '--repo', repo];
+  const args = ['update', '--runtime', root, '--config', config, '--ref', firstSha, ...(scenario === 'success' ? [] : ['--repo', repo])];
   if (scenario === 'success') {
     await runCli(args, output);
     expect(version()).toBe(firstSha);

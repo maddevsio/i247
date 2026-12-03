@@ -1,7 +1,7 @@
 import { coreStore } from '../config/state/core-store.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import type { FactoryConfig } from '../config/config.js';
-import { observeT3ThreadLifecycle } from '../runtime/t3-thread-projection.js';
+import { observeT3ThreadLifecycle } from '../t3/thread-projection.js';
 import { probe, quote } from './process.js';
 import { bootstrapFileMetadata } from './bootstrap-transport.js';
 import { step, type StartupStep } from './start.js';

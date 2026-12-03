@@ -142,7 +142,7 @@ it('refuses a second primary assignment at capacity and observes a raised limit 
   const { config, issues, state, calls } = verbState.f;
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
-    if (String(args?.[1]).includes('/issues?state=open&')) return JSON.stringify([...issues.values()]);
+    if (String(args?.[1]).includes('/issues?state=open&')) return JSON.stringify([...issues.values(), { ...issues.get(18)!, number: 19, body: null }]);
     return transport(command, args, options);
   });
   config.tasks.maxActive = 1;
