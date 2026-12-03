@@ -63,7 +63,7 @@ function* restoreQueueTasks(lane: Lane,
   }));
   for (const { assignment, released, ...resume } of saved) {
     const round = `resume-${assignment.issue}`;
-    if (resume.progress?.terminal?.reason) {
+    if (resume.progress?.terminal) {
       yield* startTask(round, assignment, resume, released);
       continue;
     }
@@ -159,8 +159,8 @@ function* finishDelivery(lane: Lane, round: string, assignment: typeof scope.Typ
 function* completeDelivery(lane: Lane, round: string, assignment: typeof scope.Type, progress: ReturnType<typeof terminalDeliveryProgress>, released?: boolean) {
   const { reason } = progress.terminal;
   const escalate = reason && !released ? () => blockQueueTask(lane, round, assignment, reason) : undefined;
-  if (lane.delivery && (yield* notifyTerminalDelivery(lane, round, assignment, progress, escalate))) return 'STOP is active';
-  if (reason) return !lane.delivery && escalate ? yield* escalate() : null;
+  if (yield* notifyTerminalDelivery(lane, round, assignment, progress, escalate)) return 'STOP is active';
+  if (reason) return null;
   return yield* releaseSlot(lane, round, assignment, true);
 }
 

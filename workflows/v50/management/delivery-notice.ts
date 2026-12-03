@@ -34,7 +34,6 @@ export function* notifyTerminalDelivery(paths: NoticeContext, round: string,
         ...pending, terminal: { ...pending.terminal, notified: true },
       });
     }
-    if (!progress.terminal.reason) return yield* T3.stop(acknowledgment.reason);
     yield* T3.wait(`${step}-wait-delivery-notice`, { returns: Schema.String, timeout: '5 seconds' });
   }
 }

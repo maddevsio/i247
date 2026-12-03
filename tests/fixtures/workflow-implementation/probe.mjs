@@ -207,8 +207,8 @@ globalThis.T3.agent.try = (name, options) => effect(() => {
   if (name.endsWith('-notify-delivery-outcome')) {
     const first = !events.some(event => event.name.endsWith('-notify-delivery-outcome'));
     events.push({ name, thread: options.thread.threadId, brief: options.brief });
-    if (['delivery-notice-refusal-failed', 'delivery-notice-refusal-confirmed-on-retry'].includes(failure) && first && options.thread.threadId === 'current-managed-coordinator') {
-      return { outcome: 'failed', reason: 'Coordinator could not acknowledge the refusal' };
+    if (['delivery-notice-refusal-failed', 'delivery-notice-refusal-confirmed-on-retry', 'delivery-notice-legacy-delivered-retry'].includes(failure) && first && options.thread.threadId === 'current-managed-coordinator') {
+      return { outcome: 'failed', reason: 'Coordinator could not acknowledge the outcome' };
     }
     return { outcome: 'done', thread: options.thread, value: { received: true } };
   }
@@ -399,12 +399,17 @@ const queuedCandidate = selected => ({ ...candidate(before), pr: selected.issue 
 
 async function checkDeliveryNotice(input) {
   const confirmedOnRetry = failure === 'delivery-notice-refusal-confirmed-on-retry';
-  const failedNotice = confirmedOnRetry || failure === 'delivery-notice-refusal-failed';
-  const refusal = failedNotice || failure === 'delivery-notice-refusal';
+  const legacy = failure.startsWith('delivery-notice-legacy-');
+  const successfulRetry = failure === 'delivery-notice-legacy-delivered-retry';
+  const failedNotice = confirmedOnRetry || successfulRetry || failure === 'delivery-notice-refusal-failed';
+  const refusal = !successfulRetry && (failedNotice || failure.endsWith('-refusal'));
   const beforeNotice = failure === 'delivery-notice-stop-before';
   const interrupted = failure === 'delivery-notice-interrupted-confirmation';
+  const afterNotice = failure === 'delivery-notice-stop-after';
+  const restarting = beforeNotice || interrupted || afterNotice;
   const coordinator = { ...worker, threadId: 'current-managed-coordinator' };
-  const lane = { ...queueLane(input), coordinator, delivery: { role: 'publisher', thread: supervisor, stage: 'ship' } };
+  const lane = { ...queueLane(input), coordinator };
+  if (!legacy) lane.delivery = { role: 'publisher', thread: supervisor, stage: 'ship' };
   const saved = { assignment, worker, candidate: candidate(before) };
   const initial = { ...checked, delivery: true };
   const reason = 'Guard refused the merge';
@@ -414,6 +419,7 @@ async function checkDeliveryNotice(input) {
   let stopped = false;
   let released = false;
   let escalations = 0;
+  let queueChecks = 0;
   Object.assign(fixture, {
     savedQueue: () => [{ ...saved, progress, released }],
     saveCandidate: (_path, _assignment, value) => {
@@ -422,16 +428,21 @@ async function checkDeliveryNotice(input) {
         throw new Error('STOP interrupted the confirmation write');
       }
       progress = value;
-      if (!refusal && lane.coordinator === coordinator && (beforeNotice || value.terminal.notified)) stopped = true;
+      if (restarting && lane.coordinator === coordinator && (beforeNotice || value.terminal.notified)) stopped = true;
       return stopped;
     },
-    deliver: () => {
+    deliver: (_path, actor) => {
+      assert.deepEqual(actor, legacy ? { role: lane.role, sessionId: coordinator.threadId } : { role: lane.delivery.role, sessionId: supervisor.threadId });
       attempts++;
       if (refusal) return { status: 'blocked', reason };
       return { status: 'delivered', reason: null };
     },
-    observeQueue: () => {
-      assert(released);
+    observeQueue: async () => {
+      if (!released || !progress.terminal.notified) {
+        assert(queueChecks++ < 100);
+        await new Promise(resolve => setImmediate(resolve));
+        return { stopped: false, candidates: [], slots: 0, cursor: null };
+      }
       assert.equal(notices().length, failedNotice && !confirmedOnRetry ? 2 : 1);
       return { stopped: true, candidates: [], slots: null, cursor: null };
     },
@@ -456,7 +467,8 @@ async function checkDeliveryNotice(input) {
     T3.wait = (name, options) => {
       if (!name.endsWith('-wait-delivery-notice')) return wait(name, options);
       return effect(async () => {
-        assert(released);
+        assert.equal(released, refusal);
+        assert.equal(attempts, refusal ? 5 : 1);
         assert.equal(progress.terminal.notified, false);
         assert.equal(progress.terminal.receipt.name, notices()[0].name);
         await installDeliveryJournal(lane.run, confirmedOnRetry ? notices()[0] : undefined);
@@ -472,7 +484,7 @@ async function checkDeliveryNotice(input) {
   } else {
     assert.equal(await runEffect(queuePasses(lane)), 'STOP is active');
   }
-  if (!refusal) {
+  if (restarting) {
     assert(!released);
     assert.equal(notices().length, beforeNotice ? 0 : 1);
     if (beforeNotice || interrupted) await installDeliveryJournal(lane.run, notices()[0]);
@@ -497,7 +509,7 @@ async function checkDeliveryNotice(input) {
   assert(notice.brief.includes('https://github.com/team/target/pull/17'));
   assert(notice.brief.includes(refusal ? reason : 'pull request merged and the issue closed'));
   assert.equal(events.filter(event => event.name.endsWith('-retry')).length, refusal ? 4 : 0);
-  assert(events.indexOf(notice) < events.findIndex(event => event.name === 'queue-1'));
+  if (!beforeNotice) assert(events.indexOf(notice) < events.findIndex(event => event.name === 'queue-1'));
 }
 
 async function installDeliveryJournal(runId, notice) {
