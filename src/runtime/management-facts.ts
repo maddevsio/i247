@@ -95,10 +95,12 @@ export function nextRoleFact(config: FactoryConfig, key: string, run: string, au
 }
 
 export function pendingOwnerQuestions(config: FactoryConfig, path: string, run: string, audience: string) {
-  return readManagement(config, path, database => database.prepare(`SELECT observation FROM management_fact
+  return readManagement(config, path, database => database.prepare(`SELECT id, observation FROM management_fact
     WHERE run = ? AND audience = ? AND acknowledged = 0
       AND json_extract(observation, '$.source') = 'owner-question'
-    ORDER BY rowid`).all(run, audience).map(row => ownerQuestion.parse(JSON.parse(String(row.observation))))) ?? [];
+    ORDER BY rowid`).all(run, audience).map(row => ({
+      id: String(row.id), ...ownerQuestion.parse(JSON.parse(String(row.observation))),
+    }))) ?? [];
 }
 
 export function recordOwnerQuestionStatus(config: FactoryConfig, key: string, run: string, fact: FactInput, status: z.infer<typeof ownerQuestion>['status']) {

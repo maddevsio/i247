@@ -89,16 +89,21 @@ it('retains the exact undelivered owner question after the next scheduled pass r
     await expect(routeManagementReport(path, { ...turn, action: 'escalate', report: question }))
       .resolves.toMatchObject({ status: 'disabled' });
     await savePeriodicReport(path, role, `${run}/first`, question, null);
+    const second = { audience: role, id: 'second-blocker' };
+    await recordRoleFact(config, managementKey(path), run, second, () => ({
+      source: 'management-report', observedAt: new Date().toISOString(), issue: 918, report: 'Separate issue needs attention.',
+    }));
+    await acknowledgeManagementRolePass(path, run, role, blocker.id!, true);
 
     clock.mockReturnValue(601_000);
     await expect(claimPeriodicRole(path, run, role, 'next')).resolves.toMatchObject({ kind: 'start' });
     const pendingOwnerQuestions = [{ issue, report: question, status: 'disabled' }];
     await expect(readManagementRolePass(path, run, role)).resolves.toMatchObject({
-      fact: { id: blocker.id, observation: { report: 'The implementer needs a scope decision.' } },
+      fact: { id: second.id, observation: { issue: 918, report: 'Separate issue needs attention.' } },
     });
     expect(readManagementOwnerQuestions(path, run, role)).toMatchObject(pendingOwnerQuestions);
     await savePeriodicReport(path, role, `${run}/next`, 'No action', null);
-    await acknowledgeManagementRolePass(path, run, role, blocker.id!, true);
+    await acknowledgeManagementRolePass(path, run, role, second.id, true);
     await expect(readManagementRolePass(path, run, role)).resolves.toMatchObject({ fact: null });
     expect(readManagementOwnerQuestions(path, run, role)).toMatchObject(pendingOwnerQuestions);
   } finally {
@@ -108,6 +113,9 @@ it('retains the exact undelivered owner question after the next scheduled pass r
 
 it('sends a supervisor escalation through the existing owner channel without duplicating success or an uncertain send', async () => {
   const { config, path } = fixture;
+  const escalation = { ...turn, action: 'escalate' as const, report };
+  await expect(routeManagementReport(path, escalation)).resolves.toMatchObject({ status: 'disabled' });
+  const [pending] = readManagementOwnerQuestions(path, run, turn.role);
   config.notifications = { workflowOrigin: 'https://t3.example.test', channels: { owner: {
     driver: 'telegram', events: ['management-escalation'], tokenEnv: 'I247_REPORT_TOKEN', chatIdEnv: 'I247_REPORT_CHAT',
   } } };
@@ -116,10 +124,9 @@ it('sends a supervisor escalation through the existing owner channel without dup
   vi.stubEnv('I247_REPORT_CHAT', 'fixture-chat');
   const send = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
   vi.stubGlobal('fetch', send);
-  const escalation = { ...turn, action: 'escalate' as const, report };
   await expect(notifyWorkflowEvent(config, path, { type: 'management-escalation', payload: { issue, report } }, ['report'], 'another-run'))
     .resolves.toMatchObject({ status: 'unknown' });
-  const receipt = await routeManagementReport(path, escalation);
+  const receipt = await routeManagementReport(path, { ...escalation, id: pending.id, report: pending.report });
   expect(receipt.status).toBe('sent');
   expect(readManagementOwnerQuestions(path, run, turn.role)).toEqual([]);
   await expect(routeManagementReport(path, escalation)).resolves.toEqual(receipt);

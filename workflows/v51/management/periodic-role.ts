@@ -9,6 +9,8 @@ export const periodicRoute = Schema.Struct({
   role: Schema.String, waitMs: Schema.Number, prompt: Schema.String, permissions: Schema.Array(Schema.String),
   model, reportTo: Schema.NullOr(Schema.String),
 });
+const pendingQuestion = Schema.Struct({ id: Schema.String, issue: Schema.Number, report: Schema.String });
+const escalationReceipt = Schema.Struct({ ...notificationReceipt.fields, retained: Schema.Boolean });
 const escalation = Schema.Struct({ issue: Schema.Number, reason: Schema.String });
 const report = Schema.Struct({
   report: Schema.String, sectionsRead: Schema.optional(Schema.Array(Schema.String)), escalation: Schema.optional(escalation),
@@ -65,7 +67,7 @@ function* rolePass(paths: Runtime, project: string, run: string, role: Route, ke
       ...(context ? [
         context.observations,
         'Issue facts are scoped to the named issue. Continue unrelated role work within your authority.',
-        'For a blocker requiring escalation, return escalation with the observed issue number and the specific reason or owner question. The workflow routes it. If observations are incomplete, describe what could not be verified. If no action is needed, report no action.',
+        'For a blocker requiring escalation, return escalation with the observed issue number and the specific reason or owner question. The workflow routes it. To retry a pending owner question, use its issue and exact report text as the escalation reason. If observations are incomplete, describe what could not be verified. If no action is needed, report no action.',
       ] : []),
       role.prompt, 'Return a concise report with findings and evidence.',
     ].join('\n'),
@@ -85,30 +87,45 @@ function* completePass(paths: Runtime, run: string, role: Route, key: string, op
     : null;
   yield* retainPassResult(paths, run, role, key, operations, routed ? `${text}\n${routed.report}` : text, role.reportTo);
   const factId = context?.factId;
-  if (factId && !routed?.pending) yield* T3.step(`${key}-acknowledge`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
+  if (factId && !routed?.holdsFact) yield* T3.step(`${key}-acknowledge`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
     (await observationOperations(paths.runtimeRoot)).acknowledgeManagementRolePass(paths.configPath, run, role.role, factId, true)));
 }
 
-type RoutingContext = { factId: string | null; factIssue: number | null; blockedIssue: number | null };
+type RoutingContext = {
+  factId: string | null; factIssue: number | null; blockedIssue: number | null;
+  pendingQuestions: readonly typeof pendingQuestion.Type[];
+};
+
+function escalationId(context: RoutingContext, key: string, { issue, reason }: typeof escalation.Type) {
+  const pending = context.pendingQuestions.find(question => question.issue === issue && question.report === reason);
+  if (pending) return pending.id;
+  if (issue === context.factIssue) return context.factId;
+  return issue === context.blockedIssue ? key : null;
+}
 
 function* escalate(paths: Runtime, run: string, role: string, key: string, thread: T3Thread,
-  context: RoutingContext, { issue, reason }: typeof escalation.Type) {
+  context: RoutingContext, request: typeof escalation.Type) {
+  const { issue, reason } = request;
   const question = `Issue #${issue} — ${reason}`;
-  if (!reason.trim() || (issue !== context.factIssue && issue !== context.blockedIssue)) {
-    return { report: `${question}\nEscalation requires a confirmed issue from this pass and a concrete reason.`, pending: true };
+  const matchesFact = context.factIssue === issue;
+  const id = escalationId(context, key, request);
+  if (!reason.trim() || !id) {
+    return { report: `${question}\nEscalation requires a confirmed issue from this pass and a concrete reason.`, holdsFact: matchesFact };
   }
-  const receipt = yield* T3.step(`${key}-escalate`, { returns: notificationReceipt }, Effect.tryPromise(async signal => {
+  const receipt = yield* T3.step(`${key}-escalate`, { returns: escalationReceipt }, Effect.tryPromise(async signal => {
     try {
-      return await (await observationOperations(paths.runtimeRoot)).routeManagementReport(paths.configPath, {
-        run, issue, role, sessionId: thread.threadId, id: issue === context.factIssue ? context.factId! : key, action: 'escalate', report: reason,
+      const result = await (await observationOperations(paths.runtimeRoot)).routeManagementReport(paths.configPath, {
+        run, issue, role, sessionId: thread.threadId, id, action: 'escalate', report: reason,
       });
+      return { ...result, retained: true };
     } catch {
       signal.throwIfAborted();
-      return { id: null, status: 'unknown' };
+      return { id: null, status: 'unknown', retained: false };
     }
   }));
   const pending = receipt.status !== 'sent' && receipt.status !== 'recorded';
-  return { report: `${question}\nEscalation: ${receipt.status}.${pending ? ' The question remains pending.' : ''}`, pending };
+  const detail = receipt.retained ? ' The question remains pending.' : ' The route could not confirm retention.';
+  return { report: `${question}\nEscalation: ${receipt.status}.${pending ? detail : ''}`, holdsFact: matchesFact && !receipt.retained };
 }
 
 function* verifiedPeriodicReport(paths: Runtime, result: typeof report.Type, managedThread?: T3Thread) {
@@ -126,11 +143,11 @@ function retainPassResult(paths: Runtime, run: string, role: Route, key: string,
 function managedObservations(paths: Runtime, run: string, role: string, key: string, ordinal: number, thread: T3Thread) {
   return T3.step(`${key}-observations`, { returns: Schema.Struct({
     paused: Schema.Boolean, factId: Schema.NullOr(Schema.String), factIssue: Schema.NullOr(Schema.Number),
-    blockedIssue: Schema.NullOr(Schema.Number), observations: Schema.String,
+    blockedIssue: Schema.NullOr(Schema.Number), pendingQuestions: Schema.Array(pendingQuestion), observations: Schema.String,
   }) }, Effect.tryPromise(async signal => {
     const operations = await observationOperations(paths.runtimeRoot);
     const state = await operations.readManagementRolePass(paths.configPath, run, role);
-    const paused = { paused: true, factId: null, factIssue: null, blockedIssue: null, observations: '' };
+    const paused = { paused: true, factId: null, factIssue: null, blockedIssue: null, pendingQuestions: [], observations: '' };
     if (state.stopped || state.revision === null) return paused;
     const source = new URL('../sensors/thread-observation/role-budget.js', paths.runtimeRoot);
     const { readRoleContextBudget } = await import(source.href) as typeof import('../../../src/sensors/thread-observation/role-budget.js');
@@ -145,14 +162,15 @@ function managedObservations(paths: Runtime, run: string, role: string, key: str
     const assignedReading = !assigned || assigned.status === 'unavailable' ? [] : [
       { id: 'assigned-work', data: assigned, thresholds: [], actionable: assigned.status === 'blocked' },
     ];
-    const questions = operations.readManagementOwnerQuestions(paths.configPath, run, role).map(({ issue, report, status }) => ({
+    const pendingQuestions = operations.readManagementOwnerQuestions(paths.configPath, run, role);
+    const questions = pendingQuestions.map(({ issue, report, status }) => ({
       id: 'pending-owner-question', data: { issue, report, notification: status }, thresholds: [], actionable: true,
     }));
     const fact = state.fact?.observation;
     return {
       paused: false, factId: state.fact?.id ?? null, factIssue: fact && 'issue' in fact ? fact.issue : null,
       blockedIssue: assigned?.status === 'blocked' ? assigned.issue : null,
-      observations: observationText(state.fact, [...confirmed, ...assignedReading, ...questions], [...unverified, ...incomplete]),
+      pendingQuestions, observations: observationText(state.fact, [...confirmed, ...assignedReading, ...questions], [...unverified, ...incomplete]),
     };
   }));
 }

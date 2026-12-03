@@ -1020,8 +1020,7 @@ async function checkManagementRoleContext(input) {
       if (!thread) verifyBrief(brief, 'guard');
       else assert.doesNotMatch(brief, /briefing --/);
       const escalation = name.endsWith('coordination-1') ? { issue: 878, reason: 'The assigned implementer is waiting on an owner scope decision' }
-        : name.includes('supervision') && brief.includes('owner scope decision') && !routed.some(turn => turn.role === 'supervisor')
-          ? { issue: 878, reason: question } : undefined;
+        : /supervision-(1|3)$/.test(name) ? { issue: 878, reason: question } : undefined;
       return { outcome: 'done', thread, value: { issues: [], report: escalation ? 'Evidence' : 'No action', escalation, received: true, sectionsRead: coreSections } };
     } finally { active.delete(id); }
   });
@@ -1030,13 +1029,13 @@ async function checkManagementRoleContext(input) {
     management: () => route, capacity: () => 1, contextBudget: () => ({}), sensorList: () => [[], []],
     schedules: () => loadedRoute.schedules, running: () => managementRunning,
     readPass: async (_path, _run, role) => {
-      if (role === 'supervisor' && !supervisorFact) await ownerBlocker;
+      if (role === 'supervisor') await ownerBlocker;
       return {
         stopped: false, revision: 1, fact: role === 'supervisor' ? supervisorFact : sensorReads.has(role) ? null : fact,
       };
     },
     readQuestions: (_path, _run, role) => role === 'supervisor' && routed.some(turn => turn.role === role)
-      ? [{ issue: 878, report: question, status: 'disabled' }] : [],
+      ? [{ id: 'retained-question', issue: 878, report: question, status: 'disabled' }] : [],
     readAssigned: (_path, _run, role, pass) => role === 'coordinator' && pass === 1
       ? { status: 'blocked', issue: 878, reason: 'T3 reports a pending runtime request', next: 'Inspect with the assigned implementer' }
       : null,
@@ -1049,7 +1048,14 @@ async function checkManagementRoleContext(input) {
     },
     readBudget: () => ({ pause: false }),
     readBlocker: () => ({ stopped: blockerRead, blocker: { id: 'blocked', issue: 878, report: 'Blocked' } }),
-    ack: (_path, _run, _role, id) => { if (id === 'blocked') blockerRead = true; return true; },
+    ack: (_path, _run, _role, id) => {
+      if (id === 'blocked') blockerRead = true;
+      if (id === 'coordinator-escalation') supervisorFact = {
+        id: 'second-blocker', observation: { source: 'management-report', issue: 881, report: 'Separate issue needs attention' },
+      };
+      if (id === 'second-blocker') supervisorFact = null;
+      return true;
+    },
     readSensors: (_path, _revision, role) => {
       const reads = (sensorReads.get(role) ?? 0) + 1;
       sensorReads.set(role, reads);
@@ -1065,7 +1071,8 @@ async function checkManagementRoleContext(input) {
       const pass = Number(step.split('-').at(-1));
       if (key === 'schedule-guard-pass' && pass === 2) return { kind: 'report', reportId: 'guard-report', report: 'Evidence' };
       if (key === 'schedule-supervision' && pass === 2) return { kind: 'wait', waitMs: 600_000 };
-      return { kind: pass <= 3 && (key !== 'schedule-guard-pass' || pass === 1) ? 'start' : 'stopped' };
+      const limit = key === 'schedule-supervision' ? 4 : 3;
+      return { kind: pass <= limit && (key !== 'schedule-guard-pass' || pass === 1) ? 'start' : 'stopped' };
     },
     saveReport: (_path, _role, key, text) => savedReports.set(key.split('/').at(-1), text), finishReport: () => true,
     savedQueue: () => [{ assignment: otherAssignment, worker, candidate: candidate(before), progress: { ...checked, delivery: true } }],
@@ -1090,14 +1097,17 @@ async function checkManagementRoleContext(input) {
   mkdirSync(join(sandbox, 'sensors/thread-observation'), { recursive: true });
   adapter('sensors/thread-observation/role-budget.js', { readRoleContextBudget: 'readBudget' });
   await runEffect(management.run({ ...input, configPath, launcherPath }, { id: route.run }));
-  assert.deepEqual(routed.map(({ role, issue }) => [role, issue]), [['coordinator', 878], ['supervisor', 878]]);
+  assert.deepEqual(routed.map(({ role, issue }) => [role, issue]), [['coordinator', 878], ['supervisor', 878], ['supervisor', 878]]);
+  assert.equal(routed[2].id, 'retained-question');
   const supervision = calls.filter(call => call.name.includes('supervision'));
   assert(supervision.length > 1);
   assert(events.some(event => event.name === 'periodic-schedule-supervision-2-wait'));
   assert.match(supervision[0].brief, /assigned implementer is waiting on an owner scope decision/);
   assert.match(savedReports.get(supervision[0].name), /Should issue #878 keep the current scope or include the follow-up\?\nEscalation: disabled\. The question remains pending\./);
   assert.match(supervision[1].brief, /Attention — Pending owner question[\s\S]*Should issue #878[\s\S]*Notification: "disabled"/);
-  assert.equal(savedReports.get(supervision[1].name), 'No action');
+  assert.match(supervision[1].brief, /Retained fact "second-blocker"[\s\S]*Issue: 881/);
+  assert.doesNotMatch(supervision[2].brief, /Retained fact/);
+  assert.equal(savedReports.get(supervision[2].name), 'No action');
   assert.deepEqual([...startup.keys()], ['supervisor', 'coordinator']);
   for (const { name, id, brief } of calls.filter(call => /coordination|select|blockers|guard-pass-2-report|project-merge/.test(call.name))) {
     assert.equal(id, 'managed-coordinator', name);

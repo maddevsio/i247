@@ -213,7 +213,8 @@ export async function routeManagementReport(path: string, turn: ManagementReport
 }
 
 async function notifyOwnerQuestion(config: FactoryConfig, path: string, key: string, turn: ManagementReport) {
-  const { run, role, issue, report } = turn;
+  const { run, role, issue } = turn;
+  const report = turn.report.trim();
   const id = createHash('sha256').update(JSON.stringify(['owner-question', issue, report])).digest('hex');
   const fact = { id, audience: role };
   await recordRoleFact(config, key, run, fact, () => ({
@@ -221,7 +222,7 @@ async function notifyOwnerQuestion(config: FactoryConfig, path: string, key: str
   }));
   const receipt = await notifyWorkflowEvent(config, path, {
     type: 'management-escalation', payload: { issue, report },
-  }, [run, role, turn.id, id], run);
+  }, [run, role, id], run);
   await recordOwnerQuestionStatus(config, key, run, fact, receipt.status);
   return receipt;
 }
