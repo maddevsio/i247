@@ -1,3 +1,4 @@
+import { completedCandidate } from '../delivery/receipt-observation.js';
 import { assertReconciledHead, priorScopeHead } from './management-requirements-state.js';
 import { reserveRuntimePin, type WorkflowRuntimePin } from './workflow-runtime-pin.js';
 import { bindWorkflowCoordinator } from './workflow-coordinator-binding.js';
@@ -77,7 +78,8 @@ export function readWorkflowTaskState(config: FactoryConfig, configPath: string,
       SELECT purpose, verdict, notes, publication, base, tested, ${revision >= decisionOriginRevision ? 'COALESCE(origin_run, run)' : 'run'} AS originRun FROM workflow_revision_decision
       WHERE run = ? AND head = ? AND publication IS NOT NULL ORDER BY purpose DESC
     `).all(run, candidate.head)) : [];
-    return { assignment: { run, issue, requirements }, threadId, environment, candidate, decisions };
+    return { assignment: { run, issue, requirements }, threadId, environment, candidate, decisions,
+      delivered: completedCandidate(database, revision, run, candidate) };
   }, 1);
 }
 

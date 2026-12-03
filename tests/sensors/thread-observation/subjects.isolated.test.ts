@@ -127,3 +127,51 @@ pendingRequestCount:0,blockedOnThreadWait:false,pendingBackgroundTasks:[]}}));`)
     issue: 42, actionable: false, observation: { queue: { queuedCount: null, runtime: null } },
   });
 });
+
+it('resolves the current management receipts through sense without standalone bindings', async () => {
+  const { declarativeStartupYaml, withStartupFixture } = await import('../../fixtures/onboarding/startup.js');
+  const { loadConfig } = await import('../../../src/config/file.js');
+  const { managementKey, recordManagementRun } = await import('../../../src/runtime/management-state.js');
+  const { mkdirSync } = await import('node:fs');
+  const queue = vi.spyOn(await import('../../../src/runtime/t3-observe.js'), 'observeT3Queue').mockRejectedValue(new Error('queue unavailable'));
+  await withStartupFixture(async ({ config: initial, path, root }) => {
+    writeFileSync(path, declarativeStartupYaml(initial).toString());
+    const config = loadConfig(path);
+    config.topology.actors.owner = { placement: 'standalone' };
+    config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['supervisor', 'coordinator', 'owner'] }) };
+    const home = join(root, 'host');
+    vi.stubEnv('T3CODE_HOME', home);
+    mkdirSync(join(home, 'userdata'), { recursive: true });
+    writeFileSync(join(home, 't3'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    vi.stubEnv('PATH', home);
+    const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(join(home, 'userdata', 'statev2.sqlite'));
+    try {
+      db.exec(`
+        CREATE TABLE workflow_runs(run_id, workflow, parent_run_id, status, detail, engine_pruned_at);
+        CREATE TABLE workflow_steps(run_id, name, kind, status, thread_id, environment_id, result_json);
+        INSERT INTO workflow_runs VALUES ('managed', 'i247-management', NULL, 'running', NULL, NULL);
+        INSERT INTO workflow_steps VALUES
+          ('managed', 'supervisor-briefing', 'agent', 'completed', 'sup-thread', NULL, 'null'),
+          ('managed', 'coordinator-briefing', 'agent', 'completed', 'crd-thread', NULL, 'null'),
+          ('old', 'coordinator-briefing', 'agent', 'completed', 'old-thread', NULL, 'null');
+      `);
+      const result = () => sense(config, config.id, 'thread-observation', 'coordinator');
+      expect((await result()).sensors[0].data).toMatchObject({ subjects: [
+        { subjectRole: 'supervisor', binding: { threadId: null } },
+        { subjectRole: 'coordinator', binding: { threadId: null } },
+        { subjectRole: 'owner' },
+      ] });
+      config.sensors['thread-observation'].audience = ['supervisor', 'coordinator'];
+      await recordManagementRun(config, managementKey(path), () => ({ runId: 'managed', workflow: 'i247-management', status: 'running' }));
+
+      expect((await result()).sensors[0].data).toMatchObject({ subjects: [
+        { subjectRole: 'supervisor', binding: { threadId: 'sup-thread' } },
+        { subjectRole: 'coordinator', binding: { threadId: 'crd-thread' } },
+      ] });
+      db.exec("DELETE FROM workflow_steps WHERE run_id = 'managed' AND name = 'coordinator-briefing'");
+      expect((await result()).sensors[0].data).toMatchObject({ subjects: [
+        { binding: { threadId: 'sup-thread' } }, { binding: { threadId: null } },
+      ] });
+    } finally { db.close(); vi.unstubAllEnvs(); queue.mockRestore(); }
+  });
+});

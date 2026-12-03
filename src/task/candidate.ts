@@ -39,7 +39,7 @@ export function taskCandidate(config: ReadinessConfig, status: Status, factory: 
   const evidence = observeCandidate(config, status, workflow);
   const { candidate, ci, projected } = evidence;
   const retainedReview = !workflow && evidence.current && retainedReviewEligible(config, evidence);
-  projectDeliveredCandidate(config, evidence, factory);
+  projectDeliveredCandidate(config, evidence, factory, workflow?.delivered);
   if (status.nativeState === 'open' && !status.publication.some(p => p.status === 'pending')) {
     if (candidateRevision(status) && (status.source !== 'workflow-sqlite' || status.requirementsCurrent)) projectOpenCandidate(config, evidence, factory, retainedReview);
     else if (status.requirementsCurrent) projectUnreportedCandidate(config, evidence);
@@ -98,10 +98,10 @@ function observeLegacyCi(config: ReadinessConfig, revision: string | undefined, 
 
 type CandidateEvidence = ReturnType<typeof observeCandidate>;
 
-function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
+function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig, delivered?: boolean) {
   const { status, candidate, projected } = evidence;
   if (status.nativeState !== 'closed' || !candidate?.merged) return;
-  const recorded = status.delivery?.pr === candidate.number && status.delivery.sha === candidate.head.sha;
+  const recorded = delivered && status.candidate === candidate.head.sha ? true : status.delivery?.pr === candidate.number && status.delivery.sha === candidate.head.sha;
   projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
   projected.reason = 'GitHub reports the candidate merged and the issue closed.';
   const route = deliveryOwner(config, factory);
