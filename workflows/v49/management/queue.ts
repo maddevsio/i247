@@ -31,7 +31,7 @@ export function queuePasses(lane: Lane) {
     const saved = yield* T3.step('restore-queue-candidates', { returns: Schema.Array(savedTask) }, Effect.tryPromise(async () => {
       const operations = await taskOperations(lane.runtimeRoot);
       const candidates = await operations.resumeQueueCandidates(lane.configPath, lane.run, lane.coordinator);
-      return candidates.map(item => ({ reconciliation: undefined, recoveryHead: undefined, ...item, progress: item.progress && { ...item.progress, stage: item.progress.stage } }));
+      return candidates.map(item => ({ reconciliation: undefined, recoveryHead: undefined, replacementHead: undefined, ...item, progress: item.progress && { ...item.progress, stage: item.progress.stage } }));
     }));
     for (const { assignment, ...resume } of saved) {
       const restored = yield* runQueuedTask(lane, `resume-${assignment.issue}`, assignment, resume);

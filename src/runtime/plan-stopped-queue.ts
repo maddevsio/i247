@@ -1,3 +1,4 @@
+import { verifyReplacementWorkflowHead } from '../task/workflow-implementation.js';
 import { isDeepStrictEqual } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -18,22 +19,23 @@ const identifier = z.string().regex(/^[a-f0-9]{32}$/);
 const manifestSchema = z.object({
   parent: identifier,
   repositoryPath: z.string().min(1).optional(),
-  tasks: z.array(z.object({ issue: githubNumberSchema, head: commitShaSchema, child: identifier.optional() })).min(1),
+  tasks: z.array(z.object({ issue: githubNumberSchema, head: commitShaSchema, child: identifier.optional(), replacementHead: commitShaSchema.optional() })).min(1),
 });
 const assignmentRow = z.object({
   run: z.string(), thread: z.string().min(1), environment: z.string().min(1), requirements: z.string().min(1),
-  checkpoint: z.string(), head: commitShaSchema.nullable(), progress: z.string().nullable(),
+  checkpoint: z.string(), repository: z.string().nullable(), pr: githubNumberSchema.nullable(), head: commitShaSchema.nullable(), progress: z.string().nullable(),
 });
 const ciObservation = z.object({ stopped: z.literal(false), value: z.object({
   base: commitShaSchema, tested: commitShaSchema, runId: githubNumberSchema.nullable(),
 }) });
-const retainedReview = ciObservation.shape.value.extend({ stage: z.string(), delivery: z.literal(false) });
+const replacementPlan = z.object({ replacementHead: commitShaSchema });
+const retainedReview = ciObservation.shape.value.extend({ stage: z.string(), delivery: z.literal(false), });
 const stepSchema = z.object({ name: z.string(), kind: z.string(), status: z.string(), result: z.unknown() });
 const legacyResponse = z.object({ head: commitShaSchema, base: commitShaSchema, notes: z.string().trim().min(1), verdict: z.string().min(1), tested: z.string() });
 type Request = z.infer<typeof manifestSchema>['tasks'][number];
 type Row = z.infer<typeof assignmentRow>;
 
-function reviewProgress(parent: string, request: Request, row: Row, stage: string) {
+function reviewProgress(path: string, parent: string, request: Request, row: Row, stage: string) {
   if (!request.child || row.head !== request.head) throw new VerbRefusal('Supply the exact candidate head and child run.');
   const start = `run-queued-task-${request.issue}/start`;
   const management = readT3WorkflowSteps(parent, [start]);
@@ -44,22 +46,39 @@ function reviewProgress(parent: string, request: Request, row: Row, stage: strin
     throw new VerbRefusal('T3 did not confirm the child for the assigned queue entry.');
   }
   const steps = stepSchema.array().parse(child.steps);
-  const retained = interruptedReviewProgress(steps, child.run.status, row, stage);
+  const interrupted = interruptedBeforeDecision(steps, child.run.status);
+  if (request.replacementHead) return replacementProgress(path, request, row, interrupted);
+  const retained = interrupted ? interruptedReviewProgress(row, stage) : null;
   if (retained) return retained;
   return reviewEvidence(steps, row.head, stage);
 }
 
-function interruptedReviewProgress(steps: z.infer<typeof stepSchema>[], status: unknown, row: Row, stage: string) {
-  const failedBeforeDecision = steps.some(step => step.status === 'failed'
-    && (step.name === 'briefing-review' && step.kind === 'agent' || step.name === 'review-ci-0-initial' && step.kind === 'step'));
-  if (failedBeforeDecision
-    && !steps.some(step => step.name === 'decision-review' || step.name === 'record-review')) {
-    if (status !== 'paused' && status !== 'cancelled') throw new VerbRefusal('The review child must be paused or cancelled.');
-    const progress = retainedReview.parse(JSON.parse(row.progress ?? 'null'));
-    if (progress.stage !== stage) throw new VerbRefusal('The retained checkpoint is not at the configured review stage.');
-    return { progress, interruptedReview: true as const };
+function replacementProgress(path: string, request: Request, row: Row, interrupted: boolean) {
+  const replacementHead = request.replacementHead!;
+  if (!interrupted || !row.pr || !row.repository || replacementHead === row.head) {
+    throw new VerbRefusal('Replacement requires an interrupted review and a different head on the assigned PR.');
   }
-  return null;
+  const saved: unknown = JSON.parse(row.progress ?? 'null');
+  const previous = replacementPlan.safeParse(saved);
+  if (previous.success && previous.data.replacementHead !== replacementHead) {
+    throw new VerbRefusal('A different replacement head is already planned.');
+  }
+  verifyReplacementWorkflowHead(path, request.issue, row.repository, { pr: row.pr, head: replacementHead });
+  return { replacement: true as const, progress: { replacementHead } };
+}
+
+function interruptedBeforeDecision(steps: z.infer<typeof stepSchema>[], status: unknown) {
+  const failed = steps.some(step => step.status === 'failed'
+    && (step.name === 'briefing-review' && step.kind === 'agent' || step.name === 'review-ci-0-initial' && step.kind === 'step'));
+  if (!failed || steps.some(step => step.name === 'decision-review' || step.name === 'record-review')) return false;
+  if (status !== 'paused' && status !== 'cancelled') throw new VerbRefusal('The review child must be paused or cancelled.');
+  return true;
+}
+
+function interruptedReviewProgress(row: Row, stage: string) {
+  const progress = retainedReview.parse(JSON.parse(row.progress ?? 'null'));
+  if (progress.stage !== stage) throw new VerbRefusal('The retained checkpoint is not at the configured review stage.');
+  return { progress, interruptedReview: true as const };
 }
 
 function reviewEvidence(steps: z.infer<typeof stepSchema>[], head: string, stage: string) {
@@ -101,7 +120,7 @@ export async function planStoppedQueue(path: string, input: unknown, apply = fal
     }
     return tasks.map(request => {
       const row = assignmentRow.parse(database.prepare(`
-        SELECT q.run, q.checkpoint, a.requirements, w.thread, w.environment, c.head, p.progress
+        SELECT q.run, q.checkpoint, a.requirements, w.thread, w.environment, c.repository, c.pr, c.head, p.progress
         FROM workflow_queue_task q
         JOIN workflow_assignment a ON a.run = q.run
         JOIN workflow_implementer w ON w.run = q.run
@@ -110,14 +129,14 @@ export async function planStoppedQueue(path: string, input: unknown, apply = fal
         WHERE q.parent = ? AND a.issue = ? AND q.finished = 0
       `).get(parent, request.issue));
       const target = `suspended-candidate-${request.issue}`;
-      if (row.checkpoint === target && row.head === request.head && !request.child) {
+      if (row.checkpoint === target && row.head === request.head && !request.child && !request.replacementHead) {
         return { issue: request.issue, ...row, target, unchanged: true as const };
       }
       const recovered = row.head === null
         ? { progress: localProgress(repositoryPath ?? config.root, parent, request) }
-        : reviewProgress(parent, request, row, review);
+        : reviewProgress(path, parent, request, row, review);
       const { progress } = recovered;
-      if (row.progress && (!sameProgress(row.progress, progress) || (row.checkpoint !== target && !('interruptedReview' in recovered)))) {
+      if (row.progress && !('replacement' in recovered) && (!sameProgress(row.progress, progress) || (row.checkpoint !== target && !('interruptedReview' in recovered)))) {
         throw new VerbRefusal(`Recovery would overwrite existing progress for #${request.issue}.`);
       }
       return { issue: request.issue, ...row, ...recovered, target };
@@ -133,7 +152,8 @@ export async function planStoppedQueue(path: string, input: unknown, apply = fal
     for (const row of verified) {
       if ('unchanged' in row && row.unchanged) continue;
       database.prepare('UPDATE workflow_queue_task SET checkpoint = ? WHERE run = ?').run(row.target, row.run);
-      database.prepare('INSERT OR IGNORE INTO workflow_queue_checkpoint (run, progress) VALUES (?, ?)').run(row.run, JSON.stringify(row.progress));
+      database.prepare(`INSERT INTO workflow_queue_checkpoint (run, progress) VALUES (?, ?)
+        ON CONFLICT(run) DO UPDATE SET progress = excluded.progress`).run(row.run, JSON.stringify(row.progress));
     }
     return plan(database);
   });

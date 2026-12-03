@@ -18,7 +18,8 @@ const progressSchema = z.object({
 
 const localRecovery = z.object({ recoveryHead: commitShaSchema });
 const reconciliationSchema = z.object({ retiredHead: commitShaSchema });
-const savedProgressSchema = z.union([progressSchema, reconciliationSchema, localRecovery]);
+const replacement = z.object({ replacementHead: commitShaSchema });
+const savedProgressSchema = z.union([progressSchema, reconciliationSchema, localRecovery, replacement]);
 
 export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssignment, progress?: z.infer<typeof savedProgressSchema>) {
   const config = loadConfig(path);
@@ -40,7 +41,7 @@ export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssig
     `).run(stopped ? suspended : `resumed-candidate-${assignment.issue}`, assignment.run, parent, Number(reconciliation || recovery !== undefined), assignment.run, Number(stopped), suspended);
     if (!stopped) return false;
     if (marked.changes !== 1) throw new VerbRefusal('STOP could not save the current queue candidate.');
-    const preserved = progress ?? recovery;
+    const preserved = progress ?? retainedRecovery(database, assignment.run, existing);
     if (preserved) database.prepare(`
       INSERT INTO workflow_queue_checkpoint (run, progress) VALUES (?, ?)
       ON CONFLICT(run) DO UPDATE SET progress = excluded.progress
@@ -48,6 +49,14 @@ export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssig
     else database.prepare('DELETE FROM workflow_queue_checkpoint WHERE run = ?').run(assignment.run);
     return stopped;
   });
+}
+
+function retainedRecovery(database: DatabaseSync, run: string, progress: z.infer<typeof savedProgressSchema> | undefined) {
+  if (!progress) return undefined;
+  if ('recoveryHead' in progress) return progress;
+  if (!('replacementHead' in progress)) return undefined;
+  const current = database.prepare('SELECT head FROM workflow_candidate WHERE run = ?').get(run);
+  return current?.head === progress.replacementHead ? undefined : progress;
 }
 
 /** STOP takes precedence over reporting and releasing an interrupted child. */
@@ -97,16 +106,19 @@ export function resumeQueueCandidates(path: string, parent: string, coordinator:
       if (!environment || coordinator.environment && coordinator.environment !== environment) throw new VerbRefusal('Coordinator receipt belongs to another environment.');
       bindWorkflowCoordinator(database, parent, { ...coordinator, environment, run: parent });
     }
-    return saved.map(({ run, issue, requirements, repository, pr, head, threadId, environment, progress }) => {
-      const assignment = { run, issue, requirements };
-      const worker = { threadId, environment };
-      const candidate = repository && pr && head ? { repository, pr, head } : null;
-      if (progress && 'retiredHead' in progress) return { assignment, candidate, worker, progress: null, reconciliation: progress };
-      if (!candidate && progress && 'recoveryHead' in progress) return { assignment, candidate, worker, progress: null, recoveryHead: progress.recoveryHead };
-      if (!candidate) throw new VerbRefusal(`Issue #${issue} has no candidate in its saved checkpoint.`);
-      return { assignment, candidate, worker, progress: progress && 'recoveryHead' in progress ? null : progress };
-    });
+    return saved.map(resumeSavedCandidate);
   });
+}
+
+function resumeSavedCandidate({ run, issue, requirements, repository, pr, head, threadId, environment, progress }: z.infer<typeof savedCandidate>) {
+  const assignment = { run, issue, requirements };
+  const worker = { threadId, environment };
+  const candidate = repository && pr && head ? { repository, pr, head } : null;
+  if (progress && 'retiredHead' in progress) return { assignment, candidate, worker, progress: null, reconciliation: progress };
+  if (!candidate && progress && 'recoveryHead' in progress) return { assignment, candidate, worker, progress: null, recoveryHead: progress.recoveryHead };
+  if (!candidate) throw new VerbRefusal(`Issue #${issue} has no candidate in its saved checkpoint.`);
+  if (progress && 'replacementHead' in progress) return { assignment, candidate, worker, progress: null, replacementHead: progress.replacementHead };
+  return { assignment, candidate, worker, progress: progress && 'recoveryHead' in progress ? null : progress };
 }
 
 export function moveSuspendedCandidates(database: DatabaseSync, parent: string, replacement: string) {

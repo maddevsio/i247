@@ -363,3 +363,12 @@ in place.
 Starting with v48, cancelling a queued child under STOP preserves its existing
 checkpoint. The management workflow stops processing the queue without reporting
 the cancellation as a blocker or releasing the task slot.
+
+### Re-register a changed head after an interrupted review
+
+With STOP active, provide the prior registered `head`, the interrupted
+`child`, and `replacementHead` in the queue recovery manifest. The preview
+verifies the new head on the same assigned GitHub PR. Use the v49 CLI to apply the reviewed plan
+before cancelling the old child and terminating management. The replacement
+management asks the original implementer to submit that exact head on the
+same PR. CI and independent decisions run for the new candidate.
