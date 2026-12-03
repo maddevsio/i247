@@ -69,7 +69,7 @@ it('observes only verified current assignments from the supplied board, with one
     const stale = await threadObservationSensor(config, config.id, board);
     expect(execute).toHaveBeenCalledOnce();
     expect(stale).toMatchObject({ rosterComplete: false, subjects: [{ subjectRole: 'coordinator' }] });
-    expect(activeWorkerCount(config, stale, Date.now())).toEqual({ confirmedActive: 0, unknownStates: 1 });
+    expect(activeWorkerCount(config, stale, Date.now())).toBeNull();
 
     // An older receipt can still pass placement validation by session, but a wrong key is not a current binding.
     store.update((state, save) => {
