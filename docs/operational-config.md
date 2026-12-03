@@ -130,6 +130,12 @@ work until explicit `state resume --value owner-resume:<id> --text <OWNER instru
 this records permission and starts no process or session. Live migration, variable removal and process boundaries belong
 to the installation owner after verified delivery.
 
+To close admission for an update, record the OWNER instruction with
+`state stop --value owner-stop:<id> --text <OWNER instruction>` using the
+authorized operator's role and session. Read back active STOP with
+`state status`. Observe every old writer stopped before taking a consistent
+copy. STOP records admission state and leaves processes and sessions unchanged.
+
 The inventory distinguishes the managed core from remaining delivery/publication,
 throttling and schedule stores, disposable build/cache outputs, and external
 canonical task/PR/check data. The following entity migration moves findings,

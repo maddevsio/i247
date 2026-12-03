@@ -1,7 +1,7 @@
 import { threadObservationAreas } from '../sensors/thread-observation/retention.js';
 import { findingAreas } from '../findings/local-areas.js';
 import { stateContext } from '../config/state/state-context.js';
-import { resumeOwnerStop } from './state-resume.js';
+import { resumeOwnerStop, setOwnerStop } from './state-resume.js';
 import { importStateRecords } from './state-import.js';
 import { reconcileExternal, resolveObligation } from './state-reconciliation.js';
 import { relocateState } from './state-relocation.js';
@@ -71,6 +71,9 @@ function stateOperation(config: FactoryConfig, command: string, values: Values, 
     ]),
     bind: () => emit(registerBinding(config, key, value, source, bindingPlacement(values.placement)), row => [
       `State bind: ${row.key} → ${row.registered.threadId}${row.pinned ? ' · configuration pin remains authoritative' : ''}`,
+    ]),
+    stop: () => emit(setOwnerStop(config, value, source), row => [
+      `State stop: OWNER STOP recorded · ${row.obligations.length} pending obligations · processes and sessions unchanged`,
     ]),
     resume: () => emit(resumeOwnerStop(config, value, source), row => [
       `State resume: OWNER resume recorded · ${row.obligations.length} pending obligations · processes and sessions unchanged`,

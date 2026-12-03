@@ -68,6 +68,8 @@ it('reports previews, completed maintenance and repeat requests from the isolate
   expect(readFileSync(target, 'utf8')).toBe(readFileSync(join(s.store.directory, 'state.json'), 'utf8'));
   expect((await mutate('resume', '--value', 'owner-resume:consumer', '--text', 'Owner instruction')).stdout).toContain('OWNER resume recorded');
   expect((await invoke('status')).stdout).toContain('OWNER STOP: cleared');
+  expect((await mutate('stop', '--value', 'owner-stop:consumer', '--text', 'Owner instruction')).stdout).toContain('OWNER STOP recorded');
+  expect((await invoke('status')).stdout).toContain('OWNER STOP: active');
 });
 
 it('renders imported observations, recorded obligations, bindings and guard receipts', async () => {

@@ -117,3 +117,38 @@ commands default to `~/.local/share/i247/runtime`; override
 `HARNESS_RUNTIME` for another location. Invoke live commands with
 `<runtime>/bin/i247 --config /absolute/factory.yaml ...`.
 See [runtime updates](harness-runtime.md).
+
+## Handoff with a stopped installation
+
+Rehearse on a separate config, state directory and runtime root. Use a private
+directory for the backup and receipts. State and config can contain private
+installation data.
+
+1. Suspend schedule triggers and record their prior settings. In the outgoing
+   installation, stop admission and observe the scheduler, agents and any
+   pending writes. With a release that supports it, use
+   `i247 state stop --config "$config" --role "$role" --session "$session" --value "owner-stop:$project" --text "$owner_instruction"`.
+   Read back `state status` and verify each writer has exited or finished its
+   write before making the copy. A STOP receipt alone does not establish this.
+2. Record the old launcher version and both release pointers. Preserve the config
+   and whole stopped state together. For a legacy SQLite store, include its
+   SQLite backup and run `PRAGMA integrity_check` on a disposable copy. Use
+   `task-status` and PR readback to inventory active assignments, PRs, head SHAs
+   and pending external actions. Keep the original backup sealed.
+3. From the intended source checkout, run
+   `i247 harness-update --runtime "$runtime" --config "$config" --ref "$new_sha"`.
+   Check the selected launcher's `--version` against the full SHA. Check
+   `state check` and compare assignments, candidates, decisions and pending
+   actions to the inventory before reopening admission.
+4. If any comparison fails, keep admission stopped. Observe writers again,
+   retain the failed state for investigation, and use
+   `i247 harness-rollback --runtime "$runtime"` if activation switched the
+   pointer. Verify the old SHA. Restore the paired config and state from the
+   sealed copy at the original paths while writers remain stopped. Reobserve
+   external actions before retrying them. Rollback of the runtime pointer
+   does not restore data or reverse GitHub actions.
+5. After successful readback and an explicit OWNER instruction, use
+   `i247 state resume --config "$config" --role "$role" --session "$session" --value "owner-resume:$project" --text "$owner_instruction"`.
+   Verify the STOP state and pending obligations, and re-enable the selected
+   schedule triggers once. Continue through the existing role chat after
+   confirming the binding.
