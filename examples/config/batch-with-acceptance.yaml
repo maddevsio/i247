@@ -40,6 +40,9 @@ roles:
       - task.backlog
       - supervision.read
   coordinator:
+    context:
+      - path: docs/coordinator-entry.md
+        why: Read the coordinator startup and assignment route.
     human: inform
     alias: crd
     language: en
@@ -58,6 +61,9 @@ roles:
       - task.triage
       - capacity.snapshot
   implementer:
+    context:
+      - path: docs/worker-protocol.md
+        why: Read the task handoff and evidence rules.
     human: none
     alias: imp
     language: en
@@ -69,6 +75,9 @@ roles:
       - verification.run
       - work.submit
   reviewer:
+    context:
+      - path: docs/worker-protocol.md
+        why: Read the task handoff and evidence rules.
     human: none
     alias: rev
     language: en
@@ -77,6 +86,9 @@ roles:
       - github.decision
       - review.record
   acceptor:
+    context:
+      - path: docs/worker-protocol.md
+        why: Read the task handoff and evidence rules.
     human: none
     alias: acc
     language: en
@@ -101,9 +113,9 @@ topology:
       parent: coordinator
   entrypoint: supervisor
 policy:
-  ciWaitInitialMs: 15000
-  ciWaitMaxMs: 60000
-  ciWaitTimeoutMs: 1800000
+  ciWaitInitialMs: 30000 # 30 seconds
+  ciWaitMaxMs: 30000 # 30 seconds
+  ciWaitTimeoutMs: 1800000 # 30 minutes
   capacityReuseMs: 60000
   capacityFreshMs: 300000
   capacityHistoryMs: 3600000
@@ -127,7 +139,7 @@ delivery:
     stateDirectory: .state/delivery-queue
     gitTimeoutMs: 30000
     ciPollIntervalMs: 60000
-    ciWaitTimeoutMs: 1800000
+    ciWaitTimeoutMs: 1800000 # 30 minutes
     commitAuthorName: Example factory
     commitAuthorEmail: factory@example.invalid
 root: ../..
@@ -137,7 +149,7 @@ tasks:
   stall:
     ownReturns: 3
     externalReturns: 3
-    afterHours: 6
+    afterHours: 1 # 1 hour
     advice:
       enabled: true
       rules:
@@ -196,7 +208,7 @@ capacity:
       codex:
         spendCredits: false
         windows:
-          - windowMinutes: 10080
+          - windowMinutes: 10080 # 7 days
             thresholds:
               - id: low
                 belowPercent: 20
@@ -208,7 +220,7 @@ capacity:
                 strategy: stop
       opencode:
         windows:
-          - windowMinutes: 300
+          - windowMinutes: 300 # 5 hours
             thresholds:
               - id: low
                 belowPercent: 10
@@ -218,7 +230,7 @@ capacity:
                 belowPercent: 1
                 recoverPercent: 8
                 strategy: stop
-          - windowMinutes: 10080
+          - windowMinutes: 10080 # 7 days
             thresholds:
               - id: low
                 belowPercent: 10
@@ -231,7 +243,7 @@ capacity:
       claude:
         spendCredits: false
         windows:
-          - windowMinutes: 300
+          - windowMinutes: 300 # 5 hours
             thresholds:
               - id: low
                 belowPercent: 20
@@ -275,7 +287,7 @@ supervisor: {}
 verification:
   quality:
     target: check
-    timeoutMs: 1200000
+    timeoutMs: 1200000 # 20 minutes
 githubReadiness:
   repository: example-org/batch-with-acceptance
   bodyWriter: example-bot
@@ -361,7 +373,7 @@ workflow:
   entry:
     roles:
       - coordinator
-    method: Approved scope is assigned by the configured planning actor.
+    method: Assign an eligible READY issue to an implementer.
   initial: implementation
   stages:
     implementation:
@@ -375,7 +387,9 @@ workflow:
         - TASK-IMPL
       transitions:
         - to: ci
-          when: Candidate pushed and local gate passes
+          when: Candidate recorded after the local gate
+        - to: review
+          when: Candidate recorded and independent review can begin
     ci:
       owner:
         roles:
@@ -387,7 +401,7 @@ workflow:
         - TASK-CHECK
       transitions:
         - to: review
-          when: Configured review prerequisites pass
+          when: Review is still required after CI passes
         - to: implementation
           when: CI fails and code needs correction
     review:
@@ -419,7 +433,7 @@ workflow:
         - to: done
           when: Merge and issue closure verified
         - to: ci
-          when: Current-base CI needs refresh
+          when: Current-base CI refresh is required
         - to: implementation
           when: Candidate needs conflict resolution or correction
     done:
@@ -446,3 +460,45 @@ workflow:
 context:
   entry: README.md
 decisions: docs/adr
+
+sensors:
+  thread-observation:
+    timeoutMs: 30000 # 30 seconds
+    audience: [supervisor, coordinator]
+    threadObservation:
+      workerRoles: [implementer]
+      freshnessMs: 900000 # 15 minutes
+      queueWarningAt: 5
+  capacity:
+    timeoutMs: 30000
+    audience: [supervisor]
+  host-load:
+    timeoutMs: 30000
+    audience: [supervisor]
+  delivery-waste:
+    timeoutMs: 30000
+    audience: [supervisor, coordinator]
+  flow:
+    timeoutMs: 30000
+    waitingMinutes: 20
+    audience: [coordinator]
+scheduling:
+  command: [t3]
+  schedules:
+    sup-feed:
+      backend: i247
+      owner: coordinator
+      audience: [supervisor]
+      timing: { kind: interval, intervalSeconds: 600 } # 10 minutes
+      contents:
+        kind: sensors
+        sensors: [capacity, host-load, thread-observation, delivery-waste]
+        condition: changed
+    crd-tick:
+      backend: t3
+      owner: coordinator
+      audience: [coordinator]
+      timing: { kind: interval, intervalSeconds: 300 } # 5 minutes
+      contents:
+        kind: prompt
+        prompt: Read board and flow. Reconcile worker, review and CI responses. Assign an eligible READY issue if a slot is free.

@@ -157,4 +157,6 @@ it('refuses a second primary assignment at capacity and observes a raised limit 
   expect(run('task-assign', fields, data.actors.coordinator).command).toBe('task-assign');
   expect(state(11).assignment).toEqual(assigned);
   expect(calls.some(call => call.patch)).toBe(false);
+  delete config.tasks.maxActive;
+  expect(run('task-assign', { ...fields, issue: 12, targetSession: 'third-worker' }, data.actors.coordinator).command).toBe('task-assign');
 });
