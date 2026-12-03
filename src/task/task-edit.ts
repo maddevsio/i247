@@ -154,10 +154,10 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
     state.requests.push(receipt);
     state.version++;
     state.updatedAt = receipt.command!.startedAt;
+    checkTaskBodyHeadroom(body, state, settings.metadataBudgetBytes, settings.taskSections, protection);
   }
   // Budget the requested requirements and receipt before persisting any start.
   body = bodyState.replaceBodyState(body, state, settings.metadataBudgetBytes, undefined, protection);
-  if (!unchanged && receipt === proposed) checkTaskBodyHeadroom(body, state, settings.metadataBudgetBytes, settings.taskSections, protection);
   if (edit.project.tasks.driver === 'labels') for (const name of labels) ensureLabel(settings.repository, name);
   if (receipt === proposed) {
     const started = bodyState.replaceBodyState(source, state, settings.metadataBudgetBytes, undefined, protection);
