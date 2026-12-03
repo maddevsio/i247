@@ -28,6 +28,7 @@ const supportedLegacyLayout = 2;
 export const exactDecisionRevision = 3;
 export const workflowRuntimePinRevision = 9;
 export const policyStorageRevision = 4;
+export const deliveryStorageRevision = 5;
 export const queueStorageRevision = 8;
 export const decisionOriginRevision = 11;
 export const scopeReconciliationRevision = 13;
