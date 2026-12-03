@@ -1,4 +1,3 @@
-import { EventEmitter } from 'node:events';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { TestCase, TestModule, TestSpecification } from 'vitest/node';
 import TestProgress from '../../src/test-progress/reporter.js';
@@ -21,10 +20,8 @@ it.each(['SIGINT', 'SIGTERM'] as const)('retains running files on %s and cleans 
   expect(publish).toHaveBeenLastCalledWith(expect.stringContaining('files 1/2, tests 1 passed, 1 failed'), [{ file: 'tests/slow.test.ts', state: 'passed', duration_ms: 123 }], false);
   reporter.onTestModuleQueued!({ relativeModuleId: 'tests/hung.test.ts' } as TestModule);
   const terminate = vi.spyOn(process, 'kill').mockReturnValue(true);
-  // Preserve the IPC listener count used by the Vitest worker.
-  vi.spyOn(process, 'listenerCount').mockImplementation(event =>
-    event === signal ? 0 : EventEmitter.prototype.listenerCount.call(process, event));
-  process.listeners(signal).at(-1)!(signal);
+  // Run the once wrapper so Node removes the signal handler before invoking it.
+  process.rawListeners(signal).at(-1)!.call(process, signal);
   expect(terminate).toHaveBeenCalledWith(process.pid, signal);
   expect(publish).toHaveBeenLastCalledWith(expect.stringContaining('interrupted · running: tests/hung.test.ts (0s)'), expect.any(Array), true);
   const count = publish.mock.calls.length;
