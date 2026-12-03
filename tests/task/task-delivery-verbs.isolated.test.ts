@@ -166,10 +166,9 @@ it('keeps delivery successful when dependent discovery is unavailable', () => {
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ discoveryError: null });
 });
 
-it.each(['pr', 'issue'])('observes applied %s writes after a transient 503 before explicit retry', operation => {
+it.each(['pr', 'issue'])('confirms applied %s writes after a transient 503 in the same invocation', operation => {
   deliveryCandidate();
   failAfterApplied(args => args[0] === operation);
-  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('retry the same command');
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
   expect(mergeCalls()).toHaveLength(1);
   expect(vi.mocked(child.execFileSync).mock.calls.filter(c => c[1]?.[0] === 'issue')).toHaveLength(1);

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { setConfigSource } from '../../src/config/config-source.js';
 import { expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
-import { add, edit, expectDropReason, queueState, run, runDeadlineSequence, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, edit, expectDropReason, queueState, root, run, runDeadlineSequence, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import { readBodyState } from '../../src/publication/github-body.js';
@@ -61,7 +61,7 @@ it.each(['head', 'closed', 'decision', 'base'])('rechecks every member after CI 
   });
 });
 
-it('rechecks the batch after persisting merge intent and leaves its next composition to CRD', async () => {
+it.each(['decision', 'transport'])('leaves the next batch to CRD when %s changes after intent', async change => {
   const transport = batchWithTwoTasks();
   add(3);
   add(4);
@@ -70,13 +70,15 @@ it('rechecks the batch after persisting merge intent and leaves its next composi
     const issue = queueState.issues.get(1)!;
     if (!readBodyState(issue.body, issue.html_url)?.deliveryVerification?.batch) return;
     delete transport.hooks.afterCommand;
-    edit(2, state => { state.decisions[0].verdict = 'failed'; });
+    if (change === 'decision') edit(2, state => { state.decisions[0].verdict = 'failed'; });
+    else queueState.failure = `${root}/pulls/2`;
   };
   await withQueueRoot(async () => {
     const result = await runWithTimers(() => run());
     expect(transport.hooks.afterCommand).toBeUndefined();
     expect(result, JSON.stringify(result)).toMatchObject({ delivered: 1, skipped: 3 });
-    expect(result.entries.find(entry => entry.pr === 2)?.next).toContain('choose a fresh deliver-queue run or an individual deliver');
+    const next = change === 'decision' ? 'choose a fresh deliver-queue run or an individual deliver' : 'Batch outcome uncertain';
+    expect(result.entries.find(entry => entry.pr === 2)?.next).toContain(next);
     expect(queueState.merged).toEqual([4]);
     expect(transport.refs.size).toBe(1);
     const issue = queueState.issues.get(1)!;
