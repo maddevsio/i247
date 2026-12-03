@@ -84,6 +84,10 @@ export function renderSense(report: SenseReport, automatic = false, includeReaso
     if (sensor.id === 'thread-observation') {
       return automatic ? threadDigestBrief(sensor.data, sensor.actNow) : threadSensorBrief(sensor.data, sensor.actNow);
     }
+    if (sensor.id === 'ready-intake') {
+      const { issues } = sensor.data as { issues: number[] };
+      return `READY without trusted approval: ${issues.map(issue => `#${issue}`).join(', ') || 'none'}\n`;
+    }
     if (sensor.id === 'board') return `board: ${boardBrief(sensor.data as Parameters<typeof boardBrief>[0])} · act-now=${sensor.actNow ? 'yes' : 'no'}\n`;
     if (sensor.id === 'host-load') {
       if (automatic) return sensor.actNow === true ? 'Host: configured threshold crossed.\n' : '';

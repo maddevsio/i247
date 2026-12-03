@@ -73,6 +73,8 @@ it('uses the same acquired board with zero incremental GitHub requests and no hi
   expect(result.advice).toMatchObject([{ condition: 'uncertain-opportunity', kind: 'check-applicability', role: 'dispatcher', issues: [1, 2, 3] }]);
   expect(result.advice[0].message).toContain('#1: fresh eligible worker capacity is unconfirmed, resource conflicts are unverified, admission is unconfirmed.');
   expect(result.advice[0].message).toMatch(/Decide using the available evidence\.$/);
+  const withIntake = { ...input.board!, unapprovedReady: [1] };
+  expect(evaluateTeamAdvice({ ...input, board: withIntake }).advice[0].issues).toEqual([2, 3, 4]);
   expect(evaluateTeamAdvice({ ...input, board: null })).toMatchObject({ productive: null, waiting: null, unknown: null, advice: [] });
   expect(evaluateTeamAdvice({ ...input, capacity: undefined, facts: null, runtime: null }).advice).toEqual(result.advice);
   const partial = { ...input, facts: null };

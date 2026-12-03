@@ -266,6 +266,7 @@ verification:
     target: check
     timeoutMs: 1200000
 githubReadiness:
+  # trustedApprovers: [your-maintainer-login]
   # Optional ordered heading names; English defaults, independent of language.
   # taskSections: ["Problem / goal", "In scope", "Out of scope", "Acceptance criteria"]
   repository: example-org/example-repo
