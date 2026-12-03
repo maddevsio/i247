@@ -1,7 +1,7 @@
 import { constants, closeSync, existsSync, lstatSync, linkSync, openSync, rmSync } from 'node:fs';
 import { dirname, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
+import { createRequire } from 'node:module';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { requireStoppedWriters } from '../config/state/state-admission.js';
@@ -32,6 +32,11 @@ const candidateQuery = `
   ORDER BY checkpoint.run
 `;
 
+function openDatabase(path: string, readOnly: boolean) {
+  const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
+  return new DatabaseSync(path, { readOnly });
+}
+
 function boundedDatabase(config: FactoryConfig, path: string) {
   const info = lstatSync(safePath(path));
   if (!info.isFile() || info.size > config.state.maxAreaBytes || (info.mode & publicModeBits)) {
@@ -40,7 +45,7 @@ function boundedDatabase(config: FactoryConfig, path: string) {
   if (['-wal', '-shm', '-journal'].some(suffix => existsSync(safePath(path + suffix)))) {
     throw new VerbRefusal('Use a standalone SQLite backup after observing old writers stopped');
   }
-  return new DatabaseSync(path, { readOnly: true });
+  return openDatabase(path, true);
 }
 
 function archivedReceipts(config: FactoryConfig, path: string) {
@@ -71,7 +76,7 @@ function createReceipts(config: FactoryConfig, path: string, installation: strin
   const temporary = safePath(path + '.' + randomUUID());
   closeSync(openSync(temporary, 'wx', privateFileMode));
   try {
-    const db = new DatabaseSync(temporary);
+    const db = openDatabase(temporary, false);
     try {
       db.exec('BEGIN');
       db.exec(migration);
