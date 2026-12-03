@@ -78,9 +78,8 @@ it('detects stalled rework despite a recorded candidate and distinguishes missin
 it('checks the sampled binding after sensing and checks the active slot again when routing', async () => {
   await withStartupFixture(async ({ config: fixture, path }) => {
     const { config, key, run } = await setupQueue(path, fixture);
-    const coordinator = { threadId: 'coordinator', environment: 'fixture' };
     const worker = { threadId: 'worker-42', environment: 'fixture' };
-    const assignment = (await recordQueueAssignment(config, key, { parent: run, issue: 42, checkpoint: 'claim', coordinator },
+    const assignment = (await recordQueueAssignment(config, key, { parent: run, issue: 42, checkpoint: 'claim', coordinator: { threadId: 'coordinator', environment: 'fixture' } },
       () => ({ requirements: 'approved', external: [] })))!;
     await bindWorkflowImplementer(config, key, assignment, worker);
     const thread = vi.mocked(readThreadMetadata);
@@ -98,17 +97,21 @@ it('checks the sampled binding after sensing and checks the active slot again wh
     if (!reading || !('sample' in reading)) throw new Error('Expected a blocked assignment');
     const turn = { run, issue: 42, role: 'coordinator', sessionId: 'coordinator', id: 'current-blocker',
       action: 'escalate' as const, report: reading.reason, sample: reading.sample };
+    await expectStaleTurnsToBeRefused(path, turn);
+    thread.mockResolvedValueOnce(blocked);
     const receipt = await routeManagementReport(path, turn);
     expect(receipt.status).toBe('recorded');
     await acknowledgeManagementRolePass(path, run, 'supervisor', receipt.id!, true);
     thread.mockResolvedValueOnce(blocked);
     const repeated = await read();
     if (!repeated || !('sample' in repeated)) throw new Error('Expected the same blocked assignment');
+    thread.mockResolvedValueOnce(blocked);
     await expect(routeManagementReport(path, {
       ...turn, id: 'next-pass', sample: repeated.sample, report: `  ${turn.report.replaceAll(' ', '  ')}  `,
     })).resolves.toEqual(receipt);
     await expect(readManagementRolePass(path, run, 'supervisor')).resolves.toMatchObject({ fact: null });
     const changedReport = 'Should the approved scope include the follow-up?';
+    thread.mockResolvedValueOnce(blocked);
     const changed = await routeManagementReport(path, { ...turn, sample: repeated.sample, report: changedReport });
     expect(changed.id).not.toBe(receipt.id);
     await expect(readManagementRolePass(path, run, 'supervisor')).resolves.toMatchObject({
@@ -118,6 +121,7 @@ it('checks the sampled binding after sensing and checks the active slot again wh
     thread.mockResolvedValueOnce(observation({ activeRunId: 'new-turn-42', pendingRuntimeRequests: 1 }));
     const next = await read();
     if (!next || !('sample' in next)) throw new Error('Expected the new blocked turn');
+    thread.mockResolvedValueOnce(observation({ activeRunId: 'new-turn-42', pendingRuntimeRequests: 1 }));
     const nextReceipt = await routeManagementReport(path, { ...turn, sample: next.sample });
     expect(nextReceipt.id).not.toBe(receipt.id);
     thread.mockImplementationOnce(async () => {
@@ -125,8 +129,18 @@ it('checks the sampled binding after sensing and checks the active slot again wh
       return blocked;
     });
     await expect(read()).resolves.toMatchObject({ status: 'unavailable', issue: 42 });
+    thread.mockResolvedValueOnce(blocked);
     await expect(routeManagementReport(path, { ...turn, id: 'stale-blocker' }))
       .rejects.toThrow('sampled assignment or implementer binding is no longer active');
     await expect(readManagementRolePass(path, run, 'supervisor')).resolves.toMatchObject({ fact: { id: nextReceipt.id } });
   });
 });
+
+async function expectStaleTurnsToBeRefused(path: string, turn: Parameters<typeof routeManagementReport>[1]) {
+  const thread = vi.mocked(readThreadMetadata);
+  thread.mockResolvedValueOnce(observation({ activeRunId: 'turn-42', pendingRuntimeRequests: 0 }));
+  await expect(routeManagementReport(path, turn)).rejects.toThrow('no longer has a confirmed pending request');
+  thread.mockResolvedValueOnce(observation({ activeRunId: 'replacement-turn-42', pendingRuntimeRequests: 1 }));
+  await expect(routeManagementReport(path, turn)).rejects.toThrow('no longer has a confirmed pending request');
+  await expect(readManagementRolePass(path, turn.run, 'supervisor')).resolves.toMatchObject({ fact: null });
+}
