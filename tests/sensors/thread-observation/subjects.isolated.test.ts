@@ -137,7 +137,7 @@ it('resolves the current management receipts through sense without standalone bi
   await withStartupFixture(async ({ config: initial, path, root }) => {
     writeFileSync(path, declarativeStartupYaml(initial).toString());
     const config = loadConfig(path);
-    config.topology.actors.owner = { placement: 'standalone' };
+    config.topology.actors = { ...config.topology.actors, owner: { placement: 'standalone' } };
     config.sensors = { 'thread-observation': sensorConfigSchema.parse({ audience: ['supervisor', 'coordinator', 'owner'] }) };
     const home = join(root, 'host');
     vi.stubEnv('T3CODE_HOME', home);
