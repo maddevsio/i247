@@ -21,15 +21,17 @@ const coordinator = { threadId: 'coordinator', environment: 'fixture' };
 
 function history(root: string, outcome = 'failed', tested = 'Local tests passed.', childStatus = 'cancelled') {
   const ciFailed = outcome === 'ci-failed';
-  const interrupted = outcome === 'briefing-failed' || ciFailed;
+  const ciStopped = outcome.startsWith('ci-stopped');
+  const interrupted = outcome === 'briefing-failed' || ciFailed || outcome === 'ci-stopped';
+  const ciResult = ciStopped ? { stopped: true } : { stopped: false, value: revision };
   const step = { status: 'completed', kind: 'step' as const, threadId: null, environmentId: null };
   writeT3WorkflowJournal(root, [
     { run: { runId: parent, workflow: 'i247-management', parentRunId: null, status: 'stopped' },
       steps: [{ ...step, name: 'run-queued-task-709/start', result: child }] },
-    { run: { runId: child, workflow: 'i247-task-implementation', parentRunId: parent, status: childStatus },
+    { run: { runId: child, workflow: 'i247-task-implementation', parentRunId: parent, status: childStatus, ...(ciStopped ? { detail: 'Implementation candidate saved for restart' } : {}) },
       steps: [
-        { ...step, name: 'review-ci-0-initial', status: ciFailed ? 'failed' : step.status, result: ciFailed ? null : { stopped: false, value: revision } },
-        ...(interrupted ? failedReviewSteps(step, ciFailed) : [
+        { ...step, name: 'review-ci-0-initial', status: ciFailed ? 'failed' : step.status, result: ciFailed ? null : ciResult },
+        ...(interrupted ? failedReviewSteps(step, ciFailed || outcome === 'ci-stopped') : [
           { ...step, kind: 'agent' as const, name: 'decision-review', result: { head: candidateHead, base: revision.base, tested, verdict: 'changes', notes: 'Keep this review.' } },
           { ...step, name: 'record-review', status: outcome, result: null },
         ]),
@@ -166,11 +168,11 @@ async function repairBriefingCheckpoint(config: ReturnType<typeof loadConfig>, p
   history(ciHome, 'ci-failed');
   await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ checkpoint: 'suspended-candidate-709', progress }]);
   await saveQueueCandidateOnStop(path, { run, issue: 709, requirements: 'approved' });
-  await checkReplacementPlan(config, path, run);
+  await checkReplacementPlan(config, path, run, ciHome);
 }
 
 
-async function checkReplacementPlan(config: ReturnType<typeof loadConfig>, path: string, run: string) {
+async function checkReplacementPlan(config: ReturnType<typeof loadConfig>, path: string, run: string, home: string) {
   const replacementHead = 'd'.repeat(40);
   const repo = { full_name: config.githubReadiness!.repository };
   const pull = vi.spyOn(githubReads, 'github').mockImplementation(endpoint => endpoint.endsWith('/pulls/972')
@@ -191,6 +193,13 @@ async function checkReplacementPlan(config: ReturnType<typeof loadConfig>, path:
     await updateManagement(config, key, database => database.prepare('UPDATE workflow_candidate SET repository = ?, head = ? WHERE run = ?').run(repo.full_name, replacementHead, run));
     await expect(saveQueueCandidateOnStop(path, { run, issue: 709, requirements: 'approved' })).resolves.toBe(true);
     await updateManagement(config, key, database => database.prepare('UPDATE workflow_candidate SET head = ? WHERE run = ?').run(candidateHead, run));
+    history(home, 'ci-stopped', undefined, 'stopped');
+    await expect(planStoppedQueue(path, manifest)).resolves.toMatchObject([{ progress: { replacementHead } }]);
     await expect(planStoppedQueue(path, manifest, true)).resolves.toMatchObject([{ progress: { replacementHead } }]);
+    const laterHome = join(home, 'later-receipts');
+    vi.stubEnv('T3CODE_HOME', laterHome);
+    history(laterHome, 'ci-stopped-with-decision', undefined, 'stopped');
+    await expect(planStoppedQueue(path, manifest)).rejects.toThrow('Replacement requires an interrupted review');
+    vi.stubEnv('T3CODE_HOME', home);
   } finally { pull.mockRestore(); }
 }

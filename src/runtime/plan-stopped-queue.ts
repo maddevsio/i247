@@ -31,6 +31,11 @@ const ciObservation = z.object({ stopped: z.literal(false), value: z.object({
 const replacementPlan = z.object({ replacementHead: commitShaSchema });
 const retainedReview = ciObservation.shape.value.extend({ stage: z.string(), delivery: z.literal(false), });
 const stepSchema = z.object({ name: z.string(), kind: z.string(), status: z.string(), result: z.unknown() });
+const stoppedReviewStep = z.object({
+  name: z.literal('review-ci-0-initial'), kind: z.literal('step'), status: z.literal('completed'),
+  result: z.strictObject({ stopped: z.literal(true) }),
+});
+const stoppedReviewChild = z.object({ status: z.literal('stopped'), detail: z.literal('Implementation candidate saved for restart') });
 const legacyResponse = z.object({ head: commitShaSchema, base: commitShaSchema, notes: z.string().trim().min(1), verdict: z.string().min(1), tested: z.string() });
 type Request = z.infer<typeof manifestSchema>['tasks'][number];
 type Row = z.infer<typeof assignmentRow>;
@@ -47,10 +52,19 @@ function reviewProgress(path: string, parent: string, request: Request, row: Row
   }
   const steps = stepSchema.array().parse(child.steps);
   const interrupted = interruptedBeforeDecision(steps, child.run.status);
-  if (request.replacementHead) return replacementProgress(path, request, row, interrupted);
+  if (request.replacementHead) {
+    const saved = confirmedStoppedReview(child.run, steps, row, request.issue);
+    return replacementProgress(path, request, row, interrupted || saved);
+  }
   const retained = interrupted ? interruptedReviewProgress(row, stage) : null;
   if (retained) return retained;
   return reviewEvidence(steps, row.head, stage);
+}
+
+function confirmedStoppedReview(run: unknown, steps: z.infer<typeof stepSchema>[], row: Row, issue: number) {
+  if (row.checkpoint !== `suspended-candidate-${issue}` || !stoppedReviewChild.safeParse(run).success) return false;
+  if (steps.some(step => step.name === 'briefing-review' || step.name === 'decision-review' || step.name === 'record-review')) return false;
+  return steps.some(step => stoppedReviewStep.safeParse(step).success);
 }
 
 function replacementProgress(path: string, request: Request, row: Row, interrupted: boolean) {
