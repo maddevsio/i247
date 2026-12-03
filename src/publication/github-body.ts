@@ -3,7 +3,7 @@ import { sha256DigestSchema } from '../model/sha256-digest.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { acEvidence } from '../pr/pr-body-input.js';
-import { upgradeRequirements, snapshotHash } from './github-requirements.js';
+import { refreshRequirements, upgradeRequirements, snapshotHash } from './github-requirements.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import type { Actor } from '../config/authorization.js';
 import { refuseUnfinishedCommand } from '../cli/command-receipt.js';
@@ -114,6 +114,20 @@ export function replaceBodyState(body: string, state: BodyState, budget = bodyBu
     if (!boundHistory(state, undefined, protection?.heads, true, protection?.carried)) {
       return protectedBody(result, section, state, budget);
     }
+  }
+}
+
+/** Preserve the configured publication headroom after the next requirements reconciliation. */
+export function checkTaskBodyHeadroom(
+  body: string, state: BodyState, budget = bodyBudget.defaultMetadataBudgetBytes,
+  sections?: string[], protection?: HistoryProtection,
+) {
+  const reconciled = structuredClone(state);
+  refreshRequirements(reconciled, body, sections);
+  const projected = replaceBodyState(body, reconciled, budget, undefined, protection);
+  const bytes = Buffer.byteLength(projected);
+  if (bytes > budget) {
+    throw new VerbRefusal(`Reconciled task body needs ${bytes} bytes, above the ${budget}-byte publication budget. Shorten the visible requirements and retry.`);
   }
 }
 

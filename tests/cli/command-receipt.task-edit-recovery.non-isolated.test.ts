@@ -142,11 +142,14 @@ it('resumes an unfinished task-edit receipt saved before transition identities w
 });
 
 
-it('refuses oversized requested input before any receipt or requirements PATCH', () => {
+it.each([
+  ['x'.repeat(65000), /Task input exceeds 60000 bytes/],
+  ['я'.repeat(14500), /Reconciled task body needs \d+ bytes, above the 60000-byte publication budget/],
+])('refuses edits that exceed the input limit or leave insufficient room for reconciliation', (text, refusal) => {
   const s = edits.editing();
   const original = s.f.issues.get(8)!.body;
-  files.writeFileSync(s.input, edits.template.replace('New requirements.', 'x'.repeat(65000)));
-  expect(() => s.run()).toThrow('Task input exceeds 60000 bytes');
+  files.writeFileSync(s.input, edits.template.replace('New requirements.', text));
+  expect(() => s.run()).toThrow(refusal);
   expect(s.f.calls.filter(call => call.patch)).toHaveLength(0);
   expect(s.f.issues.get(8)!.body).toBe(original);
   expect(s.f.state().requests).toEqual([]);
@@ -171,13 +174,4 @@ it('prunes for the requested edit before saving the start receipt', async () => 
   expect(started.requests.length).toBeLessThan(21);
   expect(started.requests.at(-1)!.command).toMatchObject({ finishedAt: null, exit: null });
   expect(s.f.state().requests.at(-1)!.command).toMatchObject({ finishedAt: asymmetric.any(String), exit: 0 });
-});
-
-it('refuses an edit that would consume review headroom once the UTF-8 requirements are reconciled', () => {
-  const s = edits.editing();
-  const original = s.f.issues.get(8)!.body;
-  files.writeFileSync(s.input, edits.template.replace('New requirements.', 'я'.repeat(14500)));
-  expect(() => s.run()).toThrow(/Reconciled task body needs \d+ bytes, above the 60000-byte publication budget/);
-  expect(s.f.issues.get(8)!.body).toBe(original);
-  expect(s.f.calls.filter(call => call.patch)).toHaveLength(0);
 });
