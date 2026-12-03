@@ -42,7 +42,7 @@ export function edit(number: number, change: (state: BodyState) => void) {
   issue.body = replaceBodyState(canonicalText, state);
 }
 
-export const run = (max?: number) => deliverQueue(queueState.config, 'example', actors.coordinator, max);
+export const run = (max?: number, issues?: number[]) => deliverQueue(queueState.config, 'example', actors.coordinator, max, undefined, issues);
 
 export async function withQueueRoot(action: () => Promise<void>) {
   const temp = temporaryDirectory('queue-state-');
@@ -122,6 +122,12 @@ beforeEach(() => {
 });
 type ExecArgs = Parameters<typeof execFileSync>[1];
 type ExecOptions = Parameters<typeof execFileSync>[2];
+
+export function interceptQueueGit(read: (args: readonly string[]) => string | undefined) {
+  const execute = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) =>
+    (command === 'git' && args ? read(args) : undefined) ?? execute(command, args, options));
+}
 
 function gitResponse(args: ExecArgs) {
 

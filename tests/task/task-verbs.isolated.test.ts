@@ -1,5 +1,5 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { assign, data, mergeCalls, recoverDelivery, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { assign, data, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -184,7 +184,7 @@ it('handles absent metadata, result without green CI and coordinator decision ro
 });
 
 
-it('blocks delivery before readiness and recovers merge/closure failures without a duplicate merge', () => {
+it('blocks delivery before readiness and confirms an uncertain merge without a duplicate', () => {
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow(ownerVerbRefusal.VerbRefusal);
   run('task-impl', { pr: 17, summary: 'Done' });
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('open, ready');
@@ -193,7 +193,9 @@ it('blocks delivery before readiness and recovers merge/closure failures without
   verbState.f.checks[0].conclusion = 'failure';
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow(ownerVerbRefusal.VerbRefusal);
   verbState.f.checks[0].conclusion = 'success';
-  expect(recoverDelivery('merge', 'outcome is unknown')).toMatchObject({ merged: true, closed: true });
+  verbState.uncertain = 'merge';
+  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
+  expect(mergeCalls()).toHaveLength(1);
 });
 
 

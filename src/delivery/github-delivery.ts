@@ -1,3 +1,4 @@
+import { cleanBaseCi, requireCarriedCi } from '../ci/clean-base-ci.js';
 import { deliveryPullResponse } from './delivery-pull-schema.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { requireWorkflowScope, mergeGithubDelivery } from './github-delivery-refusal.js';
@@ -27,16 +28,21 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
   const root = `repos/${settings.repository}`;
   return {
     readiness: () => prepareGithubDelivery(settings, pr, observations),
-    freshness: head => mergeVerification.prepareDeliveryMerge(settings, pr, head, observations.batchFreshness),
+    freshness: head => {
+      mergeVerification.prepareDeliveryMerge(settings, pr, head, observations.batchFreshness);
+      observations.beforeBatchMerge?.();
+      const carry = observations.ci.get(head)?.cleanBase;
+      if (carry) requireCarriedCi(settings, pr, head, carry);
+    },
     merge: head => mergeGithubDelivery(settings, pr, head),
     pull: () => observeDeliveryPull(settings, pr),
     verification: pull => mergeVerification.verifyDeliveryMerge(settings, pr, pull),
-    cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository); return deleteDeliveredBranch(settings.repository, head); },
+    cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository, undefined, pr); return deleteDeliveredBranch(settings.repository, head); },
     issue: () => deliveryIssueSchema.parse(github(`${root}/issues/${settings.issue}`)),
     close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
     record: (sha, body) => recordDelivery(settings, pr, sha, body, observations),
-    labels: base => refreshDeliveredLabels(settings, pr, base),
-    dependents: () => readyDependents(settings),
+    labels: base => refreshDeliveredLabels(settings, pr, base, observations.scopedDelivery),
+    dependents: () => observations.scopedDelivery ? { promoted: [], deferred: [], discoveryError: null } : readyDependents(settings),
   };
 }
 
@@ -57,7 +63,8 @@ function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
 function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations) {
   const snapshot = observeReadyDelivery(settings, pr, observations);
   Object.assign(observations, { candidate: snapshot.facts, writerVerified: true });
-  if (snapshot.ci) observations.ci.set(snapshot.facts.pull.head.sha, snapshot.ci);
+  const ci = cleanBaseCi(settings, snapshot.facts, snapshot.ci) ?? snapshot.ci;
+  if (ci) observations.ci.set(snapshot.facts.pull.head.sha, ci);
   const before = { ...snapshot.facts.pull, base: { ref: snapshot.facts.pull.base!.ref! }, head: snapshot.head };
   if (before.merged && settings.delivery.freshness !== 'head-contains-base') {
     requireMergedEvidence(settings, snapshot.facts);
@@ -79,11 +86,12 @@ function observeReadyDelivery(settings: ReadinessConfig, pr: number, observation
   return snapshot;
 }
 
-function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: string) {
+function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: string, scoped?: boolean) {
   let target: 'issue' | 'prs' = 'issue';
   try {
     progress.commandPhase('issue-label');
     syncIssueStateLabel(settings);
+    if (scoped) return null;
     target = 'prs';
     progress.commandPhase('base-labels');
     refreshOtherPrStateLabels(settings, pr, base);

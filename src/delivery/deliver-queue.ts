@@ -1,3 +1,4 @@
+import { cleanBaseCi } from '../ci/clean-base-ci.js';
 import { defaultDeliveryBatchMax } from '../config/delivery-config.js';
 import * as queueCiOwner from '../ci/queue-ci.js';
 import type { Actor } from '../config/authorization.js';
@@ -19,8 +20,8 @@ import * as queuePreparation from './delivery-queue-candidate.js';
 type QueueCandidate = queueSelection.QueueCandidate;
 
 /** Explicit bounded coordinator batch. Existing publishers retain ownership and retry guards. */
-export function deliverQueue(config: FactoryConfig, projectId: string, actor: Actor, max?: number, adopted?: () => void) {
-  const context = queueContext(config, projectId, actor, max);
+export function deliverQueue(config: FactoryConfig, projectId: string, actor: Actor, max?: number, adopted?: () => void, selectedIssues?: readonly number[]) {
+  const context = queueContext(config, projectId, actor, max, selectedIssues);
   adopted?.();
   const { limit, settings } = context;
   const { candidates, entries } = queueSelection.queueCandidates(context);
@@ -55,7 +56,7 @@ async function deliverSerial(context: QueueContext, candidates: QueueCandidate[]
         const verified = new Map<string, ReturnType<typeof ciSnapshot>>();
         if (!facts.pull.merged || contract.delivery.freshness === 'head-contains-base') {
           const observe = () => facts.pull.merged ? ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha, pr: String(item.pr) })
-            : queueCiOwner.queueCi(config, projectId, item.pr, facts.pull.head.sha, facts.pull.head.ref ?? '', run => step('candidate-dispatched', { run: run.id }));
+            : queueCandidateCi(context, contract, facts, run => step('candidate-dispatched', { run: run.id }));
           const reread = (last: ReturnType<typeof ciSnapshot> | undefined) => ciSnapshot(config, { project: projectId, sha: facts.pull.head.sha,
             pr: String(item.pr), ...(last?.run ? { run: String(last.run.id) } : {}) });
           const ci = await observeWithRetry(observe, reread, value => value.status === 'unavailable' && value.reason !== 'wait_timeout',
@@ -65,9 +66,9 @@ async function deliverSerial(context: QueueContext, candidates: QueueCandidate[]
           requireQueueCi(context, item, ci, facts, status);
           verified.set(facts.pull.head.sha, ci);
         }
-        const delivered = runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr }, undefined, { ci: verified, briefs: new Map() });
+        const delivered = runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr }, undefined, { ci: verified, briefs: new Map(), scopedDelivery: context.explicitScope });
         step('merged');
-        entries.push({ issue: item.issue, pr: item.pr, status: 'delivered', next: `Verified merge and issue closure at ${facts.pull.head.sha}${delivered.verification?.warning ? '; ' + delivered.verification.warning : ''}` });
+        entries.push({ issue: item.issue, pr: item.pr, status: 'delivered', next: `Verified merge and issue closure at ${facts.pull.head.sha}; ${delivered.branchCleanup}${delivered.verification?.warning ? '; ' + delivered.verification.warning : ''}` });
       });
     } catch (error) {
       if (error instanceof GithubRateLimit) throw error;
@@ -76,4 +77,15 @@ async function deliverSerial(context: QueueContext, candidates: QueueCandidate[]
       entries.push({ issue: item.issue, pr: item.pr, status: 'skipped', next });
     }
   }
+}
+
+async function queueCandidateCi(context: QueueContext, contract: Parameters<typeof cleanBaseCi>[0], facts: Parameters<typeof cleanBaseCi>[1], onRun: (run: NonNullable<ReturnType<typeof ciSnapshot>['run']>) => void) {
+  const { config, projectId } = context;
+  const { number, head } = facts.pull;
+  if (contract.delivery.carryCiAcrossCleanBaseMerge && contract.delivery.freshness === 'head-contains-base') {
+    const observed = ciSnapshot(config, { project: projectId, sha: head.sha, pr: String(number) });
+    const carried = cleanBaseCi(contract, facts, observed);
+    if (carried) return carried;
+  }
+  return queueCiOwner.queueCi(config, projectId, number, head.sha, head.ref ?? '', onRun);
 }

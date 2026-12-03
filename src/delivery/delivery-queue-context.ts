@@ -6,13 +6,14 @@ import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { deliveryExecution } from '../config/delivery-config.js';
 import type { ProjectReadiness } from '../config/readiness.js';
-import { githubPages } from '../pr/pr-observation.js';
+import { github, githubPages } from '../pr/pr-observation.js';
+import { requireGithubIdentity } from '../github/response-identity.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const positive = z.int().positive();
 const issueSchema = z.object({ number: positive, body: z.string(), html_url: z.url(), state: z.string().default('open'), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional() });
 
-export function queueContext(config: FactoryConfig, projectId: string, actor: Actor, max?: number) {
+export function queueContext(config: FactoryConfig, projectId: string, actor: Actor, max?: number, selectedIssues?: readonly number[]) {
   authorize(config, actor, 'github.update');
   authorize(config, actor, 'delivery.execute');
   const project = (config.id === projectId) ? config : undefined;
@@ -24,9 +25,16 @@ export function queueContext(config: FactoryConfig, projectId: string, actor: Ac
   const limit = throttleQueueLimit(config, projectId, max === undefined ? Infinity : positive.parse(max));
   const settings = { ...effective.githubReadiness, invocationConfigPath: selectedConfigSource(config, 'invocation'), tasks: effective.tasks, priorities: effective.priorities, root: effective.root, policy: effective.policy } as ProjectReadiness & { delivery: NonNullable<ProjectReadiness['delivery']> };
   const root = `repos/${settings.repository}`;
-  const issues = githubPages(`${root}/issues?state=open`, issueSchema);
+  const issues = selectedIssues ? selectedIssues.map(number => observeSelectedIssue(root, number)) : githubPages(`${root}/issues?state=open`, issueSchema);
   const native = new Map(taskFieldsDriver(effective).observePriorityPolicies(effective).map(issue => [issue.number, issue]));
-  return { config, projectId, actor, project: effective, limit, settings, root, issues, native };
+  return { config, projectId, actor, project: effective, limit, settings, root, issues, native, explicitScope: selectedIssues !== undefined };
 }
 export type QueueContext = ReturnType<typeof queueContext>;
 
+
+function observeSelectedIssue(root: string, number: number) {
+  const id = positive.parse(number);
+  const issue = issueSchema.parse(github(`${root}/issues/${id}`));
+  requireGithubIdentity('queue issue number', issue.number, id);
+  return issue;
+}

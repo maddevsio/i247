@@ -41,7 +41,7 @@ export function ciNext(evidence: ReturnType<typeof ciSnapshot>, ref: string, pr 
   const selector = configCommandFlag(configPath);
   const base = { reason: evidence.reason, sha: evidence.candidate_sha, ref, run: evidence.run?.html_url ?? null,
     ref_url: ref ? `https://github.com/${evidence.repository}/tree/${encodeURIComponent(ref)}` : null };
-  if (evidence.status === 'success') return { ...base, state: 'verified-green', command: null, inspect: null, next: 'Reuse existing current-SHA green; no CI request needed' };
+  if (evidence.status === 'success') return { ...base, state: 'verified-green', command: null, inspect: null, next: evidence.cleanBase ? `Reuse green CI for ${evidence.cleanBase.sourceHead} across the proven clean base merge` : 'Reuse existing current-SHA green; no CI request needed' };
   const recovery = recoveryNext(evidence);
   if (recovery) return { ...base, ...recovery };
   if (evidence.status === 'pending') return { ...base, state: 'wait', command: null, inspect: null, next: pendingNext(evidence, ref, pr, selector) };

@@ -56,13 +56,14 @@ function nativeReview(facts: PrObservation) {
 function verifiedNativeCi(config: ReadinessConfig, facts: PrObservation, verifiedCi: ReturnType<typeof ciSnapshot>) {
   const head = facts.pull.head.sha;
   if (!currentCiIdentity(config, facts, verifiedCi)) return { verdict: 'unknown' as const, status: '❔ unknown — current merge-result CI required', owner: 'GitHub Actions', refs: [] as string[] };
+  const carried = verifiedCi.cleanBase ? `; tested ${verifiedCi.cleanBase.sourceHead}; clean base ${verifiedCi.cleanBase.base}` : '';
   const verdicts = {
     success: 'passed', pending: 'pending', failure: 'failed', cancelled: 'blocked',
     'no-run': 'unknown', stale: 'unknown', unavailable: 'unknown',
   } as const;
   const verdict = verdicts[verifiedCi.status];
   const icons = { passed: '✅ passed', pending: '⏳ pending', failed: '❌ failed', blocked: '⛔ blocked', unknown: '❔ unknown' };
-  return { verdict, status: `${icons[verdict]} — native CI, configured workflow: ${verifiedCi.status}${verifiedCi.identity === 'merge-result' ? `; merge-result; tested ${verifiedCi.tested_sha}; head ${head}; base ${verifiedCi.base_sha}` : ''}`, owner: 'GitHub Actions',
+  return { verdict, status: `${icons[verdict]} — native CI, configured workflow: ${verifiedCi.status}${carried}${verifiedCi.identity === 'merge-result' ? `; merge-result; tested ${verifiedCi.tested_sha}; head ${head}; base ${verifiedCi.base_sha}` : ''}`, owner: 'GitHub Actions',
       refs: verifiedCi.run ? [verifiedCi.run.html_url, ...[...verifiedCi.jobs].sort((a, b) => a.id - b.id).map(job => job.html_url)] : [] };
 }
 

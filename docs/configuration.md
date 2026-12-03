@@ -143,6 +143,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `delivery`: `{}`
 - `delivery.batch`: `{}`
 - `delivery.batch.max`: `3`
+- `delivery.carryCiAcrossCleanBaseMerge`: `false`
 - `delivery.freshness`: `"merge-result"`
 - `delivery.queue`: `{}`
 - `delivery.queue.ciPollIntervalMs`: `60000`
@@ -162,6 +163,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `githubReadiness.decisions.*.verdicts.negative`: `"changes"`
 - `githubReadiness.decisions.*.verdicts.positive`: `"approve"`
 - `githubReadiness.delivery.batch.max`: `3`
+- `githubReadiness.delivery.carryCiAcrossCleanBaseMerge`: `false`
 - `githubReadiness.delivery.freshness`: `"merge-result"`
 - `githubReadiness.metadataBudgetBytes`: `60000`
 - `githubReadiness.taskDefaults.outcomes[].requiredForDelivery`: `true`

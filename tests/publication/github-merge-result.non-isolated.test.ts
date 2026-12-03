@@ -77,3 +77,16 @@ it('removes an old pair even with a different retained pair and tolerates unrela
   cleanupGithubMerges(repository, { ...pair, head });
   expect(artifacts).toEqual([other]);
 });
+
+it('cleans only the delivered PR and tolerates its retired base', () => {
+  const other = { ref: preparation.mergeResultRef({ ...pair, pr: 99 }), object: { sha: pair.base } };
+  artifacts = [{ ref, object: { sha: merge } }, other];
+  vi.mocked(processBoundary.githubExec).mockImplementation(() => { artifacts = [other]; return ''; });
+  cleanupGithubMerges(repository, undefined, pair.pr);
+  expect(processBoundary.githubExec).not.toHaveBeenCalled();
+  state = 'closed';
+  cleanupGithubMerges(repository, undefined, pair.pr);
+  expect(artifacts).toEqual([other]);
+  expect(api.github).not.toHaveBeenCalledWith(expect.stringContaining('/branches/'));
+  expect(api.github).not.toHaveBeenCalledWith(expect.stringContaining('/pulls/99'));
+});

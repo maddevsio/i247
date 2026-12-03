@@ -25,12 +25,17 @@ function fixture() {
   return { forge, calls, pull, run: () => deliverCandidate(settings, 17, undefined, forge) };
 }
 
-it('delivers through a test forge with guarded ordering and retry observations', () => {
+it('delivers after lost merge and close responses and observes rather than writing on retry', () => {
   const f = fixture();
+  const { merge, close } = f.forge;
+  const lost = () => { throw new Error('response lost'); };
+  f.forge.merge = head => { merge(head); lost(); };
+  f.forge.close = () => { close(); lost(); };
   expect(f.run()).toMatchObject({ head: candidateSha, merged: true, closed: true, promoted: [9] });
   expect(f.calls).toEqual(['readiness', 'compare', 'merge', 'readback', 'issue', 'close', 'issue', 'record', 'labels', 'cleanup', 'dependents']);
   f.calls.length = 0;
-  f.run();
+  f.forge.cleanup = () => { f.calls.push('cleanup'); throw new Error('ref moved'); };
+  expect(f.run().branchCleanup).toContain('cleanup unconfirmed: Error: ref moved');
   expect(f.calls).toEqual(['readiness', 'readback', 'issue', 'issue', 'record', 'labels', 'cleanup', 'dependents']);
 });
 
@@ -41,10 +46,17 @@ it('refuses a newly behind base before merge', () => {
   expect(f.calls).toEqual(['readiness']);
 });
 
-it.each(['unmerged', 'changed', 'closure'])('stops at failed %s readback', mode => {
+it.each(['unmerged', 'changed', 'base', 'closure', 'lost'])('stops at failed %s readback', mode => {
   const f = fixture();
   if (mode === 'closure') f.forge.close = vi.fn();
-  else f.forge.pull = () => ({ ...f.pull, merged: mode !== 'unmerged', head: { ...f.pull.head, sha: 'b'.repeat(40) } });
-  expect(f.run).toThrow(mode === 'closure' ? 'Issue closure readback failed' : 'Merge readback failed');
+  else if (mode === 'lost') f.forge.merge = () => { throw new Error('response lost'); };
+  else f.forge.pull = () => ({
+    ...f.pull,
+    merged: mode !== 'unmerged',
+    head: { ...f.pull.head, sha: mode === 'changed' ? 'b'.repeat(40) : candidateSha },
+    base: { ref: mode === 'base' ? 'retargeted' : 'main' },
+  });
+  const messages: Record<string, string> = { closure: 'Issue closure readback failed', lost: 'response lost' };
+  expect(f.run).toThrow(messages[mode] ?? 'Merge readback failed');
   expect(f.calls).not.toContain('record');
 });
