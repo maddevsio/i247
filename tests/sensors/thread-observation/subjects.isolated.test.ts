@@ -36,6 +36,7 @@ it('acquires actual task-instance metadata through configured executable, graph 
   const key = registerInstance(setup, 'planner', 'child-thread', '751', 'observer',
     ['controlled host receipt', 'controlled delegate receipt']);
   setup.config.roles.planner.permissions = [];
+  setup.config.t3 = { environmentId: 'controlled-environment' };
   assign(751, 'planner', 'child-thread');
   const executable = join(setup.temp.path, 'metadata.cjs');
   writeFileSync(executable, `const a=process.argv.slice(2);
@@ -57,9 +58,8 @@ providerInstanceId:'synthetic-provider',model:'synthetic-model'},messages:[]}));
   expect(observed.subjects).toEqual(expect.arrayContaining([expect.objectContaining({ subjectRole: 'observer' })]));
   const digest = compactDigest(report), detailed = renderSense(report);
   expect(detailed).toContain(key);
-  expect(detailed).toContain('Runtime source=T3 CLI thread show');
-  expect(detailed).toContain('Queue visible=unknown');
-  expect(detailed).toContain('approvals=unknown');
+  expect(detailed).toMatch(/Runtime source=T3 CLI thread show.*approvals=unknown/);
+  expect(detailed).toMatch(/Queue visible=unknown.*t3-thread:\/\/v2\/controlled-environment\/child-thread/);
   expect(digest).toContain('planner: 7 pending runtime requests');
   expect(digest).toContain('observer: 7 pending runtime requests');
   expect(digest).not.toContain('Runtime source=');

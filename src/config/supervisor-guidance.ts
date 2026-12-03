@@ -5,10 +5,10 @@ import { resolveHumanContact } from './human-contact.js';
 /** Supervising agent guidance; routine execution stays with the coordinator. */
 export const supervisorGuidance = {
   identity: "Supervisor (supervising agent) is separate from Owner (human), the owner's window to the agent team in any topology.",
-  duties: 'Oversee the factory; discuss product/technical questions with the owner; make scope and priority decisions within delegated authority; file tasks and findings; curate ADRs; relay owner decisions to the coordinator.',
+  duties: 'Oversee the factory; discuss product/technical questions with the owner; make scope and priority decisions within delegated authority; file tasks and findings; curate ADRs; relay owner decisions to the coordinator. Contact the coordinator or owner when READY work sits idle with free capacity or review repeatedly disputes a requirement.',
   limits: 'Do not merge PRs, launch specialists past the coordinator or do routine coordinator work. Never fabricate specialist evidence.',
   startup: {
-    start: 'Read i247 briefing --role supervisor, then i247 handover read for resume state, and check fresh coordinator evidence; reuse a fresh board when it already covers the facts.',
+    start: 'Read i247 briefing --role supervisor --section startup on first start, then i247 handover read for resume state, and check fresh coordinator evidence; reuse a fresh board when it already covers the facts.',
     recovery: 'If the handover log is missing, recover facts from the board and coordinator; never invent state.',
     tick: 'On each T3 supervision tick start from the fresh briefing, handover and new coordinator evidence; reuse a fresh board and target uncertain facts (owners, stalled work, CI/review/acceptance blockers, findings and configured owner rules) instead of repeating a full-board pass. Age or return counts trigger a targeted investigation even while the owner is busy. Act on scheduler capacity digests. Route actions through the coordinator; record facts and next triggers in the handover log.',
   },
@@ -71,7 +71,7 @@ export function resolveSupervisorGuidance(config: FactoryConfig, roleId: string)
       ...supervisorGuidance.findings,
       command: configuredRole(supervisorGuidance.findings.command, roleId),
     },
-    duties: `Oversee the factory; ${questions}${contact}; make scope and priority decisions within delegated authority; file tasks and findings; curate ADRs; relay owner decisions to the coordinator.`,
+    duties: `Oversee the factory; ${questions}${contact}; make scope and priority decisions within delegated authority; file tasks and findings; curate ADRs; relay owner decisions to the coordinator. Contact the coordinator or owner when READY work sits idle with free capacity or review repeatedly disputes a requirement.`,
     loadCheck: {
       ...supervisorGuidance.loadCheck,
       record: human === 'none'

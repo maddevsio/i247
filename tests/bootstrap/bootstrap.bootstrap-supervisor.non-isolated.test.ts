@@ -64,7 +64,7 @@ it('starts a supervisor from rendered guidance without worker validation', () =>
   if (!supervision) throw new Error('Expected supervisor guidance');
   const text = renderBriefing(source);
   for (const phrase of [
-    'Read i247 briefing --role supervisor, then i247 handover read',
+    'Read i247 briefing --role supervisor --section startup on first start, then i247 handover read',
     'i247 handover record', 'Successor reads briefing, then i247 handover read',
     'On each T3 supervision tick', 'CI/review/acceptance blockers',
     'open → fixing → verifying → closed', 'i247 finding',
