@@ -1,6 +1,6 @@
 import { millisecondsPerSecond } from '../model/time-units.js';
 import type { ScheduleInventory, ScheduleObservation } from './schedule-inventory.js';
-import type { CoreState } from '../config/state/schema.js';
+import type { CoreState } from '../config/state/state-schema.js';
 import { runnerPassSource } from './schedule-ownership.js';
 import { scheduleHealthLine } from '../locales/locale-catalog.js';
 

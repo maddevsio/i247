@@ -35,3 +35,5 @@ superseded_by: null
 - Cutover — implement and document in #286.
 - Trust boundary — retain runtime/clean-main requirements.
 - Target verification — retain make check.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

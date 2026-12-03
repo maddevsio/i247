@@ -1,12 +1,12 @@
 import { digestFixture } from '../digest-fixture.js';
-import type { CapacitySnapshot } from '../../../src/capacity/schema.js';
+import type { CapacitySnapshot } from '../../../src/capacity/capacity-schema.js';
 
-/** Synthetic digest with host and quota detail for rendering tests. */
+/** Facts transcribed from the received natural digest; no new observation or send. */
 export function telegramScreenshot() {
   const message = digestFixture();
   const report = message.digest!;
   report.project = 'i247';
-  report.observedAt = '2026-01-05T12:30:13.514Z';
+  report.observedAt = '2026-11-16T22:26:13.514Z';
   const template = report.sensors[0];
   const data = template.data as CapacitySnapshot;
   const codex = data.products[0];
@@ -26,9 +26,9 @@ export function telegramScreenshot() {
     { bucket: 'codex/10080', selectedRemedy: 'credits', freshness: 'fresh' },
   ] } } });
   report.sensors = [template,
-    { ...template, id: 'host-load', data: { load5: 4.4, cpus: 8, cpuPercent: 61, cpuIntervalMs: 8500, disk: {
-      path: '/example/projects/factory', availableBytes: 720100000000, totalBytes: 900200000000,
-      availablePercent: 80, observedAt: report.observedAt,
+    { ...template, id: 'host-load', data: { load5: 4.4, cpus: 8, cpuPercent: 61, cpuIntervalMs: 8830, disk: {
+      path: '/media/blitz/hdd/development/project-24-7', availableBytes: 811448418304, totalBytes: 983349346304,
+      availablePercent: 82.5, observedAt: report.observedAt,
     } } as never },
     { ...template, id: 'board', data: { tasks: 25, actionable: 2, openPrs: 2,
       stages: { implementation: 2, ci: 0, review: 0, delivery: 0, done: 0 }, ready: 2, waiting: 1, backlog: 22 } as never },

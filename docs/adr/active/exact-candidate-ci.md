@@ -35,3 +35,5 @@ superseded_by: null
 - Workflow mechanics — read runner, trigger, concurrency and timeout settings in the workflow source.
 - Dispatch — use ADR one-ci-dispatch-path shared-path policy and persisted intent; inspect failures before an explicit retry.
 - Acceptance — green CI supplies exact-candidate check evidence, not independent product acceptance.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

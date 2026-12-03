@@ -6,7 +6,7 @@ import { registerBinding, sessionBindingKey } from '../../../src/config/state/bi
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
-import { loadConfig, withConfigSnapshot } from '../../../src/config/file.js';
+import { loadConfig, withConfigSnapshot } from '../../../src/config/config-file.js';
 import { schedulingSchema } from '../../../src/config/schedule-config.js';
 import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
 

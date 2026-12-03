@@ -3,7 +3,7 @@ import { humanDigest } from '../../src/notifications/human-digest.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
-import type { CapacitySnapshot } from '../../src/capacity/schema.js';
+import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 
 it('keeps display-only quota host and full-age drift quiet while preserving a configured host signal for SUP', () => {
   const first = digestFixture();

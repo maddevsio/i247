@@ -1,0 +1,119 @@
+# Verified harness runtime
+
+Follow the [live-runtime decision](adr/active/verified-live-runtime.md).
+Each explicit `harness-install`
+or `harness-update --ref origin/main` resolves a commit, clones it into a unique
+release directory, installs its locked dependencies, runs `npm run conformance`
+against the candidate's built executable, then runs read-only smoke
+commands before atomically renaming the `current` symlink. Releases have their
+own node_modules.
+
+With `--format json`, install, update and rollback print one schema-validated
+result (`command`, `runtime`, `status: verified`) on stdout after completion.
+Runtime logs and smoke progress go to stderr. Text mode keeps the existing log
+output; a failed activation emits no JSON success result.
+
+Configure smoke targets in the factory YAML passed as CONFIG:
+
+```yaml
+harnessSmoke:
+  - project: example
+    config: factory.yaml
+    issue: 133
+    pr: 120
+```
+
+Each config path is relative to the containing YAML. Use explicit existing issue
+and PR numbers for each project being served. Missing fields or a missing
+manifest refuse the update with exit 2; supply all four fields before retrying.
+The candidate must understand the selected configuration schema. Smoke reads the
+candidate's own command catalog and runs briefing, task-status, pr-status,
+capacity and board. A revision without board prints `board: not provided by this
+revision`; other missing commands fail closed. No board implementation is added
+by the installer. External capacitySource commands are refused because they can
+write outside the smoke boundary.
+
+Smoke HOME, provider directories, XDG cache/config/state and temporary paths are
+inside the release's .smoke directory. GitHub uses the existing GH_CONFIG_DIR
+(or ~/.config/gh) for authenticated reads. Provider credentials are deliberately
+not copied; unavailable quota remains unknown. Smoke never publishes issue or
+PR bodies or changes assignments. No real runtime installation is needed for
+development tests: filesystem tests use temporary directories and mock only the
+process boundary.
+
+Updates run the same JSON smoke commands in current and candidate releases, pairing
+reads by command and selector to minimize changes in live GitHub facts between reads.
+Before activation, task decisions (scope and purpose), PR outcome verdicts (criterion
+ID, including result and CI), and task/PR owners are compared. A passed fact becoming
+non-passed or disappearing, or a known owner changing or disappearing, refuses the
+update with a single line naming the project, issue and field. Unknown-to-known facts
+and wording changes are allowed. Invalid comparison JSON fails closed. First install
+has no baseline and retains command-success smoke behavior. Both releases use the
+candidate's isolated smoke environment; the current release is never modified.
+
+A failed clone, dependency install, conformance matrix or smoke removes the candidate and leaves
+current unchanged. `i247 harness-rollback --runtime /path` restores the
+previous release without reinstalling or rerunning commands. Keep release
+folders while referenced by current or previous. Updates serialize using an
+exclusive .update-lock directory. After a crash, inspect current, previous and
+the incomplete release before manually removing a stale lock and retrying.
+There is no automatic retry or promise of exactly-once external execution.
+
+Activation persists an activation.json journal before switching current. Once
+current switches, the release is committed: a later reporting or filesystem
+failure never deletes it. Retry the same command after fixing the reported
+failure; startup completes the previous-pointer update from the journal before
+starting another operation. A failure before current switches preserves both
+existing pointers. Cleanup only removes candidates referenced by neither pointer.
+
+Runtime smoke passes an explicit `--config` to every command. `briefing` also
+receives `--role`, `task-status` receives `--issue`, and `pr-status` receives
+`--pr` and `--issue`. `capacity` receives `--role` and the dedicated
+`runtime-smoke` session. That session supplies advisory startup context and grants
+no issue assignment. Tests exercise the CLI parser with controlled provider
+and GitHub process boundaries.
+
+Existing legacy storage is reused in place; new installations use i247. See
+[rename compatibility](adr/active/i247-compatible-rename.md) for runtime, cache and lock fallback.
+
+## Migrating across the domain-directory cutover (#302)
+
+The new updater discovers each revision's catalog independently, accepting either
+`src/commands/commands.json` or the previous `src/commands.json`. Both layouts can
+participate in the same smoke comparison; existing releases are never rewritten.
+The pre-cutover updater only understands the flat catalog and cannot install the
+new layout. For this one-time migration, first update the clean primary checkout
+to the merged `origin/main`, then invoke its **new primary CLI**, rather than the
+old runtime launcher. For this installation the exact invocation is:
+
+```sh
+cd /media/blitz/hdd/development/project-24-7
+/media/blitz/hdd/development/project-24-7/bin/i247 harness-update \
+  --config /media/blitz/hdd/development/project-24-7/i247.yaml \
+  --runtime /home/blitz/.local/share/project-24-7/runtime \
+  --ref origin/main
+```
+
+This is an operator migration step after merge, not a development verification
+command. Regression tests exercise flat-current/grouped-release and the reverse
+with isolated filesystem fixtures and controlled process boundaries.
+
+## Upgrading across removal of `--project` (#819)
+
+The old verified updater puts `--project` in the candidate's smoke commands.
+The new candidate refuses that option. For this one-time upgrade after merge,
+update the clean primary checkout to the merged `origin/main` and run its
+`bin/i247 harness-update` using the same paths and arguments as the cutover
+command above. The updated CLI derives the candidate's identity from the explicit
+config and supplies the retired selector only to the retained release when its
+catalog advertises it. Resume verified-runtime updates after activation.
+
+## Live coordinator entry point
+
+Live coordinators must use a verified runtime, never a development checkout.
+Run `i247 harness-install --config /absolute/factory.yaml --ref origin/main` once;
+subsequent explicit updates use `harness-update` with the same arguments. These
+commands default to `~/.local/share/i247/runtime`; override
+`HARNESS_RUNTIME` for another location. Invoke live commands with
+`<runtime>/bin/i247 --config /absolute/factory.yaml ...`.
+See [runtime updates](harness-runtime.md).

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import * as api from '../../src/ci/api.js';
-import * as artifacts from '../../src/ci/brief.js';
+import * as api from '../../src/ci/ci-api.js';
+import * as artifacts from '../../src/ci/ci-brief.js';
 import { sense, renderSense } from '../../src/sensors/sense.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';

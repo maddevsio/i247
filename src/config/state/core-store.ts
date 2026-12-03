@@ -1,14 +1,14 @@
 import { InvalidCoreRecord, preserveRecoveryEvidence, readCoreRecord } from './core-record.js';
-import { selectedConfigSource } from '../source.js';
-import { requireStopped, requireStoppedWriters } from './admission.js';
+import { selectedConfigSource } from '../config-source.js';
+import { requireStopped, requireStoppedWriters } from './state-admission.js';
 import { constants, chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { FactoryConfig } from '../config.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
 import { acquireLock } from '../../platform/node-lock.js';
-import { coreStateSchema, type CoreState } from './schema.js';
-import { safePath, stateLocation, stateSibling } from './path.js';
+import { coreStateSchema, type CoreState } from './state-schema.js';
+import { safePath, stateLocation, stateSibling } from './state-path.js';
 
 type StoreConfig = Pick<FactoryConfig, 'id' | 'root' | 'state'>;
 type Environment = ReturnType<typeof environment>;

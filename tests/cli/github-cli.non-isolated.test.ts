@@ -1,5 +1,5 @@
 import { useGithubCliFixture } from '../fixtures/github-cli-fixture.js';
-import { githubNativeExec } from '../../src/github/native.ts';
+import { githubNativeExec } from '../../src/github/github-native.ts';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';

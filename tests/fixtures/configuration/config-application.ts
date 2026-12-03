@@ -1,4 +1,4 @@
-import { resumeOwnerStop } from '../../../src/state/resume.js';
+import { resumeOwnerStop } from '../../../src/state/state-resume.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { dirname, resolve } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ export function applicationScenario() {
   s.config.root = resolve(s.temp.path, 'project');
   mkdirSync(s.config.root);
   s.config.delivery = { ...s.config.delivery, strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } };
-  s.config.workflow = readTrackedConfig('tests/fixtures/configuration/legacy-bootstrap.yaml').workflow;
+  s.config.workflow = readTrackedConfig('i247.bootstrap.yaml').workflow;
   s.config.scheduling = { command: ['fake-t3'], alias: 'scheduler', threads: { coordinator: 'configured-thread' }, schedules: {} };
   const persist = () => {
     for (const [key, path] of Object.entries(s.config.context)) {

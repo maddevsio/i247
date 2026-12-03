@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { lockHash } from '../scripts/build/launcher-state.mjs';
+import { lockHash } from '../bin/launcher-state.mjs';
 import { sourceLauncherScenario } from './fixtures/launcher/source-checkout.js';
 
 function launchCheckout(binary: string, cwd: string, env: NodeJS.ProcessEnv) {

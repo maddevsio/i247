@@ -3,9 +3,9 @@ import { expect, it } from 'vitest';
 import type { FactoryConfig } from '../../src/config/config.js';
 import * as ownerConfig from '../../src/config/config.js';
 import { configuration } from '../fixtures/config-fixture.js';
-import { resolveScheduleDeclarations } from '../../src/config/validation.js';
+import { resolveScheduleDeclarations } from '../../src/config/config-validation.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
-import { ConfigValidationError } from '../../src/config/diagnostics.js';
+import { ConfigValidationError } from '../../src/config/config-diagnostics.js';
 import { schedulePair } from '../fixtures/schedule-fixture.js';
 
 
@@ -99,24 +99,4 @@ it('preserves the existing i247 owner destination without inventing a role or al
   delete config.notifications;
   delete config.scheduling.threads.owner;
   expect(() => resolveScheduleDeclarations(config, { digest })).toThrow('Unknown schedule audience role');
-});
-
-it('accepts periodic passes for configured role IDs and refuses unknown roles', () => {
-  const config = configuration();
-  config.roles['signal-reader'] = { ...config.roles.implementer };
-  config.topology = { ...config.topology, actors: { ...config.topology.actors, 'signal-reader': { placement: 'standalone' } } };
-  config.t3 = { environmentId: 'fixture', management: {
-    ref: 'i247-management', params: { project: 'fixture' },
-    periodicRoles: { 'signal-reader': { interval: '15m', prompt: 'Summarize the signals.' } },
-  } };
-  expect(ownerConfig.parseConfig(config).t3?.management?.periodicRoles).toEqual(config.t3.management!.periodicRoles);
-  const settings = config.t3.management!.periodicRoles!['signal-reader'];
-  settings.reportTo = 'absent';
-  expect(() => ownerConfig.parseConfig(config)).toThrow('Unknown periodic report role');
-  settings.reportTo = 'signal-reader';
-  expect(() => ownerConfig.parseConfig(config)).toThrow('managed supervisor or coordinator thread');
-  settings.reportTo = config.topology.entrypoint;
-  expect(() => ownerConfig.parseConfig(config)).not.toThrow();
-  config.t3.management!.periodicRoles = { absent: { interval: '24h' } };
-  expect(() => ownerConfig.parseConfig(config)).toThrow('Unknown periodic management role');
 });

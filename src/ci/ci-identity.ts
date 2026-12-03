@@ -1,6 +1,6 @@
 import { abbreviateCommitSha } from '../model/git-identity.ts';
-import { verifyMergeCheckout } from './merge-identity.ts';
-import { githubNativeSpawn as spawnSync } from '../github/native.ts';
+import { verifyMergeCheckout } from './ci-merge-identity.ts';
+import { githubNativeSpawn as spawnSync } from '../github/github-native.ts';
 
 export function candidateTitle(sha: string, ref: string, pr = '') {
   if (!/^[a-f0-9]{40}$/.test(sha) || !ref || /[\r\n]/.test(ref) || pr !== '' && !/^[1-9][0-9]*$/.test(pr)) throw new Error('Invalid candidate title identity');

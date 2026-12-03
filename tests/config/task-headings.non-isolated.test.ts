@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { taskHeadings, taskSectionsSchema, english } from '../../src/config/task-headings.js';
 import { requirementsText } from '../../src/cli/markdown-source.js';
-import { acceptanceCriteria } from '../../src/pr/body-input.js';
+import { acceptanceCriteria } from '../../src/pr/pr-body-input.js';
 
 it('validates configured names and retains the English default', () => {
   expect(taskHeadings({})).toEqual(english);

@@ -1,5 +1,5 @@
-import { checkDocumentation } from '../ci/documentation.js';
-import { computeCiPlan, selectedPhase } from '../ci/plan.js';
+import { checkDocumentation } from '../ci/ci-documentation.js';
+import { computeCiPlan, selectedPhase } from '../ci/ci-plan.js';
 import { spawnSync } from 'node:child_process';
 import { boundedDiagnostic, checkProcessOptions } from './check-execution.js';
 

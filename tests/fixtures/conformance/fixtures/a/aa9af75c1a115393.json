@@ -2,6 +2,9 @@
   "config.json": {
     "version": 1,
     "policy": {
+      "ciWaitInitialMs": 15000,
+      "ciWaitMaxMs": 60000,
+      "ciWaitTimeoutMs": 1800000,
       "capacityReuseMs": 60000,
       "capacityFreshMs": 300000,
       "capacityHistoryMs": 3600000,
@@ -187,11 +190,11 @@
       }
     },
     "supervisor": {
-      "threadId": "00000000-0000-4000-8000-000000000001"
+      "threadId": "d69972c8-156d-496e-a796-b03d90d7ad44"
     },
     "deliveryAuthority": {
       "kind": "delegated-product-owner",
-      "threadId": "00000000-0000-4000-8000-000000000001",
+      "threadId": "d69972c8-156d-496e-a796-b03d90d7ad44",
       "scope": "Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions."
     },
     "delivery": {
@@ -205,12 +208,7 @@
         "commitAuthorEmail": "factory@project-24-7.invalid"
       }
     },
-    "id": "example",
-    "ci": {
-      "waitInitialMs": 15000,
-      "waitMaxMs": 60000,
-      "waitTimeoutMs": 1800000
-    }
+    "id": "example"
   },
   "common/.keep": "",
   "main/.keep": ""

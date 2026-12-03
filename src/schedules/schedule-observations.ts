@@ -1,5 +1,5 @@
 import { coreStore } from '../config/state/core-store.js';
-import { persistedLimits, scheduleObservationSchema, type CoreState, type ScheduleObservation } from '../config/state/schema.js';
+import { persistedLimits, scheduleObservationSchema, type CoreState, type ScheduleObservation } from '../config/state/state-schema.js';
 import { isDeepStrictEqual } from 'node:util';
 import { desiredRevision } from '../config/state/config-adoption.js';
 import { effectiveScheduleRevision } from './schedule-revision.js';
@@ -11,7 +11,7 @@ import { completedOnce, scheduleInventory } from './schedule-inventory.js';
 import { scheduleHealth } from './schedule-health.js';
 import { runnerPassSource, runningReceipts, schedulerLockState, schedulerWriter } from './schedule-ownership.js';
 import type { ScheduleDeclaration } from '../config/schedule-config.js';
-import { selectedConfigSource } from '../config/source.js';
+import { selectedConfigSource } from '../config/config-source.js';
 import { processInstance } from '../platform/process-instance.js';
 
 /** Register an observed task/process; this cannot create, enable, restart or cancel it. */

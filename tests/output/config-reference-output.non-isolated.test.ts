@@ -14,7 +14,7 @@ function run(...args: string[]) {
 
 it('renders compact text and Markdown without configuration, store reads, or raw JSON Schema', async () => {
   const [configFile, tracked, store] = await Promise.all([
-    import('../../src/config/file.ts'), import('../../src/config/tracked-config.ts'),
+    import('../../src/config/config-file.ts'), import('../../src/config/tracked-config.ts'),
     import('../../src/config/operational-store.ts'),
   ]);
   const load = vi.spyOn(configFile, 'loadConfig');

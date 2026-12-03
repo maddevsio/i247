@@ -19,7 +19,6 @@
         "args": [
           "rev-parse",
           "--verify",
-          "--end-of-options",
           "origin/main^{commit}"
         ],
         "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

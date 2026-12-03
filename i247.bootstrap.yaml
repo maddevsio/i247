@@ -1,6 +1,5 @@
 # Illustrative single-project installation, never the live i247 config.
-# Run i247 init --t3-project PROJECT --t3-environment ENVIRONMENT from your target root.
-# init supplies the T3 selectors and detects GitHub and CI facts; review before writing.
+# Prefer i247 init --defaults from your target root; it detects facts and uses your README.
 # Paths resolve relative to this template; init sets root to the target directory.
 # Add role context only when your project owns those files. Replace repository and identity.
 # Example: i247 config set --config i247.bootstrap.yaml --role coordinator
@@ -91,27 +90,28 @@ roles:
     permissions:
       - github.decision
       - review.record
-  product-acceptance:
-    human: none
-    profile: decision
-    permissions:
-      - github.decision
-      - acceptance.record
 # Coordinating role; specialists stay independent.
-# Management selects this configured role as its supervisor.
-# Init replaces these references with the selected project and environment.
-t3:
-  environmentId: { env: I247_T3_ENVIRONMENT_ID }
-  management:
-    ref: i247-management
-    reworkLimit: 5
-    params:
-      project: { env: I247_T3_PROJECT }
+topology:
+  actors:
+    supervisor:
+      placement: standalone
+    coordinator:
+      placement: standalone
+    implementer:
+      placement: delegate
+      parent: coordinator
+    reviewer:
+      placement: delegate
+      parent: coordinator
+  entrypoint: supervisor
 # Timing, label and input defaults; structural policy stays reviewed.
 policy:
-  capacityReuse: 1m
-  capacityFresh: 5m
-  capacityHistory: 1h
+  ciWaitInitialMs: 15000
+  ciWaitMaxMs: 60000
+  ciWaitTimeoutMs: 1800000
+  capacityReuseMs: 60000
+  capacityFreshMs: 300000
+  capacityHistoryMs: 3600000
   taskReadyLabel: ready
   taskWaitingLabel: waiting
   taskBacklogLabel: backlog
@@ -119,39 +119,35 @@ policy:
   taskInputBytes: 60000
 id: example
 ci:
-  waitInitial: 15s
-  waitMax: 1m
-  waitTimeout: 30m
   # Available CI runner count, a positive integer.
   runners: 1
   # always, cancel-when-saturated or never.
   precedence: always
   # full runs make check; quick runs the configured local subset.
-  staleQueued: 1h # Queued runs older than this count only if they have jobs.
+  staleQueuedMinutes: 60 # Queued runs older than this count only if they have jobs.
   localCheck: full
 delivery:
   # serial sends one decided PR per candidate CI; batch groups up to batch.max.
   strategy: serial
   freshness: merge-result
-  # For head-contains-base only, opt in to proven clean catch-ups with carryCiAcrossCleanBaseMerge: true.
   batch:
     max: 3 # Applies to explicit batch; omitted strategy uses legacy max-based behavior.
   # Durable queue location, polling limits and merge author identity.
   queue:
     stateDirectory: .state/delivery-queue
-    gitTimeout: 30s
-    ciPollInterval: 1m
-    ciWaitTimeout: 30m
+    gitTimeoutMs: 30000
+    ciPollIntervalMs: 60000
+    ciWaitTimeoutMs: 1800000
     commitAuthorName: Example factory
     commitAuthorEmail: factory@example.invalid
 root: .
 tasks:
-  driver: native # Use labels when native issue fields are unavailable.
+  driver: native # Use labels for personal repos; see docs/onboarding.md.
   maxActive: 2
   stall:
     ownReturns: 3
     externalReturns: 3
-    after: 6h
+    afterHours: 6
     # Optional advice; existing thresholds above still activate detection.
     # Highest matching level wins; equal levels use configuration order.
     advice:
@@ -195,7 +191,7 @@ capacity:
         spendCredits: false
         # Window lengths in minutes and ordered entry/recovery thresholds.
         windows:
-          - window: 7d
+          - windowMinutes: 10080
             # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
             thresholds:
               - id: low
@@ -208,11 +204,11 @@ capacity:
                 strategy: stop
       opencode:
         windows:
-          - window: 5h
+          - windowMinutes: 300
             thresholds:
               - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
               - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
-          - window: 7d
+          - windowMinutes: 10080
             thresholds:
               - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
               - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
@@ -221,7 +217,7 @@ capacity:
         spendCredits: false
         # Window lengths in minutes and ordered entry/recovery thresholds.
         windows:
-          - window: 5h
+          - windowMinutes: 300
             # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
             thresholds:
               - id: low
@@ -268,12 +264,10 @@ supervisor: {}
 verification:
   quality:
     target: check
-    timeout: 20m
+    timeoutMs: 1200000
 githubReadiness:
   # Optional ordered heading names; English defaults, independent of language.
   # taskSections: ["Problem / goal", "In scope", "Out of scope", "Acceptance criteria"]
-  # Optional GitHub logins trusted to apply READY after a requirements edit.
-  # trustedApprovers: [maintainer-login]
   repository: example-org/example-repo
   bodyWriter: example-bot
   # Optional managed issue ownership label.
@@ -325,14 +319,6 @@ githubReadiness:
       kind: agent
       guidance: code-review
       carryOverOnBaseMerge: false
-    acceptance:
-      roles: [product-acceptance]
-      criterion: TASK-ACCEPTANCE
-      marker: Acceptance
-      verdicts: { positive: accept, negative: reject }
-      required: all
-      guidance: product
-      carryOverOnBaseMerge: false
   # Required issue outcomes; each independent decision criterion must match one.
   taskDefaults:
     scopeLabel: Issue-scoped task delivery; native closure does not prove criteria
@@ -355,72 +341,53 @@ githubReadiness:
         next: Assigned reviewer records own scoped decision
         # False makes an informational outcome; true gates delivery.
         requiredForDelivery: true
-      - id: TASK-ACCEPTANCE
-        meaning: Independent product acceptance for the exact candidate
-        source: decision
-        next: The assigned acceptor checks the approved issue criteria
-        requiredForDelivery: true
   testFixture: false
   metadataBudgetBytes: 60000
-  progressLimit: 30m
-context:
-  entry: README.md
-decisions: docs/adr
-
-# Named engine outcomes connect the configured operations.
+  progressLimitMs: 1800000
 workflow:
   entry:
-    roles: [coordinator]
+    roles: [ coordinator ]
+    method: Approved scope is assigned by the configured planning actor.
+  # Process entry precedes assignment; initial remains the per-task default stage.
   initial: implementation
   stages:
     implementation:
-      owner: { roles: [implementer] }
-      criteria: [TASK-IMPL]
+      owner: { roles: [ implementer ] }
+      entry: [ Approved scope and active implementer assignment ]
+      output: Scoped result for the exact candidate
+      criteria: [ TASK-IMPL ]
       transitions:
-        - { when: candidate-recorded, to: ci }
+        - { to: ci, when: Candidate pushed and local gate passes }
     ci:
-      owner: { check: required-ci }
-      criteria: [TASK-CHECK]
+      owner: { roles: [ implementer ] }
+      entry: [ Exact candidate available for configured CI ]
+      output: Green exact-revision CI
+      criteria: [ TASK-CHECK ]
       transitions:
-        - { when: exact-head-ci-passed, to: review }
-        - { when: candidate-changes-required, to: implementation }
+        - { to: review, when: Configured review prerequisites pass }
+        - { to: implementation, when: CI fails and code needs correction }
     review:
       owner: { decision: review }
+      requires: [ TASK-IMPL ]
+      entry: [ Independent reviewer assigned and configured review prerequisites pass ]
+      output: Independent exact-revision code review decision
       transitions:
-        - { when: review-approved, to: acceptance }
-        - { when: review-requested-changes, to: implementation }
-    acceptance:
-      owner: { decision: acceptance }
-      transitions:
-        - { when: product-accepted, to: delivery }
-        - { when: product-rejected, to: implementation }
+        - { to: delivery, when: Review approves }
+        - { to: implementation, when: Review requests changes }
     delivery:
-      owner: { roles: [coordinator] }
-      requires: [TASK-IMPL, TASK-CHECK, TASK-REVIEW, TASK-ACCEPTANCE]
+      owner: { roles: [ coordinator ] }
+      requires: [ TASK-IMPL, TASK-CHECK, TASK-REVIEW ]
+      entry: [ All required outcomes pass and current-base delivery gate passes ]
+      output: Verified merge and issue closure
       transitions:
-        - { when: delivery-verified, to: done }
-        - { when: base-ci-refresh-required, to: ci }
-        - { when: candidate-changes-required, to: implementation }
+        - { to: done, when: Merge and issue closure verified }
+        - { to: ci, when: Current-base CI needs refresh }
+        - { to: implementation, when: Candidate needs conflict resolution or correction }
     done:
+      owner: { roles: [ coordinator ] }
+      entry: [ Delivery verified ]
+      output: Durable delivered record
       terminal: true
-  management:
-    entrypoint: supervisor
-    escalations:
-      taskBlocked: supervisor
-    schedules:
-      supervision:
-        every: 10m
-        run: supervisor
-        session: managed
-        prompt: |
-          Watch for blockers, delays, and idle capacity when work is available.
-          Act within your configured permissions. Clarify scope with OWNER when needed and pass agreed scope to CRD.
-          Report under "What is happening now". Add "What I did" only when you took an action.
-      coordination:
-        every: 5m
-        run: coordinator
-        session: managed
-        prompt: |
-          Monitor assigned work and delivery. Resolve blockers within your configured authority and escalate when needed.
-          Leave routine READY handling, CI, and stage transitions to the workflow.
-          Report under "What is happening now". Add "What I did" only when you took an action.
+context:
+  entry: README.md
+decisions: docs/adr

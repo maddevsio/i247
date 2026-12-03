@@ -1,4 +1,3 @@
-import { writeT3WorkflowJournal } from '../workflow-implementation/journal.js';
 import { fixtureResponder } from './responder.js';
 import { checkPayload } from './requests.js';
 import { operationalRows } from './operational.js';
@@ -18,8 +17,6 @@ export type Scenario = {
   modes?: Record<string, number>;
   links?: Record<string, string>;
   processes?: Record<string, { args: string[]; stdout?: string; files?: Record<string, string>; exit?: number }[]>;
-  t3Journal?: { runId: string; workflow: string; status: string };
-  before?: string[][];
   attempts?: Scenario['expected'][];
   expected: { exit: number; stderr?: string; output?: unknown; operational?: {
     config: string; project: string; overrides?: { key: string; value: unknown; source: string }[];
@@ -55,10 +52,6 @@ function launch(args: string[], root: string, input?: unknown) {
 }
 
 function prepare(root: string, scenario: Scenario) {
-  if (scenario.t3Journal) {
-    const run = { ...scenario.t3Journal, parentRunId: null };
-    writeT3WorkflowJournal(join(root, '.t3'), [{ run, steps: [] }], run.runId);
-  }
   mkdirSync(join(root, 'bin'));
   for (const tool of ['cat', 'dirname']) symlinkSync(`/usr/bin/${tool}`, join(root, 'bin', tool));
   // The scheduler uses the real kernel lock inside this sandbox. Keep the rest of PATH isolated.
@@ -97,11 +90,6 @@ export async function runScenario(scenario: Scenario, schema?: z.ZodType) {
   try {
     prepare(root, scenario);
     stop = fixtureResponder(root, elapsed => { timings.fixture_calls++; timings.fixture_response_ms += Math.round(elapsed); });
-    for (const args of scenario.before ?? []) {
-      const prepared = await launch(args, root);
-      expect(prepared.error).toBeUndefined();
-      expect(prepared.status, prepared.stderr).toBe(0);
-    }
     for (const expected of scenario.attempts ?? [scenario.expected]) await checkInvocation(scenario, expected, root, schema);
     const requests = readFileSync(join(root, 'requests.jsonl'), 'utf8').trim();
     const actual = requests ? requests.split('\n').map(line => recordedRequest.parse(JSON.parse(line))) : [];

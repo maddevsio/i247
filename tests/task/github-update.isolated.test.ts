@@ -1,12 +1,12 @@
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
-import * as checkout from '../../src/task/checkout.js';
+import * as checkout from '../../src/task/task-checkout.js';
 import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { inspect } from 'node:util';
 import { expect, it, vi } from 'vitest';
 import * as ownerGithubUpdate from '../../src/task/github-update.js';
-import * as ownerPrObservation from '../../src/pr/observation.js';
-import { prCheck, prStatus, readinessMarkdown } from '../../src/pr/status.js';
-import { projectTaskStatus } from '../../src/task/status.js';
+import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import { prCheck, prStatus, readinessMarkdown } from '../../src/pr/pr-status.js';
+import { projectTaskStatus } from '../../src/task/task-status.js';
 import { callTool, createGithubTools } from '../../src/tools/tools.js';
 
 it('accepts the next result with thirty completed requests and retains the current receipt', () => {

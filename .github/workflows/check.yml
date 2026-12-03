@@ -198,7 +198,7 @@ jobs:
           # Record proven npm-ci evidence before tests can invoke the source launcher.
           node --input-type=module <<'NODE'
           import { mkdirSync, writeFileSync } from 'node:fs';
-          import { lockHash } from './scripts/build/launcher-state.mjs';
+          import { lockHash } from './bin/launcher-state.mjs';
           mkdirSync('.state', { recursive: true });
           writeFileSync('.state/dependencies-installed.json', JSON.stringify(lockHash(process.cwd())));
           NODE

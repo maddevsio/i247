@@ -5,7 +5,7 @@ import { notificationsSchema } from '../../src/config/notification-config.js';
 import { notificationFixture as fixture } from '../fixtures/notification-fixture.js';
 import { scheduleRunner, runSchedules } from '../../src/schedules/schedule-run.js';
 
-vi.mock('../../src/pr/observation.js', async original => ({ ...await original(), githubPages: vi.fn(() => []) }));
+vi.mock('../../src/pr/pr-observation.js', async original => ({ ...await original(), githubPages: vi.fn(() => []) }));
 
 it('saves explicit notification intent before fixture delivery and permits another explicit send after success', async () => {
   const { config, directory } = fixture();

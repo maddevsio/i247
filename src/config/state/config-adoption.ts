@@ -1,9 +1,9 @@
-import { primaryRoot } from './path.js';
+import { primaryRoot } from './state-path.js';
 import { createHash } from 'node:crypto';
 import type { FactoryConfig } from '../config.js';
 import { coreStore } from './core-store.js';
 import { requireSessionPlacement } from './bindings.js';
-import type { BindingPlacement, CoreState } from './schema.js';
+import type { BindingPlacement, CoreState } from './state-schema.js';
 import type { ExecutionRole } from '../execution-topology/validate.js';
 
 export function desiredRevision(config: FactoryConfig) {

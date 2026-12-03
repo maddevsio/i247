@@ -1,11 +1,11 @@
-import { decisionAssignees } from './decision-assignees.js';
+import { decisionAssignees } from './task-decision-assignees.js';
 import type { ciSnapshot } from '../ci/ci.js';
-import { taskBrief } from './brief.js';
-import { taskSummary } from './candidate.js';
+import { taskBrief } from './task-brief.js';
+import { taskSummary } from './task-candidate.js';
 import { aliasText } from '../bootstrap/render-agent-identity.js';
-import type { projectTaskStatus } from './status.js';
+import type { projectTaskStatus } from './task-status.js';
 import { text } from '../output/text.js';
-import { stalledReactionLine } from './stalled.js';
+import { stalledReactionLine } from './task-stalled.js';
 
 function stalledFields(stalled: ReturnType<typeof projectTaskStatus>['stalled']) {
   return {

@@ -12,7 +12,7 @@ export function readWorkflow(_config: FactoryConfig, project: Project) {
     initial: project.workflow.initial,
     stages: Object.fromEntries(Object.entries(project.workflow.stages).map(([id, stage]) => {
       const decision = 'decision' in stage.owner ? project.githubReadiness!.decisions![stage.owner.decision] : undefined;
-      const roles = 'roles' in stage.owner ? stage.owner.roles : decision?.roles ?? [];
+      const roles = 'roles' in stage.owner ? stage.owner.roles : decision!.roles;
       const criteria = [...new Set([...stage.criteria, ...(decision ? [decision.criterion] : [])])];
       return [id, { ...stage, declaredRequires: stage.requires, roles: [...roles], criteria: criteria.map(key => ({ ...outcomes.find(row => row.id === key)! })), requires: [] as typeof outcomes }];
     })),
@@ -31,18 +31,6 @@ export type Workflow = NonNullable<ReturnType<typeof readWorkflow>>;
 /** Resolve an existing decision stage's configured prerequisites. */
 export function decisionStage(model: Workflow | undefined, purpose: string) {
   return model ? workflowStages(model).find(stage => 'decision' in stage.owner && stage.owner.decision === purpose) : undefined;
-}
-
-/** A recorded native submission satisfies the result prerequisites for its head. */
-export function reviewBeforeCi(config: FactoryConfig) {
-  const workflow = config.workflow;
-  if (workflow?.management) {
-    const next = workflow.stages[workflow.initial].transitions.find(edge => edge.when === 'candidate-recorded')?.to;
-    const owner = next && workflow.stages[next].owner;
-    return Boolean(owner && 'decision' in owner && owner.decision === 'review');
-  }
-  const stage = decisionStage(readWorkflow(config, config), 'review');
-  return stage !== undefined && stage.requires.every(row => row.source === 'result');
 }
 
 /** A base refresh cannot bypass evidence required to enter review. */

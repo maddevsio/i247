@@ -4,11 +4,11 @@ import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 const { readTrackedConfig } = await import(pathToFileURL(resolve('dist/config/tracked-config.js')).href);
 const { readWorkflow } = await import(pathToFileURL(resolve('dist/config/workflow.js')).href);
-const { readinessForIssue } = await import(pathToFileURL(resolve('dist/pr/observation.js')).href);
+const { readinessForIssue } = await import(pathToFileURL(resolve('dist/pr/pr-observation.js')).href);
 const { requireEarlierDecisions } = await import(pathToFileURL(resolve('dist/publication/decisions.js')).href);
 const { readBodyState, currentDecision } = await import(pathToFileURL(resolve('dist/publication/github-body.js')).href);
 const { ciSnapshot } = await import(pathToFileURL(resolve('dist/ci/ci.js')).href);
-const { verifyDeliveryFreshness } = await import(pathToFileURL(resolve('dist/delivery/freshness.js')).href);
+const { verifyDeliveryFreshness } = await import(pathToFileURL(resolve('dist/delivery/delivery-freshness.js')).href);
 const root = process.cwd();
 const source = JSON.parse(readFileSync(root+'/tests/fixtures/conformance/fixtures/d/df91bd606ec96d77.json','utf8'));
 const state = readBodyState(source,'https://github.com/maddevsio/project-24-7/issues/8');
@@ -17,7 +17,7 @@ const written = scenario.transport.filter(x => x.args?.[1]?.endsWith('/issues/8'
 const reviewed = written.find(s => s.decisions.length && s.requests.some(r => r.id === s.decisions[0].id && r.publication?.status === 'published'));
 assert.ok(reviewed);
 const configPath = join(process.env.I247_SWITCH_DIRECTORY, 'config.json');
-const initial = readTrackedConfig(root+'/tests/fixtures/configuration/legacy-i247.yaml');
+const initial = readTrackedConfig(root+'/i247.yaml');
 initial.githubReadiness.taskDefaults.outcomes = [
   {id:'SCOPE',meaning:'Implementation',source:'result',next:'Implement',requiredForDelivery:true},
   {id:'CI',meaning:'Exact CI',source:'ci',next:'Check',requiredForDelivery:true},

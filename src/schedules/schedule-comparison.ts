@@ -1,9 +1,9 @@
 import { isoMinute, millisecondsPerSecond } from '../model/time-units.js';
 import { threadObservationComparison } from '../sensors/thread-observation/comparison.js';
 import type { sense } from '../sensors/sense.js';
-import type { CapacitySnapshot } from '../capacity/schema.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
-import type { projectedThrottle } from '../throttle/runtime.js';
+import type { projectedThrottle } from '../throttle/throttle-runtime.js';
 import { capacityBrief, capacityProductBrief } from '../sensors/capacity-brief.js';
 import { renderSense } from '../sensors/sense-render.js';
 import type { ScheduleState } from './schedule-store.js';

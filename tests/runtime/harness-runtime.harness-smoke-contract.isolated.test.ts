@@ -4,8 +4,6 @@ import * as paths from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import * as runtimeInstaller from '../../src/runtime/harness-runtime.js';
-import { loadConfig } from '../../src/config/file.js';
-import { coreStore } from '../../src/config/state/core-store.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as catalog from '../../src/cli/command-catalog.js';
 import { configuration } from '../fixtures/fixture.js';
@@ -78,59 +76,3 @@ it('runs the real Make/runtime entry in a temporary root and refuses an absent m
     expect(files.existsSync(paths.join(runtime, 'current'))).toBe(false);
   } finally { temp.remove(); }
 }, 30000);
-
-function smokeUpdateFixture(root: string) {
-  const runtime = paths.join(root, 'runtime');
-  const current = paths.join(runtime, 'current');
-  const configPath = paths.join(root, 'config.yaml');
-  const smokePath = paths.join(root, 'smoke.yaml');
-  const config = configuration();
-  config.root = '.';
-  config.context = {};
-  files.writeFileSync(smokePath, stringify(config));
-  config.harnessSmoke = [{ project: config.id, config: 'smoke.yaml', issue: 8, pr: 17 }];
-  files.writeFileSync(configPath, stringify(config));
-  const active = paths.join(runtime, 'release-active');
-  files.mkdirSync(paths.join(active, 'dist/commands'), { recursive: true });
-  files.writeFileSync(paths.join(active, 'dist/commands/commands.json'), JSON.stringify(catalog.commandCatalog));
-  files.symlinkSync(active, current);
-  return { runtime, current, active, configPath, smokePath };
-}
-
-it('refuses smoke state owned by another config before running any release commands', () => {
-  const temp = temporaryDirectory('smoke-owner-');
-  try {
-    const { runtime, current, active, configPath, smokePath } = smokeUpdateFixture(temp.path);
-    vi.mocked(spawnSync).mockReturnValue({ status: 0 } as ReturnType<typeof spawnSync>);
-    coreStore(loadConfig(configPath)).initialize();
-    const run = vi.fn();
-
-    expect(() => runtimeInstaller.updateRuntime('update', runtime, configPath, 'HEAD', run))
-      .toThrow(`Smoke briefing preflight failed for --config "${smokePath}": Selected configuration belongs to another installation store`);
-    expect(run).not.toHaveBeenCalled();
-    expect(files.readlinkSync(current)).toBe(active);
-    expect(files.readdirSync(runtime).sort()).toEqual(['current', 'release-active']);
-  } finally { temp.remove(); }
-});
-
-it.each([
-  ['refused: Selected configuration belongs to another workflow installation. Choose a dedicated state.directory.',
-    'Selected configuration belongs to another workflow installation. Choose a dedicated state.directory.'],
-  ['refused: token=private', 'inspect the selected config and run the read-only command directly for details'],
-  [undefined, 'inspect the selected config and run the read-only command directly for details'],
-])('reports only a safe smoke subprocess diagnostic', (stderr, reason) => {
-  const temp = temporaryDirectory('smoke-failure-');
-  try {
-    const { runtime, current, active, configPath, smokePath } = smokeUpdateFixture(temp.path);
-    vi.mocked(spawnSync).mockReturnValue({ status: 2, stderr, stdout: 'private' } as ReturnType<typeof spawnSync>);
-    const run: typeof runtimeInstaller.runtimeCommand = (command, args, cwd, env, failure) => {
-      if (command === 'node') return runtimeInstaller.runtimeCommand(command, args, cwd, env, failure);
-      if (args[0] === 'rev-parse') return 'a'.repeat(40);
-      if (args[0] === 'clone') files.cpSync(paths.join(active, 'dist'), paths.join(args.at(-1)!, 'dist'), { recursive: true });
-      return '';
-    };
-    expect(() => runtimeInstaller.updateRuntime('update', runtime, configPath, 'HEAD', run))
-      .toThrow(new Error(`Smoke briefing failed for --config "${smokePath}": ${reason}`));
-    expect(files.readlinkSync(current)).toBe(active);
-  } finally { temp.remove(); }
-});

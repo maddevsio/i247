@@ -36,3 +36,5 @@ superseded_by: null
 
 - Implementation — #586/#587 remain pending; driver migration is out of scope.
 - Current main — native metadata remains in use; do not configure labels before the driver ships.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

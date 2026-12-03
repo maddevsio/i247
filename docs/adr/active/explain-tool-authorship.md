@@ -29,3 +29,5 @@ superseded_by: null
 
 - Existing input/comments — preserve.
 - Guidance — consistently state tool and agent authorship.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

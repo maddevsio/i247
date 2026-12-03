@@ -2,11 +2,11 @@ import { z } from 'zod';
 import { ciSnapshot } from '../ci/ci.js';
 import { deliveryMergeCi, mergeCiFields } from './github-delivery-merge-ci.js';
 import { deliveryCi, incompleteDeliverySnapshot, legacyDeliverySnapshot } from './github-delivery-fallback.js';
-import type { PublicationObservations } from '../pr/publication-types.js';
-import * as fields from '../board/query.js';
-import * as graphql from '../github/graphql.js';
+import type { PublicationObservations } from '../pr/pr-publication-types.js';
+import * as fields from '../board/board-query.js';
+import * as graphql from '../github/github-graphql.js';
 import { decodeDeliverySnapshot } from './github-delivery-schema.js';
-import type { ReadinessConfig } from '../pr/observation.js';
+import type { ReadinessConfig } from '../pr/pr-observation.js';
 
 const changedFilesSchema = z.object({ repository: z.object({ pullRequest: z.object({ files: z.object({ pageInfo: z.object({ hasNextPage: z.boolean() }), nodes: z.array(z.object({ path: z.string(), changeType: z.string() })) }) }) }) });
 

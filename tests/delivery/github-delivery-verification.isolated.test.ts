@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as child from 'node:child_process';
 import { canonicalState, githubFixture } from '../fixtures/github-fixture.js';
 import { candidateSha as head, nativeCiEvidence } from '../fixtures/fixture.js';
-import { readinessForIssue } from '../../src/pr/observation.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as verification from '../../src/delivery/github-delivery-verification.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));

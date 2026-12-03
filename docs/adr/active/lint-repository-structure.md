@@ -35,3 +35,4 @@ superseded_by: null
 - Local import rule — `i247-structure/import-direction` checks normalized paths in `src/github`, `src/config` and `src/output`, even for missing files.
 - Diagnostics — Oxlint reports the specifier location and permitted layers.
 - Scope — These checks apply during development of i247.
+- Go port — Retain the policy with checks suited to Go source and module resolution.

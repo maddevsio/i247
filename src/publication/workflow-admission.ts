@@ -3,7 +3,7 @@ import { decisionStage, workflowStages } from '../config/workflow.js';
 import { currentResult, type BodyState } from './github-body.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import type { ReadinessConfig } from '../pr/observation.js';
+import type { ReadinessConfig } from '../pr/pr-observation.js';
 import { decisionsFor } from '../config/decision-policy.js';
 
 /** One owning result lookup retains published scope and proven base-merge authority. */

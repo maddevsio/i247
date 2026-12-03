@@ -1,4 +1,4 @@
-import { prStatus } from '../pr/readiness.js';
+import { prStatus } from '../pr/pr-readiness.js';
 import { bodyStateSchema, readBodyState, type BodyState } from './github-body.js';
 import { issueBody } from '../task/github-execution-view.js';
 import { boundHistory } from './github-history.js';
@@ -6,9 +6,9 @@ import type { IssueResponse } from '../task/github-update-input.js';
 import { issueResponse } from '../task/github-update-input.js';
 import { historyProtection } from '../runtime/history-protection.js';
 import { withIssueWriter } from './issue-writer.js';
-import { github, observePull, type ReadinessConfig } from '../pr/observation.js';
-import type { PublicationObservations } from '../pr/status.js';
-import { supersedePublications } from './state.js';
+import { github, observePull, type ReadinessConfig } from '../pr/pr-observation.js';
+import type { PublicationObservations } from '../pr/pr-status.js';
+import { supersedePublications } from './publication-state.js';
 
 export function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig, observations?: PublicationObservations, readiness?: ReturnType<typeof prStatus>) {
   const pull = observations?.candidate?.pull;

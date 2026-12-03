@@ -41,3 +41,5 @@ superseded_by: null
 - Shipped digests — [PR #469](https://github.com/maddevsio/i247/pull/469) implements external sensor delivery.
 - Foreground loop — [PR #557](https://github.com/maddevsio/i247/pull/557) adds periodic sensor passes.
 - Retained deferral — CLI agent launch stays deferred; see [sensor digests](external-sensor-digests.md).
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

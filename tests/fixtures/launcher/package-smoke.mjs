@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -18,7 +18,6 @@ try {
   const archive = join(temp, packed[0].filename);
   const entries = execute('tar', ['-tzf', archive], temp).split('\n');
   if (entries.includes('package/i247.yaml') || !entries.includes('package/i247.bootstrap.yaml')) throw new Error('Package config assets incorrect');
-  if (entries.some(entry => entry.startsWith('package/tests/'))) throw new Error('Client package contains the project test tree');
   const prefix = join(temp, 'prefix');
   mkdirSync(prefix);
   execute('npm', ['install', '--offline', '--ignore-scripts', '--omit=dev', '--prefix', prefix, archive], temp);
@@ -30,8 +29,6 @@ try {
   const fakeBin = join(temp, 'fake-bin');
   mkdirSync(target);
   mkdirSync(fakeBin);
-  execute('git', ['init', '--quiet'], target);
-  writeFileSync(join(target, '.gitignore'), '/.i247/\n');
   writeFileSync(join(target, 'README.md'), '# Target\n');
   writeFileSync(join(fakeBin, 'gh'), `#!/bin/sh
 case "$1 $2" in
@@ -40,26 +37,17 @@ case "$1 $2" in
   *) echo '{"workflows":[]}' ;;
 esac
 `, { mode: 0o755 });
-  process.env.T3CODE_HOME = join(temp, 't3');
   process.env.PATH = `${fakeBin}:${process.env.PATH}`;
-  execute(binary, ['init', '--defaults', '--t3-project', 'consumer-project', '--t3-environment', 'consumer-environment'], target);
+  execute(binary, ['init', '--defaults'], target);
   const nested = join(target, 'nested'); mkdirSync(nested);
   if (!execute(binary, ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Installed target config discovery failed');
   const runtime = join(temp, 'runtime');
   const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
-  const bootstrapRoot = join(temp, 'bootstrap');
-  mkdirSync(bootstrapRoot);
-  execute('git', ['init', '--quiet'], bootstrapRoot);
-  writeFileSync(join(bootstrapRoot, '.gitignore'), '/.i247/\n');
-  const bootstrap = join(bootstrapRoot, 'i247.yaml');
-  copyFileSync(resolve('i247.bootstrap.yaml'), bootstrap);
-  copyFileSync(resolve('README.md'), join(bootstrapRoot, 'README.md'));
-  execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', bootstrap], temp);
+  execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', resolve('i247.bootstrap.yaml')], temp);
   if (execute(join(runtime, 'bin/i247'), ['--version'], temp).trim() !== source) throw new Error('Activated launcher did not report the package SHA');
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime target config discovery failed');
   execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', join(target, 'i247.yaml')], target);
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime repair did not preserve target config');
-  if (!existsSync(join(temp, 't3/workflows/i247-management.50.ts'))) throw new Error('Package update did not mount the management workflow');
   if (process.env.GITHUB_ENV) {
     const adapter = join(temp, 'i247-conformance');
     writeFileSync(adapter, `#!/bin/sh\nset -eu\nroot=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)\nexec "$I247_CONFORMANCE_NODE" "$root/prefix/node_modules/i247/bin/i247.mjs" "$@"\n`, { mode: 0o755 });

@@ -35,13 +35,6 @@ superseded_by: null
 - Read API — src/config/workflow.ts resolves roles and outcome rows; absent workflow returns undefined for legacy projects.
 - Adoption — existing process tooling retains its behavior; issues #440 and #442 adopt the model separately.
 
-- Executable route — `workflow.management` enables one task graph. Transition conditions name engine outcomes. Stage IDs remain configurable.
-- Operation binding — A stage owner selects the operation through a role, a decision policy, or the required CI contract.
-- Management routes — The entrypoint, blocker recipient, schedules, assignment owner and delivery owner are set separately.
-- Runtime gates — Operations check permissions and evidence at their boundaries.
-- Scheduler compatibility — External scheduler installations retain their scheduler and descriptive workflow configuration.
-- State — Declarative management cutover starts with fresh state.
-
 ## Why
 
 - References keep existing policy in one place instead of creating competing sources.
@@ -59,3 +52,5 @@ superseded_by: null
 - Focused help — [PR #551](https://github.com/maddevsio/i247/pull/551) derives issue-scoped guidance from stages.
 - Entry/contact — [PR #562](https://github.com/maddevsio/i247/pull/562) configures workflow entry and role human contact.
 - Briefing — [PR #582](https://github.com/maddevsio/i247/pull/582) derives owners and publication timing; no expression engine is added.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

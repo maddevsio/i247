@@ -2,7 +2,7 @@ import { afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Adr } from '../../src/adr/schema.ts';
+import type { Adr } from '../../src/adr/adr-schema.ts';
 
 export function adrRecord(overrides: Partial<Adr> = {}): Adr {
   return {

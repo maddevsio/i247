@@ -1,5 +1,3 @@
-import { selectedConfigSource } from '../../config/source.js';
-import { optionalConfiguredValue } from '../../config/environment-reference.js';
 import { projectBoard } from '../../board/board.js';
 import { defaultSensorTimeoutMs } from '../../config/sensor-config.js';
 import { currentWorkerRoster, eligibleWorkerRoles, type WorkerBoard } from './current-roster.js';
@@ -36,14 +34,13 @@ function readWorkerBoard(config: FactoryConfig, project: string): WorkerBoard | 
 async function observeThread(config: FactoryConfig, subject: ObservationSubject, policy: SensorConfig['threadObservation'], remaining: number, queueDeadline?: number) {
   const { role, key, binding, placement } = subject;
   const resolved = { ...binding, threadId: binding.threadId ?? null };
-  const command = binding.provenance === 'T3 management receipt' ? ['t3'] : config.scheduling?.command;
-  if (!command || !binding.threadId || remaining <= 0) {
+  if (!config.scheduling || !binding.threadId || remaining <= 0) {
     return { status: 'unknown', subjectRole: role, key, placement, binding: resolved,
       reason: binding.recovery ?? (remaining <= 0 ? 'Thread observation deadline elapsed' : 'scheduling.command unavailable; no executable observation') };
   }
-  const facts = await readThreadMetadata(command, {
+  const facts = await readThreadMetadata(config.scheduling.command, {
     role, instance: key, threadId: binding.threadId, bindingSource: binding.provenance,
-  }, () => new Date().toISOString(), policy?.freshnessMs, optionalConfiguredValue(policy?.contextSourcePath, selectedConfigSource(config)), remaining, queueDeadline);
+  }, () => new Date().toISOString(), policy?.freshnessMs, policy?.contextSourcePath, remaining, queueDeadline);
   const warning = queueWarning(config, facts, policy?.queueWarningAt);
   return { status: 'partial', subjectRole: role, key, placement, binding: resolved,
     freshnessPolicy: `freshnessMs=${policy?.freshnessMs ?? 0}; no retained observation reuse`,
