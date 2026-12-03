@@ -207,7 +207,7 @@ globalThis.T3.agent.try = (name, options) => effect(() => {
   if (name.endsWith('-notify-delivery-outcome')) {
     const first = !events.some(event => event.name.endsWith('-notify-delivery-outcome'));
     events.push({ name, thread: options.thread.threadId, brief: options.brief });
-    if (['delivery-notice-refusal-failed', 'delivery-notice-refusal-confirmed-on-retry', 'delivery-notice-legacy-delivered-retry'].includes(failure) && first && options.thread.threadId === 'current-managed-coordinator') {
+    if (['delivery-notice-refusal-failed', 'delivery-notice-refusal-confirmed-on-retry', 'delivery-notice-legacy-delivered-retry'].includes(failure) && first) {
       return { outcome: 'failed', reason: 'Coordinator could not acknowledge the outcome' };
     }
     return { outcome: 'done', thread: options.thread, value: { received: true } };
@@ -407,7 +407,7 @@ async function checkDeliveryNotice(input) {
   const interrupted = failure === 'delivery-notice-interrupted-confirmation';
   const afterNotice = failure === 'delivery-notice-stop-after';
   const restarting = beforeNotice || interrupted || afterNotice;
-  const coordinator = { ...worker, threadId: 'current-managed-coordinator' };
+  const coordinator = successfulRetry ? worker : { ...worker, threadId: 'current-managed-coordinator' };
   const lane = { ...queueLane(input), coordinator };
   if (!legacy) lane.delivery = { role: 'publisher', thread: supervisor, stage: 'ship' };
   const saved = { assignment, worker, candidate: candidate(before) };
@@ -420,8 +420,15 @@ async function checkDeliveryNotice(input) {
   let released = false;
   let escalations = 0;
   let queueChecks = 0;
+  let admitted = false;
+  let observeReleasedSlot;
+  const releasedSlotObserved = new Promise(resolve => { observeReleasedSlot = resolve; });
   Object.assign(fixture, {
-    savedQueue: () => [{ ...saved, progress, released }],
+    savedQueue: () => successfulRetry ? [] : [{ ...saved, progress, released }],
+    admitQueue: () => {
+      admitted = true;
+      return assignment;
+    },
     saveCandidate: (_path, _assignment, value) => {
       if (!value?.terminal) return stopped;
       if (interrupted && lane.coordinator === coordinator && value.terminal.notified) {
@@ -438,10 +445,12 @@ async function checkDeliveryNotice(input) {
       return { status: 'delivered', reason: null };
     },
     observeQueue: async () => {
+      if (successfulRetry && !admitted) return { stopped: false, candidates: [assignment.issue], slots: 1, cursor: null };
       if (!released || !progress.terminal.notified) {
         assert(queueChecks++ < 100);
         await new Promise(resolve => setImmediate(resolve));
-        return { stopped: false, candidates: [], slots: 0, cursor: null };
+        if (successfulRetry && released) observeReleasedSlot();
+        return { stopped: false, candidates: [], slots: Number(released), cursor: null };
       }
       assert.equal(notices().length, failedNotice && !confirmedOnRetry ? 2 : 1);
       return { stopped: true, candidates: [], slots: null, cursor: null };
@@ -455,11 +464,14 @@ async function checkDeliveryNotice(input) {
     },
     releaseSlot: (_path, _assignment, delivered) => {
       assert.equal(delivered, !refusal);
+      assert.equal(progress.terminal.notified, false);
+      assert.equal(notices().length, 0);
+      assert(!released);
       released = true;
       return true;
     },
   });
-  adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', releaseManagementQueueSlot: 'releaseSlot' });
+  adapter('task/workflow-task-admission.js', { admitManagementQueueIssue: 'admitQueue', observeManagementQueue: 'observeQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   adapter('runtime/management-observation.js', { recordManagementTaskOutcome: 'reportOutcome' });
   if (failedNotice) {
@@ -467,10 +479,11 @@ async function checkDeliveryNotice(input) {
     T3.wait = (name, options) => {
       if (!name.endsWith('-wait-delivery-notice')) return wait(name, options);
       return effect(async () => {
-        assert.equal(released, refusal);
+        assert(released);
         assert.equal(attempts, 1);
         assert.equal(progress.terminal.notified, false);
         assert.equal(progress.terminal.receipt.name, notices()[0].name);
+        if (successfulRetry) await releasedSlotObserved;
         await installDeliveryJournal(lane.run, confirmedOnRetry ? notices()[0] : undefined);
         events.push({ name, timeout: options.timeout });
         return { _tag: 'None' };
@@ -485,7 +498,7 @@ async function checkDeliveryNotice(input) {
     assert.equal(await runEffect(queuePasses(lane)), 'STOP is active');
   }
   if (restarting) {
-    assert(!released);
+    assert.equal(released, !beforeNotice);
     assert.equal(notices().length, beforeNotice ? 0 : 1);
     if (beforeNotice || interrupted) await installDeliveryJournal(lane.run, notices()[0]);
     stopped = false;
@@ -506,11 +519,12 @@ async function checkDeliveryNotice(input) {
   const [notice] = notices();
   assert.equal(notice.thread, beforeNotice ? lane.coordinator.threadId : coordinator.threadId);
   assert(notice.brief.includes(`https://github.com/team/target/issues/${assignment.issue}`));
-  assert(notice.brief.includes('https://github.com/team/target/pull/17'));
+  const pr = successfulRetry ? queuedCandidate(assignment).pr : saved.candidate.pr;
+  assert(notice.brief.includes(`https://github.com/team/target/pull/${pr}`));
   assert(notice.brief.includes(refusal ? reason : 'pull request merged and the issue closed'));
   if (refusal) assert.match(notice.brief, /^Delivery refused for /);
   assert(!events.some(event => event.name.endsWith('-retry')));
-  if (!beforeNotice) assert(events.indexOf(notice) < events.findIndex(event => event.name === 'queue-1'));
+  if (!beforeNotice && !successfulRetry) assert(events.indexOf(notice) < events.findIndex(event => event.name === 'queue-1'));
 }
 
 async function installDeliveryJournal(runId, notice) {

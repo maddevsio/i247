@@ -161,15 +161,16 @@ function* finishDelivery(lane: Lane, round: string, assignment: typeof scope.Typ
 
 function* completeDelivery(lane: Lane, round: string, assignment: typeof scope.Type, progress: ReturnType<typeof terminalDeliveryProgress>, released?: boolean) {
   const { reason } = progress.terminal;
-  const escalate = reason && !released ? () => blockQueueTask(lane, round, assignment, reason) : undefined;
-  if (yield* notifyTerminalDelivery(lane, round, assignment, progress, escalate)) return 'STOP is active';
-  if (reason) return null;
-  return yield* releaseSlot(lane, round, assignment, true);
+  const finalize = released ? undefined : () => reason
+    ? blockQueueTask(lane, round, assignment, reason)
+    : releaseDeliveredSlot(lane, round, assignment);
+  const stopped = yield* notifyTerminalDelivery(lane, round, assignment, progress, finalize);
+  return stopped ? 'STOP is active' : null;
 }
 
-function* releaseSlot(lane: Lane, round: string, assignment: typeof scope.Type, delivered: boolean) {
+function* releaseDeliveredSlot(lane: Lane, round: string, assignment: typeof scope.Type) {
   yield* T3.step(`${round}-release`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
-    (await taskOperations(lane.runtimeRoot)).releaseManagementQueueSlot(lane.configPath, assignment, delivered)));
+    (await taskOperations(lane.runtimeRoot)).releaseManagementQueueSlot(lane.configPath, assignment, true)));
   return null;
 }
 

@@ -22,14 +22,14 @@ export function terminalDeliveryProgress(issue: number, candidate: Candidate, st
 
 export function* notifyTerminalDelivery(paths: NoticeContext, round: string,
   assignment: typeof scope.Type, progress: DeliveryProgress,
-  escalate?: () => Generator<T3Effect<unknown>, string | null, unknown>) {
+  finalize?: () => Generator<T3Effect<unknown>, string | null, unknown>) {
   let pending = progress;
   for (let attempt = 1; ; attempt++) {
     const step = attempt === 1 ? round : `${round}-notice-${attempt}`;
     const name = `${step}-notify-delivery-outcome`;
     const receipt = { run: paths.run, name, threadId: paths.coordinator.threadId };
     const prepared = yield* prepareNotice(paths, step, assignment, pending, receipt);
-    if (prepared.stopped || (attempt === 1 && escalate && (yield* escalate()))) return true;
+    if (prepared.stopped || (attempt === 1 && finalize && (yield* finalize()))) return true;
     if (prepared.notified) return false;
     const acknowledgment = yield* roleAgent(name, {
       thread: paths.coordinator,
