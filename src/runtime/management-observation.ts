@@ -12,16 +12,17 @@ import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { authorize } from '../config/authorization.js';
 import { queueCapacity, workflowTaskParent } from './management-queue-scope.js';
+import { matchesActiveImplementer, readActiveImplementer, type SampledImplementer } from './management-queue-state.js';
 import { workflowRole } from './workflow-role.js';
 import { loadConfig } from '../config/file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
 import { hostLoadSensor } from '../sensors/host-load.js';
 import { cliCommand } from './cli-command.js';
-import { confirmRoleFact, hostObservation, managementFactInput, nextRoleFact, pendingOwnerQuestions, readStoredRoleFact, recordOwnerQuestionStatus, recordRoleFact, roleChannel, type ManagementAudience } from './management-facts.js';
+import { confirmRoleFact, hostObservation, managementFactInput, nextRoleFact, pendingOwnerQuestions, readStoredRoleFact, recordOwnerQuestionStatus, recordRoleFact, roleChannel, writeRoleFact, type ManagementAudience } from './management-facts.js';
 import { crossedThresholds } from '../sensors/sensor-threshold.js';
 import { activeManagementPolicy } from './active-management-policy.js';
-import { currentManagementRun, managementKey, readWorkflowTaskState, type WorkflowAssignment, type WorkflowCandidate, managementStopped, readManagement, recordedManagementRun } from './management-state.js';
+import { updateManagement, currentManagementRun, managementKey, readWorkflowTaskState, type WorkflowAssignment, type WorkflowCandidate, managementStopped, readManagement, recordedManagementRun } from './management-state.js';
 import { observeReadyWork } from '../sensors/flow-ready.js';
 import { verifyActiveManagementRun } from './workflow-receipts.js';
 import { managementRoute } from '../task/workflow-task-admission.js';
@@ -183,7 +184,7 @@ function checkCoordinatorFlow(path: string, run: string, recorded: readonly numb
 }
 
 type ManagementReport = {
-  run: string; issue: number; role: string; sessionId: string; id: string; action: 'handoff' | 'escalate'; report: string;
+  run: string; issue: number; role: string; sessionId: string; id: string; action: 'handoff' | 'escalate'; report: string; sample?: SampledImplementer;
 };
 
 export async function routeManagementReport(path: string, turn: ManagementReport) {
@@ -204,11 +205,21 @@ export async function routeManagementReport(path: string, turn: ManagementReport
     if (turn.role !== coordinator || turn.action !== 'escalate') throw new VerbRefusal('This role cannot route that management report.');
     authorize(config, actor, 'task.assign');
   }
-  const audience = turn.role === supervisor ? coordinator : supervisor;
+  return recordRoutedReport(config, key, turn, turn.role === supervisor ? coordinator : supervisor);
+}
+
+async function recordRoutedReport(config: FactoryConfig, key: string, turn: ManagementReport, audience: string) {
+  const { run, issue, sample, report } = turn;
   const id = createHash('sha256').update(JSON.stringify([turn.role, turn.id])).digest('hex');
-  await recordRoleFact(config, key, turn.run, { audience, id }, () => ({
-    source: 'management-report', observedAt: new Date().toISOString(), issue, report: turn.report,
-  }));
+  const fact = { audience, id };
+  const read = () => ({ source: 'management-report' as const, observedAt: new Date().toISOString(), issue, report });
+  if (!sample) await recordRoleFact(config, key, run, fact, read);
+  else await updateManagement(config, key, database => {
+    if (!matchesActiveImplementer(database, key, run, issue, sample)) {
+      throw new VerbRefusal('The sampled assignment or implementer binding is no longer active.');
+    }
+    return writeRoleFact(database, run, fact, read);
+  });
   return { id, status: 'recorded' };
 }
 
@@ -278,7 +289,7 @@ export async function readManagementAssignedWork(path: string, run: string, role
   const active = readManagement(config, path, database => {
     if (managementStopped(database) || recordedManagementRun(database, managementKey(path)) !== run) return null;
     return database.prepare(`
-      SELECT a.issue, w.thread FROM workflow_queue_task q JOIN workflow_assignment a ON a.run = q.run
+      SELECT a.issue, a.run, w.thread, w.environment FROM workflow_queue_task q JOIN workflow_assignment a ON a.run = q.run
       LEFT JOIN workflow_implementer w ON w.run = a.run
       WHERE q.parent = ? AND q.finished = 0 ORDER BY a.issue LIMIT ?
     `).all(run, capacity);
@@ -289,7 +300,12 @@ export async function readManagementAssignedWork(path: string, run: string, role
   const issue = Number(selected.issue);
   const threadId = selected.thread;
   if (typeof threadId !== 'string') return unavailable('The sampled assignment has no available implementer observation', issue);
-  return observeImplementer(config, issue, threadId);
+  const sample = { assignmentRun: String(selected.run), threadId, environment: String(selected.environment) };
+  const reading = await observeImplementer(config, issue, threadId);
+  if (reading.status !== 'blocked') return reading;
+  return readActiveImplementer(config, path, run, issue, sample)
+    ? { ...reading, issue, sample }
+    : unavailable('The sampled assignment or implementer binding is no longer active', issue);
 }
 
 async function observeImplementer(config: FactoryConfig, issue: number, threadId: string) {

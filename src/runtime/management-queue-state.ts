@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { queueCapacity, queueTaskKey } from './management-queue-scope.js';
-import { assignmentRun, updateManagement, withWorkflowAssignment, type WorkflowAssignment, type WorkflowThread } from './management-state.js';
+import { assignmentRun, managementKey, readManagement, updateManagement, withWorkflowAssignment, type WorkflowAssignment, type WorkflowThread } from './management-state.js';
 
 export function recordQueueAssignment(config: FactoryConfig, key: string, work: {
   parent: string; checkpoint: string; coordinator: WorkflowThread; issue: number;
@@ -45,4 +45,22 @@ export function finishQueueAssignment(config: FactoryConfig, key: string, assign
     database.prepare('UPDATE workflow_queue_task SET finished = 1 WHERE run = ?').run(assignment.run);
     return true;
   }, delivered);
+}
+
+export type SampledImplementer = WorkflowThread & { assignmentRun: string };
+
+export function matchesActiveImplementer(database: DatabaseSync, key: string, parent: string, issue: number, sample: SampledImplementer) {
+  return Boolean(database.prepare(`
+    SELECT 1 FROM workflow_queue_task q JOIN workflow_assignment a ON a.run = q.run
+    JOIN workflow_implementer w ON w.run = q.run
+    JOIN management_run m ON m.run = q.parent AND m.key = ?
+    WHERE NOT EXISTS (SELECT 1 FROM management_stop WHERE id = 1 AND stopped = 1)
+      AND q.parent = ? AND q.finished = 0 AND a.issue = ?
+      AND w.run = ? AND w.thread = ? AND w.environment = ?
+  `).get(key, parent, issue, sample.assignmentRun, sample.threadId, sample.environment));
+}
+
+export function readActiveImplementer(config: FactoryConfig, path: string, parent: string, issue: number, sample: SampledImplementer) {
+  const key = managementKey(path);
+  return readManagement(config, path, database => matchesActiveImplementer(database, key, parent, issue, sample));
 }

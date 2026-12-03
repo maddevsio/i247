@@ -9,7 +9,10 @@ export const periodicRoute = Schema.Struct({
   role: Schema.String, waitMs: Schema.Number, prompt: Schema.String, permissions: Schema.Array(Schema.String),
   model, reportTo: Schema.NullOr(Schema.String),
 });
-const pendingQuestion = Schema.Struct({ id: Schema.String, issue: Schema.Number, report: Schema.String });
+const pendingQuestion = Schema.Struct({ id: Schema.String, issue: Schema.Number, report: Schema.String, status: Schema.String });
+const sampledBlocker = Schema.Struct({
+  issue: Schema.Number, assignmentRun: Schema.String, threadId: Schema.String, environment: Schema.String,
+});
 const escalationReceipt = Schema.Struct({ ...notificationReceipt.fields, retained: Schema.Boolean });
 const escalation = Schema.Struct({ issue: Schema.Number, reason: Schema.String });
 const report = Schema.Struct({
@@ -67,7 +70,8 @@ function* rolePass(paths: Runtime, project: string, run: string, role: Route, ke
       ...(context ? [
         context.observations,
         'Issue facts are scoped to the named issue. Continue unrelated role work within your authority.',
-        'For a blocker requiring escalation, return escalation with the observed issue number and the specific reason or owner question. The workflow routes it. To retry a pending owner question, use its issue and exact report text as the escalation reason. If observations are incomplete, describe what could not be verified. If no action is needed, report no action.',
+        'Retry a pending owner question only when notification was disabled and a route is now available. Use its issue and exact report text. An unknown notification needs reconciliation before another send.',
+        'For a blocker requiring escalation, return escalation with the observed issue number and the specific reason or owner question. The workflow routes it. If observations are incomplete, describe what could not be verified. If no action is needed, report no action.',
       ] : []),
       role.prompt, 'Return a concise report with findings and evidence.',
     ].join('\n'),
@@ -92,15 +96,15 @@ function* completePass(paths: Runtime, run: string, role: Route, key: string, op
 }
 
 type RoutingContext = {
-  factId: string | null; factIssue: number | null; blockedIssue: number | null;
+  factId: string | null; factIssue: number | null; sampledBlocker: typeof sampledBlocker.Type | null;
   pendingQuestions: readonly typeof pendingQuestion.Type[];
 };
 
-function escalationId(context: RoutingContext, key: string, { issue, reason }: typeof escalation.Type) {
-  const pending = context.pendingQuestions.find(question => question.issue === issue && question.report === reason);
-  if (pending) return pending.id;
-  if (issue === context.factIssue) return context.factId;
-  return issue === context.blockedIssue ? key : null;
+function escalationTarget(context: RoutingContext, key: string, { issue, reason }: typeof escalation.Type) {
+  const pending = context.pendingQuestions.find(question => question.issue === issue && question.report === reason.trim());
+  if (pending) return { id: pending.id, needsReconciliation: pending.status === 'unknown' };
+  if (issue === context.sampledBlocker?.issue) return { id: key, sample: context.sampledBlocker };
+  return { id: issue === context.factIssue ? context.factId : null };
 }
 
 function* escalate(paths: Runtime, run: string, role: string, key: string, thread: T3Thread,
@@ -108,14 +112,17 @@ function* escalate(paths: Runtime, run: string, role: string, key: string, threa
   const { issue, reason } = request;
   const question = `Issue #${issue} — ${reason}`;
   const matchesFact = context.factIssue === issue;
-  const id = escalationId(context, key, request);
+  const { id, sample, needsReconciliation } = escalationTarget(context, key, request);
+  if (needsReconciliation) {
+    return { report: `${question}\nNotification remains unconfirmed. Reconcile the prior send before another attempt.`, holdsFact: false };
+  }
   if (!reason.trim() || !id) {
     return { report: `${question}\nEscalation requires a confirmed issue from this pass and a concrete reason.`, holdsFact: matchesFact };
   }
   const receipt = yield* T3.step(`${key}-escalate`, { returns: escalationReceipt }, Effect.tryPromise(async signal => {
     try {
       const result = await (await observationOperations(paths.runtimeRoot)).routeManagementReport(paths.configPath, {
-        run, issue, role, sessionId: thread.threadId, id, action: 'escalate', report: reason,
+        run, issue, role, sessionId: thread.threadId, id, action: 'escalate', report: reason, sample,
       });
       return { ...result, retained: true };
     } catch {
@@ -124,8 +131,15 @@ function* escalate(paths: Runtime, run: string, role: string, key: string, threa
     }
   }));
   const pending = receipt.status !== 'sent' && receipt.status !== 'recorded';
-  const detail = receipt.retained ? ' The question remains pending.' : ' The route could not confirm retention.';
+  const detail = escalationDetail(receipt);
   return { report: `${question}\nEscalation: ${receipt.status}.${pending ? detail : ''}`, holdsFact: matchesFact && !receipt.retained };
+}
+
+function escalationDetail({ retained, status }: typeof escalationReceipt.Type) {
+  if (!retained) return ' The route could not confirm retention.';
+  return status === 'unknown'
+    ? ' The question remains pending. Reconcile the prior send before another attempt.'
+    : ' The question remains pending.';
 }
 
 function* verifiedPeriodicReport(paths: Runtime, result: typeof report.Type, managedThread?: T3Thread) {
@@ -143,11 +157,11 @@ function retainPassResult(paths: Runtime, run: string, role: Route, key: string,
 function managedObservations(paths: Runtime, run: string, role: string, key: string, ordinal: number, thread: T3Thread) {
   return T3.step(`${key}-observations`, { returns: Schema.Struct({
     paused: Schema.Boolean, factId: Schema.NullOr(Schema.String), factIssue: Schema.NullOr(Schema.Number),
-    blockedIssue: Schema.NullOr(Schema.Number), pendingQuestions: Schema.Array(pendingQuestion), observations: Schema.String,
+    sampledBlocker: Schema.NullOr(sampledBlocker), pendingQuestions: Schema.Array(pendingQuestion), observations: Schema.String,
   }) }, Effect.tryPromise(async signal => {
     const operations = await observationOperations(paths.runtimeRoot);
     const state = await operations.readManagementRolePass(paths.configPath, run, role);
-    const paused = { paused: true, factId: null, factIssue: null, blockedIssue: null, pendingQuestions: [], observations: '' };
+    const paused = { paused: true, factId: null, factIssue: null, sampledBlocker: null, pendingQuestions: [], observations: '' };
     if (state.stopped || state.revision === null) return paused;
     const source = new URL('../sensors/thread-observation/role-budget.js', paths.runtimeRoot);
     const { readRoleContextBudget } = await import(source.href) as typeof import('../../../src/sensors/thread-observation/role-budget.js');
@@ -169,7 +183,7 @@ function managedObservations(paths: Runtime, run: string, role: string, key: str
     const fact = state.fact?.observation;
     return {
       paused: false, factId: state.fact?.id ?? null, factIssue: fact && 'issue' in fact ? fact.issue : null,
-      blockedIssue: assigned?.status === 'blocked' ? assigned.issue : null,
+      sampledBlocker: assigned && 'sample' in assigned ? { issue: assigned.issue, ...assigned.sample } : null,
       pendingQuestions, observations: observationText(state.fact, [...confirmed, ...assignedReading, ...questions], [...unverified, ...incomplete]),
     };
   }));

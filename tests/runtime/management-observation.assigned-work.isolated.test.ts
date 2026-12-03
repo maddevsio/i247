@@ -1,25 +1,33 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config/file.js';
-import { readManagementAssignedWork } from '../../src/runtime/management-observation.js';
-import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
-import { managementKey, recordManagementRun, recordWorkflowCandidate, requireWorkflowRework, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
+import { readManagementAssignedWork, readManagementRolePass, routeManagementReport } from '../../src/runtime/management-observation.js';
+import { finishQueueAssignment, recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
+import { bindWorkflowImplementer, managementKey, recordManagementRun, recordWorkflowCandidate, requireWorkflowRework, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
 import { readThreadMetadata } from '../../src/sensors/thread-observation/thread-reader.js';
 import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 vi.mock('../../src/sensors/thread-observation/thread-reader.js', () => ({ readThreadMetadata: vi.fn() }));
 
+async function setupQueue(path: string, fixture: Parameters<typeof declarativeStartupYaml>[0]) {
+  const doc = declarativeStartupYaml(fixture, { environmentId: 'fixture', ref: 'i247-management', project: 'fixture' });
+  doc.setIn(['githubReadiness', 'testFixture'], true);
+  doc.setIn(['tasks', 'maxActive'], 2);
+  doc.setIn(['sensors', 'thread-observation'], { enabled: true });
+  writeFileSync(path, String(doc));
+  const config = loadConfig(path);
+  const key = managementKey(path);
+  const run = 'management';
+  await recordManagementRun(config, key, () => ({ runId: run, workflow: 'i247-management', status: 'running' }));
+  return { config, key, run, doc };
+}
+
+const observation = (runtime: object | null) => ({ queue: { runtime }, acquisitionReason: 'Metadata unavailable' }) as Awaited<ReturnType<typeof readThreadMetadata>>;
+
 it('detects stalled rework despite a recorded candidate and distinguishes missing evidence', async () => {
   await withStartupFixture(async ({ config: fixture, path }) => {
     const unconfigured = readFileSync(path, 'utf8');
-    const doc = declarativeStartupYaml(fixture, { environmentId: 'fixture', ref: 'i247-management', project: 'fixture' });
-    doc.setIn(['tasks', 'maxActive'], 2);
-    doc.setIn(['sensors', 'thread-observation'], { enabled: true });
-    writeFileSync(path, String(doc));
-    const config = loadConfig(path);
-    const key = managementKey(path);
-    const run = 'management';
-    await recordManagementRun(config, key, () => ({ runId: run, workflow: 'i247-management', status: 'running' }));
+    const { config, key, run, doc } = await setupQueue(path, fixture);
     const read = (pass: number, role = 'coordinator', parent = run) => readManagementAssignedWork(path, parent, role, pass);
     const thread = vi.mocked(readThreadMetadata);
     expect(await read(1, 'supervisor')).toBeNull();
@@ -41,7 +49,6 @@ it('detects stalled rework despite a recorded candidate and distinguishes missin
     const candidate = { repository: 'team/target', pr: 7, head: 'a'.repeat(40) };
     await recordWorkflowCandidate(config, key, assignment, worker, candidate);
     await requireWorkflowRework(config, key, assignment, candidate, worker);
-    const observation = (runtime: object | null) => ({ queue: { runtime }, acquisitionReason: 'Metadata unavailable' }) as Awaited<ReturnType<typeof readThreadMetadata>>;
     thread.mockResolvedValueOnce(observation({ activeRunId: 'rework-turn-42', pendingRuntimeRequests: 1 }));
     const blocked = await read(1);
     expect(blocked).toMatchObject({ status: 'blocked', issue: 42 });
@@ -65,5 +72,41 @@ it('detects stalled rework despite a recorded candidate and distinguishes missin
     expect(await read(1)).toMatchObject({ status: 'unavailable' });
     writeFileSync(path, unconfigured);
     expect(await read(1)).toBeNull();
+  });
+});
+
+it('checks the sampled binding after sensing and checks the active slot again when routing', async () => {
+  await withStartupFixture(async ({ config: fixture, path }) => {
+    const { config, key, run } = await setupQueue(path, fixture);
+    const coordinator = { threadId: 'coordinator', environment: 'fixture' };
+    const worker = { threadId: 'worker-42', environment: 'fixture' };
+    const assignment = (await recordQueueAssignment(config, key, { parent: run, issue: 42, checkpoint: 'claim', coordinator },
+      () => ({ requirements: 'approved', external: [] })))!;
+    await bindWorkflowImplementer(config, key, assignment, worker);
+    const thread = vi.mocked(readThreadMetadata);
+    const blocked = observation({ activeRunId: 'turn-42', pendingRuntimeRequests: 1 });
+    const read = () => readManagementAssignedWork(path, run, 'coordinator', 1);
+    thread.mockImplementationOnce(async () => {
+      await updateManagement(config, key, database => {
+        database.prepare("UPDATE workflow_implementer SET environment = 'new-environment' WHERE run = ?").run(assignment.run);
+      });
+      return blocked;
+    });
+    await expect(read()).resolves.toMatchObject({ status: 'unavailable', issue: 42 });
+    thread.mockResolvedValueOnce(blocked);
+    const reading = await read();
+    if (!reading || !('sample' in reading)) throw new Error('Expected a blocked assignment');
+    const turn = { run, issue: 42, role: 'coordinator', sessionId: 'coordinator', id: 'current-blocker',
+      action: 'escalate' as const, report: reading.reason, sample: reading.sample };
+    const receipt = await routeManagementReport(path, turn);
+    expect(receipt.status).toBe('recorded');
+    thread.mockImplementationOnce(async () => {
+      await finishQueueAssignment(config, key, assignment);
+      return blocked;
+    });
+    await expect(read()).resolves.toMatchObject({ status: 'unavailable', issue: 42 });
+    await expect(routeManagementReport(path, { ...turn, id: 'stale-blocker' }))
+      .rejects.toThrow('sampled assignment or implementer binding is no longer active');
+    await expect(readManagementRolePass(path, run, 'supervisor')).resolves.toMatchObject({ fact: { id: receipt.id } });
   });
 });

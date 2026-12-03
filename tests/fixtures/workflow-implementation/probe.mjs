@@ -1020,7 +1020,7 @@ async function checkManagementRoleContext(input) {
       if (!thread) verifyBrief(brief, 'guard');
       else assert.doesNotMatch(brief, /briefing --/);
       const escalation = name.endsWith('coordination-1') ? { issue: 878, reason: 'The assigned implementer is waiting on an owner scope decision' }
-        : /supervision-(1|3)$/.test(name) ? { issue: 878, reason: question } : undefined;
+        : /supervision-(1|3|4)$/.test(name) ? { issue: 878, reason: question } : undefined;
       return { outcome: 'done', thread, value: { issues: [], report: escalation ? 'Evidence' : 'No action', escalation, received: true, sectionsRead: coreSections } };
     } finally { active.delete(id); }
   });
@@ -1035,13 +1035,15 @@ async function checkManagementRoleContext(input) {
       };
     },
     readQuestions: (_path, _run, role) => role === 'supervisor' && routed.some(turn => turn.role === role)
-      ? [{ id: 'retained-question', issue: 878, report: question, status: 'disabled' }] : [],
+      ? [{ id: 'retained-question', issue: 878, report: question,
+        status: routed.filter(turn => turn.role === 'supervisor').length > 1 ? 'unknown' : 'disabled' }] : [],
     readAssigned: (_path, _run, role, pass) => role === 'coordinator' && pass === 1
-      ? { status: 'blocked', issue: 878, reason: 'T3 reports a pending runtime request', next: 'Inspect with the assigned implementer' }
+      ? { status: 'blocked', issue: 878, reason: 'T3 reports a pending runtime request', next: 'Inspect with the assigned implementer',
+        sample: { assignmentRun: assignment.run, threadId: worker.threadId, environment: worker.environment } }
       : null,
     routeReport: (_path, turn) => {
       routed.push(turn);
-      if (turn.role === 'supervisor') return { id: null, status: 'disabled' };
+      if (turn.role === 'supervisor') return { id: null, status: turn.id === 'retained-question' ? 'unknown' : 'disabled' };
       supervisorFact = { id: 'coordinator-escalation', observation: { source: 'management-report', issue: turn.issue, report: turn.report } };
       unblockSupervisor();
       return { id: 'coordinator-escalation', status: 'recorded' };
@@ -1098,6 +1100,7 @@ async function checkManagementRoleContext(input) {
   adapter('sensors/thread-observation/role-budget.js', { readRoleContextBudget: 'readBudget' });
   await runEffect(management.run({ ...input, configPath, launcherPath }, { id: route.run }));
   assert.deepEqual(routed.map(({ role, issue }) => [role, issue]), [['coordinator', 878], ['supervisor', 878], ['supervisor', 878]]);
+  assert.equal(routed[0].sample.threadId, worker.threadId);
   assert.equal(routed[2].id, 'retained-question');
   const supervision = calls.filter(call => call.name.includes('supervision'));
   assert(supervision.length > 1);
@@ -1107,7 +1110,9 @@ async function checkManagementRoleContext(input) {
   assert.match(supervision[1].brief, /Attention — Pending owner question[\s\S]*Should issue #878[\s\S]*Notification: "disabled"/);
   assert.match(supervision[1].brief, /Retained fact "second-blocker"[\s\S]*Issue: 881/);
   assert.doesNotMatch(supervision[2].brief, /Retained fact/);
-  assert.equal(savedReports.get(supervision[2].name), 'No action');
+  assert.match(supervision[2].brief, /Notification: "unknown"/);
+  assert.match(savedReports.get(supervision[1].name), /Escalation: unknown.*Reconcile the prior send/);
+  assert.match(savedReports.get(supervision[2].name), /Notification remains unconfirmed. Reconcile the prior send/);
   assert.deepEqual([...startup.keys()], ['supervisor', 'coordinator']);
   for (const { name, id, brief } of calls.filter(call => /coordination|select|blockers|guard-pass-2-report|project-merge/.test(call.name))) {
     assert.equal(id, 'managed-coordinator', name);
