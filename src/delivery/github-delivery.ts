@@ -1,3 +1,4 @@
+import { cleanBaseCi, requireCarriedCi } from '../ci/clean-base-ci.js';
 import { deliveryPullResponse } from './delivery-pull-schema.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { requireWorkflowScope, mergeGithubDelivery } from './github-delivery-refusal.js';
@@ -30,6 +31,8 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
     freshness: head => {
       mergeVerification.prepareDeliveryMerge(settings, pr, head, observations.batchFreshness);
       observations.beforeBatchMerge?.();
+      const carry = observations.ci.get(head)?.cleanBase;
+      if (carry) requireCarriedCi(settings, pr, head, carry);
     },
     merge: head => mergeGithubDelivery(settings, pr, head),
     pull: () => observeDeliveryPull(settings, pr),
@@ -60,7 +63,8 @@ function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
 function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations) {
   const snapshot = observeReadyDelivery(settings, pr, observations);
   Object.assign(observations, { candidate: snapshot.facts, writerVerified: true });
-  if (snapshot.ci) observations.ci.set(snapshot.facts.pull.head.sha, snapshot.ci);
+  const ci = cleanBaseCi(settings, snapshot.facts, snapshot.ci) ?? snapshot.ci;
+  if (ci) observations.ci.set(snapshot.facts.pull.head.sha, ci);
   const before = { ...snapshot.facts.pull, base: { ref: snapshot.facts.pull.base!.ref! }, head: snapshot.head };
   if (before.merged && settings.delivery.freshness !== 'head-contains-base') {
     requireMergedEvidence(settings, snapshot.facts);

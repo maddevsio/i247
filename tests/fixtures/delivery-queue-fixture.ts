@@ -123,6 +123,12 @@ beforeEach(() => {
 type ExecArgs = Parameters<typeof execFileSync>[1];
 type ExecOptions = Parameters<typeof execFileSync>[2];
 
+export function interceptQueueGit(read: (args: readonly string[]) => string | undefined) {
+  const execute = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) =>
+    (command === 'git' && args ? read(args) : undefined) ?? execute(command, args, options));
+}
+
 function gitResponse(args: ExecArgs) {
 
   if (['check-ref-format', 'fetch'].includes(String(args?.[0]))) return '';
