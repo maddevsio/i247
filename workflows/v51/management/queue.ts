@@ -31,10 +31,11 @@ export function queuePasses(lane: Lane) {
     const saved = yield* T3.step('restore-queue-candidates', { returns: Schema.Array(savedTask) }, Effect.tryPromise(async () => {
       const operations = await taskOperations(lane.runtimeRoot);
       const candidates = await operations.resumeQueueCandidates(lane.configPath, lane.run, lane.coordinator);
-      return candidates.map(item => ({ reconciliation: undefined, ...item, progress: item.progress && { ...item.progress, stage: item.progress.stage } }));
+      return candidates.map(item => ({ reconciliation: undefined, recoveryHead: undefined, replacementHead: undefined, ...item, progress: item.progress && { ...item.progress, stage: item.progress.stage } }));
     }));
     for (const { assignment, ...resume } of saved) {
-      yield* startTask(`resume-${assignment.issue}`, assignment, resume);
+      const restored = yield* runQueuedTask(lane, `resume-${assignment.issue}`, assignment, resume);
+      if (restored) return restored;
     }
     for (let pass = 1; ; pass++) {
       const round = `queue-${pass}`;
@@ -148,10 +149,21 @@ function* releaseSlot(lane: Lane, round: string, assignment: typeof scope.Type, 
 }
 
 function* blockQueueTask(lane: Lane, round: string, assignment: typeof scope.Type, reason: string) {
-  yield* T3.step(`${round}-report-blocker`, { returns: Schema.Boolean }, Effect.tryPromise(async () =>
-    (await observationOperations(lane.runtimeRoot)).recordManagementTaskOutcome(lane.configPath, assignment, { reason })));
-  yield* releaseSlot(lane, round, assignment, false);
-  return null;
+  const stopped = yield* T3.step(`${round}-report-blocker`, { returns: Schema.Boolean }, Effect.tryPromise(async signal => {
+    const operations = await taskOperations(lane.runtimeRoot);
+    const retain = () => operations.retainInterruptedQueueTask(lane.configPath, assignment);
+    if (await retain()) return true;
+    try {
+      await (await observationOperations(lane.runtimeRoot)).recordManagementTaskOutcome(lane.configPath, assignment, { reason });
+      await operations.releaseManagementQueueSlot(lane.configPath, assignment, false);
+      return false;
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof Error && error.message === 'STOP is active for this installation.' && await retain()) return true;
+      throw error;
+    }
+  }));
+  return stopped ? 'STOP is active' : null;
 }
 
 async function saveDeliveryOnStop(lane: Lane, assignment: typeof scope.Type, accepted: { base: string; tested: string }) {

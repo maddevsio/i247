@@ -9,7 +9,7 @@ export const taskRoute = Schema.Struct({
 type Stage = typeof taskRoute.Type.stages[number];
 type Decision = { publication: string; approved: boolean };
 type Purpose = 'review' | 'acceptance';
-type Checks = { status: string; base: string | null; tested: string | null };
+type Checks = { status: string; base: string | null; tested: string | null; rework?: string | null };
 type Operations<Ci extends Checks, Accepted> = {
   observe(stage: string): T3Effect<Ci>;
   restore?(stage: string, checked: Ci, purpose: Purpose): T3Effect<Decision | null>;
@@ -34,7 +34,9 @@ export function* evaluateConfiguredCandidate<Ci extends Checks, Accepted>(
   const stages = new Map(route.stages.map(stage => [stage.id, stage]));
   const first = nextStage(stages.get(route.initial)!, 'candidate-recorded');
   const state: Evaluation<Ci> = {
-    id: start ?? first, decisions: { review: '', acceptance: '' },
+    id: start ?? first,
+    reworkTarget: route.stages.find(stage => stage.operation === 'ci')?.transitions.find(edge => edge.when === 'candidate-changes-required')?.to,
+    decisions: { review: '', acceptance: '' },
     rework: 'Update the candidate for the recorded requirements.',
   };
   if (resume && first) yield* restorePrecedingEvidence(stages, operations, state, first);
@@ -64,7 +66,7 @@ export function* evaluateConfiguredCandidate<Ci extends Checks, Accepted>(
 }
 
 type Evaluation<Ci> = {
-  id?: string; checked?: Ci; initial?: Ci; reviewed?: Ci;
+  id?: string; reworkTarget?: string; checked?: Ci; initial?: Ci; reviewed?: Ci;
   decisions: Record<Purpose, string>; rework: string;
 };
 
@@ -87,6 +89,7 @@ function* advanceDecision<Ci extends Checks, Accepted>(stage: Stage, purpose: Pu
   operations: Operations<Ci, Accepted>, state: Evaluation<Ci>) {
   if (!state.checked && purpose === 'review') state.initial = yield* operations.observe(stage.id);
   const revision = state.checked ?? state.initial;
+  if (revision?.rework) return yield* sendObservedRework(operations, state, revision);
   if (!revision?.base || !revision.tested || (purpose === 'acceptance' && revision.status !== 'success')) {
     return yield* T3.stop('Configured decision lacks current CI evidence.');
   }
@@ -94,6 +97,11 @@ function* advanceDecision<Ci extends Checks, Accepted>(stage: Stage, purpose: Pu
   recordDecision(state, purpose, decision, revision);
   state.rework = `${purpose} refused the candidate: ${decision.publication}`;
   state.id = decisionEdge(stage, purpose, decision);
+}
+
+function* sendObservedRework<Ci extends Checks, Accepted>(operations: Operations<Ci, Accepted>, state: Evaluation<Ci>, revision: Ci) {
+  state.rework = (yield* operations.ciFailure(revision)).rework;
+  state.id = state.reworkTarget;
 }
 
 function recordDecision<Ci>(state: Evaluation<Ci>, purpose: Purpose, decision: Decision, revision: Ci) {
@@ -116,6 +124,7 @@ function* restorePrecedingEvidence<Ci extends Checks, Accepted>(
     }
     if (stage.operation !== 'review' && stage.operation !== 'acceptance') break;
     const revision = state.checked ?? (state.initial ??= yield* operations.observe(saved));
+    if (revision.rework) return yield* sendObservedRework(operations, state, revision);
     const decision = yield* operations.restore(saved, revision, stage.operation);
     if (!decision?.approved) {
       state.id = id;

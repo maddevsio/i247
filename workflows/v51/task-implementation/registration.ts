@@ -37,10 +37,18 @@ export function* recordImplementation({ pr, head }: typeof submission.Type, atte
 }
 
 type Candidate = typeof candidateType.Type;
-type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: { ordinal: number }; resume?: { candidate: Candidate | null; reconciliation?: { retiredHead: string } } };
+type Input = typeof runtime.Type & { assignment: typeof scope.Type; recheck?: { ordinal: number }; resume?: { candidate: Candidate | null; reconciliation?: { retiredHead: string }; recoveryHead?: string; replacementHead?: string } };
 
 export function workerOps(input: typeof runtime.Type) {
   return import(new URL('../task/workflow-implementation.js', input.runtimeRoot).href) as Promise<typeof import('../../../src/task/workflow-implementation.js')>;
+}
+
+export function replacementCorrection(input: Input) {
+  const candidate = input.resume?.candidate;
+  const head = input.resume?.replacementHead;
+  return candidate && head && candidate.head !== head
+    ? { candidate, rework: `Re-register the verified replacement head ${head} on this same PR.` }
+    : undefined;
 }
 
 export function* implementationAttempt(input: Input, worker: T3Thread, request: Parameters<typeof requestImplementation>[2]) {
@@ -53,13 +61,19 @@ function* requestImplementation(input: Input, worker: T3Thread, { prior, rework,
 }) {
     const { assignment } = input;
     const step = attempt ? `rework-implementation-${attempt}` : 'implement-approved-issue';
+    const recovered = input.resume?.recoveryHead;
+    const recoveryBrief = recovered ? `Recover your existing local work at ${recovered} from the retained worktree. Verify the commit before proceeding and preserve it. ` : '';
     const work = yield* T3.agent(step, {
       thread: worker,
       brief: prior
         ? `Revise PR https://github.com/${prior.repository}/pull/${prior.pr} at ${prior.head}. ${rework} Stay within approved issue #${assignment.issue}. Run make ${route.localCheck} and push a new commit to the same branch and PR. Return its number and full head SHA as pr and head. Leave CI, decisions and delivery to the workflow.`
-        : `Implement only the approved scope at https://github.com/${route.repository}/issues/${assignment.issue}. ${rework ? `Previous submission refused: ${rework} ` : ''}Run make ${route.localCheck}, push ${route.branch} and open one ready PR into ${route.base} with a separate Closes #${assignment.issue} line. Return pr and full head SHA. Leave CI, decisions and delivery to the workflow.`,
+        : `Implement only the approved scope at https://github.com/${route.repository}/issues/${assignment.issue}. ${recoveryBrief}${rework ? `Previous submission refused: ${rework} ` : ''}Run make ${route.localCheck}, push ${route.branch} and open one ready PR into ${route.base} with a separate Closes #${assignment.issue} line. Return pr and full head SHA. Leave CI, decisions and delivery to the workflow.`,
       returns: submission,
     });
+    const replacement = input.resume?.replacementHead;
+    if (prior && prior === input.resume?.candidate && replacement && prior.head !== replacement && work.value.head !== replacement) {
+      return { refusal: `Submit the verified replacement head ${replacement} on the assigned PR.` };
+    }
     const candidateRework = prior ? { attempt, previous: prior } : null;
     return yield* recordImplementation(work.value, attempt, seenHeads, async signal =>
       (await workerOps(input)).registerImplementation(input.configPath, assignment, work.thread, work.value, candidateRework, step, signal, input.recheck?.ordinal));
