@@ -2,9 +2,9 @@ import { expect, it, vi } from 'vitest';
 import { boardState, issue, owned, pull, receipt } from '../fixtures/board-fixture.js';
 import { actionTopologyFixture } from '../fixtures/action-topology-fixture.js';
 import { projectBoard } from '../../src/board/board.js';
-import * as candidateProjection from '../../src/task/candidate.js';
-import * as taskProjection from '../../src/task/status.js';
-import * as readinessConfig from '../../src/pr/observation.js';
+import * as candidateProjection from '../../src/task/task-candidate.js';
+import * as taskProjection from '../../src/task/task-status.js';
+import * as readinessConfig from '../../src/pr/pr-observation.js';
 import * as ci from '../../src/ci/ci.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
@@ -17,7 +17,7 @@ it('keeps missing planning routing explicit instead of choosing a renamed permis
 
 it('routes planning, delivery and epic work to separately configured actors', () => {
   const config = boardState.config;
-  const template = readTrackedConfig('tests/fixtures/configuration/legacy-bootstrap.yaml');
+  const template = readTrackedConfig('i247.bootstrap.yaml');
   config.workflow = template.workflow;
   config.githubReadiness!.decisions = template.githubReadiness!.decisions;
   config.roles.planner = { ...config.roles.coordinator, permissions: ['github.update', 'task.assign'] };

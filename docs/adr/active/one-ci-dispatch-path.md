@@ -38,3 +38,5 @@ superseded_by: null
 - Occupancy — [PR #459](https://github.com/maddevsio/i247/pull/459) tolerates count/list mismatches.
 - Admission — [PR #465](https://github.com/maddevsio/i247/pull/465) makes lane/quota checks advisory.
 - Safety — persisted intent and queued-run cancellation retain their checks.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

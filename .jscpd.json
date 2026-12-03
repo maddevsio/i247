@@ -1,13 +1,11 @@
 {
   "path": [
     "src",
-    "workflows",
     "tests",
     "lint-plugins",
     "vitest.config.ts",
     "vitest.conformance.config.ts",
-    "bin",
-    "scripts/build"
+    "bin"
   ],
   "format": [
     "typescript",
@@ -39,20 +37,11 @@
       "unused-member"
     ],
     "entry": [
-      "workflows/v50/management.ts",
-      "workflows/v50/observe-host.ts",
-      "src/runtime/management-observation.ts",
-      "workflows/v50/retry-acceptance.ts",
-      "**/runtime/install-workflows.ts",
-      "**/runtime/workflow-task-admission.ts",
-      "**/runtime/workflow-implementation.ts",
-      "**/runtime/workflow-ci.ts",
-      "**/runtime/workflow-decisions.ts",
-      "**/check-main.ts",
+      "**/adr-check-main.ts",
       "lint-plugins/structure.mjs",
       "**/ci-runner-main.ts",
       "**/test-progress/reporter.ts",
-      "**/auth-main.ts",
+      "**/github-auth-main.ts",
       "**/health-main.ts",
       "**/install-dependencies-main.ts",
       "**/quick-check-main.ts",

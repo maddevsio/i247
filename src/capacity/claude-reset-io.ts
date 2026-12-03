@@ -1,6 +1,6 @@
 import { quotaResponse } from './quota-response.js';
 import { request } from 'node:https';
-import { QuotaFailure } from './quota.js';
+import { QuotaFailure } from './capacity-quota.js';
 
 const resetRequestTimeoutMs = 25_000;
 

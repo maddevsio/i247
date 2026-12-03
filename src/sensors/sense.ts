@@ -1,4 +1,3 @@
-import { crossedThresholds } from './sensor-threshold.js';
 import type { WorkerBoard } from './thread-observation/current-roster.js';
 import { threadObservationForAudience } from './thread-observation/sensor.js';
 import { execFileSync } from 'node:child_process';
@@ -21,7 +20,7 @@ type AdviceSnapshots = Omit<Parameters<typeof evaluateTeamAdvice>[0], 'config' |
 type AdviceResult = ReturnType<typeof evaluateTeamAdvice>;
 type Acquisition = ({ shared: true; inline?: true; bounded?: never; workerBoard?: WorkerBoard | null }
   | { bounded: true; shared?: never; inline?: never }
-  | { inline: true; shared?: never; bounded?: never }) & { queueDeadline?: number; signal?: AbortSignal };
+  | { inline: true; shared?: never; bounded?: never }) & { queueDeadline?: number };
 
 /** Compose once from the caller's acquired cycle; absent snapshots never trigger retrieval. */
 export function augmentSenseReport<T extends object>(config: FactoryConfig, report: T, snapshots?: AdviceSnapshots, role?: string): T & { teamAdvice?: AdviceResult } {
@@ -38,8 +37,15 @@ function commandData(command: string[], cwd: string, timeout: number): unknown {
   }));
 }
 
-function observationFailure(error: unknown, timeout: number, explicit: boolean, signal?: AbortSignal) {
-  signal?.throwIfAborted();
+function crossedThresholds(data: unknown, thresholds: SensorConfig['thresholds']) {
+  return thresholds.flatMap(threshold => {
+    let value: unknown = data;
+    for (const key of threshold.path.split('.')) value = value !== null && typeof value === 'object' && Object.hasOwn(value, key) ? (value as Record<string, unknown>)[key] : undefined;
+    return typeof value === 'number' && value > threshold.above ? [{ ...threshold, value }] : [];
+  });
+}
+
+function observationFailure(error: unknown, timeout: number, explicit: boolean) {
   if (error instanceof SensorAcquisitionFailure) return error.observation;
   if (error instanceof VerbRefusal) throw error;
   if (error instanceof Error) {
@@ -75,7 +81,6 @@ function threadAcquisition(id: string, acquisition?: Acquisition, role?: string)
 
 /** One observation per selected sensor; no schedules, writes or inferred missing values. */
 async function observeSense(config: FactoryConfig, project: string, sensor?: string, role?: string, acquisition?: Acquisition) {
-  const signal = acquisition?.signal;
   const configured = config.sensors ?? {};
   const registry = { ...Object.fromEntries(Object.entries(builtinSensors).map(([id, builtin]) => [id, sensorConfigSchema.parse({ enabled: 'defaultEnabled' in builtin ? builtin.defaultEnabled : true })])), ...configured };
   if (sensor && !Object.hasOwn(registry, sensor)) throw new VerbRefusal(`Unknown sensor: ${sensor}`);
@@ -91,14 +96,14 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
     let data;
     try {
       let observation: unknown;
-      if (useWorker) observation = await sensorProcess(config, project, id, rawShared, thread.board, role, signal);
+      if (useWorker) observation = await sensorProcess(config, project, id, rawShared, thread.board, role);
       else if (settings.command) observation = commandData(settings.command, config.root, timeout);
       else if (thread.inline) observation = await threadObservationSensor(config, project, thread.board, thread.deadline, role);
       else observation = await builtin!.read(config, project);
       data = schema.parse(observation);
     } catch (error) {
       return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, actNow: null, thresholds: [],
-        ...observationFailure(error, timeout, Boolean(sensor), signal) };
+        ...observationFailure(error, timeout, Boolean(sensor)) };
     }
     if (id === 'thread-observation' && !shared) data = commandOutput.parse(threadObservationForAudience(data, role));
     const thresholds = crossedThresholds(data, settings.thresholds);

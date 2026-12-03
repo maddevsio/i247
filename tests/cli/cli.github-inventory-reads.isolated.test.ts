@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 import { fixtureConfigFile, candidateSha, nativeCiEvidence } from '../fixtures/fixture.js';
 import * as child from 'node:child_process';
-import * as boardCi from '../../src/board/ci.js';
+import * as boardCi from '../../src/board/board-ci.js';
 import { graphqlHead } from '../fixtures/board-graphql-fixture.js';
 import { projectBoard } from '../../src/board/board.js';
 

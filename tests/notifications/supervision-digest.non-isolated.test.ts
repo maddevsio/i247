@@ -5,9 +5,9 @@ import { supervisionLead } from '../../src/notifications/supervision-digest.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
 import { throttleSchema } from '../../src/config/throttle-schema.js';
-import { projectedThrottle } from '../../src/throttle/runtime.js';
+import { projectedThrottle } from '../../src/throttle/throttle-runtime.js';
 import { configuration } from '../fixtures/config-fixture.js';
-import type { CapacitySnapshot } from '../../src/capacity/schema.js';
+import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 import type { ThrottleStatus } from '../../src/config/throttle-schema.js';
 
 function quotaReport() {

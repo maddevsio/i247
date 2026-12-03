@@ -11,7 +11,7 @@ export function configuration(path = 'tests/fixtures/factory.yaml'): FactoryConf
   config.state.directory = join(process.env.XDG_CACHE_HOME ?? tmpdir(), 'installation-state');
   Object.assign(config, { delivery: { ...config.delivery, freshness: 'head-contains-base' } });
   Object.assign(config.githubReadiness!, { delivery: { freshness: config.delivery.freshness } });
-  config.ci = { ...config.ci, runners: 1, precedence: 'always', staleQueuedMinutes: 60, localCheck: 'full' };
+  config.ci = { runners: 1, precedence: 'always', staleQueuedMinutes: 60, localCheck: 'full' };
   delete config.workflow;
   delete config.operatingRules;
   delete config.operational;

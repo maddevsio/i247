@@ -29,3 +29,5 @@ superseded_by: null
 
 - References — update links and reciprocal supersession metadata when renaming a decision.
 - Validation — reject duplicate ids, invalid filenames and unknown decision references.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

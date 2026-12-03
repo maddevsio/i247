@@ -113,7 +113,7 @@ it('names a batch candidate run and identity step with every member PR', () => {
 });
 
 it('keeps the short title and full input identity separate', async () => {
-  const { mergeResultTitle } = await import('../../src/ci/merge-result.js');
+  const { mergeResultTitle } = await import('../../src/ci/ci-merge-result.js');
   const inputs = { candidate_pr: '17', expected_merge: 'c'.repeat(40), expected_sha: 'a'.repeat(40), expected_base: 'b'.repeat(40),
     merge_short_sha: 'ccccccc', candidate_short_sha: 'aaaaaaa', base_short_sha: 'bbbbbbb' };
   const format = /inputs\.expected_merge && format\('(PR #[^']+)', ([^)]+)\)/.exec(workflow['run-name'])!;

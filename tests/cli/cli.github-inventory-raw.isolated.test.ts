@@ -3,7 +3,7 @@ import { assertBudget } from '../fixtures/github-budget.js';
 import * as inputFiles from 'node:fs';
 import { it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
-import * as configFile from '../../src/config/file.js';
+import * as configFile from '../../src/config/config-file.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 it('binds raw update/decision and generic tool publishers through their CLI entry points', async () => {

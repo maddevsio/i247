@@ -35,3 +35,5 @@ superseded_by: null
 
 - Finished changes — run the full gate.
 - Target projects — retain their make check contract.
+
+- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

@@ -5,8 +5,6 @@ import { temporaryDirectory } from '../temp-directory.js';
 export function packageLauncherScenario() {
   const temp = temporaryDirectory('cli-launcher-');
   cpSync(resolve('bin'), join(temp.path, 'bin'), { recursive: true, verbatimSymlinks: true });
-  cpSync(resolve('scripts/build'), join(temp.path, 'scripts/build'), { recursive: true });
-  mkdirSync(join(temp.path, 'dist'));
   writeFileSync(join(temp.path, 'package.json'), '{"type":"module"}');
   return temp;
 }

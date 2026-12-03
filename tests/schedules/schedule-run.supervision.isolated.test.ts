@@ -34,7 +34,7 @@ function expectSupEvent(messages: DigestMessage[], count: number, proof: string,
 it('prepares due acquisitions once and delivers explicitly selected stalled/quota/host facts to SUP without changing quiet memory', async () => {
   const { config, directory } = scheduleFixture('changed');
   mockSharedSensorWorker();
-  const factory = readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml'), now = Date.parse(bodyTime) + 3 * 3600000;
+  const factory = readTrackedConfig('i247.yaml'), now = Date.parse(bodyTime) + 3 * 3600000;
   vi.useFakeTimers().setSystemTime(now);
   config.sensors = factory.sensors; config.scheduling = factory.scheduling;
   config.tasks.stall = factory.tasks.stall; boardState.config.tasks.stall = factory.tasks.stall;
@@ -87,7 +87,7 @@ function staggeredFixture() {
   mockSharedSensorWorker();
   const now = Date.parse(bodyTime) + 3 * 3600000;
   vi.useFakeTimers().setSystemTime(now);
-  const policy = readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml').tasks.stall;
+  const policy = readTrackedConfig('i247.yaml').tasks.stall;
   config.roles.supervisor.language = 'en';
   config.tasks.stall = policy; boardState.config.tasks.stall = policy;
   config.sensors = { capacity: sensorConfigSchema.parse({}), board: sensorConfigSchema.parse({}) };

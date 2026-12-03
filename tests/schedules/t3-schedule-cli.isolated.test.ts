@@ -7,14 +7,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
-import { loadConfig } from '../../src/config/file.js';
+import { loadConfig } from '../../src/config/config-file.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { bindScheduleObservation } from '../../src/schedules/schedule-observations.js';
 import { startupFixture, startupProbe } from '../fixtures/onboarding/startup.js';
 import { observeT3ScheduleDestination, writeT3Schedule } from '../../src/runtime/t3-observe.js';
 import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
-import { nativeCatalog } from '../../src/native/catalog.js';
+import { nativeCatalog } from '../../src/native/native-catalog.js';
 import { probe } from '../../src/onboarding/process.js';
 
 vi.mock('../../src/runtime/t3-observe.js', () => ({ observeT3ScheduleDestination: vi.fn(), writeT3Schedule: vi.fn() }));

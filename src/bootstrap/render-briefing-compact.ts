@@ -1,4 +1,4 @@
-import { throttleLines } from '../throttle/output.js';
+import { throttleLines } from '../throttle/throttle-output.js';
 import { renderSensorAlerts } from '../sensors/sensor-alerts.js';
 import { readStartupBriefing } from './bootstrap.js';
 

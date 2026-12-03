@@ -3,17 +3,16 @@ import { dirname, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { expect, it } from 'vitest';
 import { parseConfig } from '../../src/config/config.js';
-import { ConfigValidationError } from '../../src/config/diagnostics.js';
+import { ConfigValidationError } from '../../src/config/config-diagnostics.js';
 import { readFileSync } from 'node:fs';
 import { configuration } from '../fixtures/config-fixture.js';
-import { readinessForIssue } from '../../src/pr/observation.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
 
 function current() {
-  const file = 'tests/fixtures/configuration/legacy-i247.yaml';
-  return parseConfig(parse(readFileSync(file, 'utf8')), dirname(resolve(file)));
+  return parseConfig(parse(readFileSync('i247.yaml', 'utf8')), process.cwd());
 }
 
-it.each(['tests/fixtures/configuration/legacy-i247.yaml', 'tests/fixtures/configuration/legacy-bootstrap.yaml'])('validates the legacy workflow in %s and resolves existing policy', file => {
+it.each(['i247.yaml', 'i247.bootstrap.yaml'])('validates the current process in %s and resolves existing policy', file => {
   const config = parseConfig(parse(readFileSync(file, 'utf8')), dirname(resolve(file)));
   const project = [config][0];
   const model = readWorkflow(config, project)!;

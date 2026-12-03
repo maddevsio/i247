@@ -7,8 +7,8 @@ import { eligibleWorkerRoles } from '../sensors/thread-observation/current-roste
 import { activeWorkerCount } from '../notifications/worker-digest.js';
 import { compactDigest } from '../notifications/compact-digest.js';
 import { hasQuotaBreach } from '../notifications/quota-advice.js';
-import type { CapacitySnapshot } from '../capacity/schema.js';
-import { projectedThrottle } from '../throttle/runtime.js';
+import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import { projectedThrottle } from '../throttle/throttle-runtime.js';
 import { scheduleThread, scheduleDriver } from './schedule-routing.js';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -17,13 +17,13 @@ import { type SendDriver, type DigestMessage } from './schedule-driver.js';
 import { scheduleComparison } from './schedule-comparison.js';
 import { scheduleStore, type ScheduleState } from './schedule-store.js';
 import { pendingScheduleObligation, recordRunnerObservation, runnerScheduleCompleted } from './schedule-observations.js';
-import type { CoreState } from '../config/state/schema.js';
+import type { CoreState } from '../config/state/state-schema.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { scheduledTeamAdvice } from '../sensors/team-advice.js';
 import { teamAdviceSettings } from '../config/sensor-config.js';
 import { schedulerOwnership } from './schedule-ownership.js';
 import { observeSchedule, type ScheduleAcquisitions } from './schedule-acquisition.js';
-import { T3DispatchRefused } from '../t3/orchestration-rpc.js';
+import { T3DispatchRefused } from '../runtime/t3-orchestration-rpc.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver; sendOwnerNow?: boolean }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };

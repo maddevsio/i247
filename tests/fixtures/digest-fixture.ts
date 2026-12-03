@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
-import { capacityResultSchema } from '../../src/capacity/schema.js';
+import { capacityResultSchema } from '../../src/capacity/capacity-schema.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
 

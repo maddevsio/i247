@@ -248,13 +248,7 @@ Coordinator launch settings come from the coordinator briefing’s launch table 
 The factory configuration uses high effort for the implementer and medium effort for the reviewer and acceptor through the shared decision profile. The coordinator uses its own configured profile.
 After requirements change, the current owner acknowledges them with
 `i247 task-reconcile --role implementer --session actual-thread-id --issue N`.
-For a T3 workflow assignment, GitHub must confirm that READY was applied after
-the latest issue edit, even under the ordinary READY policy. When
-`trustedApprovers` is configured, the actor must also be on that list.
-Only the bound implementer can reconcile. Repeating a successful reconciliation
-returns `changed: false`, and STOP prevents reconciliation.
-For assignments managed in the GitHub body, unchanged requirements are refused
-and raw task-update reconcile remains supported.
+Non-owners and unchanged requirements are refused; raw task-update reconcile remains supported.
 
 Primary assignment requires `ready` and refuses `backlog`, `waiting` or missing
 `ready` before any write. Decision assignments retain their existing rules.
@@ -287,8 +281,6 @@ hosts or external GitHub clients still require operational single-writer routing
 GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
 
 `i247 deliver-queue --role coordinator --session actual-thread-id [--max n]`
-
-T3 installations use explicit `i247 deliver` with the recorded assignment and exact candidate. The legacy queue refuses T3 installations before selecting candidates.
 processes published approved candidates in configured native Priority rank order.
 Unprioritized tasks follow configured priorities; ties use oldest completed approval and then
 issue number. `MAX` limits candidate attempts, including skipped candidates; pending
@@ -505,7 +497,7 @@ Each row accepts status `verified`, `in-progress` or `failed`, evidence links an
 remaining work / owner. Prefix `remaining` with `[gates]` only when the sole remaining work is current result, CI, review and acceptance. Publication verifies these marked pending rows once all required current outcome facts pass. Unmarked rows, including post-landing live measurements, remain unchanged. Verified rows require evidence. Unknown or duplicate AC IDs
 refuse. JSON requests use the same `ac-evidence` JSON string flag value.
 `githubReadiness.prBody.summaryLimit` and `notesLimit` bound worker prose in
-characters; the [publisher](../src/pr/publication.ts) owns fallback limits
+characters; the [publisher](../src/pr/pr-publication.ts) owns fallback limits
 and the [schema](../src/config/config.ts) owns bounds. Refusals name the limit.
 Full revision identifiers remain in machine evidence; PR presentation uses short IDs.
 
@@ -541,20 +533,3 @@ commands handle returns. Transition `when` and stage `entry` text remain guidanc
 not executable expressions. Stage IDs, role IDs and decision registry insertion
 order do not define the sequence. Projects without a workflow retain their
 existing configured outcome and decision ordering.
-
-## Retry a T3 acceptance refusal
-
-After a T3 task stops with a published acceptance refusal, the owner can start
-one independent recheck for the same assignment, pull request and full head:
-
-```sh
-i247 start --mode retry-acceptance --config /path/to/i247.yaml --issue 42 --pr 93 --sha FULL_HEAD_SHA
-```
-
-The command checks the previous refusal, current scope, positive review and
-exact CI for the live base. The retry opens an independent role worktree and
-keeps the original refusal with its publication. Repeating the command with
-the same candidate returns the same retry run. If T3 pauses before the
-briefing is confirmed, resolve the error and run `t3 workflow resume RUN_ID`
-in that installation. A positive retry is checked against the current
-publication and CI before delivery admission.

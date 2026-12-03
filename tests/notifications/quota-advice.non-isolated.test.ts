@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { quotaAdvice } from '../../src/notifications/quota-advice.js';
-import { projectedThrottle } from '../../src/throttle/runtime.js';
+import { projectedThrottle } from '../../src/throttle/throttle-runtime.js';
 import { throttleSchema, type ThrottleLevel } from '../../src/config/throttle-schema.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';

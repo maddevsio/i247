@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { stringify } from 'yaml';
-import * as ownerConfigFile from '../../src/config/file.js';
+import * as ownerConfigFile from '../../src/config/config-file.js';
 import * as ownerConfig from '../../src/config/config.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
@@ -167,10 +167,7 @@ it('rejects the retired supervising role with migration guidance', () => {
 
 it('defaults CI policy for old installations and validates explicit capacity and modes', () => {
   const source = configuration();
-  expect(ownerConfig.parseConfig({ ...source, ci: undefined }).ci).toEqual({
-    runners: 1, precedence: 'always', staleQueuedMinutes: 60, localCheck: 'full',
-    waitInitialMs: 15000, waitMaxMs: 60000, waitTimeoutMs: 1800000,
-  });
+  expect(ownerConfig.parseConfig({ ...source,  ...{ ...source, ci: undefined } , id: "example"}).ci).toEqual({ runners: 1, precedence: 'always', staleQueuedMinutes: 60, localCheck: 'full' });
   for (const ci of [{ runners: 0 }, { runners: 1.5 }, { precedence: 'sometimes' }, { localCheck: 'skip' }, { staleQueuedMinutes: 0 }, { staleQueuedMinutes: -1 }, { staleQueuedMinutes: 1.5 }]) {
     expect(() => ownerConfig.parseConfig({ ...source,  ...{ ...source, ci } , id: "example"})).toThrow();
   }

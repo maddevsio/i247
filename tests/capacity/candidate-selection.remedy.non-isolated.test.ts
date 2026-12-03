@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
-import { candidateLaunch, currentThrottle, throttleQueueLimit, withThrottle } from '../../src/throttle/runtime.js';
-import { throttleLines } from '../../src/throttle/output.js';
+import { candidateLaunch, currentThrottle, throttleQueueLimit, withThrottle } from '../../src/throttle/throttle-runtime.js';
+import { throttleLines } from '../../src/throttle/throttle-output.js';
 import { throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 let scenario: ReturnType<typeof throttleScenario>;

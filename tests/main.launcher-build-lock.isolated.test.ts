@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { build } from '../scripts/build/build.mjs';
+import { build } from '../bin/build.mjs';
 import { temporaryDirectory } from './fixtures/temp-directory.js';
 
 vi.mock('node:child_process');

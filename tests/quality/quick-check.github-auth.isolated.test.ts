@@ -8,7 +8,7 @@ it('authenticates through the same native boundary before dependencies exist', a
   for (const status of [0, 1, null]) {
     vi.resetModules();
     vi.mocked(spawnSync).mockReturnValue({ status } as ReturnType<typeof spawnSync>);
-    await import('../../src/github/auth-main.js');
+    await import('../../src/github/github-auth-main.js');
     expect(process.exitCode).toBe(status ?? 1);
     expect(spawnSync).toHaveBeenCalledWith('gh', ['auth', 'status'], expect.objectContaining({ timeout: 30000 }));
     expect(stderr).toHaveBeenLastCalledWith('github calls: 1 (writes 0) · REST 1 · GraphQL 0 · graphql points: 0\n');

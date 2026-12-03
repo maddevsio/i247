@@ -1,4 +1,4 @@
-import { cliInput } from '../../../src/cli/input.js';
+import { cliInput } from '../../../src/cli/cli-input.js';
 
 /** Supply the config identity that dispatch normally adds before calling a handler. */
 export function selectedCliInput(args: string[], write: (text: string) => void, validate = false, project = 'example') {

@@ -3,5 +3,5 @@ import type { FactoryConfig } from './config.js';
 import type { Workflow } from './workflow.js';
 import type { Policy } from './policy.js';
 
-export type ProjectReadiness = NonNullable<FactoryConfig['githubReadiness']> & { tasks?: FactoryConfig['tasks']; priorities?: FactoryConfig['priorities']; root?: string; invocationConfigPath?: string | null; beforeMerge?: () => void; workflow?: Workflow; policy?: Policy; stalled?: FactoryConfig['tasks']['stall'] };
+export type ProjectReadiness = NonNullable<FactoryConfig['githubReadiness']> & { tasks?: FactoryConfig['tasks']; priorities?: FactoryConfig['priorities']; root?: string; invocationConfigPath?: string | null; workflow?: Workflow; policy?: Policy; stalled?: FactoryConfig['tasks']['stall'] };
 export type ReadinessConfig = IssueReadiness<ProjectReadiness>;

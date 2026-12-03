@@ -1,38 +1,24 @@
-import { decisionStage, readWorkflow, reviewBeforeCi, workflowStages } from '../config/workflow.js';
+import { decisionStage, readWorkflow, workflowStages } from '../config/workflow.js';
 import { decisionsFor } from '../config/decision-policy.js';
-import type { StartupInputs } from './project.js';
+import type { StartupInputs } from './bootstrap-project.js';
 
 /** Describe the same resolved graph used by admission, including return edges. */
 export function workflowSequence({ config, project }: StartupInputs): string {
-  if (config.t3?.management && !project.workflow?.management) return 'T3 management admits the owner-selected issue. The task workflow runs implementation, exact CI, independent review and acceptance, then checks delivery admission.';
   const model = readWorkflow(config, project);
-  const prefix = managementRouteGuidance(project) ?? 'Assign only when task-status shows no pending publication. ';
+  const prefix = 'Assign only when task-status shows no pending publication. ';
   if (!model) {
     const decisions = project.githubReadiness ? Object.entries(decisionsFor(project.githubReadiness)) : [];
     return prefix + `Configured decisions in prerequisite order: ${decisions.map(([name, policy]) => `${name} (${policy.roles.join(', ')})`).join(' → ') || 'none'}. Deliver after all required configured outcomes pass.`;
   }
   return prefix + `Workflow starts at ${model.initial}. ` + workflowStages(model).map(stage =>
-    `${stage.id} (${stage.roles.join(', ') || ('check' in stage.owner ? stage.owner.check : '—')}): entry ${(stage.entry ?? []).join('; ')}; requires ${stage.requires.map(row => row.id).join(', ') || 'none'}; output ${stage.output ?? 'as configured'}; criteria ${stage.criteria.map(row => row.id).join(', ') || 'none'}; ${stage.terminal ? 'terminal' : stage.transitions.map(edge => `${edge.to} when ${edge.when}`).join('; ')}`,
+    `${stage.id} (${stage.roles.join(', ')}): entry ${stage.entry.join('; ')}; requires ${stage.requires.map(row => row.id).join(', ') || 'none'}; output ${stage.output}; criteria ${stage.criteria.map(row => row.id).join(', ') || 'none'}; ${stage.terminal ? 'terminal' : stage.transitions.map(edge => `${edge.to} when ${edge.when}`).join('; ')}`,
   ).join('. ') + '. Follow task-status for the current stage and prerequisites; deliver after all required configured outcomes pass.';
-}
-
-function managementRouteGuidance(project: StartupInputs['project']) {
-  const management = project.workflow?.management;
-  if (!management) return undefined;
-  const schedules = Object.entries(management.schedules).map(([id, schedule]) => {
-    const report = schedule.reportTo ? `, reports to ${schedule.reportTo}` : '';
-    return `${id} runs ${schedule.run} every ${schedule.every} in a ${schedule.session} session${report}`;
-  });
-  return `Management entrypoint ${management.entrypoint}. READY assignment ${project.workflow!.entry!.roles[0]}. Task blockers go to ${management.escalations.taskBlocked}. Schedules ${schedules.join('; ') || 'none'}. `;
 }
 
 /** A decision before CI needs the implementation result before that decision. */
 export function resultPublication({ config, project }: StartupInputs): string {
   const model = readWorkflow(config, project);
-  if (project.workflow?.management && reviewBeforeCi(project)) {
-    return 'Publish task-impl for the current PR head. The workflow starts or reuses exact-candidate CI at registration. Independent review may proceed while CI runs. Delivery requires both results for the current revision.';
-  }
-  if (model && !project.workflow?.management) {
+  if (model) {
     const stages = workflowStages(model);
     const decision = stages.findIndex(stage => 'decision' in stage.owner);
     const ci = stages.findIndex(stage => stage.criteria.some(row => row.source === 'ci'));

@@ -12,7 +12,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 function turnRateConfig(command: string[]) {
   vi.useFakeTimers().setSystemTime(new Date('2026-11-15T12:00:00Z'));
   const config = configuration();
-  config.workflow = readTrackedConfig('tests/fixtures/configuration/legacy-bootstrap.yaml').workflow;
+  config.workflow = readTrackedConfig('i247.bootstrap.yaml').workflow;
   config.scheduling = { command, threads: { coordinator: 'coordinator' }, schedules: {}, alias: '[test]' };
   return { ...config, scheduling: config.scheduling };
 }

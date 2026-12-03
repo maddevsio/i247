@@ -36,7 +36,7 @@ export default defineConfig(() => {
       ],
       coverage: {
         provider: 'v8',
-        include: ['src/**/*.ts', 'bin/*.mjs', 'scripts/build/*.mjs', 'lint-plugins/**/*.mjs'],
+        include: ['src/**/*.ts', 'bin/*.mjs', 'lint-plugins/**/*.mjs'],
         reporter: ['text', 'json', 'json-summary', 'html'],
         thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
       },

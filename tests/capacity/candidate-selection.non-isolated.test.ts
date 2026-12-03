@@ -1,7 +1,7 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { selectCandidate } from '../../src/capacity/candidate-selection.js';
-import * as runtime from '../../src/throttle/runtime.js';
+import * as runtime from '../../src/throttle/throttle-runtime.js';
 import { throttleNow, throttleReset, throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 const first = { provider: 'codex' as const, model: 'gpt-6.1-sol', effort: 'high', options: { serviceTier: 'priority' } };

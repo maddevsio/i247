@@ -1,7 +1,7 @@
 .PHONY: help setup dependencies build typecheck lint lint-fix test conformance duplicates deadcode health quick check ci-check docs docs-refresh
 
 help:
-	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | update-from-source | typecheck | lint | lint-fix | test | duplicates | deadcode | health | docs | docs-refresh' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
+	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | typecheck | lint | lint-fix | test | duplicates | deadcode | health | docs | docs-refresh' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
 
 setup:
 	@sh scripts/check-prerequisites.sh
@@ -48,15 +48,4 @@ docs docs-refresh: node_modules/.package-lock.json
 BINDIR ?=
 .PHONY: install
 install: build
-	@node --experimental-strip-types --input-type=module -e 'import { installWorkflows } from "./src/runtime/install-workflows.ts"; import { installCli } from "./src/runtime/install-cli.ts"; console.log(installWorkflows(process.cwd())); console.log(installCli(process.cwd(), process.argv[1]))' "$(BINDIR)"
-
-# Project operators verify source releases before activation.
-CONFIG ?= i247.yaml
-RUNTIME ?=
-REF ?= origin/main
-.PHONY: update-from-source
-update-from-source: export I247_UPDATE_CONFIG := $(value CONFIG)
-update-from-source: export I247_UPDATE_RUNTIME := $(value RUNTIME)
-update-from-source: export I247_UPDATE_REF := $(value REF)
-update-from-source: node_modules/.package-lock.json
-	@node --import tsx --input-type=module -e 'import { runtimeRoot, updateRuntime } from "./src/runtime/harness-runtime.ts"; const { I247_UPDATE_CONFIG, I247_UPDATE_RUNTIME, I247_UPDATE_REF } = process.env; updateRuntime("update", I247_UPDATE_RUNTIME || runtimeRoot(), I247_UPDATE_CONFIG, I247_UPDATE_REF)'
+	@node --experimental-strip-types --input-type=module -e 'import { installCli } from "./src/runtime/install-cli.ts"; console.log(installCli(process.cwd(), process.argv[1]))' "$(BINDIR)"

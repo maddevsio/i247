@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { githubFixture } from '../fixtures/github-fixture.js';
-import { readinessForIssue } from '../../src/pr/observation.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as recordOwner from '../../src/delivery/github-delivery-record.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 afterEach(() => vi.restoreAllMocks());

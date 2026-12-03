@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { throttleSchema } from '../../src/config/throttle-schema.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
-import type { CapacitySnapshot } from '../../src/capacity/schema.js';
+import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
 import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
 import { mockSharedSensorWorker, scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { throttleNow, throttlePolicy, throttleSnapshot } from '../fixtures/throttle-fixture.js';

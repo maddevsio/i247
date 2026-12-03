@@ -1,5 +1,5 @@
 import { onTestFinished, vi } from 'vitest';
-import * as transport from '../../../src/github/process.js';
+import * as transport from '../../../src/github/github-process.js';
 
 export function blockGithubExec() {
   const blocked = vi.spyOn(transport, 'githubExec').mockImplementation(() => {

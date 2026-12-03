@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-import { handoverRecordSchema } from '../config/state/schema.js';
-export { handoverRecordSchema } from '../config/state/schema.js';
+import { handoverRecordSchema } from '../config/state/state-schema.js';
+export { handoverRecordSchema } from '../config/state/state-schema.js';
 export type HandoverRecord = z.infer<typeof handoverRecordSchema>;
 export interface HandoverDriver {
   read(): HandoverRecord[];

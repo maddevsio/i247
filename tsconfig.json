@@ -19,7 +19,6 @@
   },
   "include": [
     "src/**/*.ts",
-    "workflows/**/*.ts",
     "tests/**/*.ts",
     "lint-plugins/**/*",
     "vitest.config.ts",

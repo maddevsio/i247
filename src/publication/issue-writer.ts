@@ -24,20 +24,12 @@ export function withIssueWriter<T>(repository: string, issue: number, operation:
   }
   const release = waitForWriter(directory, key, ownerFile, repository, issue);
   held.add(ownerFile);
-  const unlock = () => {
-    try { rmSync(ownerFile, { force: true }); } finally { held.delete(ownerFile); release(); }
-  };
-  let result: T;
   try {
     writeFileSync(ownerFile, JSON.stringify({ owner: progressOwner(), startedAt: Date.now() }), { mode: 0o600 });
-    result = operation();
-  } catch (error) {
-    unlock();
-    throw error;
+    return operation();
+  } finally {
+    try { rmSync(ownerFile, { force: true }); } finally { held.delete(ownerFile); release(); }
   }
-  if (result instanceof Promise) return result.finally(unlock) as T;
-  unlock();
-  return result;
 }
 
 function waitForWriter(directory: string, key: string, ownerFile: string, repository: string, issue: number) {

@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { CliContext } from '../cli/input.js';
+import type { CliContext } from '../cli/cli-input.js';
 
 export interface Registration {
   name: string;

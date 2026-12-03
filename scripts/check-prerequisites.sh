@@ -42,7 +42,7 @@ while IFS='|' read -r tool label minimum; do
     printf '%s: found %s; required >= %s. Run make setup after installing a supported version.\n' "$label" "$found" "$minimum" >&2
     exit 2
   fi
-  if [ "$tool" = gh ] && ! node --experimental-strip-types "${0%/*}/../src/github/auth-main.ts" >/dev/null 2>&1; then
+  if [ "$tool" = gh ] && ! node --experimental-strip-types "${0%/*}/../src/github/github-auth-main.ts" >/dev/null 2>&1; then
     printf 'gh: found %s; required >= %s and authenticated access; run gh auth login or set GH_TOKEN, then retry make setup.\n' "$found" "$minimum" >&2
     exit 2
   fi

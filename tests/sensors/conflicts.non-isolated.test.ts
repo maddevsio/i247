@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
 import { runCli } from '../../src/cli/cli.js';
-import { loadConfig } from '../../src/config/file.js';
+import { loadConfig } from '../../src/config/config-file.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { showSense } from '../../src/sensors/sense-cli.js';
 import { renderSense, sense } from '../../src/sensors/sense.js';

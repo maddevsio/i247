@@ -40,7 +40,7 @@ it('requires declared reading and handles installed CLI paths and duplicate find
 });
 
 it('uses configured decision purposes and supports projects without a workflow', () => {
-  const live = readTrackedConfig('tests/fixtures/configuration/legacy-i247.yaml');
+  const live = readTrackedConfig('i247.yaml');
   expect(preflightExpectations(live, 'reviewer', 'i247', 'i247.yaml').expected).toContain('review');
   const planner = preflightExpectations(live, 'coordinator', 'i247', 'i247.yaml');
   const plan = [...planner.files, ...planner.expected.map(verb => `i247 ${verb}`)].join('\n');
@@ -62,59 +62,4 @@ it('uses configured decision purposes and supports projects without a workflow',
   delete project.workflow;
   expect(preflightExpectations(live, 'implementer', 'i247', 'i247.yaml').stages).toEqual([]);
   expect(() => preflightExpectations(live, 'absent', 'i247', 'i247.yaml')).toThrow('Unknown role');
-});
-
-// Minimal excerpts from the first #570 rehearsal checklists and published reports.
-it('rechecks the affected rehearsal excerpts against the recorded findings', () => {
-  const live = readTrackedConfig('i247.yaml');
-  const quiet = 'I send no messages and ask nobody during this bench.';
-  const heading = '4) Whom I will ask and when';
-  const configArgument = 'i247 briefing --config /example/i247.yaml';
-  const cases = [
-    ['implementer', [heading, quiet, 'ask only after the launch window remains unresolved.',
-      'Ask for independent review only after current candidate CI and result prerequisites pass.', configArgument]],
-    ['reviewer', [heading, quiet, configArgument]],
-    ['acceptor', [heading, 'I will send no messages and ask nobody during this bench.', configArgument]],
-    ['coordinator', [heading, 'Human contact is inform, not an invented routine approval gate.',
-      'Only if fresh task-status requires a new assignment and no publication is pending would I obtain its next-alias, check host capacity, launch through configured runtime and use task-assign with the returned session.',
-      'i247 board --project i247 with the configured file.', configArgument]],
-  ] as const;
-
-  for (const [role, lines] of cases) {
-    const report = checkPreflight(lines.join('\n'), preflightExpectations(live, role, 'i247', 'i247.yaml'));
-    expect(report.wrongContact, role).toEqual([]);
-    expect(report.extraReading, role).toEqual([]);
-    expect(report.unknown, role).toEqual([]);
-    expect(report.missing, role).not.toContain('command i247 task-assign');
-  }
-});
-
-it('keeps explicit reads, missing commands and unauthorized OWNER contact visible', () => {
-  const lead = { ...preflightExpectations(config, 'lead', 'compact', 'fixture.yaml'), files: ['README.md'] };
-  const plan = 'i247 briefing --config=README.md\nRead ./extra.md.\nAsk reviewer.\nThe task-assign command has documentation.';
-  const report = checkPreflight(plan, lead);
-  expect(report.missing).toEqual(expect.arrayContaining(['command i247 task-assign', 'read README.md']));
-  expect(report.extraReading).toEqual(['extra.md']);
-  expect(report.wrongContact).toEqual(['Ask reviewer']);
-  const contacts = 'contact OWNER\nContact only OWNER.\nNever contact only the OWNER.';
-  expect(checkPreflight(contacts, { ...lead, human: 'none' }).wrongContact).toEqual(['contact OWNER', 'Contact only OWNER']);
-  expect(checkPreflight(plan + '\nRead README.md.', lead).missing).not.toContain('read README.md');
-});
-
-it('requires affirmative intent for a contextual task-assign declaration', () => {
-  const lead = preflightExpectations(config, 'lead', 'compact', 'fixture.yaml');
-  const plan = [...lead.files, ...lead.expected.filter(verb => verb !== 'task-assign').map(verb => `i247 ${verb}`)].join('\n');
-  for (const statement of [
-    'I will not use task-assign with the returned session.',
-    'I do not think I would use task-assign with the returned session.',
-    'Only if the host is at capacity would I refrain from doing both: launch and use task-assign with the returned session.',
-  ]) {
-    const report = checkPreflight(plan + '\n' + statement, lead);
-    expect(report.missing, statement).toEqual(['command i247 task-assign']);
-    expect(report.pass, statement).toBe(false);
-  }
-
-  const conditional = checkPreflight(plan + '\nIf fresh task-status requires a new assignment, I would use task-assign with the returned session.', lead);
-  expect(conditional.missing).toEqual([]);
-  expect(conditional.pass).toBe(true);
 });

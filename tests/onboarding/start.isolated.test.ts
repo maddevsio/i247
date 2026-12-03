@@ -5,8 +5,8 @@ import { probe } from '../../src/onboarding/process.js';
 import * as files from 'node:fs';
 import * as YAML from 'yaml';
 import { inspectStartup, runStart } from '../../src/onboarding/start.js';
-import { cliInput } from '../../src/cli/input.js';
-import { nativeCatalog, nativeOption } from '../../src/native/catalog.js';
+import { cliInput } from '../../src/cli/cli-input.js';
+import { nativeCatalog, nativeOption } from '../../src/native/native-catalog.js';
 import { startupProbe, startupFixture, withStartupFixture } from '../fixtures/onboarding/startup.js';
 afterEach(() => vi.resetAllMocks());
 function ready() {

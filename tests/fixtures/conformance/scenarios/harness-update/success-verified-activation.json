@@ -1,0 +1,206 @@
+{
+  "verb": "harness-update",
+  "name": "verified activation",
+  "kind": "success",
+  "args": [
+    "--config",
+    "config.json",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "fced34def6c5325e"
+  },
+  "links": {
+    "runtime/current": "old"
+  },
+  "transport": [],
+  "processes": {
+    "git": [
+      {
+        "args": [
+          "rev-parse",
+          "--verify",
+          "origin/main^{commit}"
+        ],
+        "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "args": [
+          "clone",
+          "--no-hardlinks",
+          "--no-checkout",
+          "--",
+          "$ROOT",
+          "*"
+        ],
+        "files": {
+          "$LAST/src/commands.json": "[{\"name\":\"briefing\"},{\"name\":\"task-status\"},{\"name\":\"pr-status\"},{\"name\":\"capacity\"},{\"name\":\"board\"}]"
+        }
+      },
+      {
+        "args": [
+          "checkout",
+          "--detach",
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      }
+    ],
+    "npm": [
+      {
+        "args": [
+          "ci"
+        ]
+      },
+      {
+        "args": [
+          "run",
+          "conformance"
+        ]
+      }
+    ],
+    "node": [
+      {
+        "args": [
+          "dist/main.js",
+          "--config",
+          "$ROOT/config.json",
+          "--format",
+          "json",
+          "--role",
+          "coordinator",
+          "briefing"
+        ],
+        "stdout": "{\"owner\":\"worker\",\"decisions\":[],\"rows\":[]}"
+      },
+      {
+        "args": [
+          "dist/main.js",
+          "--config",
+          "$ROOT/config.json",
+          "--format",
+          "json",
+          "--role",
+          "coordinator",
+          "briefing"
+        ],
+        "stdout": "{\"owner\":\"worker\",\"decisions\":[],\"rows\":[]}"
+      },
+      {
+        "args": [
+          "dist/main.js",
+          "--config",
+          "$ROOT/config.json",
+          "--format",
+          "json",
+          "--issue",
+          "8",
+          "task-status"
+        ],
+        "stdout": "{\"owner\":\"worker\",\"decisions\":[],\"rows\":[]}"
+      },
+      {
+        "args": [
+          "dist/main.js",
+          "--config",
+          "$ROOT/config.json",
+          "--format",
+          "json",
+          "--issue",
+          "8",
+          "task-status"
+        ],
+        "stdout": "{\"owner\":\"worker\",\"decisions\":[],\"rows\":[]}"
+      },
+      {
+        "args": [
+          "dist/main.js",
+          "--config",
+          "$ROOT/config.json",
+          "--format",
+          "json",
+          "--pr",
+          "17",
+          "--issue",
+          "8",
+          "pr-status"
+        ],
+        "stdout": "{\"owner\":\"worker\",\"decisions\":[],\"rows\":[]}"
+      },
+      {
+        "args": [
+          "dist/main.js",
+          "--config",
+          "$ROOT/config.json",
+          "--format",
+          "json",
+          "--pr",
+          "17",
+          "--issue",
+          "8",
+          "pr-status"
+        ],
+        "stdout": "{\"owner\":\"worker\",\"decisions\":[],\"rows\":[]}"
+      },
+      {
+        "args": [
+          "dist/main.js",
+          "--config",
+          "$ROOT/config.json",
+          "--format",
+          "json",
+          "--role",
+          "coordinator",
+          "--session",
+          "runtime-smoke",
+          "capacity"
+        ],
+        "stdout": "{\"owner\":\"worker\",\"decisions\":[],\"rows\":[]}"
+      },
+      {
+        "args": [
+          "dist/main.js",
+          "--config",
+          "$ROOT/config.json",
+          "--format",
+          "json",
+          "--role",
+          "coordinator",
+          "--session",
+          "runtime-smoke",
+          "capacity"
+        ],
+        "stdout": "{\"owner\":\"worker\",\"decisions\":[],\"rows\":[]}"
+      },
+      {
+        "args": [
+          "dist/main.js",
+          "--config",
+          "$ROOT/config.json",
+          "--format",
+          "json",
+          "board"
+        ],
+        "stdout": "{\"owner\":\"worker\",\"decisions\":[],\"rows\":[]}"
+      },
+      {
+        "args": [
+          "dist/main.js",
+          "--config",
+          "$ROOT/config.json",
+          "--format",
+          "json",
+          "board"
+        ],
+        "stdout": "{\"owner\":\"worker\",\"decisions\":[],\"rows\":[]}"
+      }
+    ]
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "command": "harness-update",
+      "status": "verified"
+    }
+  }
+}

@@ -21,7 +21,7 @@ examples were consolidated in the new README.
 | 1–20, 41–49, 58–63 | [README](../../README.md) | Human introduction, prerequisites, setup and board retained/reworded. |
 | 21–39 | [Repository runner setup](../manual-ci.md#repository-runner-setup) | Working detail moved to its owner. |
 | 51–56 | [Project configuration and briefing context](../configuration.md#project-configuration-and-briefing-context) | Working detail moved to its owner. |
-| 65–91 | [Install and update](../install-and-update.md) | Working detail moved to its owner. |
+| 65–91 | [Launcher, builds and installation locks](../architecture.md#launcher-builds-and-installation-locks) | Working detail moved to its owner. |
 | 93–145 | [Shared and role-specific context](../configuration.md#shared-and-role-specific-context) | Working detail moved to its owner. |
 | 147–160 | [Progress and command discovery](../interfaces.md#progress-and-command-discovery) | Working detail moved to its owner. |
 | 162–179 | [Command examples](../interfaces.md#command-examples) | Working detail moved to its owner. |
@@ -30,7 +30,7 @@ examples were consolidated in the new README.
 | 225–239 | [Role candidates](../configuration.md#role-candidates) | Working detail moved to its owner. |
 | 240–243 | [Observed CI and approved scope](../worker-protocol.md#observed-ci-and-approved-scope) | Working detail moved to its owner. |
 | 245–265 | [Local and hosted checks](../code-quality.md#local-and-hosted-checks) | Working detail moved to its owner. |
-| 272–278 | [Live coordinator entry point](../install-and-update.md#live-coordinator-entry-point) | Working detail moved to its owner. |
+| 272–278 | [Live coordinator entry point](../harness-runtime.md#live-coordinator-entry-point) | Working detail moved to its owner. |
 | 280–294 | [GitHub request accounting](../capacity.md#github-request-accounting) | Working detail moved to its owner. |
 | 295–300 | [Inspecting the effective configuration](../configuration.md#inspecting-the-effective-configuration) | Working detail moved to its owner. |
 | 302–362 | [CLI migration and request encodings](../interfaces.md#cli-migration-and-request-encodings) | Working detail moved to its owner. |
@@ -62,7 +62,7 @@ The onboarding prerequisites link now targets the renamed README heading.
 | 24–25: owning functions/CLI, controlled process/filesystem/clock, real behavior/observed failures | Retained in AGENTS and also documented in [quality](../code-quality.md#test-behavior-and-boundaries); no briefing requires that guide, and numeric CI does not enforce hermetic test design. |
 | 26: avoid real Make/build/network except wiring smoke | Retained in AGENTS and also documented in the same quality section; optional navigation cannot guarantee startup delivery. |
 | 27: mocks exercise real decisions, no parallel test implementation | Retained in AGENTS and also documented in the same quality section; optional navigation cannot guarantee startup delivery. |
-| 29: trusted startup identity, not payload | Moved to [architecture](../architecture.md#design-principles); briefing authority/identity and task-verbs own operational identity. |
+| 29: trusted startup identity, not payload | Moved to [architecture](../architecture.md#side-effect-and-identity-boundaries); briefing authority/identity and task-verbs own operational identity. |
 | 30: enforce roles/ownership/transitions | Moved to the same architecture section; describes implementation responsibility. |
 | 30–32: exact revision, independent review/acceptance, no self/coordinator evidence | Exact-revision checks retained. Explicit independent review/acceptance, no self-review and no coordinator-authored worker evidence retained as startup essentials; default text omits the shared policy despite decision-command enforcement. |
 | 32–33: Review prefix and supported assigned decision | Removed duplicate; [worker protocol example](../worker-protocol.md#example-implementation-route) and task-verbs retain both requirements. |

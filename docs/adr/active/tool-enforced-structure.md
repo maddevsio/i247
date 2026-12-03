@@ -40,3 +40,5 @@ superseded_by: null
 - Gates — keep executable and test-covered; missing raw reports or history fail closed.
 - Raw defect ceilings — store in `contracts/health-baseline.json`; tighten each independently.
 - Historical aggregate contracts — permit initial introduction of the four new count ceilings.
+
+- implementation-bound (TS/Node) — Go: replace Oxlint/JSCPD/dead-code scanners with Go equivalents retaining absolute defect gates.

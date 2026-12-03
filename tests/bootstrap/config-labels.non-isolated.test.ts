@@ -3,7 +3,7 @@ import { bootstrapLabels } from '../../src/bootstrap/config-labels.js';
 import * as cli from '../../src/cli/cli.js';
 import { configuration } from '../fixtures/fixture.js';
 import * as tracked from '../../src/config/tracked-config.js';
-import * as transport from '../../src/github/process.js';
+import * as transport from '../../src/github/github-process.js';
 
 beforeEach(() => {
   const mock = vi.spyOn(transport, 'githubExec').mockImplementation(() => '');

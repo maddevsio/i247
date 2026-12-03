@@ -1,5 +1,5 @@
 import type { ClientRequest, IncomingMessage } from 'node:http';
-import { QuotaFailure } from './quota.js';
+import { QuotaFailure } from './capacity-quota.js';
 
 const maximumResponseBytes = 65_536;
 const httpStatus = { ok: 200, unauthorized: 401, forbidden: 403, tooManyRequests: 429 };

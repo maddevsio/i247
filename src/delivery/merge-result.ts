@@ -15,11 +15,11 @@ export function mergeResultRef(pair: MergePair) {
 }
 
 /** Git-only preparation: the forge supplies transport and observations, never task identity. */
-export function prepareMergeResult(pair: MergePair, options: { root: string; remote: string; directory: string; timeout: number; localBase?: boolean }, publish: (ref: string, merge: string) => void) {
+export function prepareMergeResult(pair: MergePair, options: { root: string; remote: string; directory: string; timeout: number }, publish: (ref: string, merge: string) => void) {
   const ref = mergeResultRef(pair);
   const git = (args: string[], input?: string) => execFileSync('git', args, { cwd: options.root, input, encoding: 'utf8', timeout: options.timeout,
     env: { ...process.env, GIT_AUTHOR_NAME: 'i247', GIT_COMMITTER_NAME: 'i247', GIT_AUTHOR_EMAIL: 'factory@i247.invalid', GIT_COMMITTER_EMAIL: 'factory@i247.invalid', GIT_AUTHOR_DATE: '2000-01-01T00:00:00Z', GIT_COMMITTER_DATE: '2000-01-01T00:00:00Z' }, stdio: ['pipe', 'pipe', 'pipe'] });
-  git(['fetch', '--no-tags', '--no-write-fetch-head', options.remote, ...(options.localBase ? [] : [pair.base]), pair.head]);
+  git(['fetch', '--no-tags', '--no-write-fetch-head', options.remote, pair.base, pair.head]);
   let tree: string;
   try { tree = sha.parse(git(['merge-tree', '--write-tree', '--no-messages', pair.base, pair.head]).trim()); }
   catch (error) {

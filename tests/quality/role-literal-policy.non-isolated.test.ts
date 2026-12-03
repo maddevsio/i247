@@ -7,7 +7,6 @@ import * as organisation from '../../src/quality/organisation.js';
 
 function sourceFixture(files: Record<string, string>) {
   const directory = temporaryDirectory('role-policy-');
-  fs.copyFileSync(new URL('../../.organisation.json', import.meta.url), path.join(directory.path, '.organisation.json'));
   for (const name of ['src', 'tests']) fs.mkdirSync(path.join(directory.path, name));
   for (const [name, content] of Object.entries(files)) {
     const destination = path.join(directory.path, 'src', name);

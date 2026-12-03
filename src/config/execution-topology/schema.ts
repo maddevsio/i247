@@ -8,8 +8,8 @@ const actor = z.strictObject({
 
 /** One actor per configured role ID; selectors have one canonical source each. */
 export const executionTopologySchema = z.strictObject({
-  actors: z.record(roleId, actor).describe('Legacy actor placement and parent for each role. May be omitted for T3 management.'),
-  entrypoint: roleId.describe('Supervisor role for T3 management or preferred standalone role for legacy startup.'),
+  actors: z.record(roleId, actor).describe('Required canonical topology.actors: one placement for every configured role; actor fields are placement and parent only.'),
+  entrypoint: roleId.describe('Single preferred cold-start selector, referencing a standalone actor.'),
 }).describe('Canonical execution graph and preferred cold-start entrypoint.');
 
 export type ExecutionTopologyConfig = z.infer<typeof executionTopologySchema>;

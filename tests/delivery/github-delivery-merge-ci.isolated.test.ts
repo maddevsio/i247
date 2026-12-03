@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import { jobSchema, sha } from '../../src/ci/evidence.js';
-import { verifyDeliveryFreshness } from '../../src/delivery/freshness.js';
-import { withGithubCommand, commandAccounting } from '../../src/github/accounting.js';
+import { jobSchema, sha } from '../../src/ci/ci-evidence.js';
+import { verifyDeliveryFreshness } from '../../src/delivery/delivery-freshness.js';
+import { withGithubCommand, commandAccounting } from '../../src/github/github-accounting.js';
 import { lintOwnedQuery } from '../fixtures/graphql-query-policy.js';
-import { graphqlBudget } from '../../src/github/query-budget.js';
+import { graphqlBudget } from '../../src/github/github-query-budget.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as progress from '../../src/platform/command-progress.js';
-import { githubProgressCounters } from '../../src/github/progress.js';
+import { githubProgressCounters } from '../../src/github/github-progress.js';
 import { prepareConcurrent, retainedMerge } from '../fixtures/delivery-merge-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';

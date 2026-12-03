@@ -16,9 +16,7 @@ it.each(['i247.yaml', 'i247.bootstrap.yaml', 'tests/fixtures/workflow-no-accepto
     expect(context.executionTopology.entrypoint).toBe(config.topology.entrypoint);
     expect(context.humanContact).toBe(role.human);
     const text = briefingOutput.renderBriefingDetails(source);
-    if (roleId === config.topology.entrypoint) expect(text).toContain(config.t3?.management
-      ? 'T3 management opens the supervisor and coordinator'
-      : 'preferred cold-start entrypoint');
+    if (roleId === config.topology.entrypoint) expect(text).toContain('preferred cold-start entrypoint');
     expect(text).toContain(role.human);
     expect(resolveHumanContact(config, roleId)).toBe(role.human);
   }
@@ -57,14 +55,14 @@ it.each([
   ['entry.roles[0]', (entry: NonNullable<ReturnType<typeof configuration>['workflow']>['entry']) => { entry!.roles = ['missing']; }],
   ['entry.startsWith.feature', (entry: NonNullable<ReturnType<typeof configuration>['workflow']>['entry']) => { entry!.startsWith = { feature: 'missing' }; }],
 ] as const)('rejects unknown reference %s', (path, change) => {
-  const config = fixture('tests/fixtures/configuration/legacy-i247.yaml');
+  const config = fixture('i247.yaml');
   config.workflow!.entry = { roles: ['coordinator'], method: 'Approved task intake', startsWith: { feature: config.workflow!.initial } };
   change(config.workflow!.entry);
   expect(() => parseConfig(config)).toThrow(`$.workflow.${path}`);
 });
 
 it('rejects unsupported contact modes and empty entry methods', () => {
-  const config = fixture('tests/fixtures/configuration/legacy-i247.yaml');
+  const config = fixture('i247.yaml');
   expect(() => parseConfig({ ...config, roles: { ...config.roles, supervisor: { ...config.roles.supervisor, human: 'sometimes' } } })).toThrow('roles.supervisor.human');
   config.workflow!.entry = { roles: ['supervisor'], method: ' ' };
   expect(() => parseConfig(config)).toThrow('entry.method');
@@ -72,7 +70,7 @@ it('rejects unsupported contact modes and empty entry methods', () => {
 
 
 it.each(['none', 'inform', 'ask'] as const)('keeps the complete supervisor briefing consistent with %s', human => {
-  const config = fixture('tests/fixtures/configuration/legacy-i247.yaml');
+  const config = fixture('i247.yaml');
   config.roles.supervisor.human = human;
   delete config.supervision;
   const source = startupContext(config, 'supervisor', 'i247');

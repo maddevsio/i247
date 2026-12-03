@@ -1,4 +1,4 @@
-import { consumeCapacityReset } from '../../src/capacity/reset.js';
+import { consumeCapacityReset } from '../../src/capacity/capacity-reset.js';
 import { configuration } from './fixture.js';
 import { throttlePolicy } from './throttle-fixture.js';
 
