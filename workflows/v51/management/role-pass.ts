@@ -82,7 +82,7 @@ function reportTarget(cycle: Cycle, round: string, fact: typeof factType.Type | 
   const issue = attachedIssue(cycle, fact);
   if (issue === undefined) return null;
   if (result.action === 'escalate' && (result.escalationIssue !== issue
-    || questions.some(question => question.report === result.report.trim()))) return null;
+    || questions.some(question => question.issue === issue && question.report === result.report.trim()))) return null;
   return { id: fact?.id ?? round, issue, report: result.report };
 }
 

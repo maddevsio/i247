@@ -874,7 +874,7 @@ async function checkContinuousOwnerQuestion(input) {
   const routes = [];
   const acknowledged = [];
   Object.assign(fixture, {
-    readPass: () => ({ stopped: ++reads === 6, revision: 1, fact }),
+    readPass: () => ({ stopped: ++reads === 7, revision: 1, fact }),
     readQuestions: () => questions,
     readSensors: () => [],
     readBudget: () => ({ pause: false }),
@@ -882,10 +882,11 @@ async function checkContinuousOwnerQuestion(input) {
     routeReport: (_path, route) => {
       routes.push({ id: route.id, issue: route.issue, report: route.report });
       if (route.id === 'question') {
-        questions.length = 0;
+        questions.shift();
         return { id: 'notification', status: 'sent' };
       }
-      questions.push({ id: 'question', issue, report: question, status: 'disabled' });
+      const id = route.issue === issue ? 'question' : 'unrelated-question';
+      questions.push({ id, issue: route.issue, report: route.report, status: 'disabled' });
       return { id: null, status: 'disabled' };
     },
     ack: (_path, _run, _role, id) => {
@@ -908,11 +909,12 @@ async function checkContinuousOwnerQuestion(input) {
     if (passes === 1) return { value: { action: 'escalate', escalationIssue: issue, report: question, handledFactId: 'blocked' } };
     assert.match(brief, /Retained fact "unrelated"/);
     assert.deepEqual(acknowledged, ['blocked']);
-    if (passes === 4) return { value: { action: 'no-action', report: 'Handled the unrelated fact', handledFactId: 'unrelated' } };
+    if (passes === 5) return { value: { action: 'no-action', report: 'Handled the unrelated fact', handledFactId: 'unrelated' } };
     assert(brief.includes(question));
     assert.match(brief, /Question id: "question"/);
     assert.match(brief, /Notification: "disabled"/);
-    if (passes === 2) return { value: { action: 'escalate', escalationIssue: unrelatedIssue, report: question } };
+    if (passes === 2) return { value: { action: 'escalate', escalationIssue: issue, report: question } };
+    if (passes === 3) return { value: { action: 'escalate', escalationIssue: unrelatedIssue, report: question } };
     return { value: { action: 'escalate', ownerQuestionId: 'question', report: 'Retry the retained question' } };
   });
   const { continuousRolePasses } = await import('../../../workflows/v51/management/role-pass.ts');
@@ -920,11 +922,15 @@ async function checkContinuousOwnerQuestion(input) {
     ...input, run: assignment.run, issue, audience: 'supervisor',
     direction: 'scope', thread: worker, waitMs: 1, sensors: [], contextBudget: {},
   })), 'STOP is active');
-  assert.equal(passes, 4);
-  assert.deepEqual(routes, [{ id: 'blocked', issue, report: question }, { id: 'question', issue, report: question }]);
+  assert.equal(passes, 5);
+  assert.deepEqual(routes, [
+    { id: 'blocked', issue, report: question },
+    { id: 'unrelated', issue: unrelatedIssue, report: question },
+    { id: 'question', issue, report: question },
+  ]);
   assert.deepEqual(acknowledged, ['blocked', 'unrelated']);
   assert(events.some(event => event.name === 'supervisor-pass-2-escalate-refused'));
-  assert(!events.some(event => event.name === 'supervisor-pass-3-acknowledge'));
+  assert(!events.some(event => event.name === 'supervisor-pass-4-acknowledge'));
 }
 
 async function checkCoordinatorStartup(input) {
