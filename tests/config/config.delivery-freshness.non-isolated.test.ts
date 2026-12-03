@@ -9,6 +9,8 @@ it('defaults to merge-result and carries the selected strategy into the forge co
   expect(parseConfig(config).githubReadiness!.delivery).toEqual({ freshness: 'merge-result', batch: { max: 3 } });
   config.delivery = { ...config.delivery, freshness: 'head-contains-base' };
   expect(parseConfig(config).githubReadiness!.delivery).toEqual({ freshness: 'head-contains-base', batch: { max: 3 } });
+  config.delivery.carryCiAcrossCleanBaseMerge = true;
+  expect(parseConfig(config).githubReadiness!.delivery).toMatchObject({ carryCiAcrossCleanBaseMerge: true });
 });
 
 it('accepts batch bounds, supplies max 3, and rejects invalid sizes', () => {

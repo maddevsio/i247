@@ -77,14 +77,15 @@ export const stalledThresholds = z.strictObject({
   afterHours: z.number().positive().default(stalledDefaults.defaultStalledHours).meta({ operational: true }),
   advice: stalledAdviceSchema.optional().describe('Optional concise advice augmentation; disabled leaves base stalled detection intact.'),
 });
-const contractDeliverySchema = z.strictObject({ strategy: deliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: deliveryBatchSchema.optional() });
+const carryCleanBaseCi = z.boolean().default(false).optional().describe('Reuse exact-head CI across a proven non-overlapping clean base merge, with current decisions.');
+const contractDeliverySchema = z.strictObject({ strategy: deliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, carryCiAcrossCleanBaseMerge: carryCleanBaseCi, batch: deliveryBatchSchema.optional() });
 const deliveryQueue = {
   defaultQueueGitTimeoutMs: 30_000,
   defaultQueueCiPollIntervalMs: 60_000,
   defaultQueueCiWaitTimeoutMs: 1_800_000,
 };
 
-const deliverySchema = z.strictObject({ strategy: operationalDeliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, batch: operationalDeliveryBatchSchema.prefault({}), queue: z.strictObject({
+const deliverySchema = z.strictObject({ strategy: operationalDeliveryStrategySchema.optional(), freshness: deliveryFreshnessSchema, carryCiAcrossCleanBaseMerge: carryCleanBaseCi, batch: operationalDeliveryBatchSchema.prefault({}), queue: z.strictObject({
       stateDirectory: text.default('.state/delivery-queue').describe("Durable queue state directory, relative to project root."), gitTimeoutMs: z.int().positive().default(deliveryQueue.defaultQueueGitTimeoutMs).describe("Git subprocess timeout in milliseconds."),
       ciPollIntervalMs: z.int().positive().default(deliveryQueue.defaultQueueCiPollIntervalMs).describe("Queue CI observation interval in milliseconds."), ciWaitTimeoutMs: z.int().positive().default(deliveryQueue.defaultQueueCiWaitTimeoutMs).describe("Read-only CI wait deadline in milliseconds."),
       commitAuthorName: z.string().trim().min(1).regex(/^[^\r\n<>]+$/).default('Project 24-7 factory').describe("Author name for factory-generated commits."),
@@ -231,7 +232,8 @@ export const configSchema = z.strictObject({
   return { ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
   topology: resolveExecutionTopology(config.roles, config.topology),
   githubReadiness: config.githubReadiness ? { ...config.githubReadiness, localCheck: config.ci.localCheck,
-    delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch } as z.infer<typeof contractDeliverySchema> } : undefined };
+    delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch,
+      ...(config.delivery.carryCiAcrossCleanBaseMerge ? { carryCiAcrossCleanBaseMerge: true } : {}) } as z.infer<typeof contractDeliverySchema> } : undefined };
 });
 
 export type Capability = z.infer<typeof capabilitySchema>;

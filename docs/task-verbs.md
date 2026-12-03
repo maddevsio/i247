@@ -280,11 +280,14 @@ one host. Writers on different
 hosts or external GitHub clients still require operational single-writer routing;
 GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
 
-`i247 deliver-queue --role coordinator --session actual-thread-id [--max n]`
+`i247 deliver-queue --role coordinator --session actual-thread-id [--max n] [--issues 12,34]`
 processes published approved candidates in configured native Priority rank order.
 Unprioritized tasks follow configured priorities; ties use oldest completed approval and then
 issue number. `MAX` limits candidate attempts, including skipped candidates; pending
 publications are always reported separately with their owner and exact retry input.
+Use `--issues` to restrict delivery to explicit issue numbers. Scoped batches stay within that selection while CI is queued.
+Scoped delivery skips repository-wide PR label refresh and dependent promotion.
+CRD can choose a new scoped batch or an individual `deliver` after a scoped batch is refused.
 The command prints one line per item and a summary; `--format json` exposes the same facts.
 
 With `head-contains-base`, the queue prepares behind-base candidates with Git object commands, without changing
@@ -308,6 +311,18 @@ commit its files. Git credentials and the working tree stay outside the plans.
 
 Under the `merge-result` strategy the queue leaves the branch unchanged
 and obtains CI on the exact current merge result.
+
+The [i247 check workflow](../.github/workflows/check.yml#L15) declares the
+`candidate_batch` dispatch input for the ordered PR list. Its run name also uses
+`base_short_sha` to identify the batch base. A consumer workflow with an older
+dispatch contract may reject those inputs after the queue has published its
+`i247/batch/<sha>` ref. After an explicit dispatch rejection, confirm that the
+ref still points to the exact batch SHA and that GitHub created no run. Dispatch
+the configured check workflow once on that ref, using its supported head
+identity inputs `expected_sha`, `candidate_short_sha` and `candidate_ref`.
+Omit batch-only inputs that the workflow rejects. Confirm green exact-head CI
+for that SHA and rerun the same issue selection against the unchanged base.
+The queue observes the existing run before dispatching.
 
 After preparation the queue re-observes the live head and existing scoped readiness.
 Missing carry-over reports the same specialists and their re-check commands. Exact-head

@@ -54,7 +54,7 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
         batchGuard(context, batch, new Set(), batch.base);
         publishBatch(context, batch); published = true;
         const ci = await observeWithRetry(
-          () => batchCi(context, batch, snapshot => admission.expandQueuedBatch(context, batch, items, entries, size, snapshot, (item, error) => skipped(context, entries, [item], error)),
+          () => batchCi(context, batch, context.explicitScope ? undefined : snapshot => admission.expandQueuedBatch(context, batch, items, entries, size, snapshot, (item, error) => skipped(context, entries, [item], error)),
             run => deliveryStep(context.config, { pr: batch.members[0].pr, issue: batch.members[0].issue, sha: batch.merge, step: 'candidate-dispatched', run: run.id })),
           last => ciSnapshotCi(context, batch, last?.run?.id),
           value => value.status === 'unavailable' && value.reason !== 'wait_timeout', value => value.reason,
@@ -64,7 +64,7 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
           deliveryStep(context.config, { pr: member.pr, issue: member.issue, sha: member.head,
             step: ci.status === 'success' ? 'candidate-green' : 'candidate-red', reason: ci.reason, run: ci.run?.id });
         }
-        if (ci.status === 'failure') { await serial(batch.members); removeBatch(context, batch); return; }
+        if (ci.status === 'failure' && !context.explicitScope) { await serial(batch.members); removeBatch(context, batch); return; }
         if (ci.status !== 'success') throw new VerbRefusal(`Batch CI ${ci.status}: ${ci.reason}; ${ciNext(ci, batch.ref, String(batch.members[0].pr), context.settings.invocationConfigPath).next}`);
         await mergeBatch(context, batch, ci, entries);
         removeBatch(context, batch);
@@ -76,12 +76,16 @@ export async function deliverBatchQueue(context: QueueContext, items: QueueCandi
         replacement = error.batch;
         items.splice(offset, selected.length, ...error.batch.members);
         offset -= size;
-      } else if (error instanceof VerbRefusal && /Batch (member|base|head)/.test(error.message)) {
+      } else if (canFallBack(context, error)) {
         await serial(batch.members.filter(item => !entries.some(entry => entry.pr === item.pr)));
         if (published) removeBatch(context, batch);
       } else skipped(context, entries, batch.members.filter(item => !entries.some(entry => entry.pr === item.pr)), error);
     }
   }
+}
+
+function canFallBack(context: QueueContext, error: unknown) {
+  return !context.explicitScope && error instanceof VerbRefusal && /Batch (member|base|head)/.test(error.message);
 }
 
 function ciSnapshotCi(context: QueueContext, batch: BatchCandidate, run?: number) {
@@ -99,7 +103,16 @@ async function mergeBatch(context: QueueContext, batch: BatchCandidate, ci: Awai
   for (const member of batch.members) {
     const evidence = { ...ci, batch: { base: batch.base, members: batch.members.map(({ pr, head }) => ({ pr, head })) } };
     const result = runTaskVerb(context.config, context.actor, { command: 'deliver', projectId: context.projectId, issue: member.issue, pr: member.pr }, undefined, {
-      ci: new Map([[member.head, evidence]]), briefs: new Map(), batchFreshness: () => {
+      ci: new Map([[member.head, evidence]]), briefs: new Map(), scopedDelivery: context.explicitScope,
+      beforeBatchMerge: () => {
+        try {
+          batchGuard(context, batch, delivered, base);
+        } catch (error) {
+          if (!(error instanceof VerbRefusal)) throw error;
+          throw new VerbRefusal(`Delivery paused after intent for PR #${member.pr}: ${error.message.replace(/^Batch /, '')}. CRD: choose a fresh deliver-queue run or an individual deliver after checking task-status.`);
+        }
+      },
+      batchFreshness: () => {
         batchGuard(context, batch, delivered, base);
         return { base, merge: member.merge, batch: { candidate: batch.merge, run: ci.run!.html_url, position: batch.members.indexOf(member) + 1 } };
       },

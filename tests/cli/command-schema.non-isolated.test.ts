@@ -14,7 +14,7 @@ const emittedImplementationSchema = z.fromJSONSchema(schemaDocument('task-impl')
 const emittedCommandInputs = new Map<string, z.ZodType>();
 for (const { name } of commandCatalog) emittedCommandInputs.set(name, z.fromJSONSchema(schemaDocument(name).input));
 
-const selectorSamples: Record<string, string> = { mode: 'head', action: 'keep', lane: 'candidate', to: 'owner', operation: 'list', entity: 'finding', status: 'open', classification: 'unknown', 'observed-at': '2026-11-17T17:00:00.000Z', 'min-age-hours': '1', 'stale-hours': '24', 'recent-hours': '24' };
+const selectorSamples: Record<string, string> = { issues: '12,34', mode: 'head', action: 'keep', lane: 'candidate', to: 'owner', operation: 'list', entity: 'finding', status: 'open', classification: 'unknown', 'observed-at': '2026-11-17T17:00:00.000Z', 'min-age-hours': '1', 'stale-hours': '24', 'recent-hours': '24' };
 
 it.each(commandCatalog)('uses one schema for both request modes of $name', async entry => {
   const fixtureFile = fixtureConfigFile();

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { setConfigSource } from '../../src/config/config-source.js';
 import { expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
-import { add, edit, expectDropReason, queueState, run, runDeadlineSequence, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, edit, expectDropReason, queueState, root, run, runDeadlineSequence, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import { readBodyState } from '../../src/publication/github-body.js';
@@ -58,6 +58,49 @@ it.each(['head', 'closed', 'decision', 'base'])('rechecks every member after CI 
     if (change !== 'base') expect(queueState.merged).not.toContain(3);
     expect(result.entries).toHaveLength(3);
     for (const issue of queueState.issues.values()) expect(readBodyState(issue.body, issue.html_url)?.deliveryVerification?.batch).toBeUndefined();
+  });
+});
+
+it.each(['decision', 'transport'])('leaves the next batch to CRD when %s changes after intent', async change => {
+  const transport = batchWithTwoTasks();
+  add(3);
+  add(4);
+  transport.hooks.afterCommand = args => {
+    if (args?.[1] !== `${transport.root}/issues/1` || !args.includes('PATCH')) return;
+    const issue = queueState.issues.get(1)!;
+    if (!readBodyState(issue.body, issue.html_url)?.deliveryVerification?.batch) return;
+    delete transport.hooks.afterCommand;
+    if (change === 'decision') edit(2, state => { state.decisions[0].verdict = 'failed'; });
+    else queueState.failure = `${root}/pulls/2`;
+  };
+  await withQueueRoot(async () => {
+    const result = await runWithTimers(() => run());
+    expect(transport.hooks.afterCommand).toBeUndefined();
+    expect(result, JSON.stringify(result)).toMatchObject({ delivered: 1, skipped: 3 });
+    const next = change === 'decision' ? 'choose a fresh deliver-queue run or an individual deliver' : 'Batch outcome uncertain';
+    expect(result.entries.find(entry => entry.pr === 2)?.next).toContain(next);
+    expect(queueState.merged).toEqual([4]);
+    expect(transport.refs.size).toBe(1);
+    const issue = queueState.issues.get(1)!;
+    expect(readBodyState(issue.body, issue.html_url)?.deliveryVerification?.status).toBe('pending');
+  });
+});
+
+it.each(['success', 'failure', 'changed'] as const)('keeps explicit issue scope when the batch CI is %s', mode => {
+  const transport = batchWithTwoTasks();
+  add(3);
+  add(4);
+  queueState.issues.get(4)!.state = 'closed';
+  onGreenBatch(value => {
+    if (mode === 'failure') value.status = 'failure';
+    if (mode === 'changed') edit(2, state => { state.decisions[0].verdict = 'failed'; });
+  });
+  return withQueueRoot(async () => {
+    const result = await runWithTimers(() => run(undefined, [1, 2, 4]));
+    expect(result.entries.map(entry => entry.issue).sort()).toEqual([1, 2, 4]);
+    expect(result.entries.find(entry => entry.issue === 4)?.next).toContain('No approved open candidate');
+    expect(queueState.merged).toEqual(mode === 'success' ? [1, 2] : []);
+    expect(transport.runs).toHaveLength(1);
   });
 });
 

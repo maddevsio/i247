@@ -1,3 +1,4 @@
+import { deliveryReceipt } from '../delivery/receipt-observation.js';
 import { abbreviateCommitSha } from '../model/git-identity.js';
 import { millisecondsPerDay } from '../model/time-units.js';
 import { z } from 'zod';
@@ -28,12 +29,13 @@ export function deliveryWaste(config: FactoryConfig) {
   const issues = githubPages(`${root}/issues?state=all&since=${since}`, issueSchema);
   const states = issues.filter(issue => !issue.pull_request).flatMap(issue => {
     const state = readBodyState(issue.body ?? '', issue.html_url);
-    return state?.delivery ? [state] : [];
+    const receipt = deliveryReceipt(state);
+    return state && receipt ? [{ state, receipt }] : [];
   });
-  const facts = leadTimeFacts(source.repository, states.map(state => state.delivery!));
-  const delivered = states.flatMap((state, index) => {
+  const facts = leadTimeFacts(source.repository, states.map(({ receipt }) => receipt));
+  const delivered = states.flatMap(({ state, receipt }, index) => {
     const mergedAt = facts[`pr${index}`]?.mergedAt;
-    return mergedAt && mergedAt >= since && mergedAt < until ? [{ state, ...state.delivery!, mergedAt }] : [];
+    return mergedAt && mergedAt >= since && mergedAt < until ? [{ state, ...receipt, mergedAt }] : [];
   });
   const runs = ciCollection(`${root}/actions/workflows/${encodeURIComponent(source.workflow)}/runs?event=workflow_dispatch&created=${encodeURIComponent(`${since}..${until}`)}&per_page=100`, 'workflow_runs', ciRunsSchema);
   if (!runs) return { ...unknown, reason: 'Run collection incomplete.' };
