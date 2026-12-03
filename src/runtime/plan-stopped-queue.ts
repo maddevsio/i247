@@ -19,11 +19,11 @@ const identifier = z.string().regex(/^[a-f0-9]{32}$/);
 const manifestSchema = z.object({
   parent: identifier,
   repositoryPath: z.string().min(1).optional(),
-  tasks: z.array(z.object({ issue: githubNumberSchema, head: commitShaSchema, child: identifier.optional(), replacementHead: commitShaSchema.optional() })).min(1),
+  tasks: z.array(z.object({ issue: githubNumberSchema, head: commitShaSchema, child: identifier.optional(), replacementHead: commitShaSchema.optional(), recoverConflictRefusal: z.literal(true).optional() })).min(1),
 });
 const assignmentRow = z.object({
   run: z.string(), thread: z.string().min(1), environment: z.string().min(1), requirements: z.string().min(1),
-  checkpoint: z.string(), repository: z.string().nullable(), pr: githubNumberSchema.nullable(), head: commitShaSchema.nullable(), progress: z.string().nullable(),
+  checkpoint: z.string(), finished: z.union([z.literal(0), z.literal(1)]), delivered: z.union([z.literal(0), z.literal(1)]), repository: z.string().nullable(), pr: githubNumberSchema.nullable(), head: commitShaSchema.nullable(), progress: z.string().nullable(),
 });
 const ciObservation = z.object({ stopped: z.literal(false), value: z.object({
   base: commitShaSchema, tested: commitShaSchema, runId: githubNumberSchema.nullable(),
@@ -36,11 +36,31 @@ const stoppedReviewStep = z.object({
   result: z.strictObject({ stopped: z.literal(true) }),
 });
 const stoppedReviewChild = z.object({ status: z.literal('stopped'), detail: z.literal('Implementation candidate saved for restart') });
+const conflictRefusal = z.object({ status: z.literal('stopped'), detail: z.literal('Configured decision lacks current CI evidence.') });
+const conflictObservation = z.object({
+  name: z.literal('review-ci-0-initial'), kind: z.literal('step'), status: z.literal('completed'),
+  result: z.object({ stopped: z.literal(false), value: z.object({
+    status: z.literal('stale'), reason: z.literal('pr_conflicts'), rework: z.string().trim().min(1),
+  }) }),
+});
 const legacyResponse = z.object({ head: commitShaSchema, base: commitShaSchema, notes: z.string().trim().min(1), verdict: z.string().min(1), tested: z.string() });
 type Request = z.infer<typeof manifestSchema>['tasks'][number];
 type Row = z.infer<typeof assignmentRow>;
 
 function reviewProgress(path: string, parent: string, request: Request, row: Row, stage: string) {
+  const { run, steps } = reviewChild(parent, request, row);
+  if (request.recoverConflictRefusal) return conflictRecovery(path, request, row, run, steps);
+  const interrupted = interruptedBeforeDecision(steps, run.status);
+  if (request.replacementHead) {
+    const saved = confirmedStoppedReview(run, steps, row, request.issue);
+    return replacementProgress(path, request, row, interrupted || saved);
+  }
+  const retained = interrupted ? interruptedReviewProgress(row, stage) : null;
+  if (retained) return retained;
+  return reviewEvidence(steps, request.head, stage);
+}
+
+function reviewChild(parent: string, request: Request, row: Row) {
   if (!request.child || row.head !== request.head) throw new VerbRefusal('Supply the exact candidate head and child run.');
   const start = `run-queued-task-${request.issue}/start`;
   const management = readT3WorkflowSteps(parent, [start]);
@@ -50,15 +70,19 @@ function reviewProgress(path: string, parent: string, request: Request, row: Row
     || child.run?.parentRunId !== parent || child.run.workflow !== 'i247-task-implementation') {
     throw new VerbRefusal('T3 did not confirm the child for the assigned queue entry.');
   }
-  const steps = stepSchema.array().parse(child.steps);
-  const interrupted = interruptedBeforeDecision(steps, child.run.status);
-  if (request.replacementHead) {
-    const saved = confirmedStoppedReview(child.run, steps, row, request.issue);
-    return replacementProgress(path, request, row, interrupted || saved);
+  return { run: child.run, steps: stepSchema.array().parse(child.steps) };
+}
+
+function conflictRecovery(path: string, request: Request, row: Row, run: unknown, steps: z.infer<typeof stepSchema>[]) {
+  if (!row.pr || !row.repository || row.delivered || row.progress !== null || request.replacementHead) {
+    throw new VerbRefusal('Conflict recovery requires an undelivered assigned PR without competing recovery progress.');
   }
-  const retained = interrupted ? interruptedReviewProgress(row, stage) : null;
-  if (retained) return retained;
-  return reviewEvidence(steps, row.head, stage);
+  if (!conflictRefusal.safeParse(run).success || !steps.some(step => conflictObservation.safeParse(step).success)
+    || steps.some(step => step.name === 'briefing-review' || step.name === 'decision-review' || step.name === 'record-review')) {
+    throw new VerbRefusal('T3 did not confirm the terminal conflict refusal before any review.');
+  }
+  verifyReplacementWorkflowHead(path, request.issue, row.repository, { pr: row.pr, head: request.head });
+  return { reopenConflict: true as const, progress: null };
 }
 
 function confirmedStoppedReview(run: unknown, steps: z.infer<typeof stepSchema>[], row: Row, issue: number) {
@@ -115,7 +139,7 @@ function localProgress(root: string, parent: string, request: Request) {
   return { recoveryHead: actual };
 }
 
-function sameProgress(saved: string, progress: object) {
+function sameProgress(saved: string, progress: object | null) {
   const old: unknown = JSON.parse(saved);
   return isDeepStrictEqual(old, progress);
 }
@@ -128,33 +152,13 @@ export async function planStoppedQueue(path: string, input: unknown, apply = fal
   if (!review || !config.workflow?.management) throw new VerbRefusal('Stopped queue recovery requires a declarative review stage.');
   if (new Set(tasks.map(row => row.issue)).size !== tasks.length) throw new VerbRefusal('Each recovery issue must appear once.');
 
+  if (config.tasks.maxActive !== 1 && tasks.some(task => task.recoverConflictRefusal)) throw new VerbRefusal('Conflict recovery requires tasks.maxActive: 1.');
+
   const plan = (database: DatabaseSync) => {
     if (!managementStopped(database) || recordedManagementRun(database, key) !== parent) {
       throw new VerbRefusal('Recovery requires STOP on the selected management run.');
     }
-    return tasks.map(request => {
-      const row = assignmentRow.parse(database.prepare(`
-        SELECT q.run, q.checkpoint, a.requirements, w.thread, w.environment, c.repository, c.pr, c.head, p.progress
-        FROM workflow_queue_task q
-        JOIN workflow_assignment a ON a.run = q.run
-        JOIN workflow_implementer w ON w.run = q.run
-        LEFT JOIN workflow_candidate c ON c.run = q.run
-        LEFT JOIN workflow_queue_checkpoint p ON p.run = q.run
-        WHERE q.parent = ? AND a.issue = ? AND q.finished = 0
-      `).get(parent, request.issue));
-      const target = `suspended-candidate-${request.issue}`;
-      if (row.checkpoint === target && row.head === request.head && !request.child && !request.replacementHead) {
-        return { issue: request.issue, ...row, target, unchanged: true as const };
-      }
-      const recovered = row.head === null
-        ? { progress: localProgress(repositoryPath ?? config.root, parent, request) }
-        : reviewProgress(path, parent, request, row, review);
-      const { progress } = recovered;
-      if (row.progress && !('replacement' in recovered) && (!sameProgress(row.progress, progress) || (row.checkpoint !== target && !('interruptedReview' in recovered)))) {
-        throw new VerbRefusal(`Recovery would overwrite existing progress for #${request.issue}.`);
-      }
-      return { issue: request.issue, ...row, ...recovered, target };
-    });
+    return tasks.map(request => planItem(database, path, parent, request, review, repositoryPath ?? config.root));
   };
   if (!apply) {
     const result = readManagement(config, path, plan);
@@ -165,12 +169,44 @@ export async function planStoppedQueue(path: string, input: unknown, apply = fal
     const verified = plan(database);
     for (const row of verified) {
       if ('unchanged' in row && row.unchanged) continue;
-      database.prepare('UPDATE workflow_queue_task SET checkpoint = ? WHERE run = ?').run(row.target, row.run);
+      database.prepare('UPDATE workflow_queue_task SET checkpoint = ?, finished = 0 WHERE run = ?').run(row.target, row.run);
+      if (row.progress === null) continue;
       database.prepare(`INSERT INTO workflow_queue_checkpoint (run, progress) VALUES (?, ?)
         ON CONFLICT(run) DO UPDATE SET progress = excluded.progress`).run(row.run, JSON.stringify(row.progress));
     }
     return plan(database);
   });
+}
+
+function planItem(database: DatabaseSync, path: string, parent: string, request: Request, review: string, repositoryPath: string) {
+  const row = assignmentRow.parse(database.prepare(`
+    SELECT q.run, q.checkpoint, q.finished, a.requirements, w.thread, w.environment, c.repository, c.pr, c.head, p.progress,
+      EXISTS (SELECT 1 FROM workflow_delivery d WHERE d.run = q.run AND d.completed = 1) AS delivered
+    FROM workflow_queue_task q
+    JOIN workflow_assignment a ON a.run = q.run
+    JOIN workflow_implementer w ON w.run = q.run
+    LEFT JOIN workflow_candidate c ON c.run = q.run
+    LEFT JOIN workflow_queue_checkpoint p ON p.run = q.run
+    WHERE q.parent = ? AND a.issue = ? AND (q.finished = 0 OR ?)
+  `).get(parent, request.issue, Number(Boolean(request.recoverConflictRefusal))));
+  const target = `suspended-candidate-${request.issue}`;
+  if (request.recoverConflictRefusal) {
+    if (!row.head || (!row.finished && row.checkpoint !== target)) {
+      throw new VerbRefusal('Conflict recovery requires a finished assignment or its already suspended readback.');
+    }
+    return { issue: request.issue, ...row, ...reviewProgress(path, parent, request, row, review), target };
+  }
+  if (row.checkpoint === target && row.head === request.head && !request.child && !request.replacementHead) {
+    return { issue: request.issue, ...row, target, unchanged: true as const };
+  }
+  const recovered = row.head === null
+    ? { progress: localProgress(repositoryPath, parent, request) }
+    : reviewProgress(path, parent, request, row, review);
+  const { progress } = recovered;
+  if (row.progress && !('replacement' in recovered) && (!sameProgress(row.progress, progress) || (row.checkpoint !== target && !('interruptedReview' in recovered)))) {
+    throw new VerbRefusal(`Recovery would overwrite existing progress for #${request.issue}.`);
+  }
+  return { issue: request.issue, ...row, ...recovered, target };
 }
 
 export async function recoverStoppedQueue({ values, output }: CliContext) {
