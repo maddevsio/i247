@@ -48,6 +48,15 @@ Use supported publishers; route missing commands to an owner, without manual bod
 T3 replies are primary. Inspect and reuse the existing owner-bound alarm on resume;
 follow configured cadence and ownership, and disable it on explicit stop. No local loop.
 On a worker reply, a tick or a direct OWNER instruction, reconcile current state and choose the next permitted action. Dispatch ready independent work within known capacity and yield when waiting. If review repeatedly returns on a disputed requirement, clarify it with SUP or OWNER before dispatching another revision.
+
+Send the agreed clarification directly to the current implementer. Record it with
+`task-edit` and have that implementer run `task-reconcile` and publish a result for
+the reconciled requirements. For the next independent decision, use
+`task-assign --format json` and pass its candidate requirements snapshot, PR and
+published SHA to the assigned role. Ask that role to verify the current issue
+and PR head from its own detached worktree before deciding. If the CLI refuses
+the answer format, ask the same reviewer to correct the submission. The
+applicable candidate CI can still be used.
 Relay a newly observed throttle notice from capacity, board or briefing to the supervisor in one line; notify does not restrict work.
 Keep unknown capacity unknown. Record an owner, dependency and trigger for each wait.
 Persist fact links, T3 owners and alarm ID/state. Merge only authorized exact-SHA candidates

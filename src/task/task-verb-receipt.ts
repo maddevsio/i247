@@ -24,7 +24,15 @@ function retainedRequest(context: CandidateContext, candidate: Request | undefin
   if (input.command === 'task-triage') return triageRequest(context, candidate);
   const target = 'targetRole' in input ? [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.active && a.role === input.targetRole) : null;
   if (input.command === 'task-assign' && (!target || target.id !== candidate?.id)) return undefined;
+  if (state && completedForPreviousRequirements(state, candidate)) return undefined;
   return input.command === 'task-release' && target ? undefined : candidate;
+}
+
+function completedForPreviousRequirements(state: NonNullable<CandidateContext['state']>, candidate: Request | undefined) {
+  if (candidate?.publication?.status !== 'published' || !candidate.command?.finishedAt) return false;
+  const progress = state.progress;
+  const evidence = progress?.operationId === candidate.id ? progress : state.decisions.find(decision => decision.id === candidate.id);
+  return Boolean(evidence && evidence.requirementsHash !== state.requirements.hash);
 }
 
 export function verbReceipt(context: CandidateContext) {
