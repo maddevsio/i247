@@ -50,3 +50,17 @@ it('retains post-merge recovery evidence across closure failure and explicit ret
   expect(f.observe).not.toHaveBeenCalled();
   expect(queueState.merged).toEqual([]);
 });
+
+it('recovers an already merged head-based delivery using the original exact CI', async () => {
+  add(1);
+  const project = queueState.config;
+  project.delivery.freshness = 'head-contains-base';
+  project.githubReadiness!.delivery = project.delivery;
+  const pull = queueState.pulls.get(1)!;
+  Object.assign(pull, { merged: true, state: 'closed' });
+  expect(await run()).toMatchObject({ delivered: 1, skipped: 0 });
+  expect(queueState.issues.get(1)!.state).toBe('closed');
+  expect(state().delivery).toMatchObject({ pr: 1, sha: pull.head.sha });
+  expect(queueState.dispatches).toEqual([]);
+  expect(queueState.merged).toEqual([]);
+});
