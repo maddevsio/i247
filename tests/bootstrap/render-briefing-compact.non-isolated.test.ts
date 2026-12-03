@@ -120,5 +120,20 @@ it('keeps JSON complete and serves indexed sections without changing startup dat
   budget(await run());
   expect(JSON.parse(await run('--section', 'commands'))).toEqual(context.commands);
   expect(await run('--section', 'all')).toContain('policies:');
+  const startup = await run('--section', 'startup');
+  for (const header of ['Project and role context', 'Role rules', 'Workflow route', 'Checks and next action']) {
+    expect(startup).toContain(`## ${header}`);
+  }
+  expect(startup).toContain(context.permissions.join(', '));
+  expect(startup).toContain(context.runtime);
+  expect(await run('--section', 'startup:Role rules')).toContain('## Role rules');
+  await expect(run('--section', 'startup:missing')).rejects.toThrow('Unknown startup briefing section');
   await expect(run('--section', 'missing')).rejects.toThrow('Unknown briefing section');
+});
+
+it.each(['supervisor', 'reviewer'])('renders the applicable startup route for %s', async role => {
+  const fixture = scopedConfigFile();
+  let output = '';
+  await runCli(['briefing', '--config', fixture.path, '--role', role, '--section', 'startup'], value => { output += value; });
+  expect(output).toContain(role === 'reviewer' ? '## Independent decision' : 'Supervision duties');
 });

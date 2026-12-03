@@ -54,7 +54,7 @@ export function renderBriefing(source: string, workingRules: string[] = []): str
   add('project', status.project.context);
   add('roleContext', status.roleContext.map((entry: { path: string; section?: string }) => entry.path + (entry.section ? ' § ' + entry.section : '')));
   for (const group of ['rules: validation, decisionGuidance, operatingRules, policies, communicationRules', 'workflow: decisionSequence, workflowEntry, coordinationPolicy, supervision', 'context: project, roleContext, adrs; tools: runtime, commands, inputModes, next, nextCommand', 'identity: alias, communication, communicationWorkaround, profile, launch']) lines.push(`sections: ${group}`);
-  lines.push('details: briefing with the same selectors + --section <key>; --section all for full text; --format json for complete context.');
+  lines.push('details: briefing with the same selectors + --section <key>; --section startup for required startup sections; --section all for full text; --format json for complete context.');
   return lines.join('\n') + '\n';
 }
 

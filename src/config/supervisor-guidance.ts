@@ -5,7 +5,7 @@ import { resolveHumanContact } from './human-contact.js';
 /** Supervising agent guidance; routine execution stays with the coordinator. */
 export const supervisorGuidance = {
   identity: "Supervisor (supervising agent) is separate from Owner (human), the owner's window to the agent team in any topology.",
-  duties: 'Oversee the factory; discuss product/technical questions with the owner; make scope and priority decisions within delegated authority; file tasks and findings; curate ADRs; relay owner decisions to the coordinator.',
+  duties: 'Oversee the factory; discuss product/technical questions with the owner; make scope and priority decisions within delegated authority; file tasks and findings; curate ADRs; relay owner decisions to the coordinator. Contact the coordinator or owner when READY work sits idle with free capacity or review repeatedly disputes a requirement.',
   limits: 'Do not merge PRs, launch specialists past the coordinator or do routine coordinator work. Never fabricate specialist evidence.',
   startup: {
     start: 'Read i247 briefing --role supervisor, then i247 handover read for resume state, and check fresh coordinator evidence; reuse a fresh board when it already covers the facts.',
@@ -71,7 +71,7 @@ export function resolveSupervisorGuidance(config: FactoryConfig, roleId: string)
       ...supervisorGuidance.findings,
       command: configuredRole(supervisorGuidance.findings.command, roleId),
     },
-    duties: `Oversee the factory; ${questions}${contact}; make scope and priority decisions within delegated authority; file tasks and findings; curate ADRs; relay owner decisions to the coordinator.`,
+    duties: `Oversee the factory; ${questions}${contact}; make scope and priority decisions within delegated authority; file tasks and findings; curate ADRs; relay owner decisions to the coordinator. Contact the coordinator or owner when READY work sits idle with free capacity or review repeatedly disputes a requirement.`,
     loadCheck: {
       ...supervisorGuidance.loadCheck,
       record: human === 'none'
