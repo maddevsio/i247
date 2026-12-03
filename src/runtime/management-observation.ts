@@ -210,7 +210,7 @@ export async function routeManagementReport(path: string, turn: ManagementReport
 
 async function recordRoutedReport(config: FactoryConfig, key: string, turn: ManagementReport, audience: string) {
   const { run, issue, sample, report } = turn;
-  const identity = sample ? ['sampled-blocker', run, issue, sample.assignmentRun, sample.threadId, sample.environment, sample.activeRunId] : [turn.role, turn.id];
+  const identity = sample ? ['sampled-blocker', run, issue, sample.assignmentRun, sample.threadId, sample.environment, sample.activeRunId, report.trim().replace(/\s+/g, ' ')] : [turn.role, turn.id];
   const id = createHash('sha256').update(JSON.stringify(identity)).digest('hex');
   const fact = { audience, id };
   const read = () => ({ source: 'management-report' as const, observedAt: new Date().toISOString(), issue, report });

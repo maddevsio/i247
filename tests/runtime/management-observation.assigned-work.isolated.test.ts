@@ -104,8 +104,17 @@ it('checks the sampled binding after sensing and checks the active slot again wh
     thread.mockResolvedValueOnce(blocked);
     const repeated = await read();
     if (!repeated || !('sample' in repeated)) throw new Error('Expected the same blocked assignment');
-    await expect(routeManagementReport(path, { ...turn, id: 'next-pass', sample: repeated.sample })).resolves.toEqual(receipt);
+    await expect(routeManagementReport(path, {
+      ...turn, id: 'next-pass', sample: repeated.sample, report: `  ${turn.report.replaceAll(' ', '  ')}  `,
+    })).resolves.toEqual(receipt);
     await expect(readManagementRolePass(path, run, 'supervisor')).resolves.toMatchObject({ fact: null });
+    const changedReport = 'Should the approved scope include the follow-up?';
+    const changed = await routeManagementReport(path, { ...turn, sample: repeated.sample, report: changedReport });
+    expect(changed.id).not.toBe(receipt.id);
+    await expect(readManagementRolePass(path, run, 'supervisor')).resolves.toMatchObject({
+      fact: { id: changed.id, observation: { report: changedReport } },
+    });
+    await acknowledgeManagementRolePass(path, run, 'supervisor', changed.id!, true);
     thread.mockResolvedValueOnce(observation({ activeRunId: 'new-turn-42', pendingRuntimeRequests: 1 }));
     const next = await read();
     if (!next || !('sample' in next)) throw new Error('Expected the new blocked turn');
