@@ -142,6 +142,10 @@ it('reroutes an unacknowledged blocker to the configured role when management re
     await recordManagementRun(original, key, () => prior);
     const assigned = await recordQueueAssignment(original, key, { parent: prior.runId, coordinator, issue: 878, checkpoint: 'blocker-fixture' },
       () => ({ requirements: 'approved scope', external: [] }));
+    await bindWorkflowImplementer(original, key, assigned!, worker);
+    await recordWorkflowCandidate(original, key, assigned!, worker, candidate);
+    const pending = { ...revision, runId: null, delivery: true, terminal: { ...terminal, reason: report, notified: false } };
+    await expect(saveQueueCandidateOnStop(path, assigned!, pending)).resolves.toBe(false);
     await recordManagementTaskOutcome(path, assigned!, { reason: report });
     await finishQueueAssignment(original, key, assigned!);
     const ordinary = { audience: recipient, id: 'ordinary-report' };
@@ -162,6 +166,11 @@ it('reroutes an unacknowledged blocker to the configured role when management re
       yaml.setIn(['workflow', 'management', 'escalations', 'taskBlocked'], nextRecipient);
       writeFileSync(path, String(yaml));
       await expect(launchManagement(loadConfig(path), path, key, () => replacement)).resolves.toEqual(replacement);
+      const [restored] = await resumeQueueCandidates(path, replacement.runId, coordinator);
+      expect(restored).toMatchObject({ candidate, progress: pending, released: true });
+      const confirmed = { ...pending, terminal: { ...pending.terminal, notified: true } };
+      await expect(saveQueueCandidateOnStop(path, restored.assignment, confirmed)).resolves.toBe(false);
+      await expect(resumeQueueCandidates(path, replacement.runId, coordinator)).resolves.toEqual([]);
       await expect(acknowledgeManagementRolePass(path, prior.runId, recipient, id)).rejects.toThrow('confirmed run');
       expect(await readManagementBlocker(path, replacement.runId, recipient)).toEqual({ stopped: false, blocker: null });
       expect(await readManagementBlocker(path, replacement.runId, nextRecipient)).toEqual({ stopped: false, blocker: { id, issue: 878, report } });

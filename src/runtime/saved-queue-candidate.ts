@@ -45,14 +45,15 @@ export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssig
     const existing = savedQueueProgress(database, assignment.run);
     const recovery = existing && 'recoveryHead' in existing ? existing : undefined;
     if (!stopped && recovery && !database.prepare('SELECT 1 FROM workflow_candidate WHERE run = ?').get(assignment.run)) return false;
-    const preserve = stopped || isTerminalDelivery(progress);
+    const terminal = isTerminalDelivery(progress);
+    const preserve = stopped || terminal;
     const reconciliation = progress !== undefined && 'retiredHead' in progress;
     const marked = database.prepare(`
       UPDATE workflow_queue_task SET checkpoint = ?
-      WHERE run = ? AND parent = ? AND finished = 0
+      WHERE run = ? AND parent = ? AND (finished = 0 OR (? AND checkpoint = ?))
         AND (? OR EXISTS (SELECT 1 FROM workflow_candidate WHERE run = ?))
         AND (? OR checkpoint = ?)
-    `).run(preserve ? suspended : `resumed-candidate-${assignment.issue}`, assignment.run, parent, Number(reconciliation || recovery !== undefined), assignment.run, Number(preserve), suspended);
+    `).run(preserve ? suspended : `resumed-candidate-${assignment.issue}`, assignment.run, parent, Number(terminal), suspended, Number(reconciliation || recovery !== undefined), assignment.run, Number(preserve), suspended);
     if (!preserve) return false;
     if (marked.changes !== 1) throw new VerbRefusal('STOP could not save the current queue candidate.');
     const preserved = progress ?? retainedRecovery(database, assignment.run, existing);
@@ -93,18 +94,20 @@ export function retainInterruptedQueueTask(path: string, assignment: WorkflowAss
 const savedCandidate = z.object({
   run: z.string(), issue: githubNumberSchema, requirements: z.string(),
   repository: z.string().nullable(), pr: githubNumberSchema.nullable(), head: commitShaSchema.nullable(), threadId: z.string(), environment: z.string(),
+  finished: z.union([z.literal(0), z.literal(1)]),
   progress: z.string().transform(value => savedProgressSchema.parse(JSON.parse(value))).nullable(),
 });
 
 function suspendedCandidates(database: DatabaseSync, parent: string) {
   return savedCandidate.array().parse(database.prepare(`
-    SELECT q.run, a.issue, a.requirements, c.repository, c.pr, c.head, w.thread AS threadId, w.environment, p.progress
+    SELECT q.run, a.issue, a.requirements, c.repository, c.pr, c.head, w.thread AS threadId, w.environment, p.progress, q.finished
     FROM workflow_queue_task q
     JOIN workflow_assignment a ON a.run = q.run
     LEFT JOIN workflow_candidate c ON c.run = q.run
     JOIN workflow_implementer w ON w.run = q.run
     LEFT JOIN workflow_queue_checkpoint p ON p.run = q.run
-    WHERE q.parent = ? AND q.finished = 0 AND q.checkpoint = ? || a.issue
+    WHERE q.parent = ? AND q.checkpoint = ? || a.issue
+      AND (q.finished = 0 OR json_extract(p.progress, '$.terminal.notified') = 0)
     ORDER BY a.issue
   `).all(parent, checkpoint));
 }
@@ -124,7 +127,7 @@ export function resumeQueueCandidates(path: string, parent: string, coordinator:
   });
 }
 
-function resumeSavedCandidate({ run, issue, requirements, repository, pr, head, threadId, environment, progress }: z.infer<typeof savedCandidate>) {
+function resumeSavedCandidate({ run, issue, requirements, repository, pr, head, threadId, environment, progress, finished }: z.infer<typeof savedCandidate>) {
   const assignment = { run, issue, requirements };
   const worker = { threadId, environment };
   const candidate = repository && pr && head ? { repository, pr, head } : null;
@@ -132,7 +135,7 @@ function resumeSavedCandidate({ run, issue, requirements, repository, pr, head, 
   if (!candidate && progress && 'recoveryHead' in progress) return { assignment, candidate, worker, progress: null, recoveryHead: progress.recoveryHead };
   if (!candidate) throw new VerbRefusal(`Issue #${issue} has no candidate in its saved checkpoint.`);
   if (progress && 'replacementHead' in progress) return { assignment, candidate, worker, progress: null, replacementHead: progress.replacementHead };
-  return { assignment, candidate, worker, progress: progress && 'recoveryHead' in progress ? null : progress };
+  return { assignment, candidate, worker, progress: progress && 'recoveryHead' in progress ? null : progress, ...(finished && { released: true }) };
 }
 
 export function moveSuspendedCandidates(database: DatabaseSync, parent: string, replacement: string) {

@@ -1,4 +1,4 @@
-import { roleTurn } from './role-thread.ts';
+import { roleAgent } from './role-thread.ts';
 import { runtime, scope, taskOperations } from '../shared.ts';
 import type { CandidateProgress } from '../task-implementation/checkpoint.ts';
 
@@ -13,16 +13,22 @@ export function terminalDeliveryProgress(issue: number, candidate: Candidate, st
 }
 
 export function* notifyTerminalDelivery(paths: NoticeContext, round: string,
-  assignment: typeof scope.Type, progress: DeliveryProgress) {
+  assignment: typeof scope.Type, progress: DeliveryProgress,
+  escalate?: () => Generator<T3Effect<unknown>, string | null, unknown>) {
   const name = `${round}-notify-delivery-outcome`;
   const receipt = { run: paths.run, name, threadId: paths.coordinator.threadId };
   const prepared = yield* prepareNotice(paths, round, assignment, progress, receipt);
-  if (prepared.stopped || prepared.notified) return prepared.stopped;
-  yield* roleTurn(paths.coordinator, T3.agent(name, {
+  if (prepared.stopped || (escalate && (yield* escalate()))) return true;
+  if (prepared.notified) return false;
+  const acknowledgment = yield* roleAgent(name, {
     thread: paths.coordinator,
     brief: `${progress.terminal.report} Confirm receipt by returning received: true.`,
     returns: Schema.Struct({ received: Schema.Literal(true) }),
-  }));
+  });
+  if (acknowledgment.outcome === 'failed') {
+    if (progress.terminal.reason) return false;
+    return yield* T3.stop(acknowledgment.reason);
+  }
   return yield* saveNotice(paths, `${round}-confirm-delivery-notice`, assignment, {
     ...progress, terminal: { ...progress.terminal, receipt, notified: true },
   });

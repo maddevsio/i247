@@ -15,7 +15,7 @@ const page = Schema.Struct({
   slots: Schema.NullOr(Schema.Number), cursor: Schema.NullOr(Schema.String),
 });
 type Lane = typeof runtime.Type & { run: string; project: string; waitMs: number; coordinator: T3Thread; supervisor: T3Thread; repository: string; role: string; delivery?: { role: string; thread: T3Thread; stage?: string; projectMerge?: boolean } };
-const savedTask = Schema.Struct({ assignment: scope, ...resumedCandidate.fields });
+const savedTask = Schema.Struct({ assignment: scope, released: Schema.optional(Schema.Boolean), ...resumedCandidate.fields });
 type Resume = typeof resumedCandidate.Type;
 
 export function queuePasses(lane: Lane) {
@@ -32,10 +32,10 @@ export function queuePasses(lane: Lane) {
     const saved = yield* T3.step('restore-queue-candidates', { returns: Schema.Array(savedTask) }, Effect.tryPromise(async () => {
       const operations = await taskOperations(lane.runtimeRoot);
       const candidates = await operations.resumeQueueCandidates(lane.configPath, lane.run, lane.coordinator);
-      return candidates.map(item => ({ reconciliation: undefined, recoveryHead: undefined, replacementHead: undefined, ...item, progress: item.progress && { ...item.progress, stage: item.progress.stage, terminal: item.progress.terminal && { ...item.progress.terminal, receipt: item.progress.terminal.receipt } } }));
+      return candidates.map(item => ({ released: undefined, reconciliation: undefined, recoveryHead: undefined, replacementHead: undefined, ...item, progress: item.progress && { ...item.progress, stage: item.progress.stage, terminal: item.progress.terminal && { ...item.progress.terminal, receipt: item.progress.terminal.receipt } } }));
     }));
-    for (const { assignment, ...resume } of saved) {
-      const restored = yield* runQueuedTask(lane, `resume-${assignment.issue}`, assignment, resume);
+    for (const { assignment, released, ...resume } of saved) {
+      const restored = yield* runQueuedTask(lane, `resume-${assignment.issue}`, assignment, resume, released);
       if (restored) return restored;
     }
     for (let pass = 1; ; pass++) {
@@ -125,9 +125,9 @@ function admitIssue(lane: Lane, round: string, issue: number, observed: typeof p
   }));
 }
 
-function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type, resume?: Resume) {
+function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type, resume?: Resume, released?: boolean) {
   if (resume?.progress?.delivery && resume.candidate) {
-    return yield* finishDelivery(lane, round, assignment, { ...resume.candidate, ci: resume.progress }, resume.progress);
+    return yield* finishDelivery(lane, round, assignment, { ...resume.candidate, ci: resume.progress }, resume.progress, released);
   }
   const { configPath, runtimeRoot, launcherPath } = lane;
   const finished = yield* T3.invoke(`run-queued-task-${assignment.issue}`, task, { configPath, runtimeRoot, launcherPath, assignment, recheck: undefined, resume }, { key: assignment.run });
@@ -136,17 +136,19 @@ function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type
   return yield* blockQueueTask(lane, round, assignment, finished.reason);
 }
 
-function* finishDelivery(lane: Lane, round: string, assignment: typeof scope.Type, candidate: Accepted, saved?: CandidateProgress) {
-  if (saved?.terminal) return yield* completeDelivery(lane, round, assignment, { ...saved, terminal: saved.terminal });
+function* finishDelivery(lane: Lane, round: string, assignment: typeof scope.Type, candidate: Accepted, saved?: CandidateProgress, released?: boolean) {
+  if (saved?.terminal) return yield* completeDelivery(lane, round, assignment, { ...saved, terminal: saved.terminal }, released);
   const outcome = yield* deliverAcceptedCandidate(lane, round, assignment, candidate);
   if (outcome.status === 'stopped') return 'STOP is active';
   const progress = terminalDeliveryProgress(assignment.issue, outcome.candidate, lane.delivery?.stage, outcome.reason);
   return yield* completeDelivery(lane, round, assignment, progress);
 }
 
-function* completeDelivery(lane: Lane, round: string, assignment: typeof scope.Type, progress: ReturnType<typeof terminalDeliveryProgress>) {
-  if (lane.delivery && (yield* notifyTerminalDelivery(lane, round, assignment, progress))) return 'STOP is active';
-  if (progress.terminal.reason) return yield* blockQueueTask(lane, round, assignment, progress.terminal.reason);
+function* completeDelivery(lane: Lane, round: string, assignment: typeof scope.Type, progress: ReturnType<typeof terminalDeliveryProgress>, released?: boolean) {
+  const { reason } = progress.terminal;
+  const escalate = reason && !released ? () => blockQueueTask(lane, round, assignment, reason) : undefined;
+  if (lane.delivery && (yield* notifyTerminalDelivery(lane, round, assignment, progress, escalate))) return 'STOP is active';
+  if (reason) return !lane.delivery && escalate ? yield* escalate() : null;
   return yield* releaseSlot(lane, round, assignment, true);
 }
 

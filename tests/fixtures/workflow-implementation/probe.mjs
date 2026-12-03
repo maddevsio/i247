@@ -153,7 +153,6 @@ globalThis.T3 = {
   step: (name, _options, work) => effect(async () => { events.push({ name }); return execute(work[Symbol.iterator]()); }),
   agent: (name, options) => effect(() => {
     events.push({ name, thread: options.thread?.threadId, brief: options.brief });
-    if (name.endsWith('-notify-delivery-outcome')) return { thread: options.thread, value: { received: true } };
     if (name === 'open-implementer') return { thread: worker, value: { sectionsRead: coreSections } };
     if (name === 'briefing-review' && failure === 'resume-candidate') {
       const branch = options.workspace.branch;
@@ -205,6 +204,14 @@ globalThis.T3 = {
   title: value => effect(() => { events.push({ name: 'title', value }); }),
 };
 globalThis.T3.agent.try = (name, options) => effect(() => {
+  if (name.endsWith('-notify-delivery-outcome')) {
+    const first = !events.some(event => event.name === name);
+    events.push({ name, thread: options.thread.threadId, brief: options.brief });
+    if (failure === 'delivery-notice-refusal-failed' && first && options.thread.threadId === 'current-managed-coordinator') {
+      return { outcome: 'failed', reason: 'Coordinator could not acknowledge the refusal' };
+    }
+    return { outcome: 'done', thread: options.thread, value: { received: true } };
+  }
   if (name.endsWith('-project-merge')) {
     assert.equal(options.thread.threadId, 'delivery-owner');
     assert(options.brief.includes(before));
@@ -391,7 +398,8 @@ const fixture = {
 const queuedCandidate = selected => ({ ...candidate(before), pr: selected.issue });
 
 async function checkDeliveryNotice(input) {
-  const refusal = failure === 'delivery-notice-refusal';
+  const failedNotice = failure === 'delivery-notice-refusal-failed';
+  const refusal = failedNotice || failure === 'delivery-notice-refusal';
   const beforeNotice = failure === 'delivery-notice-stop-before';
   const interrupted = failure === 'delivery-notice-interrupted-confirmation';
   const coordinator = { ...worker, threadId: 'current-managed-coordinator' };
@@ -404,8 +412,9 @@ async function checkDeliveryNotice(input) {
   let attempts = 0;
   let stopped = false;
   let released = false;
+  let escalations = 0;
   Object.assign(fixture, {
-    savedQueue: () => [{ ...saved, progress }],
+    savedQueue: () => [{ ...saved, progress, released }],
     saveCandidate: (_path, _assignment, value) => {
       if (!value?.terminal) return stopped;
       if (interrupted && lane.coordinator === coordinator && value.terminal.notified) {
@@ -422,12 +431,13 @@ async function checkDeliveryNotice(input) {
     },
     observeQueue: () => {
       assert(released);
-      assert.equal(notices().length, 1);
+      assert.equal(notices().length, failedNotice && lane.coordinator !== coordinator ? 2 : 1);
       return { stopped: true, candidates: [], slots: null, cursor: null };
     },
     reportOutcome: (_path, _assignment, outcome) => {
       assert(refusal);
-      assert.equal(notices().length, 1);
+      assert.equal(notices().length, 0);
+      escalations++;
       assert.equal(outcome.reason, progress.terminal.reason);
       return true;
     },
@@ -456,7 +466,18 @@ async function checkDeliveryNotice(input) {
     lane.coordinator = { ...coordinator, threadId: 'replacement-managed-coordinator' };
     assert.equal(await runEffect(queuePasses(lane)), 'STOP is active');
   }
+  if (failedNotice) {
+    assert(released);
+    assert.equal(progress.terminal.notified, false);
+    await installDeliveryJournal(lane.run);
+    lane.run = 'replacement-management-run';
+    lane.coordinator = { ...coordinator, threadId: 'replacement-managed-coordinator' };
+    assert.equal(await runEffect(queuePasses(lane)), 'STOP is active');
+    assert.equal(notices().at(-1).thread, lane.coordinator.threadId);
+  }
   assert(released);
+  assert.equal(progress.terminal.notified, true);
+  assert.equal(escalations, refusal ? 1 : 0);
   assert.equal(attempts, refusal ? 5 : 1);
   const [notice] = notices();
   assert.equal(notice.thread, beforeNotice ? lane.coordinator.threadId : coordinator.threadId);
@@ -1086,11 +1107,7 @@ async function checkManagementRoleContext(input) {
     return command;
   };
   let coordinatorCapture;
-  T3.agent = (name, { brief, title, thread: recipient }) => effect(() => {
-    if (name.endsWith('-notify-delivery-outcome')) {
-      calls.push({ name, id: recipient.threadId, brief });
-      return { thread: recipient, value: { received: true } };
-    }
+  T3.agent = (_name, { brief, title }) => effect(() => {
     const role = title.slice('i247 '.length);
     assert(!startup.has(role));
     const command = verifyBrief(brief, role);
