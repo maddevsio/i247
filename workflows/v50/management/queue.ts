@@ -228,7 +228,7 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
       yield* T3.wait(`${step}-retry`, { returns: Schema.String, timeout: `${waitMs} millis` });
     }
   }
-  return { status: 'blocked' as const, reason: `Delivery retry budget exhausted. ${reason}`, candidate: accepted };
+  return { status: 'refused' as const, reason: `Delivery retry budget exhausted. ${reason}`, candidate: accepted };
 }
 
 function concludesDelivery(status: typeof deliveryResult.Type.status) {

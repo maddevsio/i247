@@ -528,6 +528,7 @@ async function checkQueueDelivery(input) {
   const parallel = failure.startsWith('parallel-delivery');
   const restoring = failure === 'resume-delivery' || cancelledOnStop;
   const stageFailure = failure === 'delivery-stage-exhausted';
+  const notices = () => events.filter(event => event.name.endsWith('-notify-delivery-outcome'));
   const count = parallel || restoring ? 2 : 1;
   let refreshed = { ...checked, base: 'e'.repeat(40), tested: 'f'.repeat(40), runId: 43 };
   let headBase = checked.base;
@@ -570,7 +571,11 @@ async function checkQueueDelivery(input) {
       if (stageFailure) assert.equal(delivered, false);
       released.push(scope.issue); return true;
     },
-    stage: () => { if (stageFailure) throw new Error('GitHub temporarily unavailable during batch staging'); return false; },
+    stage: () => {
+      if (!stageFailure) return false;
+      assert.equal(notices().length, 0);
+      throw new Error('GitHub temporarily unavailable during batch staging');
+    },
     saveCandidate: () => failure === 'delivery-stop' && attempts === 1,
     deliver: async (_path, actor, selected, revision, signal) => {
       assert(signal instanceof AbortSignal);
@@ -630,10 +635,17 @@ async function checkQueueDelivery(input) {
   assert(!events.some(event => event.name === 'open-implementer'));
   assert.equal(released.length, failure === 'delivery-stop' ? 0 : count);
   if (stageFailure) {
-    assert(!events.some(event => event.name.endsWith('-notify-delivery-outcome')));
     assert.equal(attempts, 0);
     assert.deepEqual(events.filter(event => event.name.endsWith('-retry')).map(event => event.timeout), ['1 millis', '2 millis', '4 millis', '8 millis']);
-    assert.match(events.find(event => event.name === 'reported').reason, /Delivery retry budget exhausted.*batch staging/);
+    const escalation = events.find(event => event.name === 'reported');
+    assert.match(escalation.reason, /Delivery retry budget exhausted.*batch staging/);
+    assert.equal(notices().length, 1);
+    const [notice] = notices();
+    assert.equal(notice.thread, worker.threadId);
+    assert(notice.brief.includes(`https://github.com/team/target/issues/${assignment.issue}`));
+    assert(notice.brief.includes(`https://github.com/team/target/pull/${queuedCandidate(assignment).pr}`));
+    assert(notice.brief.includes(escalation.reason));
+    assert(events.findIndex(event => event.name.endsWith('-deliver-5-stage')) < events.indexOf(notice));
   } else if (restoring) {
     assert.equal(attempts, count);
     const steps = events.map(event => event.name);
