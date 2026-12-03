@@ -51,6 +51,7 @@ function startupFields(context: StartupInputs, observe: boolean, alias?: string)
     ...startupValidation(context),
     ...communicationRules(context, alias),
     ...taskHandoffs(context),
+    permissions: context.role.permissions,
     policies: [...policyGuidance(), ...resolvePolicies(context.config, { role: context.roleId, point: 'briefing' })],
     ...decisionGuidance(context),
     ...workflowGuidance(context),

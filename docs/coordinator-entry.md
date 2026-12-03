@@ -18,7 +18,7 @@ Read durable owner references before sending. Never revive stopped or superseded
 Use supported publishers; route missing commands to an owner, without manual body edits.
 T3 replies are primary. Inspect and reuse the existing owner-bound alarm on resume;
 follow configured cadence and ownership, and disable it on explicit stop. No local loop.
-On replies or ticks, reconcile, dispatch ready independent work within known capacity, then yield.
+On a worker reply, a tick or a direct OWNER instruction, reconcile current state and choose the next permitted action. Dispatch ready independent work within known capacity and yield when waiting. If review repeatedly returns on a disputed requirement, clarify it with SUP or OWNER before dispatching another revision.
 Relay a newly observed throttle notice from capacity, board or briefing to the supervisor in one line; notify does not restrict work.
 Keep unknown capacity unknown. Record an owner, dependency and trigger for each wait.
 Persist fact links, T3 owners and alarm ID/state. Merge only authorized exact-SHA candidates
