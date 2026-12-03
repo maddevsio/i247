@@ -865,27 +865,34 @@ async function checkSupervisorHandoff(input) {
 
 async function checkContinuousOwnerQuestion(input) {
   const issue = assignment.issue;
+  const unrelatedIssue = issue + 1;
   const question = 'Should issue #' + issue + ' keep its approved scope?';
   let reads = 0;
   let passes = 0;
   let fact = { id: 'blocked', observation: { source: 'management-report', issue, report: 'Scope blocker' } };
   const questions = [];
+  const routes = [];
+  const acknowledged = [];
   Object.assign(fixture, {
-    readPass: () => ({ stopped: ++reads === 4, revision: 1, fact }),
+    readPass: () => ({ stopped: ++reads === 6, revision: 1, fact }),
     readQuestions: () => questions,
     readSensors: () => [],
     readBudget: () => ({ pause: false }),
     language: () => 'en',
     routeReport: (_path, route) => {
-      assert.equal(route.issue, issue);
-      assert.equal(route.report, question);
+      routes.push({ id: route.id, issue: route.issue, report: route.report });
+      if (route.id === 'question') {
+        questions.length = 0;
+        return { id: 'notification', status: 'sent' };
+      }
       questions.push({ id: 'question', issue, report: question, status: 'disabled' });
       return { id: null, status: 'disabled' };
     },
     ack: (_path, _run, _role, id) => {
-      assert.equal(id, 'blocked');
-      assert.equal(questions.length, 1);
-      fact = null;
+      acknowledged.push(id);
+      fact = id === 'blocked'
+        ? { id: 'unrelated', observation: { source: 'management-report', issue: unrelatedIssue, report: 'Separate blocker' } }
+        : null;
       return true;
     },
   });
@@ -897,20 +904,27 @@ async function checkContinuousOwnerQuestion(input) {
   mkdirSync(join(sandbox, 'sensors/thread-observation'), { recursive: true });
   adapter('sensors/thread-observation/role-budget.js', { readRoleContextBudget: 'readBudget' });
   T3.agent = (_name, { brief }) => effect(() => {
-    if (++passes === 1) return { value: { action: 'escalate', report: question } };
-    assert.doesNotMatch(brief, /Retained fact/);
+    passes++;
+    if (passes === 1) return { value: { action: 'escalate', escalationIssue: issue, report: question, handledFactId: 'blocked' } };
+    assert.match(brief, /Retained fact "unrelated"/);
+    assert.deepEqual(acknowledged, ['blocked']);
+    if (passes === 4) return { value: { action: 'no-action', report: 'Handled the unrelated fact', handledFactId: 'unrelated' } };
     assert(brief.includes(question));
+    assert.match(brief, /Question id: "question"/);
     assert.match(brief, /Notification: "disabled"/);
-    return { value: { action: 'no-action', report: 'Question remains visible' } };
+    if (passes === 2) return { value: { action: 'escalate', escalationIssue: unrelatedIssue, report: question } };
+    return { value: { action: 'escalate', ownerQuestionId: 'question', report: 'Retry the retained question' } };
   });
   const { continuousRolePasses } = await import('../../../workflows/v51/management/role-pass.ts');
   assert.equal(await runEffect(continuousRolePasses({
     ...input, run: assignment.run, issue, audience: 'supervisor',
     direction: 'scope', thread: worker, waitMs: 1, sensors: [], contextBudget: {},
   })), 'STOP is active');
-  assert.equal(passes, 2);
-  assert(events.some(event => event.name === 'supervisor-pass-2-wait'));
-  assert(events.some(event => event.name === 'supervisor-pass-3-disposition'));
+  assert.equal(passes, 4);
+  assert.deepEqual(routes, [{ id: 'blocked', issue, report: question }, { id: 'question', issue, report: question }]);
+  assert.deepEqual(acknowledged, ['blocked', 'unrelated']);
+  assert(events.some(event => event.name === 'supervisor-pass-2-escalate-refused'));
+  assert(!events.some(event => event.name === 'supervisor-pass-3-acknowledge'));
 }
 
 async function checkCoordinatorStartup(input) {

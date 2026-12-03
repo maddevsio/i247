@@ -4,8 +4,8 @@ type Reading = {
 type Unverified = { input: string; reason: string | null; retry?: string };
 type Fact = { id: string; observation: object };
 
-export function ownerQuestionReading({ issue, report, status }: { issue: number; report: string; status: string }) {
-  return { id: 'pending-owner-question', data: { issue, report, notification: status }, thresholds: [], actionable: true };
+export function ownerQuestionReading({ id, issue, report, status }: { id: string; issue: number; report: string; status: string }) {
+  return { id: 'pending-owner-question', data: { questionId: id, issue, report, notification: status }, thresholds: [], actionable: true };
 }
 
 export function observationText(fact: Fact | null, confirmed: readonly Reading[], unverified: readonly Unverified[]) {
