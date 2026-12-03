@@ -312,6 +312,18 @@ commit its files. Git credentials and the working tree stay outside the plans.
 Under the `merge-result` strategy the queue leaves the branch unchanged
 and obtains CI on the exact current merge result.
 
+The [i247 check workflow](../.github/workflows/check.yml#L15) declares the
+`candidate_batch` dispatch input for the ordered PR list. Its run name also uses
+`base_short_sha` to identify the batch base. A consumer workflow with an older
+dispatch contract may reject those inputs after the queue has published its
+`i247/batch/<sha>` ref. After an explicit dispatch rejection, confirm that the
+ref still points to the exact batch SHA and that GitHub created no run. Dispatch
+the configured check workflow once on that ref, using its supported head
+identity inputs `expected_sha`, `candidate_short_sha` and `candidate_ref`.
+Omit batch-only inputs that the workflow rejects. Confirm green exact-head CI
+for that SHA and rerun the same issue selection against the unchanged base.
+The queue observes the existing run before dispatching.
+
 After preparation the queue re-observes the live head and existing scoped readiness.
 Missing carry-over reports the same specialists and their re-check commands. Exact-head
 CI is observed once: green is reused, an existing run is pinned and waited on, and
