@@ -1,4 +1,5 @@
 import { boardDigestData } from '../fixtures/digest-fixture.js';
+import * as host from '../../src/runtime/t3-observe.js';
 import * as operational from '../../src/config/operational-values.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -18,6 +19,8 @@ it('dry-runs tracked i247 digest routes and alerts at the remaining act-now thre
   const config = operational.applyOperational(readTrackedConfig('i247.yaml'), 'i247', {
     'supervisor.threadId': 'test-supervisor', 'scheduling.threads': { supervisor: 'test-supervisor', coordinator: 'test-coordinator' },
   });
+  config.scheduling!.command = ['false']; // Metadata subprocess reports an unavailable source.
+  vi.spyOn(host, 'observeT3Queue').mockRejectedValue(new Error('Controlled queue unavailable'));
   const directory = temporaryDirectory('schedule-i247-');
   config.root = directory.path;
   const send = vi.fn();
