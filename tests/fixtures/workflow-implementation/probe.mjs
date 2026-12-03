@@ -205,9 +205,9 @@ globalThis.T3 = {
 };
 globalThis.T3.agent.try = (name, options) => effect(() => {
   if (name.endsWith('-notify-delivery-outcome')) {
-    const first = !events.some(event => event.name === name);
+    const first = !events.some(event => event.name.endsWith('-notify-delivery-outcome'));
     events.push({ name, thread: options.thread.threadId, brief: options.brief });
-    if (failure === 'delivery-notice-refusal-failed' && first && options.thread.threadId === 'current-managed-coordinator') {
+    if (['delivery-notice-refusal-failed', 'delivery-notice-refusal-confirmed-on-retry'].includes(failure) && first && options.thread.threadId === 'current-managed-coordinator') {
       return { outcome: 'failed', reason: 'Coordinator could not acknowledge the refusal' };
     }
     return { outcome: 'done', thread: options.thread, value: { received: true } };
@@ -398,7 +398,8 @@ const fixture = {
 const queuedCandidate = selected => ({ ...candidate(before), pr: selected.issue });
 
 async function checkDeliveryNotice(input) {
-  const failedNotice = failure === 'delivery-notice-refusal-failed';
+  const confirmedOnRetry = failure === 'delivery-notice-refusal-confirmed-on-retry';
+  const failedNotice = confirmedOnRetry || failure === 'delivery-notice-refusal-failed';
   const refusal = failedNotice || failure === 'delivery-notice-refusal';
   const beforeNotice = failure === 'delivery-notice-stop-before';
   const interrupted = failure === 'delivery-notice-interrupted-confirmation';
@@ -431,7 +432,7 @@ async function checkDeliveryNotice(input) {
     },
     observeQueue: () => {
       assert(released);
-      assert.equal(notices().length, failedNotice && lane.coordinator !== coordinator ? 2 : 1);
+      assert.equal(notices().length, failedNotice && !confirmedOnRetry ? 2 : 1);
       return { stopped: true, candidates: [], slots: null, cursor: null };
     },
     reportOutcome: (_path, _assignment, outcome) => {
@@ -450,6 +451,20 @@ async function checkDeliveryNotice(input) {
   adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', releaseManagementQueueSlot: 'releaseSlot' });
   adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
   adapter('runtime/management-observation.js', { recordManagementTaskOutcome: 'reportOutcome' });
+  if (failedNotice) {
+    const wait = T3.wait;
+    T3.wait = (name, options) => {
+      if (!name.endsWith('-wait-delivery-notice')) return wait(name, options);
+      return effect(async () => {
+        assert(released);
+        assert.equal(progress.terminal.notified, false);
+        assert.equal(progress.terminal.receipt.name, notices()[0].name);
+        await installDeliveryJournal(lane.run, confirmedOnRetry ? notices()[0] : undefined);
+        events.push({ name, timeout: options.timeout });
+        return { _tag: 'None' };
+      });
+    };
+  }
   const { queuePasses } = await import('../../../workflows/v50/management/queue.ts');
   if (interrupted) {
     await assert.rejects(runEffect(queuePasses(lane)), /STOP interrupted the confirmation write/);
@@ -466,17 +481,14 @@ async function checkDeliveryNotice(input) {
     lane.coordinator = { ...coordinator, threadId: 'replacement-managed-coordinator' };
     assert.equal(await runEffect(queuePasses(lane)), 'STOP is active');
   }
-  if (failedNotice) {
-    assert(released);
-    assert.equal(progress.terminal.notified, false);
-    await installDeliveryJournal(lane.run);
-    lane.run = 'replacement-management-run';
-    lane.coordinator = { ...coordinator, threadId: 'replacement-managed-coordinator' };
-    assert.equal(await runEffect(queuePasses(lane)), 'STOP is active');
-    assert.equal(notices().at(-1).thread, lane.coordinator.threadId);
-  }
   assert(released);
   assert.equal(progress.terminal.notified, true);
+  if (failedNotice) {
+    const waits = events.filter(event => event.name.endsWith('-wait-delivery-notice'));
+    assert.deepEqual(waits.map(event => event.timeout), ['5 seconds']);
+    assert(notices().every(notice => notice.thread === coordinator.threadId));
+    if (!confirmedOnRetry) assert.notEqual(notices()[0].name, notices()[1].name);
+  }
   assert.equal(escalations, refusal ? 1 : 0);
   assert.equal(attempts, refusal ? 5 : 1);
   const [notice] = notices();

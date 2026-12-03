@@ -15,23 +15,28 @@ export function terminalDeliveryProgress(issue: number, candidate: Candidate, st
 export function* notifyTerminalDelivery(paths: NoticeContext, round: string,
   assignment: typeof scope.Type, progress: DeliveryProgress,
   escalate?: () => Generator<T3Effect<unknown>, string | null, unknown>) {
-  const name = `${round}-notify-delivery-outcome`;
-  const receipt = { run: paths.run, name, threadId: paths.coordinator.threadId };
-  const prepared = yield* prepareNotice(paths, round, assignment, progress, receipt);
-  if (prepared.stopped || (escalate && (yield* escalate()))) return true;
-  if (prepared.notified) return false;
-  const acknowledgment = yield* roleAgent(name, {
-    thread: paths.coordinator,
-    brief: `${progress.terminal.report} Confirm receipt by returning received: true.`,
-    returns: Schema.Struct({ received: Schema.Literal(true) }),
-  });
-  if (acknowledgment.outcome === 'failed') {
-    if (progress.terminal.reason) return false;
-    return yield* T3.stop(acknowledgment.reason);
+  let pending = progress;
+  for (let attempt = 1; ; attempt++) {
+    const step = attempt === 1 ? round : `${round}-notice-${attempt}`;
+    const name = `${step}-notify-delivery-outcome`;
+    const receipt = { run: paths.run, name, threadId: paths.coordinator.threadId };
+    const prepared = yield* prepareNotice(paths, step, assignment, pending, receipt);
+    if (prepared.stopped || (attempt === 1 && escalate && (yield* escalate()))) return true;
+    if (prepared.notified) return false;
+    const acknowledgment = yield* roleAgent(name, {
+      thread: paths.coordinator,
+      brief: `${progress.terminal.report} Confirm receipt by returning received: true.`,
+      returns: Schema.Struct({ received: Schema.Literal(true) }),
+    });
+    pending = { ...progress, terminal: { ...progress.terminal, receipt } };
+    if (acknowledgment.outcome === 'done') {
+      return yield* saveNotice(paths, `${step}-confirm-delivery-notice`, assignment, {
+        ...pending, terminal: { ...pending.terminal, notified: true },
+      });
+    }
+    if (!progress.terminal.reason) return yield* T3.stop(acknowledgment.reason);
+    yield* T3.wait(`${step}-wait-delivery-notice`, { returns: Schema.String, timeout: '5 seconds' });
   }
-  return yield* saveNotice(paths, `${round}-confirm-delivery-notice`, assignment, {
-    ...progress, terminal: { ...progress.terminal, receipt, notified: true },
-  });
 }
 
 type NoticeContext = typeof runtime.Type & { run: string; coordinator: T3Thread };

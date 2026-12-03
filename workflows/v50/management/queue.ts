@@ -24,20 +24,13 @@ export function queuePasses(lane: Lane) {
     let cursor: string | null = null;
     let lastDiagnostic = '';
     let outcome: T3Exit<string | null> | undefined;
-    const startTask = (round: string, assignment: typeof scope.Type, resume?: Resume) => Effect.forkChild(Effect.gen(function* () {
-      const work = Effect.gen(() => runQueuedTask(lane, round, assignment, resume));
+    const startTask = (round: string, assignment: typeof scope.Type, resume?: Resume, released?: boolean) => Effect.forkChild(Effect.gen(function* () {
+      const work = Effect.gen(() => runQueuedTask(lane, round, assignment, resume, released));
       const exit = yield* Effect.exit(work);
       if (exit._tag === 'Failure' || exit.value) outcome = exit;
     }), { startImmediately: true });
-    const saved = yield* T3.step('restore-queue-candidates', { returns: Schema.Array(savedTask) }, Effect.tryPromise(async () => {
-      const operations = await taskOperations(lane.runtimeRoot);
-      const candidates = await operations.resumeQueueCandidates(lane.configPath, lane.run, lane.coordinator);
-      return candidates.map(item => ({ released: undefined, reconciliation: undefined, recoveryHead: undefined, replacementHead: undefined, ...item, progress: item.progress && { ...item.progress, stage: item.progress.stage, terminal: item.progress.terminal && { ...item.progress.terminal, receipt: item.progress.terminal.receipt } } }));
-    }));
-    for (const { assignment, released, ...resume } of saved) {
-      const restored = yield* runQueuedTask(lane, `resume-${assignment.issue}`, assignment, resume, released);
-      if (restored) return restored;
-    }
+    const restored = yield* restoreQueueTasks(lane, startTask);
+    if (restored) return restored;
     for (let pass = 1; ; pass++) {
       const round = `queue-${pass}`;
       const observed: typeof page.Type = yield* observeQueue(lane, round, cursor);
@@ -59,6 +52,25 @@ export function queuePasses(lane: Lane) {
       if (cursor === null) yield* T3.wait(`${round}-wait`, { returns: Schema.String, timeout: `${lane.waitMs} millis` });
     }
   }));
+}
+
+function* restoreQueueTasks(lane: Lane,
+  startTask: (round: string, assignment: typeof scope.Type, resume: Resume, released?: boolean) => T3Effect<unknown>) {
+  const saved = yield* T3.step('restore-queue-candidates', { returns: Schema.Array(savedTask) }, Effect.tryPromise(async () => {
+    const operations = await taskOperations(lane.runtimeRoot);
+    const candidates = await operations.resumeQueueCandidates(lane.configPath, lane.run, lane.coordinator);
+    return candidates.map(item => ({ released: undefined, reconciliation: undefined, recoveryHead: undefined, replacementHead: undefined, ...item, progress: item.progress && { ...item.progress, stage: item.progress.stage, terminal: item.progress.terminal && { ...item.progress.terminal, receipt: item.progress.terminal.receipt } } }));
+  }));
+  for (const { assignment, released, ...resume } of saved) {
+    const round = `resume-${assignment.issue}`;
+    if (resume.progress?.terminal?.reason) {
+      yield* startTask(round, assignment, resume, released);
+      continue;
+    }
+    const restored = yield* runQueuedTask(lane, round, assignment, resume, released);
+    if (restored) return restored;
+  }
+  return null;
 }
 
 function routeIntake(lane: Lane, round: string, issues: readonly number[]) {
