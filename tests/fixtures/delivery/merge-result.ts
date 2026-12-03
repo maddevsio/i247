@@ -38,4 +38,3 @@ export function wireMergeCandidate(f: typeof verbState.f, execute: MockedFunctio
   });
   return { f, observed, merge, actual, before: f.state(), head: f.pull.head.sha };
 }
-
