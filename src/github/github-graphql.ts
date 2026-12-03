@@ -9,7 +9,7 @@ import { githubExec, githubQuota } from './github-process.js';
 export function githubGraphqlQuota() { return githubQuota('graphql'); }
 
 /** Uncertain mutations are never replayed; the shared boundary owns persistent limits. */
-export function githubGraphqlRequest(query: string, variables: Record<string, string>, observeHeaders?: (headers: string) => void) {
+export function githubGraphqlRequest(query: string, variables: Record<string, string | number>, observeHeaders?: (headers: string) => void) {
   const mutation = /^\s*mutation\b/.test(query);
   query = prepareGraphqlQuery(query, mutation);
   recordGraphqlBudget(graphqlBudget(query).cost);
@@ -22,7 +22,7 @@ export function githubGraphqlRequest(query: string, variables: Record<string, st
   return response.data;
 }
 
-function executeGraphql(query: string, variables: Record<string, string>) {
+function executeGraphql(query: string, variables: Record<string, string | number>) {
   try {
     return githubExec('gh', ['api', 'graphql', '--include', '--method', 'POST', '--input', '-'], {
       encoding: 'utf8', input: JSON.stringify({ query, variables }), timeout: githubReadTimeoutMs, maxBuffer: githubRichResponseByteLimit,

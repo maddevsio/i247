@@ -160,3 +160,39 @@ it('keeps independent declarations quiet or sending from their own inputs and re
     } finally { restore(); }
   } finally { vi.restoreAllMocks(); vi.useRealTimers(); directory.remove(); }
 });
+
+it('notifies SUP when the unapproved READY issue list changes, including at the same count', async () => {
+  const { config, directory } = scheduleFixture('changed');
+  mockSharedSensorWorker();
+  config.sensors = { 'ready-intake': sensorConfigSchema.parse({ audience: ['supervisor'] }) };
+  const declaration = config.scheduling!.schedules.quota;
+  assert(declaration.contents.kind === 'sensors');
+  declaration.audience = ['supervisor'];
+  declaration.contents.sensors = ['ready-intake'];
+  boardState.config.githubReadiness!.trustedApprovers = ['trusted'];
+  const read = builtinSensors['ready-intake'].read;
+  const observation = vi.spyOn(builtinSensors['ready-intake'], 'read')
+    .mockImplementation(() => read(boardState.config, 'example'));
+  const sent: DigestMessage[] = [];
+  const start = Date.parse(bodyTime);
+  const pass = (offset: number) => runSchedules(config, 'example', false, {
+    now: () => start + offset, driver: { send(message) { sent.push(message); } },
+  });
+  try {
+    boardState.issues = [issue(7), issue(8, owned(8))];
+    await pass(0);
+    expect(sent.map(message => message.role)).toEqual(['supervisor']);
+    expect(sent[0].message).toContain('READY without trusted approval: #7');
+    await pass(10000);
+    expect(sent).toHaveLength(1);
+    boardState.issues = [issue(9)];
+    await pass(20000);
+    expect(sent[1].message).toContain('READY without trusted approval: #9');
+    boardState.issues = [];
+    await pass(30000);
+    expect(sent[2].message).toContain('READY without trusted approval: none');
+  } finally {
+    observation.mockRestore();
+    directory.remove();
+  }
+});
