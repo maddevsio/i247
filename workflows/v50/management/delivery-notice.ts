@@ -5,10 +5,18 @@ import type { CandidateProgress } from '../task-implementation/checkpoint.ts';
 type DeliveryProgress = CandidateProgress & { terminal: NonNullable<CandidateProgress['terminal']> };
 type Candidate = { repository: string; pr: number; ci: { base: string | null; tested: string | null } };
 
-export function terminalDeliveryProgress(issue: number, candidate: Candidate, stage: string | undefined, reason: string | null): DeliveryProgress {
+type NoticeOutcome = { status: 'delivered' | 'refused' | 'exhausted'; reason: string | null };
+
+export function terminalDeliveryProgress(issue: number, candidate: Candidate, stage: string | undefined, outcome: NoticeOutcome): DeliveryProgress {
   const repository = `https://github.com/${candidate.repository}`;
   const links = `${repository}/issues/${issue} and ${repository}/pull/${candidate.pr}`;
-  const report = reason ? `Delivery refused for ${links}. ${reason}` : `Delivery verified for ${links}. The pull request merged and the issue closed.`;
+  const { status, reason } = outcome;
+  const summaries = {
+    delivered: `Delivery verified for ${links}. The pull request merged and the issue closed.`,
+    refused: `Delivery refused for ${links}.`,
+    exhausted: `Delivery attempts ended for ${links}. The delivery outcome remains unverified.`,
+  };
+  const report = reason ? `${summaries[status]} ${reason}` : summaries[status];
   return { ...candidate.ci, stage, runId: null, delivery: true, terminal: { reason, report, notified: false, receipt: undefined } };
 }
 

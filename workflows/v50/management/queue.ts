@@ -153,7 +153,9 @@ function* finishDelivery(lane: Lane, round: string, assignment: typeof scope.Typ
   const outcome = yield* deliverAcceptedCandidate(lane, round, assignment, candidate);
   if (outcome.status === 'stopped') return 'STOP is active';
   if (outcome.status === 'blocked') return yield* blockQueueTask(lane, round, assignment, outcome.reason);
-  const progress = terminalDeliveryProgress(assignment.issue, outcome.candidate, lane.delivery?.stage, outcome.reason);
+  const progress = terminalDeliveryProgress(assignment.issue, outcome.candidate, lane.delivery?.stage, {
+    status: outcome.status, reason: outcome.reason,
+  });
   return yield* completeDelivery(lane, round, assignment, progress);
 }
 
@@ -228,7 +230,7 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
       yield* T3.wait(`${step}-retry`, { returns: Schema.String, timeout: `${waitMs} millis` });
     }
   }
-  return { status: 'refused' as const, reason: `Delivery retry budget exhausted. ${reason}`, candidate: accepted };
+  return { status: 'exhausted' as const, reason: `Delivery retry budget exhausted. ${reason}`, candidate: accepted };
 }
 
 function concludesDelivery(status: typeof deliveryResult.Type.status) {
