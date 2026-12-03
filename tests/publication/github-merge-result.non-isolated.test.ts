@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as processBoundary from '../../src/github/process.js';
 import * as api from '../../src/pr/observation.js';
@@ -114,4 +116,25 @@ it('rechecks dispatch authority before each merge-artifact mutation', () => {
   state = 'closed';
   expect(() => cleanupGithubMerges(repository, undefined, pair.pr, refused)).toThrow('dispatch authority expired');
   expect(processBoundary.githubExec).not.toHaveBeenCalled();
+});
+
+it('deletes a stale merge ref with a lease from a workflow outside the checkout', () => {
+  const outside = temporaryDirectory('workflow-cwd-');
+  try {
+    const checkout = configuration().root;
+    artifacts = [{ ref, object: { sha: merge } }];
+    head = 'd'.repeat(40);
+    const guard = vi.fn();
+    vi.mocked(processBoundary.githubExec).mockImplementation((command, args, options) => {
+      expect(command).toBe('git');
+      expect(args).toContain(`--force-with-lease=${ref}:${merge}`);
+      expect(args.at(-1)).toBe(`:${ref}`);
+      expect(guard).toHaveBeenCalledOnce();
+      execFileSync('git', ['rev-parse', '--git-dir'], { cwd: options?.cwd ?? outside.path, stdio: 'pipe' });
+      artifacts = [];
+      return '';
+    });
+    cleanupGithubMerges(repository, { ...pair, head }, undefined, guard, checkout);
+    expect(artifacts).toEqual([]);
+  } finally { outside.remove(); }
 });

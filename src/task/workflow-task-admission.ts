@@ -27,7 +27,7 @@ import { verifyManagementAgentReceipt, verifyManagementQueueCoordinator } from '
 
 import { deliveryStages, readWorkflow } from '../config/workflow.js';
 import { workflowRole } from '../runtime/workflow-role.js';
-export { resumeQueueCandidates, saveQueueCandidateOnStop } from '../runtime/saved-queue-candidate.js';
+export { resumeQueueCandidates, saveQueueCandidateOnStop, retainInterruptedQueueTask } from '../runtime/saved-queue-candidate.js';
 
 const issueSchema = z.object({
   number: z.int().positive(), state: z.enum(['open', 'closed']), body: z.string(),

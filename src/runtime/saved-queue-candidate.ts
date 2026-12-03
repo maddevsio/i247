@@ -50,6 +50,23 @@ export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssig
   });
 }
 
+/** STOP takes precedence over reporting and releasing an interrupted child. */
+export function retainInterruptedQueueTask(path: string, assignment: WorkflowAssignment) {
+  const config = loadConfig(path);
+  const key = managementKey(path);
+  return updateManagement(config, key, database => {
+    if (!managementStopped(database)) return false;
+    const parent = recordedManagementRun(database, key);
+    database.prepare(`
+      UPDATE workflow_queue_task SET checkpoint = ?
+      WHERE run = ? AND parent = ? AND finished = 0
+        AND (EXISTS (SELECT 1 FROM workflow_candidate WHERE run = ?)
+          OR EXISTS (SELECT 1 FROM workflow_queue_checkpoint WHERE run = ?))
+    `).run(checkpoint + assignment.issue, assignment.run, parent, assignment.run, assignment.run);
+    return true;
+  });
+}
+
 const savedCandidate = z.object({
   run: z.string(), issue: githubNumberSchema, requirements: z.string(),
   repository: z.string().nullable(), pr: githubNumberSchema.nullable(), head: commitShaSchema.nullable(), threadId: z.string(), environment: z.string(),
