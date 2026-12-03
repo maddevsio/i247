@@ -7,6 +7,8 @@ import type { FactoryConfig } from '../config/config.js';
 import { requireStoppedWriters } from '../config/state/state-admission.js';
 import { coreStore } from '../config/state/core-store.js';
 import { safePath } from '../config/state/state-path.js';
+import { githubNumberSchema } from '../model/github-number.js';
+import { commitShaSchema } from '../model/commit-sha.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import migration from './work-migrations/0001-checkpoint.js';
 
@@ -22,14 +24,18 @@ const checkpoints = checkpoint.array();
 const decisionsSchema = z.array(z.record(z.string(), z.json()));
 const progressSchema = z.json();
 const receipt = checkpoint.extend({ progress: progressSchema, decisions: decisionsSchema });
+const selectionSchema = z.object({ pr: z.coerce.number().pipe(githubNumberSchema), sha: commitShaSchema });
+const optionalSelection = selectionSchema.optional();
+type Selection = { pr: unknown; sha: unknown };
 const candidateQuery = `
-  SELECT checkpoint.run, assignment.issue, candidate.repository, candidate.pr, candidate.head,
-         implementer.thread, implementer.environment, checkpoint.progress
-  FROM workflow_queue_checkpoint AS checkpoint
+  SELECT candidate.run, assignment.issue, candidate.repository, candidate.pr, candidate.head,
+         implementer.thread, implementer.environment, COALESCE(checkpoint.progress, 'null') AS progress
+  FROM workflow_candidate AS candidate
   LEFT JOIN workflow_assignment AS assignment USING (run)
-  LEFT JOIN workflow_candidate AS candidate USING (run)
   LEFT JOIN workflow_implementer AS implementer USING (run)
-  ORDER BY checkpoint.run
+  LEFT JOIN workflow_queue_checkpoint AS checkpoint USING (run)
+  WHERE (? IS NULL AND checkpoint.run IS NOT NULL) OR (candidate.pr = ? AND candidate.head = ?)
+  ORDER BY candidate.run
 `;
 
 function openDatabase(path: string, readOnly: boolean) {
@@ -48,7 +54,7 @@ function boundedDatabase(config: FactoryConfig, path: string) {
   return openDatabase(path, true);
 }
 
-function archivedReceipts(config: FactoryConfig, path: string) {
+function archivedReceipts(config: FactoryConfig, path: string, selection?: z.infer<typeof selectionSchema>) {
   const db = boundedDatabase(config, path);
   try {
     if (db.prepare('PRAGMA user_version').get()?.user_version !== 1 ||
@@ -56,7 +62,10 @@ function archivedReceipts(config: FactoryConfig, path: string) {
       throw new VerbRefusal('Unsupported archived work schema; preserve the source');
     }
     const decisions = db.prepare('SELECT * FROM workflow_revision_decision WHERE run = ? AND head = ? ORDER BY purpose');
-    return checkpoints.parse(db.prepare(candidateQuery).all()).map(row => ({
+    const pr = selection?.pr ?? null;
+    const rows = checkpoints.parse(db.prepare(candidateQuery).all(pr, pr, selection?.sha ?? null));
+    if (selection && rows.length !== 1) throw new VerbRefusal('Archived PR and head must select exactly one work receipt');
+    return rows.map(row => ({
       ...row, progress: progressSchema.parse(JSON.parse(row.progress)), decisions: decisionsSchema.parse(decisions.all(row.run, row.head)),
     }));
   } finally { db.close(); }
@@ -91,7 +100,7 @@ function createReceipts(config: FactoryConfig, path: string, installation: strin
 }
 
 /** Recover only interrupted checkpoints. The receipt is evidence for readback, never authority to resume. */
-export function workReceipts(config: FactoryConfig, target: string, source?: string) {
+export function workReceipts(config: FactoryConfig, target: string, source?: string, selected?: Selection) {
   if (!target) throw new VerbRefusal('Select the private work receipt file with --value');
   const path = safePath(target);
   const store = coreStore(config);
@@ -106,7 +115,7 @@ export function workReceipts(config: FactoryConfig, target: string, source?: str
   return store.update(state => {
     if (state?.lifecycle !== 'initialized' || !state.stop?.active) throw new VerbRefusal('Record OWNER STOP before recovering work receipts');
     requireStoppedWriters(state);
-    const receipts = archivedReceipts(config, safePath(source));
+    const receipts = archivedReceipts(config, safePath(source), optionalSelection.parse(selected));
     if (receipts.some(row => row.repository !== config.githubReadiness?.repository)) throw new VerbRefusal('Archived work receipts belong to another repository');
     const installation = state.installation.id;
     if (existsSync(path)) {

@@ -93,7 +93,7 @@ function stateOperation(config: FactoryConfig, command: string, values: Values, 
       `Observed records: ${row.bindings.length} bindings · ${row.handovers.length} handovers · ${row.pending.length} pending obligations`,
     ]),
     restore: () => emit(restoreState(config, values.value, apply, areas(), values.text), renderStateRestore),
-    'work-import': () => emit(workReceipts(config, key, value), rows => [`State work-import: ${rows.length} recovered checkpoint(s)`]),
+    'work-import': () => emit(workReceipts(config, key, value, workSelection(values)), rows => [`State work-import: ${rows.length} recovered checkpoint(s)`]),
     'work-read': () => emit(workReceipts(config, value), rows => rows.map(row => `#${row.issue} · PR #${row.pr} · ${row.head} · ${row.decisions.length} decision(s)`)),
     export: () => emit(exportState(config, values.value), row => [`State export: ${row.exported}`]),
   };
@@ -115,6 +115,11 @@ export function runStateCli({ values, positionals, output }: CliContext) {
     requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config);
   }
   stateOperation(config, command, values, output);
+}
+
+function workSelection(values: Values) {
+  if (values.pr === undefined && values.sha === undefined) return undefined;
+  return { pr: values.pr, sha: values.sha };
 }
 
 function importMode(applied: boolean): string {
