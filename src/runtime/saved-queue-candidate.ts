@@ -12,14 +12,25 @@ import { assignmentRun, managementKey, managementStopped, recordedManagementRun,
 import type { WorkflowAssignment, WorkflowThread } from './management-state-types.js';
 
 const checkpoint = 'suspended-candidate-';
+const terminalDelivery = z.object({ reason: z.string().nullable(), report: z.string(), notified: z.boolean() });
 const progressSchema = z.object({
   base: commitShaSchema.nullable(), tested: commitShaSchema.nullable(), runId: githubNumberSchema.nullable(), delivery: z.boolean(), stage: z.string().min(1).optional(),
+  terminal: terminalDelivery.optional(),
 });
 
 const localRecovery = z.object({ recoveryHead: commitShaSchema });
 const reconciliationSchema = z.object({ retiredHead: commitShaSchema });
 const replacement = z.object({ replacementHead: commitShaSchema });
 const savedProgressSchema = z.union([progressSchema, reconciliationSchema, localRecovery, replacement]);
+
+function savedQueueProgress(database: DatabaseSync, run: string) {
+  const row = database.prepare('SELECT progress FROM workflow_queue_checkpoint WHERE run = ?').get(run);
+  return row ? savedProgressSchema.parse(JSON.parse(String(row.progress))) : undefined;
+}
+
+function isTerminalDelivery(progress: z.infer<typeof savedProgressSchema> | undefined) {
+  return progress !== undefined && 'terminal' in progress && progress.terminal !== undefined;
+}
 
 export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssignment, progress?: z.infer<typeof savedProgressSchema>) {
   const config = loadConfig(path);
@@ -28,18 +39,18 @@ export function saveQueueCandidateOnStop(path: string, assignment: WorkflowAssig
     const parent = recordedManagementRun(database, key);
     const stopped = managementStopped(database);
     const suspended = checkpoint + assignment.issue;
-    const retained = database.prepare('SELECT progress FROM workflow_queue_checkpoint WHERE run = ?').get(assignment.run);
-    const existing = typeof retained?.progress === 'string' ? savedProgressSchema.parse(JSON.parse(retained.progress)) : undefined;
+    const existing = savedQueueProgress(database, assignment.run);
     const recovery = existing && 'recoveryHead' in existing ? existing : undefined;
     if (!stopped && recovery && !database.prepare('SELECT 1 FROM workflow_candidate WHERE run = ?').get(assignment.run)) return false;
+    const preserve = stopped || isTerminalDelivery(progress);
     const reconciliation = progress !== undefined && 'retiredHead' in progress;
     const marked = database.prepare(`
       UPDATE workflow_queue_task SET checkpoint = ?
       WHERE run = ? AND parent = ? AND finished = 0
         AND (? OR EXISTS (SELECT 1 FROM workflow_candidate WHERE run = ?))
         AND (? OR checkpoint = ?)
-    `).run(stopped ? suspended : `resumed-candidate-${assignment.issue}`, assignment.run, parent, Number(reconciliation || recovery !== undefined), assignment.run, Number(stopped), suspended);
-    if (!stopped) return false;
+    `).run(preserve ? suspended : `resumed-candidate-${assignment.issue}`, assignment.run, parent, Number(reconciliation || recovery !== undefined), assignment.run, Number(preserve), suspended);
+    if (!preserve) return false;
     if (marked.changes !== 1) throw new VerbRefusal('STOP could not save the current queue candidate.');
     const preserved = progress ?? retainedRecovery(database, assignment.run, existing);
     if (preserved) database.prepare(`

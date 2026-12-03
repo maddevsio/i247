@@ -1,8 +1,9 @@
+import { notifyTerminalDelivery, terminalDeliveryProgress } from './delivery-notice.ts';
 import { roleAgent } from './role-thread.ts';
 import { candidateReceipt } from './delivery.ts';
 import { observationOperations } from './observation.ts';
 import { resumedCandidate, task } from '../task-implementation/task.ts';
-import { savedForRestart } from '../task-implementation/checkpoint.ts';
+import { savedForRestart, type CandidateProgress } from '../task-implementation/checkpoint.ts';
 import { runtime, scope, taskOperations } from '../shared.ts';
 
 const page = Schema.Struct({
@@ -31,7 +32,7 @@ export function queuePasses(lane: Lane) {
     const saved = yield* T3.step('restore-queue-candidates', { returns: Schema.Array(savedTask) }, Effect.tryPromise(async () => {
       const operations = await taskOperations(lane.runtimeRoot);
       const candidates = await operations.resumeQueueCandidates(lane.configPath, lane.run, lane.coordinator);
-      return candidates.map(item => ({ reconciliation: undefined, recoveryHead: undefined, replacementHead: undefined, ...item, progress: item.progress && { ...item.progress, stage: item.progress.stage } }));
+      return candidates.map(item => ({ reconciliation: undefined, recoveryHead: undefined, replacementHead: undefined, ...item, progress: item.progress && { ...item.progress, stage: item.progress.stage, terminal: item.progress.terminal } }));
     }));
     for (const { assignment, ...resume } of saved) {
       const restored = yield* runQueuedTask(lane, `resume-${assignment.issue}`, assignment, resume);
@@ -126,7 +127,7 @@ function admitIssue(lane: Lane, round: string, issue: number, observed: typeof p
 
 function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type, resume?: Resume) {
   if (resume?.progress?.delivery && resume.candidate) {
-    return yield* finishDelivery(lane, round, assignment, { ...resume.candidate, ci: resume.progress });
+    return yield* finishDelivery(lane, round, assignment, { ...resume.candidate, ci: resume.progress }, resume.progress);
   }
   const { configPath, runtimeRoot, launcherPath } = lane;
   const finished = yield* T3.invoke(`run-queued-task-${assignment.issue}`, task, { configPath, runtimeRoot, launcherPath, assignment, recheck: undefined, resume }, { key: assignment.run });
@@ -135,11 +136,18 @@ function* runQueuedTask(lane: Lane, round: string, assignment: typeof scope.Type
   return yield* blockQueueTask(lane, round, assignment, finished.reason);
 }
 
-function* finishDelivery(lane: Lane, round: string, assignment: typeof scope.Type, candidate: Accepted) {
+function* finishDelivery(lane: Lane, round: string, assignment: typeof scope.Type, candidate: Accepted, saved?: CandidateProgress) {
+  if (saved?.terminal) return yield* completeDelivery(lane, round, assignment, { ...saved, terminal: saved.terminal });
   const outcome = yield* deliverAcceptedCandidate(lane, round, assignment, candidate);
   if (outcome.status === 'stopped') return 'STOP is active';
-  if (outcome.reason) return yield* blockQueueTask(lane, round, assignment, outcome.reason);
-  return yield* releaseSlot(lane, round, assignment, outcome.status === 'delivered');
+  const progress = terminalDeliveryProgress(assignment.issue, outcome.candidate, lane.delivery?.stage, outcome.reason);
+  return yield* completeDelivery(lane, round, assignment, progress);
+}
+
+function* completeDelivery(lane: Lane, round: string, assignment: typeof scope.Type, progress: ReturnType<typeof terminalDeliveryProgress>) {
+  if (lane.delivery && (yield* notifyTerminalDelivery(lane, round, assignment, progress))) return 'STOP is active';
+  if (progress.terminal.reason) return yield* blockQueueTask(lane, round, assignment, progress.terminal.reason);
+  return yield* releaseSlot(lane, round, assignment, true);
 }
 
 function* releaseSlot(lane: Lane, round: string, assignment: typeof scope.Type, delivered: boolean) {
@@ -186,18 +194,18 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
   for (let attempt = 1; attempt <= deliveryAttempts; attempt++) {
     const step = `${round}-deliver-${attempt}`;
     const { base, tested } = accepted.ci;
-    if (!base || !tested) return { status: 'blocked', reason: 'Accepted candidate has no exact CI revision' };
+    if (!base || !tested) return { status: 'blocked', reason: 'Accepted candidate has no exact CI revision', candidate: accepted };
     const approval = { base, tested };
     const outcome = yield* attemptDelivery(step, lane, { assignment, candidate: accepted, approval });
-    if (outcome.status === 'stopped' || outcome.status === 'delivered') return outcome;
+    if (outcome.status === 'stopped' || outcome.status === 'delivered') return { ...outcome, candidate: accepted };
     if (outcome.reason) reason = outcome.reason;
     if ((outcome.status === 'stale' || outcome.status === 'correction') && attempt < deliveryAttempts) {
       const refreshed: { outcome: 'completed'; value: Accepted } | { outcome: 'stopped' | 'skipped' | 'cancelled'; reason: string }
         = yield* invokeRecheck(lane, assignment, accepted, attempt, outcome.status === 'correction' ? reason : undefined);
       if (refreshed.outcome !== 'completed') {
         if (refreshed.reason === savedForRestart || (yield* T3.step(`${step}-recheck-stop`, { returns: Schema.Boolean },
-          Effect.tryPromise(() => saveDeliveryOnStop(lane, assignment, approval))))) return { status: 'stopped', reason: null };
-        return { status: 'blocked', reason: refreshed.reason };
+          Effect.tryPromise(() => saveDeliveryOnStop(lane, assignment, approval))))) return { status: 'stopped', reason: null, candidate: accepted };
+        return { status: 'blocked', reason: refreshed.reason, candidate: accepted };
       }
       accepted = refreshed.value;
     } else if (attempt < deliveryAttempts) {
@@ -205,7 +213,7 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
       yield* T3.wait(`${step}-retry`, { returns: Schema.String, timeout: `${waitMs} millis` });
     }
   }
-  return { status: 'blocked', reason: `Delivery retry budget exhausted. ${reason}` };
+  return { status: 'blocked', reason: `Delivery retry budget exhausted. ${reason}`, candidate: accepted };
 }
 
 function* attemptDelivery(step: string, lane: Lane, selected: Selected) {

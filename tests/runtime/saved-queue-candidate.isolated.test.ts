@@ -59,7 +59,15 @@ async function verifyReconciliationResume(config: Parameters<typeof launchManage
 }
 
 const reconciliation = { retiredHead: candidate.head };
-const checkpoints = [reconciliation, null, { ...revision, runId: 42, delivery: false, stage: 'independent-review' }, { ...revision, runId: null, delivery: true }];
+async function retainDelivery(config: Parameters<typeof recordWorkflowCandidate>[0], path: string, key: string,
+  assignment: Parameters<typeof recordWorkflowCandidate>[2]) {
+  await recordWorkflowCandidate(config, key, assignment, worker, candidate);
+  await retainBatch(config, path, assignment);
+  return rememberWorkflowDelivery(config, path, { assignment, candidate }, 'main', revision);
+}
+
+const terminal = { reason: null, report: 'PR merged and issue closed', notified: true };
+const checkpoints = [reconciliation, null, { ...revision, runId: 42, delivery: false, stage: 'independent-review' }, { ...revision, runId: null, delivery: true }, { ...revision, runId: null, delivery: true, terminal }];
 
 it.each(checkpoints)('restores candidate, worker and checkpoint %j under one replacement management run', async progress => {
   await withStartupFixture(async ({ config, path, root }) => {
@@ -79,12 +87,8 @@ it.each(checkpoints)('restores candidate, worker and checkpoint %j under one rep
         await verifyReconciliationResume(config, path, home, key, assignment, progress);
         return;
       }
-      let delivery;
-      if (progress?.delivery) {
-        await recordWorkflowCandidate(config, key, assignment, worker, candidate);
-        await retainBatch(config, path, assignment);
-        delivery = await rememberWorkflowDelivery(config, path, { assignment, candidate }, 'main', revision);
-      }
+      const delivery = progress?.delivery ? await retainDelivery(config, path, key, assignment) : undefined;
+      if (progress && 'terminal' in progress) await expect(saveQueueCandidateOnStop(path, assignment, progress)).resolves.toBe(false);
       await expect(retainInterruptedQueueTask(path, assignment)).resolves.toBe(false);
       await stopManagement(config, key);
       await expect(requireWorkflowSelection(config, key, assignment.issue, true)).resolves.toEqual(assignment);

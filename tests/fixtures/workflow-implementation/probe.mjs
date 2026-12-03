@@ -147,6 +147,7 @@ globalThis.T3 = {
   step: (name, _options, work) => effect(async () => { events.push({ name }); return execute(work[Symbol.iterator]()); }),
   agent: (name, options) => effect(() => {
     events.push({ name, thread: options.thread?.threadId, brief: options.brief });
+    if (name.endsWith('-notify-delivery-outcome')) return { thread: options.thread, value: { received: true } };
     if (name === 'open-implementer') return { thread: worker, value: { sectionsRead: coreSections } };
     if (name === 'briefing-review' && failure === 'resume-candidate') {
       const branch = options.workspace.branch;
@@ -381,6 +382,72 @@ const fixture = {
 };
 
 const queuedCandidate = selected => ({ ...candidate(before), pr: selected.issue });
+
+async function checkDeliveryNotice(input) {
+  const refusal = failure === 'delivery-notice-refusal';
+  const beforeNotice = failure === 'delivery-notice-stop-before';
+  const coordinator = { ...worker, threadId: 'current-managed-coordinator' };
+  const lane = { ...queueLane(input), coordinator, delivery: { role: 'publisher', thread: supervisor, stage: 'ship' } };
+  const saved = { assignment, worker, candidate: candidate(before) };
+  const initial = { ...checked, delivery: true };
+  const reason = 'Guard refused the merge';
+  const notices = () => events.filter(event => event.name.endsWith('-notify-delivery-outcome'));
+  let progress = initial;
+  let attempts = 0;
+  let stopped = false;
+  let released = false;
+  Object.assign(fixture, {
+    savedQueue: () => [{ ...saved, progress }],
+    saveCandidate: (_path, _assignment, value) => {
+      if (!value?.terminal) return stopped;
+      progress = value;
+      if (!refusal && lane.coordinator === coordinator && (beforeNotice || value.terminal.notified)) stopped = true;
+      return stopped;
+    },
+    deliver: () => {
+      attempts++;
+      if (refusal) return { status: 'blocked', reason };
+      return { status: 'delivered', reason: null };
+    },
+    observeQueue: () => {
+      assert(released);
+      assert.equal(notices().length, 1);
+      return { stopped: true, candidates: [], slots: null, cursor: null };
+    },
+    reportOutcome: (_path, _assignment, outcome) => {
+      assert(refusal);
+      assert.equal(notices().length, 1);
+      assert.equal(outcome.reason, progress.terminal.reason);
+      return true;
+    },
+    releaseSlot: (_path, _assignment, delivered) => {
+      assert.equal(delivered, !refusal);
+      released = true;
+      return true;
+    },
+  });
+  adapter('task/workflow-task-admission.js', { observeManagementQueue: 'observeQueue', releaseManagementQueueSlot: 'releaseSlot' });
+  adapter('delivery/workflow-delivery.js', { attemptAcceptedWorkflowDelivery: 'deliver' });
+  adapter('runtime/management-observation.js', { recordManagementTaskOutcome: 'reportOutcome' });
+  const { queuePasses } = await import('../../../workflows/v49/management/queue.ts');
+  assert.equal(await runEffect(queuePasses(lane)), 'STOP is active');
+  if (!refusal) {
+    assert(!released);
+    assert.equal(notices().length, beforeNotice ? 0 : 1);
+    stopped = false;
+    lane.coordinator = { ...coordinator, threadId: 'replacement-managed-coordinator' };
+    assert.equal(await runEffect(queuePasses(lane)), 'STOP is active');
+  }
+  assert(released);
+  assert.equal(attempts, refusal ? 5 : 1);
+  const [notice] = notices();
+  assert.equal(notice.thread, beforeNotice ? lane.coordinator.threadId : coordinator.threadId);
+  assert(notice.brief.includes(`https://github.com/team/target/issues/${assignment.issue}`));
+  assert(notice.brief.includes('https://github.com/team/target/pull/17'));
+  assert(notice.brief.includes(refusal ? reason : 'pull request merged and the issue closed'));
+  assert.equal(events.filter(event => event.name.endsWith('-retry')).length, refusal ? 4 : 0);
+  assert(events.indexOf(notice) < events.findIndex(event => event.name === 'queue-1'));
+}
 
 async function checkQueueDelivery(input) {
   const parallel = failure.startsWith('parallel-delivery');
@@ -896,7 +963,11 @@ async function checkManagementRoleContext(input) {
     return command;
   };
   let coordinatorCapture;
-  T3.agent = (name, { brief, title }) => effect(() => {
+  T3.agent = (name, { brief, title, thread: recipient }) => effect(() => {
+    if (name.endsWith('-notify-delivery-outcome')) {
+      calls.push({ name, id: recipient.threadId, brief });
+      return { thread: recipient, value: { received: true } };
+    }
     const role = title.slice('i247 '.length);
     assert(!startup.has(role));
     const command = verifyBrief(brief, role);
@@ -964,7 +1035,7 @@ async function checkManagementRoleContext(input) {
   adapter('sensors/thread-observation/role-budget.js', { readRoleContextBudget: 'readBudget' });
   await runEffect(management.run({ ...input, configPath, launcherPath }, { id: route.run }));
   assert.deepEqual([...startup.keys()], ['supervisor', 'coordinator']);
-  for (const { name, id, brief } of calls.filter(call => /coordination|select|blockers|guard-pass-2-report|project-merge/.test(call.name))) {
+  for (const { name, id, brief } of calls.filter(call => /coordination|select|blockers|guard-pass-2-report|project-merge|notify-delivery-outcome/.test(call.name))) {
     assert.equal(id, 'managed-coordinator', name);
     if (name.endsWith('coordination-1')) {
       assert.match(brief, /Observations \(partial\)/);
@@ -1113,7 +1184,9 @@ try {
     if (blocker) await assert.rejects(run, blocker);
     else assert.equal((await run).status, 'accepted');
   };
-  if (failure === 'periodic-role') {
+  if (failure.startsWith('delivery-notice-')) {
+    await checkDeliveryNotice(input);
+  } else if (failure === 'periodic-role') {
     const { periodicRolePasses } = await import('../../../workflows/v49/management/periodic-role.ts');
     const scenario = { running: true, attempts: [], receipts: new Map() };
     globalThis.periodicFixture = scenario;

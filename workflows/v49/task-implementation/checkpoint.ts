@@ -1,8 +1,9 @@
 import { runtime, scope, taskOperations } from '../shared.ts';
 
+const terminalDelivery = Schema.Struct({ reason: Schema.NullOr(Schema.String), report: Schema.String, notified: Schema.Boolean });
 export const candidateProgress = Schema.Struct({
   base: Schema.NullOr(Schema.String), tested: Schema.NullOr(Schema.String),
-  runId: Schema.NullOr(Schema.Number), delivery: Schema.Boolean, stage: Schema.optional(Schema.String),
+  runId: Schema.NullOr(Schema.Number), delivery: Schema.Boolean, stage: Schema.optional(Schema.String), terminal: Schema.optional(terminalDelivery),
 });
 export const savedForRestart = 'Implementation candidate saved for restart';
 export type CandidateProgress = typeof candidateProgress.Type;
@@ -13,7 +14,7 @@ export function checkpoint<T>(name: string, returns: T3Codec<T>, run: (signal: A
 }
 
 export function* candidateCheckpoint<T>(input: Context, name: string, returns: T3Codec<T>, run: (signal: AbortSignal) => Promise<T>,
-  { progress, finish = false }: { progress?: Omit<CandidateProgress, 'stage'> & { stage?: string }; finish?: boolean } = {}) {
+  { progress, finish = false }: { progress?: Omit<CandidateProgress, 'stage' | 'terminal'> & { stage?: string }; finish?: boolean } = {}) {
   if (!input.assignment.run.endsWith(`/issue-${input.assignment.issue}`)) return yield* checkpoint(name, returns, run);
   const result = yield* checkpoint(name, Schema.Union([
     Schema.Struct({ stopped: Schema.Literal(true) }),
