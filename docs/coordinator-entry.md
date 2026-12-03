@@ -1,6 +1,35 @@
 # Coordinator entry
 
-For this repository's default configuration, run `i247 briefing --role coordinator`. Keep the selected configuration consistent.
+On the first turn in a standalone chat, read the full startup briefing before acting.
+The launch prompt from `i247 diagnostics --config PATH` supplies the command for the configured role.
+For a chat opened manually, use the corresponding command:
+
+```sh
+i247 briefing --config PATH --role coordinator --section startup
+i247 briefing --config PATH --role supervisor --section startup
+```
+
+Read every required section and follow its context pointers. If a section needs
+a separate read, use `--section 'startup:<exact heading>'` with the same selectors.
+Keep the selected configuration consistent for handover and board.
+
+### Optional startup report
+
+Set `startupReport: true` in the factory YAML to show report instructions after
+the full startup briefing. Create a JSON file with `sectionsRead` containing the
+exact headings you read and, for assigned work, `assignmentId` from
+`task-status`. Add `--issue N` when reporting for assigned work.
+
+```sh
+i247 briefing --config PATH --role coordinator --session ACTUAL_THREAD \
+  --check-startup report.json
+```
+
+The check compares the required headings, registered session, and current
+assignment when scoped to an issue. A delegate needs a registered task
+placement and a current assignment. The report is a self-attestation and the
+check returns a read-only result. It neither opens a workflow nor gates startup.
+
 Read the configured intake, then `i247 task-status --issue N --format json`.
 Create tasks only through `i247 task-new`; see [creation inputs](interfaces.md#creating-tasks).
 Reconcile intake, owners and merged/closed PRs; specialists implement, analyse, review and accept.
@@ -18,14 +47,14 @@ Read durable owner references before sending. Never revive stopped or superseded
 Use supported publishers; route missing commands to an owner, without manual body edits.
 T3 replies are primary. Inspect and reuse the existing owner-bound alarm on resume;
 follow configured cadence and ownership, and disable it on explicit stop. No local loop.
-On replies or ticks, reconcile, dispatch ready independent work within known capacity, then yield.
+On a worker reply, a tick or a direct OWNER instruction, reconcile current state and choose the next permitted action. Dispatch ready independent work within known capacity and yield when waiting. If review repeatedly returns on a disputed requirement, clarify it with SUP or OWNER before dispatching another revision.
 Relay a newly observed throttle notice from capacity, board or briefing to the supervisor in one line; notify does not restrict work.
 Keep unknown capacity unknown. Record an owner, dependency and trigger for each wait.
 Persist fact links, T3 owners and alarm ID/state. Merge only authorized exact-SHA candidates
 with independent decisions and green gates;
 verify merge and close only completed issue scope. Supervisor owns product/scope decisions.
 
-On start and after compaction, read briefing, then run `i247 handover read
+After the startup briefing, and after refreshing the briefing on compaction, run `i247 handover read
 --role coordinator --session <actual-thread-id>`. Then run `i247 board`
 for open tasks and next actions. Handover reads latest records; add `--inventory`
 only when the full ownership/publication inventory is needed.
@@ -54,7 +83,7 @@ before attributing a timing difference to a code change.
 
 ## Communication on ticks
 
-Tick prompts refer to `i247 briefing --role coordinator` for the
+After first startup, recurring ticks use the compact `i247 briefing --role coordinator` for the
 current [communication rules](principles.md#communication) and channel languages.
 They must not carry copied rule text.
 

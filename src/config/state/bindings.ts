@@ -16,9 +16,13 @@ export function resolveBinding(config: FactoryConfig, key: string) {
   catch { stateStatus = 'unavailable; preserve originals and restore/import explicitly'; }
   const threadId = pin ?? (registered?.status === 'registered' ? registered.threadId : undefined);
   const runtimeProvenance = threadId ? 'runtime-registered' : 'unresolved';
-  return { key, threadId, stateStatus, provenance: pin ? 'config-pin' : runtimeProvenance,
+  return { key, threadId, link: bindingLink(config.t3?.environmentId, threadId), stateStatus, provenance: pin ? 'config-pin' : runtimeProvenance,
     mismatch: Boolean(pin && registered && pin !== registered.threadId), registered: registered ?? null,
     liveness: 'unknown', recovery: threadId ? null : `Observe an existing thread, then state bind --key ${key} --value <actual-thread-id>; no thread was created` };
+}
+
+function bindingLink(environment: string | undefined, threadId: string | undefined) {
+  return environment && threadId ? `t3-thread://v2/${environment}/${encodeURIComponent(threadId)}` : null;
 }
 
 export function registerBinding(config: FactoryConfig, key: string, threadId: string, source: string, placement?: BindingPlacement) {

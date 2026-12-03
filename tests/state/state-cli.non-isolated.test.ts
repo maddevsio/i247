@@ -17,6 +17,7 @@ const configConsumers = z.object({ consumers: z.array(z.object({ status: z.strin
 function consumer() {
   const s = operationalScenario();
   s.config.id = 'consumer'; s.config.root = join(s.temp.path, 'project'); mkdirSync(s.config.root);
+  s.config.t3 = { environmentId: 'test-installation' };
   s.config.context = {}; delete s.config.operational; delete s.config.supervisor; delete s.config.deliveryAuthority;
   for (const role of Object.values(s.config.roles)) role.context = [];
   writeFileSync(s.file, stringify(s.config));
@@ -34,7 +35,7 @@ function consumer() {
   const store = coreStore(loadConfig(s.file));
   expect(mutate('initialize', '--value', 'acknowledge-unknown:consumer')).toHaveProperty('initialized', false);
   mutate('bind', '--key', 'coordinator', '--value', 'actual-consumer-thread', '--text', 'Observed T3 readback');
-  const binding: unknown = expect.objectContaining({ key: 'coordinator', threadId: 'actual-consumer-thread', provenance: 'runtime-registered', liveness: 'unknown' });
+  const binding: unknown = expect.objectContaining({ key: 'coordinator', threadId: 'actual-consumer-thread', link: 't3-thread://v2/test-installation/actual-consumer-thread', provenance: 'runtime-registered', liveness: 'unknown' });
   expect(run('state', 'status')).toHaveProperty('bindings', expect.arrayContaining([binding]));
   return { s, run, operator, mutate, store };
 }

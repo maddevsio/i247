@@ -51,11 +51,12 @@ async function observeThread(config: FactoryConfig, subject: ObservationSubject,
 /** Render the owning sensor result, including unresolved binding and acquisition limits. */
 function formatSensorResult(data: Awaited<ReturnType<typeof observeThread>>): string {
   const binding = data.binding;
-  const routing = `binding=${binding.provenance}, mismatch=${binding.mismatch}, state=${binding.stateStatus}, liveness=${binding.liveness}; ${binding.recovery ?? ''}`;
+  const routing = `${binding.link ? binding.link + '; ' : ''}binding=${binding.provenance}, mismatch=${binding.mismatch}, state=${binding.stateStatus}, liveness=${binding.liveness}; ${binding.recovery ?? ''}`;
+  const retry = 'Recheck with i247 sense --sensor thread-observation.';
   const details = data.observation
     ? `${data.brief} ${data.observation.acquisitionReason}; ${data.freshnessPolicy}`
     : `${data.subjectRole}: unknown; ${data.reason}`;
-  return `${data.status}: ${details}; ${routing}`;
+  return `${data.status}: ${details}; ${routing} ${retry}`;
 }
 
 async function observeSubjects(config: FactoryConfig, selected: Array<ObservationSubject>, policy: SensorConfig['threadObservation'], deadline: number, queueDeadline?: number) {

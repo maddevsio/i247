@@ -305,6 +305,18 @@ scheduling:
           - thread-observation
           - delivery-waste
         condition: changed
+    crd-tick:
+      backend: t3
+      owner: coordinator
+      enabled: true
+      audience: [coordinator]
+      timing: { kind: interval, intervalSeconds: 300 }
+      contents:
+        kind: prompt
+        prompt: |
+          For this recurring tick, read i247 briefing --role coordinator for current role rules.
+          Check i247 board and reconcile worker replies, review and CI.
+          Choose permitted work within known capacity and yield when waiting.
     owner-feed:
       backend: i247
       owner: coordinator

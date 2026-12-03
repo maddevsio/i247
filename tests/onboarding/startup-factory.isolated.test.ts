@@ -112,7 +112,7 @@ it('requires managed state and recovers actual routing without a GitHub handover
   await withStartupFixture(async fixture => {
     const result = await startupFactory(fixture.config, 'selector');
     expect(result.step).toBe('standalone-launch');
-    expect(result.prompt).toContain('--role \'dispatcher\'');
+    expect(result.prompt).toContain("i247 briefing selector --role 'dispatcher' --section startup before acting");
     expect(result.prompt).toContain('state bind');
     expect(result.prompt).toContain('explicit owner-approved scope');
     files.writeFileSync(fixture.path, YAML.stringify(fixture.config));

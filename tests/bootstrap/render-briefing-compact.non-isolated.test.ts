@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 import { briefingRules } from '../../src/bootstrap/briefing-rules.js';
-import { renderBriefing } from '../../src/bootstrap/render-briefing.js';
+import { renderBriefing, renderBriefingSection } from '../../src/bootstrap/render-briefing.js';
 import { runCli } from '../../src/cli/cli.js';
 import { configuration, scopedConfigFile } from '../fixtures/fixture.js';
 import { parseConfig } from '../../src/config/config.js';
@@ -120,5 +120,42 @@ it('keeps JSON complete and serves indexed sections without changing startup dat
   budget(await run());
   expect(JSON.parse(await run('--section', 'commands'))).toEqual(context.commands);
   expect(await run('--section', 'all')).toContain('policies:');
+  const startup = await run('--section', 'startup');
+  for (const header of ['Project and role context', 'Role rules', 'Workflow route', 'Checks and next action']) {
+    expect(startup).toContain(`## ${header}`);
+  }
+  expect(startup).toContain(context.permissions.join(', '));
+  expect(startup).toContain(context.runtime);
+  expect(await run('--section', 'startup:Role rules')).toContain('## Role rules');
+  await expect(run('--section', 'startup:missing')).rejects.toThrow('Unknown startup briefing section');
   await expect(run('--section', 'missing')).rejects.toThrow('Unknown briefing section');
+});
+
+it.each(['supervisor', 'reviewer'])('renders the applicable startup route for %s', async role => {
+  const fixture = scopedConfigFile();
+  let output = '';
+  await runCli(['briefing', '--config', fixture.path, '--role', role, '--section', 'startup'], value => { output += value; });
+  expect(output).toContain(role === 'reviewer' ? '## Independent decision' : 'Supervision duties');
+});
+
+it('keeps role reading pointers and operating rules in required startup sections', () => {
+  const config = configuration();
+  config.roles.implementer.context = [
+    { path: 'README.md', why: 'Read project basics' },
+    { path: 'docs/worker-protocol.md', section: 'Admission', why: 'Follow the task start protocol' },
+  ];
+  config.operatingRules = [{ id: 'pilot-rule', text: 'Check the current scope.', appliesTo: ['implementer'], until: null, source: 'owner' }];
+  const source = startupContext(parseConfig(config), 'implementer', 'example', undefined, undefined, false);
+  const context = renderBriefingSection(source, 'startup:Project and role context');
+  expect(context).toContain('README.md — Read project basics');
+  expect(context).toContain('docs/worker-protocol.md § Admission — Follow the task start protocol');
+  expect(renderBriefingSection(source, 'startup:Role rules')).toContain('pilot-rule [active]: Check the current scope.');
+});
+
+it('renders startup checks for a project without GitHub readiness', () => {
+  const config = configuration();
+  delete config.githubReadiness;
+  delete config.workflow;
+  const source = startupContext(parseConfig(config), 'coordinator', 'example', undefined, undefined, false);
+  expect(renderBriefingSection(source, 'startup:Checks and next action')).toContain('Next action');
 });
