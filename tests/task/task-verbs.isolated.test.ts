@@ -67,6 +67,26 @@ it('runs the synthetic issue → assign → start → result → review → deli
 });
 
 
+it('hands off reconciled requirements and retries a refused review on the same candidate', () => {
+  const result = { pr: 17, summary: 'Verified implementation' };
+  run('task-impl', result);
+  const issue = verbState.f.issues.get(8)!;
+  issue.body += '\nClarification: verify the explicit empty-input outcome.\n';
+  run('task-reconcile');
+  expect(verbState.f.state().requirements.snapshot).toContain('explicit empty-input outcome');
+  run('task-impl', result);
+  const state = verbState.f.state();
+  const assignment = assign();
+  expect(assignment.candidate).toEqual({ pr: 17, sha: data.candidateSha, requirements: state.requirements });
+  expect(assign().candidate).toEqual(assignment.candidate);
+  expect(() => review('invalid')).toThrow();
+  expect(verbState.f.state().decisionAssignments).toEqual([expect.objectContaining({ id: assignment.requestId, sessionId: data.actors.reviewer.sessionId })]);
+  expect(verbState.f.state().progress).toEqual(state.progress);
+  expect(verbState.comments).toHaveLength(0);
+  review();
+  expect(verbState.f.state().decisions[0]).toMatchObject({ assignmentId: assignment.requestId, sha: data.candidateSha, requirementsHash: state.requirements.hash });
+});
+
 it('retains progress across publication failure and resumes the same command after restart', () => {
   run('task-start');
   verbState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/pulls/17')) throw new Error('Outage'); });
