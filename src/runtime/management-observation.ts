@@ -18,7 +18,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { notifyWorkflowEvent } from '../notifications/workflow-notification.js';
 import { hostLoadSensor } from '../sensors/host-load.js';
 import { cliCommand } from './cli-command.js';
-import { confirmRoleFact, hostObservation, managementFactInput, nextRoleFact, readStoredRoleFact, recordRoleFact, roleChannel, type ManagementAudience } from './management-facts.js';
+import { confirmRoleFact, hostObservation, managementFactInput, nextRoleFact, pendingOwnerQuestions, readStoredRoleFact, recordOwnerQuestionStatus, recordRoleFact, roleChannel, type ManagementAudience } from './management-facts.js';
 import { crossedThresholds } from '../sensors/sensor-threshold.js';
 import { activeManagementPolicy } from './active-management-policy.js';
 import { currentManagementRun, managementKey, readWorkflowTaskState, type WorkflowAssignment, type WorkflowCandidate, managementStopped, readManagement, recordedManagementRun } from './management-state.js';
@@ -101,6 +101,10 @@ export function readManagementRolePass(path: string, run: string, audience: Mana
   return nextRoleFact(config, managementKey(path), run, audience, config.workflow?.management ? 'ordinary' : 'all');
 }
 
+export function readManagementOwnerQuestions(path: string, run: string, audience: ManagementAudience) {
+  return pendingOwnerQuestions(loadConfig(path), path, run, audience);
+}
+
 export async function readManagementBlocker(path: string, run: string, audience: ManagementAudience) {
   const { stopped, fact } = await nextRoleFact(loadConfig(path), managementKey(path), run, audience, 'blockers');
   const blocker = fact?.observation;
@@ -178,9 +182,11 @@ function checkCoordinatorFlow(path: string, run: string, recorded: readonly numb
   }
 }
 
-export async function routeManagementReport(path: string, turn: {
+type ManagementReport = {
   run: string; issue: number; role: string; sessionId: string; id: string; action: 'handoff' | 'escalate'; report: string;
-}) {
+};
+
+export async function routeManagementReport(path: string, turn: ManagementReport) {
   const config = loadConfig(path);
   const key = managementKey(path);
   const issue = turn.issue;
@@ -193,11 +199,7 @@ export async function routeManagementReport(path: string, turn: {
   const actor = { role: turn.role, sessionId: turn.sessionId };
   if (turn.role === supervisor) {
     authorize(config, actor, 'supervision.read');
-    if (turn.action === 'escalate') {
-      return notifyWorkflowEvent(config, path, {
-        type: 'management-escalation', payload: { issue, report: turn.report },
-      }, [turn.run, turn.role, turn.id], turn.run);
-    }
+    if (turn.action === 'escalate') return notifyOwnerQuestion(config, path, key, turn);
   } else {
     if (turn.role !== coordinator || turn.action !== 'escalate') throw new VerbRefusal('This role cannot route that management report.');
     authorize(config, actor, 'task.assign');
@@ -208,6 +210,20 @@ export async function routeManagementReport(path: string, turn: {
     source: 'management-report', observedAt: new Date().toISOString(), issue, report: turn.report,
   }));
   return { id, status: 'recorded' };
+}
+
+async function notifyOwnerQuestion(config: FactoryConfig, path: string, key: string, turn: ManagementReport) {
+  const { run, role, issue, report } = turn;
+  const id = createHash('sha256').update(JSON.stringify(['owner-question', issue, report])).digest('hex');
+  const fact = { id, audience: role };
+  await recordRoleFact(config, key, run, fact, () => ({
+    source: 'owner-question', observedAt: new Date().toISOString(), issue, report, status: 'unknown',
+  }));
+  const receipt = await notifyWorkflowEvent(config, path, {
+    type: 'management-escalation', payload: { issue, report },
+  }, [run, role, turn.id, id], run);
+  await recordOwnerQuestionStatus(config, key, run, fact, receipt.status);
+  return receipt;
 }
 
 export function managementReportLanguage(path: string) {
@@ -263,12 +279,11 @@ export async function readManagementAssignedWork(path: string, run: string, role
     return database.prepare(`
       SELECT a.issue, w.thread FROM workflow_queue_task q JOIN workflow_assignment a ON a.run = q.run
       LEFT JOIN workflow_implementer w ON w.run = a.run
-      LEFT JOIN workflow_candidate c ON c.run = a.run
-      WHERE q.parent = ? AND q.finished = 0 AND c.run IS NULL ORDER BY a.issue LIMIT ?
+      WHERE q.parent = ? AND q.finished = 0 ORDER BY a.issue LIMIT ?
     `).all(run, capacity);
   });
   if (!active) return unavailable('Active queue assignments are unavailable');
-  if (!active.length) return { status: 'observed', issue: null, reason: 'No queued implementation awaiting a candidate' };
+  if (!active.length) return { status: 'observed', issue: null, reason: 'No active queue assignments' };
   const selected = active[(pass - 1) % active.length];
   const issue = Number(selected.issue);
   const threadId = selected.thread;

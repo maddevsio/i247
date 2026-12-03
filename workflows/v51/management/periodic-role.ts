@@ -145,11 +145,14 @@ function managedObservations(paths: Runtime, run: string, role: string, key: str
     const assignedReading = !assigned || assigned.status === 'unavailable' ? [] : [
       { id: 'assigned-work', data: assigned, thresholds: [], actionable: assigned.status === 'blocked' },
     ];
+    const questions = operations.readManagementOwnerQuestions(paths.configPath, run, role).map(({ issue, report, status }) => ({
+      id: 'pending-owner-question', data: { issue, report, notification: status }, thresholds: [], actionable: true,
+    }));
     const fact = state.fact?.observation;
     return {
       paused: false, factId: state.fact?.id ?? null, factIssue: fact && 'issue' in fact ? fact.issue : null,
       blockedIssue: assigned?.status === 'blocked' ? assigned.issue : null,
-      observations: observationText(state.fact, [...confirmed, ...assignedReading], [...unverified, ...incomplete]),
+      observations: observationText(state.fact, [...confirmed, ...assignedReading, ...questions], [...unverified, ...incomplete]),
     };
   }));
 }

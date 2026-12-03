@@ -30,7 +30,11 @@ const reportObservation = policyObservation.omit({ revision: true }).extend({
 const deliveryObservation = reportObservation.omit({ report: true }).extend({
   source: z.literal('delivery-ready'), requirements: z.string(), repository: z.string(), pr: z.int().positive(), head: commitShaSchema,
 });
-const roleObservation = z.discriminatedUnion('source', [hostObservation, policyObservation, reportObservation, deliveryObservation]);
+const ownerQuestion = reportObservation.extend({
+  source: z.literal('owner-question'), status: z.enum(['unknown', 'disabled', 'sent']),
+});
+const ordinaryObservation = z.discriminatedUnion('source', [hostObservation, policyObservation, reportObservation, deliveryObservation]);
+const roleObservation = z.union([ordinaryObservation, ownerQuestion]);
 
 export type ManagementAudience = z.infer<typeof managementFactInput>['audience'];
 type FactInput = z.infer<typeof managementFactInput>;
@@ -82,10 +86,27 @@ export function nextRoleFact(config: FactoryConfig, key: string, run: string, au
     requireRun(assignmentRun(database, key), run);
     const row = database.prepare(`SELECT id, observation FROM management_fact
       WHERE run = ? AND audience = ? AND acknowledged = 0
+        AND json_extract(observation, '$.source') <> 'owner-question'
         AND (? = 'all' OR (id GLOB 'task-*-outcome' AND json_extract(observation, '$.source') = 'management-report') = (? = 'blockers'))
       ORDER BY rowid LIMIT 1`).get(run, audience, selection, selection);
-    const fact = row ? { id: String(row.id), observation: roleObservation.parse(JSON.parse(String(row.observation))) } : null;
+    const fact = row ? { id: String(row.id), observation: ordinaryObservation.parse(JSON.parse(String(row.observation))) } : null;
     return { stopped: false, fact, revision: readWorkflowPolicy(database)?.revision ?? null };
+  });
+}
+
+export function pendingOwnerQuestions(config: FactoryConfig, path: string, run: string, audience: string) {
+  return readManagement(config, path, database => database.prepare(`SELECT observation FROM management_fact
+    WHERE run = ? AND audience = ? AND acknowledged = 0
+      AND json_extract(observation, '$.source') = 'owner-question'
+    ORDER BY rowid`).all(run, audience).map(row => ownerQuestion.parse(JSON.parse(String(row.observation))))) ?? [];
+}
+
+export function recordOwnerQuestionStatus(config: FactoryConfig, key: string, run: string, fact: FactInput, status: z.infer<typeof ownerQuestion>['status']) {
+  return updateManagement(config, key, database => {
+    database.prepare(`UPDATE management_fact
+      SET observation = json_set(observation, '$.status', ?), acknowledged = ?
+      WHERE run = ? AND audience = ? AND id = ? AND acknowledged = 0`)
+      .run(status, Number(status === 'sent'), run, fact.audience, fact.id);
   });
 }
 

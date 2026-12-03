@@ -1031,8 +1031,12 @@ async function checkManagementRoleContext(input) {
     schedules: () => loadedRoute.schedules, running: () => managementRunning,
     readPass: async (_path, _run, role) => {
       if (role === 'supervisor' && !supervisorFact) await ownerBlocker;
-      return { stopped: false, revision: 1, fact: role === 'supervisor' ? supervisorFact : sensorReads.has(role) ? null : fact };
+      return {
+        stopped: false, revision: 1, fact: role === 'supervisor' ? supervisorFact : sensorReads.has(role) ? null : fact,
+      };
     },
+    readQuestions: (_path, _run, role) => role === 'supervisor' && routed.some(turn => turn.role === role)
+      ? [{ issue: 878, report: question, status: 'disabled' }] : [],
     readAssigned: (_path, _run, role, pass) => role === 'coordinator' && pass === 1
       ? { status: 'blocked', issue: 878, reason: 'T3 reports a pending runtime request', next: 'Inspect with the assigned implementer' }
       : null,
@@ -1081,7 +1085,7 @@ async function checkManagementRoleContext(input) {
   adapter('runtime/management-periodic-roles.js', { managementPeriodicRoles: 'schedules', periodicManagementRunning: 'running',
     claimPeriodicRole: 'claim', savePeriodicReport: 'saveReport', finishPeriodicReport: 'finishReport' });
   adapter('runtime/management-observation.js', { managementContextSettings: 'contextBudget', readManagementRolePass: 'readPass',
-    readManagementBlocker: 'readBlocker', acknowledgeManagementRolePass: 'ack', routeManagementReport: 'routeReport', readManagementAssignedWork: 'readAssigned' });
+    readManagementBlocker: 'readBlocker', acknowledgeManagementRolePass: 'ack', routeManagementReport: 'routeReport', readManagementAssignedWork: 'readAssigned', readManagementOwnerQuestions: 'readQuestions' });
   adapter('runtime/management-sensors.js', { boundedManagementSensorLists: 'sensorList', readScheduledManagementSensors: 'readSensors' });
   mkdirSync(join(sandbox, 'sensors/thread-observation'), { recursive: true });
   adapter('sensors/thread-observation/role-budget.js', { readRoleContextBudget: 'readBudget' });
@@ -1092,6 +1096,7 @@ async function checkManagementRoleContext(input) {
   assert(events.some(event => event.name === 'periodic-schedule-supervision-2-wait'));
   assert.match(supervision[0].brief, /assigned implementer is waiting on an owner scope decision/);
   assert.match(savedReports.get(supervision[0].name), /Should issue #878 keep the current scope or include the follow-up\?\nEscalation: disabled\. The question remains pending\./);
+  assert.match(supervision[1].brief, /Attention — Pending owner question[\s\S]*Should issue #878[\s\S]*Notification: "disabled"/);
   assert.equal(savedReports.get(supervision[1].name), 'No action');
   assert.deepEqual([...startup.keys()], ['supervisor', 'coordinator']);
   for (const { name, id, brief } of calls.filter(call => /coordination|select|blockers|guard-pass-2-report|project-merge/.test(call.name))) {
@@ -1301,6 +1306,7 @@ try {
       export const readManagementRolePass = () => ({ stopped: false, revision: 1, fact: { id: 'fact-1', observation: { source: 'configuration', revision: 1 } } });
       export const managementContextSettings = () => ({});
       export const readManagementAssignedWork = () => null;
+      export const readManagementOwnerQuestions = () => [];
       export const readManagementBlocker = () => {
         const state = globalThis.periodicFixture;
         const stopped = state.acknowledged === 'task-878-outcome';

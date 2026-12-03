@@ -3,13 +3,13 @@ import { expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config/file.js';
 import { readManagementAssignedWork } from '../../src/runtime/management-observation.js';
 import { recordQueueAssignment } from '../../src/runtime/management-queue-state.js';
-import { managementKey, recordManagementRun, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
+import { managementKey, recordManagementRun, recordWorkflowCandidate, requireWorkflowRework, stopManagement, updateManagement } from '../../src/runtime/management-state.js';
 import { readThreadMetadata } from '../../src/sensors/thread-observation/thread-reader.js';
 import { declarativeStartupYaml, withStartupFixture } from '../fixtures/onboarding/startup.js';
 
 vi.mock('../../src/sensors/thread-observation/thread-reader.js', () => ({ readThreadMetadata: vi.fn() }));
 
-it('samples only active implementations and distinguishes a pending request from missing evidence', async () => {
+it('detects stalled rework despite a recorded candidate and distinguishes missing evidence', async () => {
   await withStartupFixture(async ({ config: fixture, path }) => {
     const unconfigured = readFileSync(path, 'utf8');
     const doc = declarativeStartupYaml(fixture, { environmentId: 'fixture', ref: 'i247-management', project: 'fixture' });
@@ -36,8 +36,13 @@ it('samples only active implementations and distinguishes a pending request from
       bind.run('management/issue-42', 'worker-42', 'fixture');
       bind.run('management/issue-43', 'worker-43', 'fixture');
     });
+    const assignment = { run: 'management/issue-42', issue: 42, requirements: 'approved' };
+    const worker = { threadId: 'worker-42', environment: 'fixture' };
+    const candidate = { repository: 'team/target', pr: 7, head: 'a'.repeat(40) };
+    await recordWorkflowCandidate(config, key, assignment, worker, candidate);
+    await requireWorkflowRework(config, key, assignment, candidate, worker);
     const observation = (runtime: object | null) => ({ queue: { runtime }, acquisitionReason: 'Metadata unavailable' }) as Awaited<ReturnType<typeof readThreadMetadata>>;
-    thread.mockResolvedValueOnce(observation({ activeRunId: 'turn-42', pendingRuntimeRequests: 1 }));
+    thread.mockResolvedValueOnce(observation({ activeRunId: 'rework-turn-42', pendingRuntimeRequests: 1 }));
     const blocked = await read(1);
     expect(blocked).toMatchObject({ status: 'blocked', issue: 42 });
     expect(blocked && 'next' in blocked && blocked.next).toContain('assigned implementer');
