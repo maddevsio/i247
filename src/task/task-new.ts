@@ -5,7 +5,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { newTaskState } from './task-metadata.js';
 import { requestedPriority } from '../config/task-priority.js';
 import { taskState } from './task-state.js';
-import { readBodyState, readStoredBodyState, replaceBodyState } from '../publication/github-body.js';
+import { checkTaskBodyHeadroom, readBodyState, readStoredBodyState, replaceBodyState } from '../publication/github-body.js';
 import { commandReceipt, finishCommand } from '../cli/command-receipt.js';
 import { githubExec as execFileSync } from '../github/github-process.js';
 import { readFileSync } from 'node:fs';
@@ -45,7 +45,10 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   state.requests.push(command);
   payload.body = replaceBodyState(body, state, readiness.metadataBudgetBytes);
   const found = findCreation(repository, title, command.digest);
-  if (!found) ensureCreationLabels(project, repository, label);
+  if (!found) {
+    checkTaskBodyHeadroom(payload.body, state, readiness.metadataBudgetBytes, readiness.taskSections);
+    ensureCreationLabels(project, repository, label);
+  }
   const result = found?.issue ?? JSON.parse(execFileSync('gh', ['api', '--method', 'POST', `repos/${repository}/issues`, '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) })) as CreatedIssue;
   const endpoint = `repos/${repository}/issues/${result.number}`;
   const session = String(values.session);
