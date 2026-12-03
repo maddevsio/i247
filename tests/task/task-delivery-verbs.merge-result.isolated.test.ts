@@ -26,7 +26,7 @@ function candidate(short = false) {
   f.pull.draft = false;
   f.config.delivery = { ...f.config.delivery, freshness: 'merge-result' };
   settings.delivery = { freshness: 'merge-result' };
-  return wireMergeCandidate(f, short);
+  return wireMergeCandidate(f, vi.mocked(child.execFileSync), short);
 }
 
 it('delivers a behind clean PR with short-title CI without commits or repeated decisions', () => {
@@ -288,7 +288,7 @@ it('executes the documented batch route gates through product acceptance and ver
   assign();
   review();
   f.pull.draft = false;
-  wireMergeCandidate(f);
+  wireMergeCandidate(f, vi.mocked(child.execFileSync));
   const deliver = () => run('deliver', { pr: 17 }, data.actors.coordinator);
   expect(deliver).toThrow(/accept|TASK-ACCEPT/i);
   expect(mergeCalls()).toHaveLength(0);

@@ -1,12 +1,12 @@
-import * as child from 'node:child_process';
-import { expect, vi } from 'vitest';
+import type { execFileSync } from 'node:child_process';
+import { expect, vi, type MockedFunction } from 'vitest';
 import { mergeCheckSteps } from '../ci-evidence.js';
 import { data, type verbState } from '../task-verb-fixture.js';
 import * as api from '../../../src/ci/ci-api.js';
 import * as commits from '../github-commit-response.js';
 import { mergeResultTitle } from '../../../src/ci/ci-merge-result.js';
 
-export function wireMergeCandidate(f: typeof verbState.f, short = false) {
+export function wireMergeCandidate(f: typeof verbState.f, execute: MockedFunction<typeof execFileSync>, short = false) {
   const merge = 'c'.repeat(40), actual = 'e'.repeat(40), base = data.previousSha;
   f.pull.base.sha = base;
   f.pull.merge_commit_sha = merge;
@@ -23,8 +23,8 @@ export function wireMergeCandidate(f: typeof verbState.f, short = false) {
     if (endpoint.endsWith('/runs/42')) return observed;
     return { total_count: 1, jobs: native.jobs.map(job => ({ ...job, steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, f.pull.head.sha, base, false)}`, status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()] })) };
   });
-  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
-  vi.mocked(child.execFileSync).mockImplementation((...args) => {
+  const transport = execute.getMockImplementation()!;
+  execute.mockImplementation((...args) => {
     const endpoint = String(args[1]?.[1]);
     if (endpoint.includes('/compare/')) return JSON.stringify({ behind_by: 3 });
     if (endpoint.endsWith('/branches/main')) return JSON.stringify({ commit: { sha: f.pull.base.sha } });
