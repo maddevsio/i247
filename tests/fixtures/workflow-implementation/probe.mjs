@@ -182,7 +182,7 @@ globalThis.T3 = {
     events.push({ name });
     if (input.recheck) {
       assert.equal(options.key, `${input.assignment.run}/recheck-${input.recheck.ordinal}`);
-      if (failure === 'delivery-recheck-stopped') return { outcome: 'stopped', reason: 'CI failed' };
+      if (failure.startsWith('delivery-recheck-')) return { outcome: 'stopped', reason: 'CI failed' };
       return { outcome: 'completed', value: await execute(definition.run(input)) };
     }
     assert.equal(options.key, input.assignment.run);
@@ -544,6 +544,7 @@ async function checkQueueDelivery(input) {
   const restoring = failure === 'resume-delivery' || cancelledOnStop;
   const stageFailure = failure === 'delivery-stage-exhausted';
   const closureFailure = failure === 'delivery-closure-exhausted';
+  const recheckSuspended = failure === 'delivery-recheck-suspended';
   const notices = () => events.filter(event => event.name.endsWith('-notify-delivery-outcome'));
   const count = parallel || restoring ? 2 : 1;
   let refreshed = { ...checked, base: 'e'.repeat(40), tested: 'f'.repeat(40), runId: 43 };
@@ -584,7 +585,7 @@ async function checkQueueDelivery(input) {
       return true;
     },
     releaseSlot: async (_path, scope, delivered) => {
-      if (stageFailure || closureFailure) assert.equal(delivered, false);
+      if (stageFailure || closureFailure || failure.startsWith('delivery-recheck-')) assert.equal(delivered, false);
       released.push(scope.issue); return true;
     },
     stage: () => {
@@ -592,7 +593,14 @@ async function checkQueueDelivery(input) {
       assert.equal(notices().length, 0);
       throw new Error('GitHub temporarily unavailable during batch staging');
     },
-    saveCandidate: () => failure === 'delivery-stop' && attempts === 1,
+    saveCandidate: (_path, _assignment, progress) => {
+      if (!recheckSuspended || !events.some(event => event.name.endsWith('-recheck-stop'))) {
+        return failure === 'delivery-stop' && attempts === 1;
+      }
+      assert.equal(progress.delivery, true);
+      assert.equal(progress.terminal, undefined);
+      return true;
+    },
     deliver: async (_path, actor, selected, revision, signal) => {
       assert(signal instanceof AbortSignal);
       assert.deepEqual(actor, { role: 'dispatch', sessionId: worker.threadId });
@@ -603,7 +611,7 @@ async function checkQueueDelivery(input) {
         if (attempts === 1) events.push({ name: 'merged', issue: selected.assignment.issue });
         return { status: 'blocked', reason: 'GitHub merged the pull request, but issue closure is temporarily unavailable.' };
       }
-      if (failure === 'delivery-recheck-stopped') return { status: 'stale', reason: 'base moved' };
+      if (failure.startsWith('delivery-recheck-')) return { status: 'stale', reason: 'base moved' };
       if (!parallel && !restoring && attempts === 1) throw new Error('GitHub temporarily unavailable before merge');
       if (parallel && ++started <= count) {
         if (started === count) both();
@@ -654,18 +662,14 @@ async function checkQueueDelivery(input) {
   assert(!events.some(event => event.name === 'queue-1-select'));
   assert.equal(events.filter(event => event.name.startsWith('run-queued-task-')).length, restoring ? 0 : count);
   assert(!events.some(event => event.name === 'open-implementer'));
-  assert.equal(released.length, failure === 'delivery-stop' ? 0 : count);
+  assert.equal(released.length, failure === 'delivery-stop' || recheckSuspended ? 0 : count);
   if (stageFailure || closureFailure) {
     assert.equal(attempts, closureFailure ? 5 : 0);
     assert.equal(events.filter(event => event.name === 'merged').length, closureFailure ? 1 : 0);
     assert.deepEqual(events.filter(event => event.name.endsWith('-retry')).map(event => event.timeout), ['1 millis', '2 millis', '4 millis', '8 millis']);
     const escalation = events.find(event => event.name === 'reported');
     assert.match(escalation.reason, /Delivery retry budget exhausted/);
-    assert.equal(notices().length, 1);
-    const [notice] = notices();
-    assert.equal(notice.thread, worker.threadId);
-    assert(notice.brief.includes(`https://github.com/team/target/issues/${assignment.issue}`));
-    assert(notice.brief.includes(`https://github.com/team/target/pull/${queuedCandidate(assignment).pr}`));
+    const notice = checkQueuedDeliveryNotice(notices());
     assert(notice.brief.includes('The delivery outcome remains unverified.'));
     assert(notice.brief.includes(escalation.reason));
     assert(notice.brief.includes(closureFailure ? 'issue closure is temporarily unavailable' : 'GitHub temporarily unavailable during batch staging'));
@@ -684,10 +688,27 @@ async function checkQueueDelivery(input) {
     assert.equal(events.filter(event => event.name === 'merged').length, 2);
   } else if (failure === 'delivery-recheck-stopped') {
     assert.deepEqual(events.filter(event => event.name === 'reported'), [{ name: 'reported', issue: assignment.issue, reason: 'CI failed' }]);
-    assert(events.some(event => event.name === 'queue-3'));
+    const notice = checkQueuedDeliveryNotice(notices());
+    assert.match(notice.brief, /^Delivery refused for .*CI failed/);
+    const recheck = events.find(event => event.name === `run-queued-recheck-${assignment.issue}-1`);
+    assert(recheck);
+    assert(events.indexOf(recheck) < events.indexOf(notice));
+  } else if (recheckSuspended) {
+    assert(events.some(event => event.name.endsWith('-recheck-stop')));
+    assert(!events.some(event => event.name === 'reported'));
+    assert.equal(notices().length, 0);
   } else {
     assert(events.some(event => event.name === 'queue-2-878-deliver-1-retry'));
   }
+}
+
+function checkQueuedDeliveryNotice(notices) {
+  assert.equal(notices.length, 1);
+  const [notice] = notices;
+  assert.equal(notice.thread, worker.threadId);
+  assert(notice.brief.includes(`https://github.com/team/target/issues/${assignment.issue}`));
+  assert(notice.brief.includes(`https://github.com/team/target/pull/${queuedCandidate(assignment).pr}`));
+  return notice;
 }
 
 async function checkQueueContinuity(input) {
@@ -1601,7 +1622,7 @@ try {
     }
   } else if (failure === 'supervisor-handoff') {
     await checkSupervisorHandoff(input);
-  } else if (['delivery', 'delivery-stage-exhausted', 'delivery-closure-exhausted', 'delivery-stop', 'delivery-recheck-stopped', 'resume-delivery', 'resume-cancel-stop', 'resume-cancel-stop-race', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
+  } else if (['delivery', 'delivery-stage-exhausted', 'delivery-closure-exhausted', 'delivery-stop', 'delivery-recheck-stopped', 'delivery-recheck-suspended', 'resume-delivery', 'resume-cancel-stop', 'resume-cancel-stop-race', 'parallel-delivery', 'parallel-delivery-base-moved'].includes(failure)) {
     await checkQueueDelivery(input);
   } else if (['queue-admission-failure', 'queue-refill'].includes(failure)) {
     await checkQueueContinuity(input);

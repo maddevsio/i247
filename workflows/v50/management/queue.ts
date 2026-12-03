@@ -223,7 +223,7 @@ function* deliverAcceptedCandidate(lane: Lane, round: string, assignment: typeof
       if (refreshed.outcome !== 'completed') {
         if (refreshed.reason === savedForRestart || (yield* T3.step(`${step}-recheck-stop`, { returns: Schema.Boolean },
           Effect.tryPromise(() => saveDeliveryOnStop(lane, assignment, approval))))) return { status: 'stopped' as const, reason: null, candidate: accepted };
-        return { status: 'blocked' as const, reason: refreshed.reason, candidate: accepted };
+        return { status: 'refused' as const, reason: refreshed.reason, candidate: accepted };
       }
       accepted = refreshed.value;
     } else if (attempt < deliveryAttempts) {
