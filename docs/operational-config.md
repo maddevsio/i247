@@ -130,8 +130,38 @@ work until explicit `state resume --value owner-resume:<id> --text <OWNER instru
 this records permission and starts no process or session. Live migration, variable removal and process boundaries belong
 to the installation owner after verified delivery.
 
+To close admission for an update, record the OWNER instruction with
+`state stop --value owner-stop:<id> --text <OWNER instruction>` using the
+authorized operator's role and session. Read back active STOP with
+`state status`. Observe every old writer stopped before taking a consistent
+copy. STOP records admission state and leaves processes and sessions unchanged.
+
 The inventory distinguishes the managed core from remaining delivery/publication,
 throttling and schedule stores, disposable build/cache outputs, and external
 canonical task/PR/check data. The following entity migration moves findings,
 observations and historical handovers; this foundation does not claim those
 stores or external task truth have already moved.
+
+### Recovering archived work receipts
+
+| Fact | Authority and recovery |
+| --- | --- |
+| STOP, role bindings, config adoption, pending obligations | Managed core. Reconcile through the existing state commands. |
+| Findings and observations | Managed findings areas. Preserve IDs and links with the managed snapshot. |
+| Requirements, current ownership, PR head, CI, decisions and delivery | GitHub readback and the existing publication receipts. Keep #990's delivery proof in its owning source. |
+| Interrupted legacy work | SQLite revision 15 checkpoint, joined by assignment run to its candidate and implementer. Preserve checkpointed runs and explicitly selected open candidates when publication readback is incomplete. Retain decisions on that exact head. |
+
+Use a private directory outside managed state. Take a standalone SQLite backup
+after the old writers have stopped, then record OWNER STOP on the target and
+verify its registered writers are stopped. Run `state work-import --key
+<private-receipts.sqlite> --value <archived-copy.sqlite>` with the authorized
+operator's role and session. Read the results with `state work-read --value
+<private-receipts.sqlite> --format json` using the same authority. The file is
+bound to the managed installation ID. For an open PR whose current head is confirmed but whose historical ownership is missing, use a separate receipt file and add `--pr <number> --sha <head>` to select the exact archived candidate. Include it in the stopped config/runtime
+backup alongside the managed state.
+
+Compare the candidate's repository, PR, head and decisions with GitHub. Verify
+the implementer's actual session before returning a conflict to them. If any
+identity differs, reconcile with the coordinator before assigning or continuing.
+The archived receipt provides the context for that decision. GitHub and the
+registered session govern new writes.
