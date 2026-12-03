@@ -170,5 +170,13 @@ it('counts a completed management receipt without an issue-body publication', as
     expect(deliveryWaste(config).deliveredPrs).toBe(1);
     state.delivery = receipt;
     expect(deliveryWaste(config).deliveredPrs).toBe(1);
+    await updateManagement(config, key, db => db.exec('UPDATE workflow_schema SET revision = 5'));
+    state.delivery = undefined;
+    expect(deliveryWaste(config)).toMatchObject({ deliveredPrs: 1, candidateRuns: 3 });
+    state.delivery = receipt;
+    const sqlite = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(`${config.state.directory}/workflow.sqlite`);
+    try { sqlite.exec('UPDATE workflow_schema SET revision = 4; DROP TABLE workflow_delivery'); }
+    finally { sqlite.close(); }
+    expect(deliveryWaste(config)).toMatchObject({ deliveredPrs: 1, candidateRuns: 3, medianDecidedToMergedMs: 3600000 });
   });
 });

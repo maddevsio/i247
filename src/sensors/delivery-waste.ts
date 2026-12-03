@@ -1,3 +1,4 @@
+import { deliveryStorageRevision } from '../config/state/workflow-migrations.js';
 import { abbreviateCommitSha } from '../model/git-identity.js';
 import { millisecondsPerDay } from '../model/time-units.js';
 import { z } from 'zod';
@@ -74,7 +75,8 @@ function deliveryReceipts(config: FactoryConfig, repository: string, since: stri
   }
   const path = selectedConfigSource(config);
   if (!path || !config.workflow?.management) return [...receipts.values()];
-  const deliveries = readManagement(config, path, database => completedDeliveries(database, repository, tasks.map(issue => issue.number)));
+  const deliveries = readManagement(config, path, (database, revision) => revision < deliveryStorageRevision
+    ? [] : completedDeliveries(database, repository, tasks.map(issue => issue.number)), 1);
   for (const receipt of deliveries ?? []) {
     if (receipts.get(receipt.pr)?.sha !== receipt.sha) receipts.set(receipt.pr, receipt);
   }

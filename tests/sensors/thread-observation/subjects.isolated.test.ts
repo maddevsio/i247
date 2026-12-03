@@ -156,11 +156,12 @@ it('resolves the current management receipts through sense without standalone bi
           ('old', 'coordinator-briefing', 'agent', 'completed', 'old-thread', NULL, 'null');
       `);
       const result = () => sense(config, config.id, 'thread-observation', 'coordinator');
-      expect((await result()).sensors[0].data).toMatchObject({ subjects: [
+      const unresolved = { subjects: [
         { subjectRole: 'supervisor', binding: { threadId: null } },
         { subjectRole: 'coordinator', binding: { threadId: null } },
         { subjectRole: 'owner' },
-      ] });
+      ] };
+      expect((await result()).sensors[0].data).toMatchObject(unresolved);
       config.sensors['thread-observation'].audience = ['supervisor', 'coordinator'];
       await recordManagementRun(config, managementKey(path), () => ({ runId: 'managed', workflow: 'i247-management', status: 'running' }));
 
@@ -172,6 +173,16 @@ it('resolves the current management receipts through sense without standalone bi
       expect((await result()).sensors[0].data).toMatchObject({ subjects: [
         { binding: { threadId: 'sup-thread' } }, { binding: { threadId: null } },
       ] });
+      db.exec('DROP TABLE workflow_steps');
+      const observation = config.sensors['thread-observation'];
+      observation.audience = ['owner'];
+      const journal = vi.spyOn(await import('../../../src/runtime/t3-workflow-steps.js'), 'readT3WorkflowSteps');
+      try {
+        expect(observationSubjects(config)).toMatchObject([{ role: 'owner' }]);
+        expect(journal).not.toHaveBeenCalled();
+      } finally { journal.mockRestore(); }
+      observation.audience = ['supervisor', 'coordinator', 'owner'];
+      expect((await result()).sensors[0].data).toMatchObject(unresolved);
     } finally { db.close(); vi.unstubAllEnvs(); queue.mockRestore(); }
   });
 });

@@ -6,15 +6,22 @@ import { managementKey, readManagement } from '../../runtime/management-state.js
 import { readT3WorkflowSteps } from '../../runtime/t3-workflow-steps.js';
 import { workflowRole } from '../../runtime/workflow-role.js';
 
+function readJournal(run: unknown, steps: string[]) {
+  if (typeof run !== 'string') return null;
+  try { return readT3WorkflowSteps(run, steps); }
+  catch { return null; } // Standalone observations remain available if the T3 journal cannot be read.
+}
+
 function managementBindings(config: FactoryConfig, audience: string[]) {
   const bindings = new Map<string, ReturnType<typeof resolveBinding>>();
   const path = selectedConfigSource(config);
   if (!path || !config.workflow?.management) return bindings;
   const roles = new Map([[workflowRole(config, 'task.assign'), 'coordinator-briefing'],
     [config.topology.entrypoint, 'supervisor-briefing']]);
+  if (!audience.some(role => roles.has(role))) return bindings;
   const run = readManagement(config, path, database =>
     database.prepare('SELECT run FROM management_run WHERE key = ?').get(managementKey(path))?.run);
-  const journal = typeof run === 'string' ? readT3WorkflowSteps(run, [...roles.values()]) : null;
+  const journal = readJournal(run, [...roles.values()]);
   for (const role of audience) {
     const name = roles.get(role);
     if (!name) continue;
