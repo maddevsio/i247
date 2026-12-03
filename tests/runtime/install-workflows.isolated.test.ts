@@ -12,8 +12,8 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
   const directory = temporaryDirectory('install-workflow-');
   try {
     const path = installWorkflows(process.cwd(), directory.path);
-    expect(readFileSync(path, 'utf8')).toBe("export { default } from './v49/management.ts';\n");
-    expect(readFileSync(join(directory.path, 'workflows', 'v49/management.ts'))).toEqual(readFileSync('workflows/v49/management.ts'));
+    expect(readFileSync(path, 'utf8')).toBe("export { default } from './v50/management.ts';\n");
+    expect(readFileSync(join(directory.path, 'workflows', 'v50/management.ts'))).toEqual(readFileSync('workflows/v50/management.ts'));
     const priorScenarios = ['i247-management.38.ts', 'management-queue-v38.ts', 'i247-management.9.ts', 'i247-management.17.ts', 'i247-management.18.ts', 'i247-management.19.ts', 'i247-management.20.ts', 'i247-management.21.ts', 'i247-management.22.ts', 'i247-management.23.ts', 'i247-management.24.ts', 'i247-management.25.ts', 'i247-management.26.ts', 'i247-management.27.ts', 'i247-management.28.ts', 'i247-management.29.ts', 'i247-management.30.ts', 'i247-management.31.ts', 'i247-management.32.ts', 'i247-management.33.ts', 'i247-management.34.ts', 'management-queue-v34.ts', 'management-queue-v32.ts', 'task-implementation-v6/task.ts', 'management-role-pass-v29.ts', 'management-queue-v31.ts', 'management-queue-v30.ts', 'task-implementation-v5/task.ts', 'management-queue-v29.ts', 'task-implementation-v2/task.ts', 'task-implementation-v3/task.ts', 'management-queue.ts', 'i247-task-implementation.1.ts', 'v19/roles.ts', 'v20/roles.ts', 'coordinator-flow-v25.ts', 'i247-observe-host.6.ts', 'i247-observe-host.4.ts', 'i247-observe-host.5.ts', 'i247-retry-acceptance.1.ts'];
     for (const file of priorScenarios) {
       const installed = join(directory.path, 'workflows', file);
@@ -22,11 +22,11 @@ it('installs the shipped T3 scenario and refuses to overwrite a different versio
     }
     expect(installWorkflows(process.cwd(), directory.path)).toBe(path);
     for (const file of priorScenarios) expect(readFileSync(join(directory.path, 'workflows', file), 'utf8')).toBe(file);
-    for (const piece of ['v49/management/queue.ts', 'v49/management/role-pass.ts', 'v49/management/delivery.ts', 'v49/management/observation.ts', 'v49/management/coordinator-flow.ts', 'v49/shared.ts', 'v49/notification.ts', 'v49/task-implementation/task.ts', 'v49/task-implementation/checkpoint.ts']) {
+    for (const piece of ['v50/management/queue.ts', 'v50/management/role-pass.ts', 'v50/management/delivery.ts', 'v50/management/observation.ts', 'v50/management/coordinator-flow.ts', 'v50/shared.ts', 'v50/notification.ts', 'v50/task-implementation/task.ts', 'v50/task-implementation/checkpoint.ts']) {
       expect(readFileSync(join(directory.path, 'workflows', piece))).toEqual(readFileSync(join('workflows', piece)));
     }
-    expect(readFileSync(join(directory.path, 'workflows', 'v49/observe-host.ts'))).toEqual(readFileSync('workflows/v49/observe-host.ts'));
-    expect(readFileSync(join(directory.path, 'workflows', 'v49/retry-acceptance.ts'))).toEqual(readFileSync('workflows/v49/retry-acceptance.ts'));
+    expect(readFileSync(join(directory.path, 'workflows', 'v50/observe-host.ts'))).toEqual(readFileSync('workflows/v50/observe-host.ts'));
+    expect(readFileSync(join(directory.path, 'workflows', 'v50/retry-acceptance.ts'))).toEqual(readFileSync('workflows/v50/retry-acceptance.ts'));
     writeFileSync(path, 'existing version');
     expect(() => installWorkflows(process.cwd(), directory.path)).toThrow('Publish changes as a new workflow version');
     expect(readFileSync(path, 'utf8')).toBe('existing version');
@@ -38,9 +38,9 @@ it('selects the T3 data directory from the environment or the current home', () 
   const home = vi.mocked(os.homedir).mockReturnValue(directory.path);
   try {
     vi.stubEnv('T3CODE_HOME', directory.path);
-    expect(installWorkflows(process.cwd())).toBe(join(directory.path, 'workflows', 'i247-management.49.ts'));
+    expect(installWorkflows(process.cwd())).toBe(join(directory.path, 'workflows', 'i247-management.50.ts'));
     vi.stubEnv('T3CODE_HOME', undefined);
-    expect(installWorkflows(process.cwd())).toBe(join(directory.path, '.t3', 'workflows', 'i247-management.49.ts'));
+    expect(installWorkflows(process.cwd())).toBe(join(directory.path, '.t3', 'workflows', 'i247-management.50.ts'));
   } finally { vi.unstubAllEnvs(); home.mockRestore(); directory.remove(); }
 });
 
@@ -48,20 +48,20 @@ it('records newly mounted files and entries without claiming other files in the 
   const directory = temporaryDirectory('workflow-marker-');
   try {
     const workflows = join(directory.path, 'workflows');
-    const marker = join(workflows, 'v49/.i247-install.json');
-    mkdirSync(join(workflows, 'v49'), { recursive: true });
-    writeFileSync(join(workflows, 'v49/foreign.ts'), 'foreign definition');
+    const marker = join(workflows, 'v50/.i247-install.json');
+    mkdirSync(join(workflows, 'v50'), { recursive: true });
+    writeFileSync(join(workflows, 'v50/foreign.ts'), 'foreign definition');
     writeFileSync(join(workflows, 'i247-management.42.ts'), 'unmarked rollback');
     const entry = installWorkflows(process.cwd(), directory.path);
     const saved = readFileSync(marker, 'utf8');
     const { files } = JSON.parse(saved) as { files: Record<string, string> };
-    for (const file of ['i247-management.49.ts', 'i247-observe-host.49.ts', 'i247-retry-acceptance.49.ts', 'v49/management.ts']) {
+    for (const file of ['i247-management.50.ts', 'i247-observe-host.50.ts', 'i247-retry-acceptance.50.ts', 'v50/management.ts']) {
       expect(files[file]).toBe(createHash('sha256').update(readFileSync(join(workflows, file))).digest('hex'));
     }
-    expect(files).not.toHaveProperty('v49/foreign.ts');
+    expect(files).not.toHaveProperty('v50/foreign.ts');
     expect(installWorkflows(process.cwd(), directory.path)).toBe(entry);
     expect(readFileSync(marker, 'utf8')).toBe(saved);
-    expect(readFileSync(join(workflows, 'v49/foreign.ts'), 'utf8')).toBe('foreign definition');
+    expect(readFileSync(join(workflows, 'v50/foreign.ts'), 'utf8')).toBe('foreign definition');
     expect(readFileSync(join(workflows, 'i247-management.42.ts'), 'utf8')).toBe('unmarked rollback');
     unlinkSync(marker);
     expect(installWorkflows(process.cwd(), directory.path)).toBe(entry);
