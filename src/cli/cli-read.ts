@@ -62,7 +62,8 @@ export function showBriefing(invocation: CliContext) {
   const { values, explicitConfig, positionals, write } = invocation;
   if (!values.config || !values.role || !values.project) throw new VerbRefusal('briefing requires --config PATH --role ROLE');
   if (values['check-startup']) return checkStartupReport(invocation, positionals.length);
-  if (positionals.length !== 1 || values.session !== undefined) throw new VerbRefusal('briefing accepts only --config and --role; task context is optional separate input');
+  if (positionals.length !== 1) throw new VerbRefusal('briefing accepts only --config and --role; task context is optional separate input');
+  if (values.session !== undefined) throw new VerbRefusal('briefing requires schema-valid input; --session is supported only with --check-startup');
   validateBriefingPlan(values);
   const mode = briefingMode(values);
   const config = mode.live ? loadConfig(values.config) : readTrackedConfig(values.config);
