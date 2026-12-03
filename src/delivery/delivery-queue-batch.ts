@@ -99,7 +99,9 @@ async function mergeBatch(context: QueueContext, batch: BatchCandidate, ci: Awai
   for (const member of batch.members) {
     const evidence = { ...ci, batch: { base: batch.base, members: batch.members.map(({ pr, head }) => ({ pr, head })) } };
     const result = runTaskVerb(context.config, context.actor, { command: 'deliver', projectId: context.projectId, issue: member.issue, pr: member.pr }, undefined, {
-      ci: new Map([[member.head, evidence]]), briefs: new Map(), batchFreshness: () => {
+      ci: new Map([[member.head, evidence]]), briefs: new Map(),
+      beforeBatchMerge: () => batchGuard(context, batch, delivered, base),
+      batchFreshness: () => {
         batchGuard(context, batch, delivered, base);
         return { base, merge: member.merge, batch: { candidate: batch.merge, run: ci.run!.html_url, position: batch.members.indexOf(member) + 1 } };
       },

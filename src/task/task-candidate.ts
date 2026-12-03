@@ -1,3 +1,4 @@
+import { deliveryReceipt } from '../delivery/receipt-observation.js';
 import { abbreviateCommitSha } from '../model/git-identity.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { commitShaSchema } from '../model/commit-sha.js';
@@ -74,7 +75,8 @@ type CandidateEvidence = ReturnType<typeof observeCandidate>;
 function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
   const { status, candidate, projected } = evidence;
   if (status.nativeState !== 'closed' || !candidate?.merged) return;
-  const recorded = status.delivery?.pr === candidate.number && status.delivery.sha === candidate.head.sha;
+  const receipt = deliveryReceipt(status);
+  const recorded = receipt?.pr === candidate.number && receipt.sha === candidate.head.sha;
   projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
   projected.reason = 'GitHub reports the candidate merged and the issue closed.';
   const route = deliveryOwner(config, factory);

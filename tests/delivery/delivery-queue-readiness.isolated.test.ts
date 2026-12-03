@@ -30,8 +30,11 @@ it('reports exact CI failure and unavailable guidance without dispatching', asyn
 });
 
 it('recovers uncertain merges without repeating the external merge', async () => {
-  add(1); queueState.failure = 'merge'; expect((await run()).skipped).toBe(1); expect(queueState.merged).toEqual([1]);
-  queueState.failure = ''; expect((await run()).delivered).toBe(1); expect(queueState.merged).toEqual([1]); expect((await run()).entries).toEqual([]);
+  add(1); queueState.failure = 'merge';
+  expect(await run()).toMatchObject({ delivered: 1, skipped: 0 });
+  expect(queueState.merged).toEqual([1]);
+  expect((await run()).entries).toEqual([]);
+  expect(queueState.merged).toEqual([1]);
 });
 
 it('reports uncertain observation and keeps later items moving', async () => {

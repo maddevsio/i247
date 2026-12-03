@@ -67,7 +67,7 @@ async function deliverSerial(context: QueueContext, candidates: QueueCandidate[]
         }
         const delivered = runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr }, undefined, { ci: verified, briefs: new Map() });
         step('merged');
-        entries.push({ issue: item.issue, pr: item.pr, status: 'delivered', next: `Verified merge and issue closure at ${facts.pull.head.sha}${delivered.verification?.warning ? '; ' + delivered.verification.warning : ''}` });
+        entries.push({ issue: item.issue, pr: item.pr, status: 'delivered', next: `Verified merge and issue closure at ${facts.pull.head.sha}; ${delivered.branchCleanup}${delivered.verification?.warning ? '; ' + delivered.verification.warning : ''}` });
       });
     } catch (error) {
       if (error instanceof GithubRateLimit) throw error;
