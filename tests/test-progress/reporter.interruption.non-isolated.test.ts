@@ -17,7 +17,9 @@ it.each(['SIGINT', 'SIGTERM'] as const)('keeps final interruption evidence after
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
   const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   vi.spyOn(process, 'kill').mockReturnValue(true);
-  vi.spyOn(process, 'listenerCount').mockReturnValue(0);
+  // Preserve the IPC listener count used by the Vitest worker.
+  const listenerCount = process.listenerCount.bind(process);
+  vi.spyOn(process, 'listenerCount').mockImplementation(event => event === signal ? 0 : listenerCount(event));
   const intervals = vi.spyOn(globalThis, 'setInterval');
   const reporter = TestProgress();
   const hung = { relativeModuleId: 'tests/hung.test.ts', state: () => 'failed', diagnostic: () => ({ duration: 100 }) } as TestModule;

@@ -20,7 +20,9 @@ it.each(['SIGINT', 'SIGTERM'] as const)('retains running files on %s and cleans 
   expect(publish).toHaveBeenLastCalledWith(expect.stringContaining('files 1/2, tests 1 passed, 1 failed'), [{ file: 'tests/slow.test.ts', state: 'passed', duration_ms: 123 }], false);
   reporter.onTestModuleQueued!({ relativeModuleId: 'tests/hung.test.ts' } as TestModule);
   const terminate = vi.spyOn(process, 'kill').mockReturnValue(true);
-  vi.spyOn(process, 'listenerCount').mockReturnValue(0);
+  // Preserve the IPC listener count used by the Vitest worker.
+  const listenerCount = process.listenerCount.bind(process);
+  vi.spyOn(process, 'listenerCount').mockImplementation(event => event === signal ? 0 : listenerCount(event));
   process.listeners(signal).at(-1)!(signal);
   expect(terminate).toHaveBeenCalledWith(process.pid, signal);
   expect(publish).toHaveBeenLastCalledWith(expect.stringContaining('interrupted · running: tests/hung.test.ts (0s)'), expect.any(Array), true);
