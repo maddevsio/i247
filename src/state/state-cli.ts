@@ -1,6 +1,7 @@
 import { threadObservationAreas } from '../sensors/thread-observation/retention.js';
 import { findingAreas } from '../findings/local-areas.js';
 import { stateContext } from '../config/state/state-context.js';
+import { workReceipts } from './work-receipts.js';
 import { resumeOwnerStop, setOwnerStop } from './state-resume.js';
 import { importStateRecords } from './state-import.js';
 import { reconcileExternal, resolveObligation } from './state-reconciliation.js';
@@ -92,6 +93,8 @@ function stateOperation(config: FactoryConfig, command: string, values: Values, 
       `Observed records: ${row.bindings.length} bindings · ${row.handovers.length} handovers · ${row.pending.length} pending obligations`,
     ]),
     restore: () => emit(restoreState(config, values.value, apply, areas(), values.text), renderStateRestore),
+    'work-import': () => emit(workReceipts(config, key, value), rows => [`State work-import: ${rows.length} recovered checkpoint(s)`]),
+    'work-read': () => emit(workReceipts(config, value), rows => rows.map(row => `#${row.issue} · PR #${row.pr} · ${row.head} · ${row.decisions.length} decision(s)`)),
     export: () => emit(exportState(config, values.value), row => [`State export: ${row.exported}`]),
   };
   if (!Object.hasOwn(operations, command)) throw new VerbRefusal('Unknown state command; use state --help');
