@@ -6,6 +6,7 @@
       "title": "Сводка",
       "host": "Хост",
       "workers": "Воркеры\nАктивные: %s",
+      "workersPartial": "Воркеры\nАктивные: не менее %s; статус неизвестен: %s",
       "workersUnavailable": "нет полных данных"
     },
     "conflicts": {

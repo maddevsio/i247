@@ -136,3 +136,25 @@ it('includes selected launch hints and explicit notices while completing assignm
   launch.mockReturnValue({ candidate: null, reasons: [], notice: 'No candidate has verified quota; assignment proceeds' });
   expect(assign().next).toContain('No candidate has verified quota; assignment proceeds');
 });
+
+
+it('refuses a second primary assignment at capacity and observes a raised limit on the next invocation', () => {
+  const { config, issues, state, calls } = verbState.f;
+  const transport = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (String(args?.[1]).includes('/issues?state=open&')) return JSON.stringify([...issues.values()]);
+    return transport(command, args, options);
+  });
+  config.tasks.maxActive = 1;
+  const fields = { issue: 11, targetRole: 'implementer', targetSession: 'another-worker' };
+  expect(() => run('task-assign', fields, data.actors.coordinator)).toThrow('Implementer slots full');
+  expect(calls.some(call => call.patch)).toBe(false);
+  config.tasks.maxActive = 2;
+  expect(run('task-assign', fields, data.actors.coordinator).command).toBe('task-assign');
+  const assigned = state(11).assignment!;
+  expect(assigned).toMatchObject({ active: true, sessionId: 'another-worker' });
+  calls.length = 0;
+  expect(run('task-assign', fields, data.actors.coordinator).command).toBe('task-assign');
+  expect(state(11).assignment).toEqual(assigned);
+  expect(calls.some(call => call.patch)).toBe(false);
+});

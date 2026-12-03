@@ -1,0 +1,11 @@
+{
+  "maxFilesPerDirectory": 64,
+  "sourceEntryPoints": ["main.ts"],
+  "binaryEntryPoints": ["i247", "i247.mjs"],
+  "migrations": {
+    "state/work-migrations": {
+      "pattern": "^[0-9]{4}-[a-z][a-z0-9-]*\\.ts$",
+      "example": "0001-purpose.ts"
+    }
+  }
+}

@@ -1,8 +1,9 @@
+import type { WorkerCount } from '../notifications/worker-digest.js';
 import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 import { execFileSync } from 'node:child_process';
 import type { sense } from '../sensors/sense.js';
 
-export interface DigestMessage { role: string; threadId: string; message: string; capacityDetail?: boolean; activeWorkers?: number | null; digest?: Awaited<ReturnType<typeof sense>> }
+export interface DigestMessage { role: string; threadId: string; message: string; capacityDetail?: boolean; activeWorkers?: WorkerCount; digest?: Awaited<ReturnType<typeof sense>> }
 export interface SendDriver {
   format?(message: DigestMessage): string;
   send(message: DigestMessage): void | Promise<void | 'unchanged' | { message: string }>;

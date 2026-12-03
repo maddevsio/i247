@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { commandPhase } from '../platform/command-progress.js';
@@ -72,4 +73,27 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
     writeFileSync(join(release, packageDigest), pin.digest);
     return `Package activated: i247 ${manifest.version} (${pin.sha}) at ${release}`;
   }, log);
+}
+
+/** Build a client artifact from a trusted, pinned commit and use normal package activation. */
+export function updatePackageFromSource(root: string, config: string, sha: string, repo: string | undefined, log: (line: string) => void, run = runtimeCommand): boolean {
+  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Source update requires a full commit SHA for --ref');
+  const scratch = mkdtempSync(join(tmpdir(), 'i247-source-'));
+  const checkout = join(scratch, 'source');
+  const env = { ...process.env, npm_config_cache: join(scratch, 'cache') };
+  try {
+    commandPhase('build pinned client artifact');
+    run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', repo ?? process.cwd(), checkout], process.cwd(), env);
+    run('git', ['checkout', '--detach', sha], checkout, env);
+    if (run('git', ['rev-parse', 'HEAD'], checkout, env).trim() !== sha) throw new Error('Source checkout differs from the pinned revision');
+    run('npm', ['ci'], checkout, env);
+    run('npm', ['pack', '--pack-destination', scratch], checkout, env);
+    const archives = readdirSync(scratch).filter(name => name.endsWith('.tgz'));
+    if (archives.length !== 1) throw new Error('Expected one npm archive from the pinned source');
+    const artifact = join(scratch, archives[0]);
+    const digest = createHash('sha256').update(readFileSync(artifact)).digest('hex');
+    return updatePackage(root, config, { artifact, sha, digest }, log);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
