@@ -1,3 +1,4 @@
+import { githubAccountingSnapshot, withGithubCommand } from '../../src/github/github-accounting.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
@@ -138,18 +139,61 @@ it('includes selected launch hints and explicit notices while completing assignm
 });
 
 
-it('refuses a second primary assignment at capacity and observes a raised limit on the next invocation', () => {
-  const { config, issues, state, calls } = verbState.f;
+function legacyAssignmentComment(active: ReturnType<typeof data.canonicalState>) {
+  const legacyRecord = { schemaVersion: 1, kind: 'assignment', requestId: active.assignment!.id,
+    owner: active.assignment!.owner, workCycle: 1, role: 'implementer', issue: active.issue, requirements: active.requirements };
+  return { id: 1, user: { login: verbState.f.config.githubReadiness!.bodyWriter }, created_at: active.updatedAt,
+    html_url: active.issue + '#issuecomment-1', body: '<!-- project-24-7:assignment:v1 -->\n```json\n' + JSON.stringify(legacyRecord) + '\n```' };
+}
+
+it.each([false, true])('enforces capacity across incompatible issue templates (legacy: %s)', legacy => {
+  const { config, issues, state, calls, comments } = verbState.f;
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
     if (String(args?.[1]).includes('/issues?state=open&')) return JSON.stringify([...issues.values(), { ...issues.get(18)!, number: 19, body: null }]);
     return transport(command, args, options);
   });
+  const sections = ['Результат', 'Контекст', 'Критерии', 'Проверка'];
+  config.githubReadiness!.taskSections = sections;
+  const targetBody = sections.map(section => `## ${section}\n\nТребование.\n`).join('\n');
+  issues.get(11)!.body = targetBody;
+  issues.get(18)!.body = 'Old issue without headings';
+  const active = data.canonicalState();
+  const comment = legacyAssignmentComment(active);
+  if (legacy) {
+    issues.get(8)!.body = 'Old issue with a legacy assignment';
+    comments.set(8, [comment]);
+  }
   config.tasks.maxActive = 1;
   const fields = { issue: 11, targetRole: 'implementer', targetSession: 'another-worker' };
-  expect(() => run('task-assign', fields, data.actors.coordinator)).toThrow('Implementer slots full');
-  expect(calls.some(call => call.patch)).toBe(false);
+  const refuse = (reason: string, issue = fields.issue) => {
+    void withGithubCommand(() => {
+      expect(() => run('task-assign', { ...fields, issue }, data.actors.coordinator)).toThrow(reason);
+      expect(githubAccountingSnapshot().writes).toBe(0);
+    });
+  };
+  refuse('Implementer slots full');
   config.tasks.maxActive = 2;
+  const oldBody = issues.get(18)!.body;
+  issues.get(18)!.body = oldBody + '\n<!-- project-24-7:metadata:start -->';
+  refuse('Malformed or duplicate managed metadata markers');
+  issues.get(18)!.body = oldBody;
+  if (legacy) {
+    comments.set(8, [comment, { ...comment, id: 2 }]);
+    refuse('Legacy ownership is ambiguous');
+    comments.set(8, [{ ...comment, body: comment.body.replace(active.issue, issues.get(18)!.html_url) }]);
+    refuse('Legacy ownership is ambiguous');
+    comments.set(8, [comment]);
+  } else {
+    active.assignment!.role = 'unknown-worker';
+    verbState.f.setState(active);
+    refuse('Active assignment has unknown role');
+    issues.get(8)!.body = issues.get(8)!.body.replace('"schemaVersion": 1', '"schemaVersion": 2');
+    refuse('metadata written by a newer factory');
+    active.assignment!.role = 'implementer';
+    verbState.f.setState(active);
+  }
+  refuse('Issue lacks configured task sections', 12);
   expect(run('task-assign', fields, data.actors.coordinator).command).toBe('task-assign');
   const assigned = state(11).assignment!;
   expect(assigned).toMatchObject({ active: true, sessionId: 'another-worker' });
@@ -158,5 +202,6 @@ it('refuses a second primary assignment at capacity and observes a raised limit 
   expect(state(11).assignment).toEqual(assigned);
   expect(calls.some(call => call.patch)).toBe(false);
   delete config.tasks.maxActive;
+  issues.get(12)!.body = targetBody;
   expect(run('task-assign', { ...fields, issue: 12, targetSession: 'third-worker' }, data.actors.coordinator).command).toBe('task-assign');
 });

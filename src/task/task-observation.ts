@@ -64,9 +64,18 @@ export function observeTask(config: ReadinessConfig, number: number, attachments
   const comments = !metadata || attachments ? githubPages(`${endpoint}/comments`, commentSchema, attachments) : [];
   const images = attachments ? imageAttachments(issue, comments) : [];
   if (metadata) return { issue, records: bodyRecords(metadata), metadata, images, source: 'managed-body' as const };
+  return { issue, records: legacyRecords(comments, config.bodyWriter), metadata: null, images, source: 'legacy-comments-read-only' as const };
+}
+
+export function readLegacyTaskRecords(config: ReadinessConfig, number: number) {
+  const comments = githubPages(`repos/${config.repository}/issues/${number}/comments`, commentSchema);
+  return legacyRecords(comments, config.bodyWriter);
+}
+
+function legacyRecords(comments: z.infer<typeof commentSchema>[], writer: string) {
   const records: SourceRecord[] = [];
   for (const comment of comments) {
-    if (comment.user.login !== config.bodyWriter) continue;
+    if (comment.user.login !== writer) continue;
     const marker = /<!-- project-24-7:(assignment|requirements-reconcile|binding-receipt|worker-progress):v1 -->/g;
     const matches = [...comment.body.matchAll(marker)];
     if (matches.length === 0) continue;
@@ -77,6 +86,6 @@ export function observeTask(config: ReadinessConfig, number: number, attachments
     records.push({ record, url: comment.html_url, timestamp: comment.created_at, id: comment.id });
   }
   records.sort((a, b) => a.id - b.id);
-  return { issue, records, metadata: null, images, source: 'legacy-comments-read-only' as const };
+  return records;
 }
 export type TaskObservation = Omit<ReturnType<typeof observeTask>, 'images'> & { taskSections?: string[]; images?: ReturnType<typeof imageAttachments> };
