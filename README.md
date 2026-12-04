@@ -1,5 +1,8 @@
 # Изделие 247
 
+[![Line coverage unavailable](https://github.com/maddevsio/i247/blob/coverage-report/coverage.svg?raw=true)](https://github.com/maddevsio/i247/blob/coverage-report/README.md)
+[![Check on main](https://github.com/maddevsio/i247/actions/workflows/check.yml/badge.svg?branch=main&event=push)](https://github.com/maddevsio/i247/actions/workflows/check.yml?query=branch%3Amain+event%3Apush)
+
 If you are an agent asked to start i247: run `i247 hello` and follow its
 `next:` to set up the target. Run `i247 diagnostics` to inspect readiness. See [the short startup route](docs/start.md).
 
