@@ -91,10 +91,10 @@
         "--input",
         "-"
       ],
-      "input": "{\"body\":\"Accepted updated [#8](https://github.com/maddevsio/project-24-7/issues/8) requirements: `93b356595917` → `c6af81b135de`.\\n\\n<!-- i247:event {\\\"v\\\":1,\\\"event\\\":\\\"reconciled\\\",\\\"id\\\":\\\"9d7d211ab866cb32d43568043e72585aed6db8c61398db42c34b1248a6964482\\\",\\\"data\\\":{\\\"from\\\":{\\\"sha256\\\":\\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\"},\\\"to\\\":{\\\"sha256\\\":\\\"c6af81b135defcb4784f5d3aa7b63faea54bc5271357ded3248302cd64b2596d\\\"}}} -->\"}",
+      "input": "{\"body\":\"Accepted updated [#8](https://github.com/maddevsio/project-24-7/issues/8) requirements: `93b356595917` → `c6af81b135de`. The previous and accepted revisions could not be located in GitHub edit history.\\n\\n<!-- i247:event {\\\"v\\\":1,\\\"event\\\":\\\"reconciled\\\",\\\"id\\\":\\\"9d7d211ab866cb32d43568043e72585aed6db8c61398db42c34b1248a6964482\\\",\\\"data\\\":{\\\"from\\\":{\\\"sha256\\\":\\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\"},\\\"to\\\":{\\\"sha256\\\":\\\"c6af81b135defcb4784f5d3aa7b63faea54bc5271357ded3248302cd64b2596d\\\"}}} -->\"}",
       "stdout": {
         "id": 7008,
-        "body": "Accepted updated [#8](https://github.com/maddevsio/project-24-7/issues/8) requirements: `93b356595917` → `c6af81b135de`.\n\n<!-- i247:event {\"v\":1,\"event\":\"reconciled\",\"id\":\"9d7d211ab866cb32d43568043e72585aed6db8c61398db42c34b1248a6964482\",\"data\":{\"from\":{\"sha256\":\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\"},\"to\":{\"sha256\":\"c6af81b135defcb4784f5d3aa7b63faea54bc5271357ded3248302cd64b2596d\"}}} -->",
+        "body": "Accepted updated [#8](https://github.com/maddevsio/project-24-7/issues/8) requirements: `93b356595917` → `c6af81b135de`. The previous and accepted revisions could not be located in GitHub edit history.\n\n<!-- i247:event {\"v\":1,\"event\":\"reconciled\",\"id\":\"9d7d211ab866cb32d43568043e72585aed6db8c61398db42c34b1248a6964482\",\"data\":{\"from\":{\"sha256\":\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\"},\"to\":{\"sha256\":\"c6af81b135defcb4784f5d3aa7b63faea54bc5271357ded3248302cd64b2596d\"}}} -->",
         "html_url": "https://github.com/maddevsio/project-24-7/issues/8#issuecomment-7008",
         "user": {
           "login": "blitz-1306"
@@ -111,7 +111,7 @@
       "stdout": [
         {
           "id": 7008,
-          "body": "Accepted updated [#8](https://github.com/maddevsio/project-24-7/issues/8) requirements: `93b356595917` → `c6af81b135de`.\n\n<!-- i247:event {\"v\":1,\"event\":\"reconciled\",\"id\":\"9d7d211ab866cb32d43568043e72585aed6db8c61398db42c34b1248a6964482\",\"data\":{\"from\":{\"sha256\":\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\"},\"to\":{\"sha256\":\"c6af81b135defcb4784f5d3aa7b63faea54bc5271357ded3248302cd64b2596d\"}}} -->",
+          "body": "Accepted updated [#8](https://github.com/maddevsio/project-24-7/issues/8) requirements: `93b356595917` → `c6af81b135de`. The previous and accepted revisions could not be located in GitHub edit history.\n\n<!-- i247:event {\"v\":1,\"event\":\"reconciled\",\"id\":\"9d7d211ab866cb32d43568043e72585aed6db8c61398db42c34b1248a6964482\",\"data\":{\"from\":{\"sha256\":\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\"},\"to\":{\"sha256\":\"c6af81b135defcb4784f5d3aa7b63faea54bc5271357ded3248302cd64b2596d\"}}} -->",
           "html_url": "https://github.com/maddevsio/project-24-7/issues/8#issuecomment-7008",
           "user": {
             "login": "blitz-1306"

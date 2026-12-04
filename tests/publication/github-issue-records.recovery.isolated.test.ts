@@ -64,6 +64,14 @@ it.each(['both', 'previous', 'accepted', 'neither'] as const)('maps Edited navig
   expect(visible.includes('accepted revision at `' + accepted.editedAt + '`')).toBe(hasAccepted);
   expect(visible.includes(previous.editedAt)).toBe(hasPrevious);
   expect(visible.includes(accepted.editedAt)).toBe(hasAccepted);
+  const unavailable = {
+    both: null,
+    previous: 'The accepted revision could not be located in GitHub edit history.',
+    accepted: 'The previous revision could not be located in GitHub edit history.',
+    neither: 'The previous and accepted revisions could not be located in GitHub edit history.',
+  }[matches];
+  if (unavailable) expect(visible).toContain(unavailable);
+  else expect(visible).not.toContain('could not be located');
   const event = parseIssueEvent(body);
   expect(event).toMatchObject({ event: 'reconciled', data: {
     from: { editId: previous.id, sha256: state.requirements.hash }, to: { sha256: requirements(issue.body).hash },

@@ -34,9 +34,9 @@ function reconcileEditGuidance(settings: Settings, from?: string, to?: string) {
   const times = requirementEditTimes(settings, [from, to]);
   const previous = from && times.get(from);
   const accepted = to && times.get(to);
-  if (!previous && !accepted) return '';
-  const prior = previous ? ` Select the previous revision at \`${previous}\`.` : '';
-  const current = accepted ? ` Select the accepted revision at \`${accepted}\`.` : '';
+  if (!previous && !accepted) return ' The previous and accepted revisions could not be located in GitHub edit history.';
+  const prior = previous ? ` Select the previous revision at \`${previous}\`.` : ' The previous revision could not be located in GitHub edit history.';
+  const current = accepted ? ` Select the accepted revision at \`${accepted}\`.` : ' The accepted revision could not be located in GitHub edit history.';
   return ` In the issue header, open **Edited**.${prior}${current}`;
 }
 

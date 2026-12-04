@@ -44,6 +44,7 @@ function ownershipSamples({ capture, settings, fixture }: ReturnType<typeof tran
   reconciliation.requirementsHistory.push({ requirements: { algorithm: 'sha256', hash: old }, reference: reconciliation.issue, at: bodyTime });
   const reconciled = capture(1017, () => publishCommandOutcome(settings(1017), reconciliation, 'reconcile', { action: 'reconcile' }));
   expect(reconciled.body).not.toContain('**Edited**');
+  expect(reconciled.body).toContain('The previous and accepted revisions could not be located in GitHub edit history.');
   expect(released.event).toMatchObject({ data: { assignmentEventId: assigned.event?.id } });
   return [assigned, released, reconciled];
 }
