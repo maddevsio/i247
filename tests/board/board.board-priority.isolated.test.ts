@@ -16,8 +16,8 @@ it('keeps historical GitHub registries out of local findings and task actions', 
   expect(board.tasks).toEqual([]);
   expect(board.actionable).toEqual([]);
   expect(board.findings).toEqual([]);
-  expect(board.findingState).toMatchObject({ status: 'unknown', counts: null });
-  expect(ownerOutputBoard.renderBoard(board)).toContain('Findings: unknown');
+  expect(board.findingState).toMatchObject({ status: 'observed', counts: { total: 0, unresolved: 0 } });
+  expect(ownerOutputBoard.renderBoard(board)).toContain('Findings: observed');
   expect(ownerBoardFixture.boardState.calls).toHaveLength(2);
 });
 
@@ -46,6 +46,7 @@ it('orders ready tasks by configured priority, dependency readiness and age in b
   expect(board.tasks.map(task => task.issue)).toEqual([4, 5, 7, 3, 2, 1, 6]);
   expect(board.tasks.map(task => task.priority)).toEqual(['high', 'high', 'high', 'high', 'low', 'unprioritized', 'unprioritized']);
   expect(ownerOutputBoard.renderBoard(board)).toContain('priority: unprioritized');
+  writeFileSync(fixtureFile.path, JSON.stringify(ownerBoardFixture.boardState.config));
   ownerBoardFixture.boardState.config.priorities = ['low', 'high'];
   expect(ownerBoard.projectBoard(ownerBoardFixture.boardState.config, 'example').tasks[0].issue).toBe(2);
   for (const format of ['json', 'text']) {

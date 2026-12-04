@@ -1,3 +1,4 @@
+import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installation.js';
 import { githubCommitResponse } from '../fixtures/github-commit-response.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as child from 'node:child_process';
@@ -111,11 +112,11 @@ it('keeps legacy freshness free of new delivery evidence writes', () => {
 it('makes uncertain post-merge persistence explicitly retryable without changing the saved base', () => {
   prepare(); parent = 'd'.repeat(40);
   let fail = true;
-  f.afterWrite(endpoint => { if (!(endpoint.endsWith('/issues/8') && fail)) {
-    return;
-  }
-
-  fail = false; throw new Error('write outcome uncertain'); });
+  afterIssueFactsSaved(state => {
+    if (state.deliveryVerification?.status !== 'mismatch' || !fail) return;
+    fail = false;
+    throw new Error('write outcome uncertain');
+  });
   expect(verify).toThrow('write outcome uncertain');
   expect(f.state().deliveryVerification?.status).toBe('mismatch');
   const saved = f.state().deliveryVerification;
@@ -132,8 +133,9 @@ it('keeps missing commit readback uncertain and verifies it on an explicit compl
 it('rejects malformed parent evidence and unmanaged recovery state', () => {
   prepare(); parent = 'not-a-sha';
   expect(verify()).toMatchObject({ status: 'unknown', actualParent: null });
+  f.clearFacts();
   f.issues.get(8)!.body = 'Unmanaged issue';
-  expect(verify).toThrow('managed issue metadata');
+  expect(verify).toThrow('actionable task record');
   expect(f.issues.get(8)!.body).toBe('Unmanaged issue');
 });
 
@@ -160,6 +162,7 @@ it('routes a safety occurrence to the selected project finding inventory, not th
   const state = canonicalState();
   state.issue = 'https://github.com/acme/warehouse/issues/8';
   state.requests = [];
+  f.issues.get(8)!.html_url = state.issue;
   f.setState(state);
   prepare(); parent = 'd'.repeat(40);
   const result = verify();

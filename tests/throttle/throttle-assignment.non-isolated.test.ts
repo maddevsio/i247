@@ -3,7 +3,7 @@ import * as observation from '../../src/pr/pr-observation.js';
 import { applyOwnership } from '../../src/task/github-update-ownership.js';
 import { withOwnershipThrottle } from '../../src/throttle/throttle-assignment.js';
 import type { Update } from '../../src/task/github-update-input.js';
-import { replaceBodyState } from '../../src/publication/github-body.js';
+import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
 import { withThrottle, throttleKey } from '../../src/throttle/throttle-runtime.js';
 import { withThrottleStore } from '../../src/throttle/throttle-store.js';
 import { saveThrottleLedger } from '../../src/throttle/throttle-ledger.js';
@@ -14,9 +14,11 @@ import { throttleNow, throttleScenario, throttleSnapshot } from '../fixtures/thr
 let config: ReturnType<typeof configuration>;
 let rows: { number: number; body: string | null; html_url: string; state: string }[];
 let scenario: ReturnType<typeof throttleScenario>;
+let storage: ReturnType<typeof issueInstallation>;
 beforeEach(() => {
   scenario = throttleScenario();
   config = scenario.config; rows = [];
+  storage = issueInstallation(config);
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   vi.spyOn(observation, 'githubPages').mockImplementation((_endpoint, schema) => rows.map(row => schema.parse(row)));
 });
@@ -27,12 +29,13 @@ function assign(issue = 12) {
   const input: Update = { projectId: 'example', issue, requestId: 'assignment-' + issue, expectedVersion: 1, action: 'assign',
     targetId: 'assignment-' + issue, targetOwner: 'builder', targetRole: 'implementer', targetSession: 'builder', targetReference: 't3-thread://thread/builder', scope: ['TASK-IMPL'] };
   const settings = observation.readinessForIssue(config.githubReadiness!, issue);
-  return applyOwnership(config, actors.coordinator, input, state, settings, new Date(throttleNow).toISOString());
+  return storage.run(() => applyOwnership(config, actors.coordinator, input, state, settings, new Date(throttleNow).toISOString()));
 }
 
 function lane(issue: number) {
   const state = canonicalState(issue); state.assignment!.scope = ['TASK-IMPL'];
-  const row = { number: issue, body: replaceBodyState(canonicalText, state), html_url: taskUrl(issue), state: 'open' };
+  const row = { number: issue, body: canonicalText, html_url: taskUrl(issue), state: 'open' };
+  storage.seed(state, row.body);
   rows.push(row);
   return { state, row };
 }
@@ -55,15 +58,15 @@ it('observes live ownership and completion without blocking new assignments', as
     role: state.assignment!.role, sessionId: state.assignment!.sessionId, assignmentId: state.assignment!.id, operationId: 'result',
     workCycle: 1, requirementsHash: state.requirements.hash, outcomes: [{ id: 'TASK-IMPL', verdict: 'passed', summary: 'done', evidence: [taskUrl(8)] }] };
   state.requests.push({ id: 'result', digest: 'a'.repeat(64), publication: { pr: 17, sha: candidateSha, workCycle: 1, status: 'pending', error: null } });
-  row.body = replaceBodyState(canonicalText, state);
+  storage.seed(state, row.body);
   await withThrottle(config, 'example', () => { expect(assign()).toBe(true); });
   state.requests.at(-1)!.publication!.status = 'published';
-  row.body = replaceBodyState(canonicalText, state);
+  storage.seed(state, row.body);
   config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'EXTRA', meaning: 'Second result', source: 'result', next: 'Finish', requiredForDelivery: true });
-  state.assignment!.scope.push('EXTRA'); row.body = replaceBodyState(canonicalText, state);
+  state.assignment!.scope.push('EXTRA'); storage.seed(state, row.body);
   await withThrottle(config, 'example', () => { expect(assign()).toBe(true); });
   state.progress.outcomes!.push({ id: 'EXTRA', verdict: 'passed', summary: 'Complete', evidence: [taskUrl(8)] });
-  row.body = replaceBodyState(canonicalText, state);
+  storage.seed(state, row.body);
   await withThrottle(config, 'example', () => { expect(assign()).toBe(true); });
 });
 
@@ -73,9 +76,9 @@ it.each(['receipt', 'compacted', 'history'])('observes a persisted slot with %s 
   if (evidence === 'receipt') state.requests.push({ id: 'assignment-12', digest: 'a'.repeat(64), publication: null });
   else if (evidence === 'compacted') state.assignment!.id = 'assignment-12';
   else state.assignmentHistory = [{ assignment: { ...state.assignment!, id: 'assignment-12' }, binding: state.binding, progress: null, disposition: 'completed', reason: 'Completed', reference: taskUrl(12), at: new Date(throttleNow).toISOString() }];
-  row.body = replaceBodyState(canonicalText, state);
+  storage.seed(state, row.body);
   await withThrottle(config, 'example', () => { expect(assign(13)).toBe(true); });
-  state.assignment!.active = false; row.body = replaceBodyState(canonicalText, state);
+  state.assignment!.active = false; storage.seed(state, row.body);
   await withThrottle(config, 'example', () => { expect(assign(13)).toBe(true); });
 });
 
@@ -126,7 +129,7 @@ it('reserves rework within its existing implementation lane', async () => {
 it('counts legacy reservations but excludes another provider role from implementation occupancy', async () => {
   const foreign = lane(20);
   foreign.state.assignment!.role = 'foreign';
-  foreign.row.body = replaceBodyState(canonicalText, foreign.state);
+  storage.seed(foreign.state, foreign.row.body);
   await withThrottle(config, 'example', () => {
     withThrottleStore(throttleKey(config, 'example'), path => saveThrottleLedger(path + '.slots', {
       assignments: [{ issue: 21, request: 'legacy', assignment: null },

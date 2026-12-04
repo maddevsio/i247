@@ -3,9 +3,8 @@ import * as files from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { runCli } from '../../src/cli/cli.js';
-import { readBodyState } from '../../src/publication/github-body.js';
+import { coreStore } from '../../src/config/state/core-store.js';
 import * as markdown from '../../src/cli/markdown-source.js';
-import { githubFixture } from '../fixtures/github-fixture.js';
 import { literalText } from '../fixtures/literal-text.js';
 import { githubBodySchema, readGithubInput } from '../fixtures/input/github-request.js';
 
@@ -48,7 +47,7 @@ it('publishes literal title and body text from the environment and input file', 
     files.writeFileSync(s.input, source.replace('Create bounded tasks.', literalText));
     const at = s.args.indexOf('--title');
     await s.run(['--title', title], s.args.filter((_, i) => i !== at && i !== at + 1));
-    const created = s.gh.mock.calls.find(([, args]) => (args!.includes('POST') && !args!.includes('graphql')))!;
+    const [created] = s.issuePosts();
     const payload = readGithubInput(created[2], taskCreationSchema);
     expect(payload.title).toBe(title);
     expect(payload.body).toContain(literalText);
@@ -71,27 +70,25 @@ it('retains the unfinished creation receipt on completion failure and never repe
     return transport(command, args, options);
   });
   expect(() => s.run()).toThrow('uncertain completion');
-  const creation = s.gh.mock.calls.find(call => call[1]!.includes('POST') && !call[1]!.includes('graphql'))!;
-  const initial = readGithubInput(creation[2], githubBodySchema).body;
-  expect(readBodyState(initial, 'https://github.com/maddevsio/i247/issues/90')!.requests[0].command!.finishedAt).toBeNull();
+  expect(Object.values(coreStore(s.config).read()!.issueCreations!)).toEqual([{ issue: 90 }]);
+  expect(s.facts()).toBeNull();
   phase = 'changed'; reads = 0;
-  expect(() => s.run()).toThrow('changed before receipt completion');
+  expect(() => s.run()).toThrow('changed before creation receipt completion');
   phase = 'readback'; reads = 0;
   expect(() => s.run()).toThrow('receipt readback mismatch');
 });
 
 
-it('ignores blank lines and refuses malformed JSON lines before creation', async () => {
+it('never scans Issue inventory to identify a created task', async () => {
   const s = scenario();
   const transport = s.gh.getMockImplementation()!;
-  let inventory = '\n  \n';
-  s.gh.mockImplementation((command, args, options) => args!.includes('--paginate') ? inventory : transport(command, args, options));
+  s.gh.mockImplementation((command, args, options) => args!.includes('--paginate') ? 'not json' : transport(command, args, options));
   await s.run();
-  expect(JSON.parse(s.output[0]) as unknown).toHaveProperty(['issue'], 90);
-  inventory = JSON.stringify({ title: 'Other', body: '' }) + '\nnot json\n';
-  expect(() => s.run()).toThrow(SyntaxError);
+  await s.run();
+  expect(s.issuePosts()).toHaveLength(1);
+  expect(s.output.map(value => JSON.parse(value) as unknown)).toMatchObject([{ issue: 90 }, { issue: 90 }]);
+  expect(s.gh.mock.calls.some(call => call[1]?.includes('--paginate'))).toBe(false);
 });
-
 
 it('accepts the rendered native task body and refuses a legacy header before GitHub access', async () => {
   const s = scenario();
@@ -107,23 +104,21 @@ it('accepts the rendered native task body and refuses a legacy header before Git
 });
 
 
-it.each([false, true])('edits a task-new creation before its first assignment with header=%s', async header => {
+it.each(['inline', 'file'])('edits the original Issue before its first assignment using %s prose', async mode => {
   const s = scenario();
   await s.run();
-  const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
-  const created = readGithubInput(patch[2], githubBodySchema).body;
-  const fixture = githubFixture();
-  fixture.issues.get(8)!.body = created.replaceAll('/issues/90', '/issues/8');
-  files.writeFileSync(s.configPath, JSON.stringify(fixture.config));
-  files.writeFileSync(s.input, header ? markdown.requirementsText(created) : source);
+  const created = s.description();
   const output: string[] = [];
-  await runCli(['task-edit', '--state', 'auto', '--config', s.configPath, '--role', 'coordinator', '--session', 'actual-thread', '--issue', '8', '--input-file', s.input, '--format', 'json'], text => output.push(text));
-  expect(fixture.state().assignment).toBeNull();
-  expect(fixture.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', exit: 0 });
-  expect(markdown.requirementsText(githubBodySchema.parse(JSON.parse(output[0])).body)).toBe(markdown.requirementsText(created));
-  fixture.ciSpy.mockRestore();
+  const changed = source.replace('Create bounded tasks.', 'Create a bounded result.');
+  files.writeFileSync(s.input, changed);
+  const input = mode === 'inline' ? ['--text', changed] : ['--input-file', s.input];
+  await runCli(['task-edit', '--state', 'auto', '--config', s.configPath, '--role', 'coordinator',
+    '--session', 'actual-thread', '--issue', '90', ...input, '--format', 'json'], text => output.push(text));
+  expect(s.facts()!.assignment).toBeNull();
+  expect(s.facts()!.requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', exit: 0 });
+  expect(markdown.requirementsText(githubBodySchema.parse(JSON.parse(output[0])).body)).toBe(changed.trim());
+  expect(markdown.requirementsText(created)).toBe(source.trim());
 });
-
 
 it('refuses malformed YAML configuration and missing section headings', () => {
   const s = scenario();

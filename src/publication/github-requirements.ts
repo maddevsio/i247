@@ -17,17 +17,6 @@ export function refreshRequirements(state: BodyState, body: string, sections?: s
   delete state.requirements.editId;
 }
 
-/** A validated old snapshot proves equivalence; never carry evidence across a text edit. */
-export function upgradeRequirements(state: BodyState, body: string, sections?: string[]) {
-  const previous = state.requirements;
-  const next = requirements(body, sections);
-  if (previous.hash === next.hash || previous.snapshot === undefined || issueRequirements(previous.snapshot, sections) !== next.snapshot) return;
-  state.requirements = { ...previous, ...next };
-  if (state.progress?.requirementsHash === previous.hash) state.progress.requirementsHash = next.hash;
-  for (const decision of state.decisions) {
-    if (decision.requirementsHash === previous.hash) decision.requirementsHash = next.hash;
-  }
-}
 /** Read projections can retain accepted facts when the live description is incomplete. */
 export function observedRequirements(body: string, sections?: string[]) {
   try { return requirements(body, sections); }

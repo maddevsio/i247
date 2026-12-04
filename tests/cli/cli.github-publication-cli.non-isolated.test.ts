@@ -44,6 +44,7 @@ it('supports guarded prose input through the publisher CLI and rejects incomplet
 
 
 it('renders write and guarded gate results in text using synthetic owned GitHub state', async () => {
+  githubCliState.f.issues.get(8)!.body += '\nRequirements updated by the author.\n';
   const file = request({ projectId: 'example', issue: 8, requestId: 'text-reconcile', expectedVersion: 1, action: 'reconcile' });
   const outputs: string[] = [];
   const write = (value: string) => outputs.push(value);
@@ -58,7 +59,7 @@ it('renders write and guarded gate results in text using synthetic owned GitHub 
   expect(outputs.pop()).toContain('pr-status-update');
   const state = githubCliState.f.state();
   state.decisionAssignments.push({ id: 'text-review', role: 'reviewer', owner: 'independent', sessionId: 'reviewer', reference: taskUrl(), scope: ['SCOPE'], workCycle: 1, at: state.updatedAt, active: true });
-  githubCliState.f.setState(state);
+  githubCliState.f.setState(state, githubCliState.f.issues.get(8)!.body);
   const decision = request({ projectId: 'example', issue: 8, requestId: 'text-verdict', expectedVersion: state.version, action: 'record', assignmentId: 'text-review', purpose: 'review', pr: 17, sha: fixture.candidateSha, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [taskUrl()], reason: 'Independent synthetic proof' });
   await cli.runCli(['--config', join(githubCliState.dir, 'config.yaml'), '--role', 'reviewer', '--session', 'reviewer', '--input-file', decision, 'github-call', 'github.decision'], write);
   expect(outputs.pop()).toContain('task-decision');

@@ -1,0 +1,498 @@
+[
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "graphql",
+      "--include",
+      "--method",
+      "POST",
+      "--input",
+      "-"
+    ],
+    "input": "{\"query\":\"query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issue(number:8){id number url state parent { id number url state } issueType { id name } blockedBy(first:5) { nodes { id number url state } pageInfo { hasNextPage endCursor } } blocking(first:5) { nodes { id number url state } pageInfo { hasNextPage endCursor } } subIssues(first:5) { nodes { id number url state } pageInfo { hasNextPage endCursor } } issueFieldValues(first:5) { nodes { __typename ... on IssueFieldSingleSelectValue { optionId value field { ... on IssueFieldSingleSelect { id name } } } } pageInfo { hasNextPage endCursor } }}} rateLimit{cost remaining resetAt}}\",\"variables\":{\"owner\":\"maddevsio\",\"name\":\"project-24-7\"}}",
+    "stdout": {
+      "data": {
+        "repository": {
+          "issue": {
+            "id": "issue-8",
+            "number": 8,
+            "url": "https://github.com/maddevsio/project-24-7/issues/8",
+            "state": "OPEN",
+            "parent": null,
+            "issueType": {
+              "id": "task",
+              "name": "Task"
+            },
+            "blockedBy": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false,
+                "endCursor": null
+              }
+            },
+            "blocking": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false,
+                "endCursor": null
+              }
+            },
+            "subIssues": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false,
+                "endCursor": null
+              }
+            },
+            "issueFieldValues": {
+              "nodes": [],
+              "pageInfo": {
+                "hasNextPage": false,
+                "endCursor": null
+              }
+            }
+          }
+        },
+        "rateLimit": {
+          "cost": 1,
+          "remaining": 4999,
+          "resetAt": "2026-11-13T01:00:00Z"
+        }
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "graphql",
+      "--include",
+      "--method",
+      "POST",
+      "--input",
+      "-"
+    ],
+    "input": "{\"query\":\"query($owner:String!){organization(login:$owner){issueFields(first:10){nodes{__typename ... on IssueFieldSingleSelect{id name options{id name}}} pageInfo{hasNextPage endCursor}} issueTypes(first:10){nodes{id name isEnabled} pageInfo{hasNextPage endCursor}}} rateLimit{cost remaining resetAt}}\",\"variables\":{\"owner\":\"maddevsio\"}}",
+    "stdout": {
+      "data": {
+        "organization": {
+          "issueFields": {
+            "nodes": [
+              {
+                "__typename": "IssueFieldSingleSelect",
+                "id": "priority",
+                "name": "Priority",
+                "options": [
+                  {
+                    "id": "urgent",
+                    "name": "Urgent"
+                  },
+                  {
+                    "id": "high",
+                    "name": "High"
+                  },
+                  {
+                    "id": "medium",
+                    "name": "Medium"
+                  },
+                  {
+                    "id": "low",
+                    "name": "Low"
+                  },
+                  {
+                    "id": "custom",
+                    "name": "Custom"
+                  }
+                ]
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            }
+          },
+          "issueTypes": {
+            "nodes": [
+              {
+                "id": "task",
+                "name": "Task",
+                "isEnabled": true
+              },
+              {
+                "id": "bug",
+                "name": "Bug",
+                "isEnabled": true
+              },
+              {
+                "id": "feature",
+                "name": "Feature",
+                "isEnabled": true
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": null
+            }
+          }
+        },
+        "rateLimit": {
+          "cost": 1,
+          "remaining": 4999,
+          "resetAt": "2026-11-13T01:00:00Z"
+        }
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "rate_limit",
+      "--include"
+    ],
+    "stdout": {
+      "resources": {
+        "core": {
+          "remaining": 5000,
+          "limit": 5000,
+          "reset": 1893456000
+        },
+        "graphql": {
+          "remaining": 5000,
+          "limit": 5000,
+          "reset": 1893456000
+        }
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "rate_limit",
+      "--include"
+    ],
+    "stdout": {
+      "resources": {
+        "core": {
+          "remaining": 5000,
+          "limit": 5000,
+          "reset": 1893456000
+        },
+        "graphql": {
+          "remaining": 5000,
+          "limit": 5000,
+          "reset": 1893456000
+        }
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "--hostname",
+      "github.com",
+      "rate_limit",
+      "--include"
+    ],
+    "stdout": {
+      "resources": {
+        "core": {
+          "remaining": 5000,
+          "limit": 5000,
+          "reset": 1893456000
+        },
+        "graphql": {
+          "remaining": 5000,
+          "limit": 5000,
+          "reset": 1893456000
+        }
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "user",
+      "--include"
+    ],
+    "stdout": {
+      "login": "blitz-1306"
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--include"
+    ],
+    "stdout": {
+      "labels": [],
+      "number": 17,
+      "body": "## Summary\n\nVerified candidate for independent decisions\n\nCloses #8\n\n## Evidence\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\n\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [x] Independent review passed ([#8](https://github.com/maddevsio/project-24-7/issues/8), [#17](https://github.com/maddevsio/project-24-7/pull/17), [#17 comment](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-1))\n- [ ] Product acceptance passed\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+      "base": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "main"
+      },
+      "draft": true,
+      "state": "open",
+      "merged": false,
+      "mergeable": true,
+      "mergeable_state": "clean",
+      "merge_commit_sha": null,
+      "head": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "feature/task",
+        "repo": {
+          "full_name": "maddevsio/project-24-7"
+        }
+      },
+      "user": {
+        "login": "author"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--include"
+    ],
+    "stdout": {
+      "labels": [],
+      "number": 17,
+      "body": "## Summary\n\nVerified candidate for independent decisions\n\nCloses #8\n\n## Evidence\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\n\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [x] Independent review passed ([#8](https://github.com/maddevsio/project-24-7/issues/8), [#17](https://github.com/maddevsio/project-24-7/pull/17), [#17 comment](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-1))\n- [ ] Product acceptance passed\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+      "base": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "main"
+      },
+      "draft": true,
+      "state": "open",
+      "merged": false,
+      "mergeable": true,
+      "mergeable_state": "clean",
+      "merge_commit_sha": null,
+      "head": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "feature/task",
+        "repo": {
+          "full_name": "maddevsio/project-24-7"
+        }
+      },
+      "user": {
+        "login": "author"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--include"
+    ],
+    "stdout": {
+      "labels": [],
+      "number": 17,
+      "body": "## Summary\n\nVerified candidate for independent decisions\n\nCloses #8\n\n## Evidence\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\n\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [x] Independent review passed ([#8](https://github.com/maddevsio/project-24-7/issues/8), [#17](https://github.com/maddevsio/project-24-7/pull/17), [#17 comment](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-1))\n- [ ] Product acceptance passed\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+      "base": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "main"
+      },
+      "draft": true,
+      "state": "open",
+      "merged": false,
+      "mergeable": true,
+      "mergeable_state": "clean",
+      "merge_commit_sha": null,
+      "head": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "feature/task",
+        "repo": {
+          "full_name": "maddevsio/project-24-7"
+        }
+      },
+      "user": {
+        "login": "author"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    },
+    "exit": 1,
+    "stderr": "gh: publication unavailable"
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--include"
+    ],
+    "stdout": {
+      "labels": [],
+      "number": 17,
+      "body": "## Summary\n\nVerified candidate for independent decisions\n\nCloses #8\n\n## Evidence\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\n\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [x] Independent review passed ([#8](https://github.com/maddevsio/project-24-7/issues/8), [#17](https://github.com/maddevsio/project-24-7/pull/17), [#17 comment](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-1))\n- [ ] Product acceptance passed\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+      "base": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "main"
+      },
+      "draft": true,
+      "state": "open",
+      "merged": false,
+      "mergeable": true,
+      "mergeable_state": "clean",
+      "merge_commit_sha": null,
+      "head": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "feature/task",
+        "repo": {
+          "full_name": "maddevsio/project-24-7"
+        }
+      },
+      "user": {
+        "login": "author"
+      }
+    }
+  }
+]

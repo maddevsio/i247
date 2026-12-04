@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { captureCoreFile, initializedInstallation, stateInstallation } from '../../fixtures/configuration/state-installation.js';
-import { registerBinding, requireSessionPlacement, resolveBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
+import { checkBindingPlacement, registerBinding, requireSessionPlacement, resolveBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
 import type { BindingPlacement } from '../../../src/config/state/state-schema.js';
 
 function graph() {
@@ -83,6 +83,7 @@ it('rejects graph changes and session/task metadata mismatches while preserving 
 it('retains unresolved/unavailable legacy reads, validates writer inputs and never repairs corrupt state', () => {
   const s = stateInstallation();
   delete s.config.supervisor; delete s.config.deliveryAuthority; delete s.config.scheduling;
+  expect(() => checkBindingPlacement(s.config, receipt)).toThrow('is unobserved');
   expect(resolveBinding(s.config, 'missing')).toMatchObject({ provenance: 'unresolved', registered: null, liveness: 'unknown', recovery: asymmetric.any(String) });
   expect(() => registerBinding(s.config, 'missing', 'thread', 'Host receipt')).toThrow('State uninitialized');
   expect(() => registerBinding(s.config, '__proto__', 'thread', 'Host receipt')).toThrow('Binding requires');

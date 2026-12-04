@@ -12,7 +12,7 @@ export function githubCommandContext(values: Record<string, string | undefined>,
   if (publishing) authorize(config, { role: values.role!, sessionId: values.session! }, 'github.update');
   assertProject(config, values.project!);
   if (!config.githubReadiness) throw new VerbRefusal('Project has no configured GitHub readiness contract');
-  const settings = readinessForIssue({ ...config.githubReadiness, invocationConfigPath: selectedConfigSource(config, 'invocation'), workflow: readWorkflow(config, config), tasks: config.tasks, priorities: config.priorities, root: config.root, policy: config.policy, stalled: config.tasks.stall }, Number(values.issue));
+  const settings = readinessForIssue({ ...config.githubReadiness, installation: config, invocationConfigPath: selectedConfigSource(config, 'invocation'), workflow: readWorkflow(config, config), tasks: config.tasks, priorities: config.priorities, root: config.root, policy: config.policy, stalled: config.tasks.stall }, Number(values.issue));
   if (publishing) admitPublicationWriter(settings, { role: values.role!, sessionId: values.session! });
   return { config, settings };
 }

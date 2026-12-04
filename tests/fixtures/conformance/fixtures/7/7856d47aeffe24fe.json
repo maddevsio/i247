@@ -1,0 +1,130 @@
+{
+  "file-1.json": "{\"version\":1,\"policy\":{\"ciWaitInitialMs\":15000,\"ciWaitMaxMs\":60000,\"ciWaitTimeoutMs\":1800000,\"capacityReuseMs\":60000,\"capacityFreshMs\":300000,\"capacityHistoryMs\":3600000,\"taskReadyLabel\":\"ready\",\"taskWaitingLabel\":\"waiting\",\"taskBacklogLabel\":\"backlog\",\"decisionNotesCharacters\":16000,\"taskInputBytes\":60000},\"profiles\":{\"supervisor\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"coordinator\":{\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"effort\":\"medium\"},\"default\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"high\"},\"decision\":{\"provider\":\"codex\",\"model\":\"gpt-6.1-sol\",\"effort\":\"medium\"}},\"roles\":{\"supervisor\":{\"profile\":\"supervisor\",\"permissions\":[\"capacity.snapshot\",\"github.update\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\",\"task.backlog\",\"supervision.read\"]},\"coordinator\":{\"profile\":\"coordinator\",\"permissions\":[\"github.update\",\"capacity.snapshot\",\"config.operational\",\"task.create\",\"task.edit\",\"finding.write\",\"task.triage\",\"delivery.execute\"]},\"implementer\":{\"profile\":\"default\",\"permissions\":[\"github.update\",\"verification.run\",\"work.submit\"]},\"reviewer\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"review.record\"]},\"acceptor\":{\"profile\":\"decision\",\"permissions\":[\"github.decision\",\"acceptance.record\"]}},\"topology\":{\"actors\":{\"supervisor\":{\"placement\":\"standalone\"},\"coordinator\":{\"placement\":\"standalone\"},\"implementer\":{\"placement\":\"delegate\",\"parent\":\"coordinator\"},\"reviewer\":{\"placement\":\"delegate\",\"parent\":\"coordinator\"},\"acceptor\":{\"placement\":\"delegate\",\"parent\":\"coordinator\"}},\"entrypoint\":\"supervisor\"},\"root\":\".\",\"decisions\":\"docs/adr\",\"priorities\":[\"high\",\"medium\",\"low\"],\"findingClasses\":[\"race\",\"stall\",\"status-lie\",\"contract\",\"env\",\"process\",\"safety\"],\"language\":\"en\",\"context\":{},\"verification\":{\"quality\":{\"target\":\"check\",\"timeoutMs\":1200000}},\"capacity\":{\"github\":{\"reserve\":1000,\"graphqlReserve\":1500}},\"githubReadiness\":{\"testFixture\":true,\"repository\":\"maddevsio/project-24-7\",\"bodyWriter\":\"blitz-1306\",\"requiredChecks\":[\"check\"],\"ciSource\":{\"repository\":\"maddevsio/project-24-7\",\"workflow\":\"check.yml\",\"requiredJobs\":[\"check\"]},\"taskDefaults\":{\"scopeLabel\":\"Issue-scoped task delivery; native closure does not prove criteria\",\"outcomes\":[{\"id\":\"SCOPE\",\"meaning\":\"Bounded proof\",\"source\":\"result\",\"next\":\"Owner supplies proof\",\"requiredForDelivery\":true},{\"id\":\"REVIEW\",\"meaning\":\"Independent review\",\"source\":\"review\",\"next\":\"Review candidate\",\"requiredForDelivery\":false},{\"id\":\"ACCEPTANCE\",\"meaning\":\"Independent acceptance\",\"source\":\"decision\",\"next\":\"Accept candidate\",\"requiredForDelivery\":false}]},\"decisionRoles\":{\"review\":[\"reviewer\"],\"acceptance\":[\"acceptor\"]}},\"supervisor\":{\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\"},\"deliveryAuthority\":{\"kind\":\"delegated-product-owner\",\"threadId\":\"d69972c8-156d-496e-a796-b03d90d7ad44\",\"scope\":\"Current user-approved GitHub tasks and explicit manual reconciliation for project-24-7; supervisor accepts scope and product decisions.\"},\"delivery\":{\"freshness\":\"head-contains-base\",\"queue\":{\"stateDirectory\":\".state/delivery-queue\",\"gitTimeoutMs\":30000,\"ciPollIntervalMs\":60000,\"ciWaitTimeoutMs\":1800000,\"commitAuthorName\":\"Project 24-7 factory\",\"commitAuthorEmail\":\"factory@project-24-7.invalid\"}},\"id\":\"example\"}",
+  ".i247/state.json": {
+    "schemaVersion": 1,
+    "lifecycle": "initialized",
+    "installation": {
+      "id": "76baef85-50d6-4a89-8095-d0dab8b48969",
+      "project": "example",
+      "root": "$ROOT",
+      "directory": "$ROOT/.i247",
+      "config": "$ROOT/file-1.json"
+    },
+    "configuration": {
+      "desired": null,
+      "accepted": {}
+    },
+    "bindings": {},
+    "recovery": {
+      "status": "unknown",
+      "source": "Explicit initialization cannot reconstruct external obligations",
+      "at": null,
+      "hold": false
+    },
+    "stop": {
+      "active": false,
+      "source": "Controlled recording OWNER instruction"
+    },
+    "pending": [],
+    "handovers": {},
+    "migration": [],
+    "guards": {},
+    "issueFacts": {
+      "https://github.com/maddevsio/i247/issues/8": {
+        "version": 4,
+        "updatedAt": "2026-11-13T06:55:54.186Z",
+        "requirements": {
+          "algorithm": "sha256",
+          "hash": "93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c"
+        },
+        "assignment": {
+          "id": "owned-work",
+          "owner": "worker",
+          "role": "implementer",
+          "sessionId": "builder",
+          "workCycle": 1,
+          "scope": [
+            "SCOPE"
+          ],
+          "reference": "https://github.com/maddevsio/project-24-7/issues/8",
+          "at": "2026-11-10T20:00:00Z",
+          "active": true
+        },
+        "decisionAssignments": [],
+        "binding": {
+          "threadId": "builder",
+          "link": "t3-thread://v2/environment/worker",
+          "reference": "https://github.com/maddevsio/project-24-7/issues/8"
+        },
+        "progress": {
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "reason": "Discovery outage candidate",
+          "next": "Independent review and acceptance of this candidate",
+          "trigger": "Current candidate decision",
+          "evidence": [
+            "https://github.com/maddevsio/project-24-7/pull/17",
+            "https://github.com/run/42"
+          ],
+          "requirementsHash": "93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c",
+          "role": "implementer",
+          "sessionId": "builder",
+          "assignmentId": "owned-work",
+          "operationId": "verb-97ab088d197999c6325bbfec1471feb404bcc110985d340c0a58a48798d1b9cc-6b86b273ff34",
+          "workCycle": 1,
+          "outcomes": [
+            {
+              "id": "SCOPE",
+              "verdict": "passed",
+              "summary": "Discovery outage candidate",
+              "evidence": [
+                "https://github.com/maddevsio/project-24-7/pull/17",
+                "https://github.com/run/42"
+              ]
+            }
+          ],
+          "slices": [],
+          "at": "2026-11-13T06:55:54.166Z"
+        },
+        "execution": {
+          "input": null,
+          "output": null,
+          "resources": null,
+          "checkpointDue": null,
+          "wait": null,
+          "next": null,
+          "assignmentId": "owned-work",
+          "workCycle": 1,
+          "startedAt": null,
+          "progressedAt": "2026-11-13T06:55:54.166Z",
+          "progress": null
+        },
+        "decisions": [],
+        "requirementsHistory": [],
+        "requests": [
+          {
+            "id": "verb-97ab088d197999c6325bbfec1471feb404bcc110985d340c0a58a48798d1b9cc-6b86b273ff34",
+            "digest": "c075f549cb55c0f3914144f1f67fffbd0373f31a810432ddef1acedc1fa637ef",
+            "tool": "github.update",
+            "command": {
+              "verb": "task-impl",
+              "issue": 8,
+              "alias": "worker",
+              "role": "implementer",
+              "assignmentId": "owned-work",
+              "startedAt": "2026-11-13T06:55:54.166Z",
+              "finishedAt": "2026-11-13T06:55:54.186Z",
+              "exit": 0
+            },
+            "publication": {
+              "pr": 17,
+              "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "workCycle": 1,
+              "status": "published",
+              "error": null
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -14,6 +14,7 @@ export function selectInstallation(context: CliContext) {
   const observer = localBriefing(command, values) || command === 'state' || command === 'config' && positionals[1] !== 'apply';
   const selected = observer ? readTrackedConfig(values.config) : loadConfig(values.config);
   values.project = selected.id;
+  return selected;
 }
 
 function requiresInstallation({ command, positionals }: CliContext) {

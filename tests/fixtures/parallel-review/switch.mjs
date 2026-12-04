@@ -6,16 +6,35 @@ const { readTrackedConfig } = await import(pathToFileURL(resolve('dist/config/tr
 const { readWorkflow } = await import(pathToFileURL(resolve('dist/config/workflow.js')).href);
 const { readinessForIssue } = await import(pathToFileURL(resolve('dist/pr/pr-observation.js')).href);
 const { requireEarlierDecisions } = await import(pathToFileURL(resolve('dist/publication/decisions.js')).href);
-const { readBodyState, currentDecision } = await import(pathToFileURL(resolve('dist/publication/github-body.js')).href);
+const { bodyStateSchema, currentDecision } = await import(pathToFileURL(resolve('dist/publication/github-body.js')).href);
 const { ciSnapshot } = await import(pathToFileURL(resolve('dist/ci/ci.js')).href);
 const { verifyDeliveryFreshness } = await import(pathToFileURL(resolve('dist/delivery/delivery-freshness.js')).href);
 const root = process.cwd();
-const source = JSON.parse(readFileSync(root+'/tests/fixtures/conformance/fixtures/d/df91bd606ec96d77.json','utf8'));
-const state = readBodyState(source,'https://github.com/maddevsio/project-24-7/issues/8');
-const scenario = JSON.parse(readFileSync(root+'/tests/fixtures/conformance/scenarios/review/success-main-path.json','utf8'));
-const written = scenario.transport.filter(x => x.args?.[1]?.endsWith('/issues/8') && x.args?.includes('PATCH')).map(x => readBodyState(JSON.parse(x.input).body,'https://github.com/maddevsio/project-24-7/issues/8'));
-const reviewed = written.find(s => s.decisions.length && s.requests.some(r => r.id === s.decisions[0].id && r.publication?.status === 'published'));
-assert.ok(reviewed);
+const issue = 8;
+const sha = 'a'.repeat(40);
+const requirements = { algorithm: 'sha256', hash: 'b'.repeat(64) };
+const issueUrl = 'https://github.com/maddevsio/i247/issues/8';
+const prUrl = 'https://github.com/maddevsio/i247/pull/17';
+const at = '2026-11-13T06:43:34.785Z';
+const assignment = { id: 'owned-work', owner: 'worker', role: 'implementer', sessionId: 'builder', workCycle: 1, scope: ['SCOPE'], reference: issueUrl, at, active: true };
+const published = id => ({ id, digest: 'c'.repeat(64), publication: { pr: 17, sha, workCycle: 1, status: 'published', error: null } });
+const progress = {
+  sha, requirementsHash: requirements.hash, assignmentId: assignment.id, role: assignment.role, sessionId: assignment.sessionId,
+  workCycle: assignment.workCycle, operationId: 'result-17', reason: 'Published result on the pull request', next: 'Review', trigger: 'Candidate', at,
+  evidence: [prUrl], slices: [], outcomes: [{ id: 'SCOPE', verdict: 'passed', evidence: [prUrl] }],
+};
+const state = bodyStateSchema.parse({
+  schemaVersion: 1, version: 3, issue: issueUrl, updatedAt: at, requirements, assignment, binding: null, progress,
+  decisionAssignments: [], decisions: [], requirementsHistory: [], requests: [published(progress.operationId)],
+  legacy: { disposition: 'historical-provenance-only', references: [] },
+});
+const reviewer = { ...assignment, id: 'review-assignment', owner: 'reviewer-8', role: 'reviewer', sessionId: 'reviewer', scope: ['REVIEW'] };
+const review = {
+  id: 'review-17', assignmentId: reviewer.id, role: reviewer.role, sessionId: reviewer.sessionId, purpose: 'review', scope: reviewer.scope,
+  pr: 17, sha, requirementsHash: requirements.hash, workCycle: 1, verdict: 'passed', at, revokedAt: null,
+  evidence: [prUrl + '#issuecomment-5008'], reason: 'Decision evidence on the pull request',
+};
+const reviewed = bodyStateSchema.parse({ ...state, decisionAssignments: [reviewer], decisions: [review], requests: [...state.requests, published(review.id)] });
 const configPath = join(process.env.I247_SWITCH_DIRECTORY, 'config.json');
 const initial = readTrackedConfig(root+'/i247.yaml');
 initial.githubReadiness.taskDefaults.outcomes = [
@@ -28,7 +47,6 @@ initial.workflow.stages.ci.criteria = ['CI'];
 initial.workflow.stages.delivery.requires = ['SCOPE', 'CI', 'REVIEW'];
 initial.delivery.freshness = 'head-contains-base';
 initial.root = root;
-const sha = 'a'.repeat(40), issue = 8;
 function configured(value) {
   if (value === undefined) delete initial.workflow.stages.review.requires; else initial.workflow.stages.review.requires = value ? ['SCOPE'] : ['SCOPE', 'CI'];
   writeFileSync(configPath,JSON.stringify(initial));

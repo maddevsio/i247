@@ -1,5 +1,6 @@
-import { z } from 'zod';
 import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
+import { coreStore } from '../../src/config/state/core-store.js';
+import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installation.js';
 import { expect, it } from 'vitest';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
 import { prCheck, prStatus, publishReadiness, readinessMarkdown } from '../../src/pr/pr-status.js';
@@ -20,36 +21,28 @@ function expectNoIssuePatch() {
   expect(ownerGithubUpdateFixture.updateState.f.calls.filter(call => call.patch)).toEqual([]);
 }
 
-it('migrates only the actual legacy assignment/binding, preserves snapshot provenance, and rejects ambiguous or foreign history', () => {
-const input = { projectId: 'example', issue: 8, expectedVersion: 0, requestId: 'legacy-to-body', action: 'reconcile' };
-ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body = ownerGithubUpdateFixture.canonicalText+'\nNew requirement.\n';
-ownerGithubUpdateFixture.updateState.f.comments.set(8, legacyRecords());
-expect(ownerGithubUpdateFixture.update(input).status).toBe('recorded');
-expect(ownerGithubUpdateFixture.updateState.f.state().assignment).toMatchObject({ id: 'legacy-owned', owner: 'legacy-worker', sessionId: ownerGithubUpdateFixture.actors.implementer.sessionId });
-expect(ownerGithubUpdateFixture.updateState.f.state().legacy.references).toHaveLength(3);
-expect(ownerGithubUpdateFixture.updateState.f.state().requirementsHistory[0].requirements.snapshot).toBe(ownerGithubUpdateFixture.canonicalText);
-expect(ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: false, status: 'recorded' });
-const failures = ['duplicate', 'no-binding', 'wrong-session', 'wrong-role', 'wrong-issue', 'wrong-cycle'];
-for (const failure of failures) {
-  ownerGithubUpdateFixture.updateState.f = ownerGithubUpdateFixture.githubFixture(); ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body = ownerGithubUpdateFixture.canonicalText;
-  const entries = legacyRecords();
-  if (failure === 'duplicate') entries.push({ ...entries[0], id: 99 });
-  if (failure === 'no-binding') entries.splice(1, 1);
-  for (const entry of entries) {
-    const json = /```json\n([\s\S]*?)\n```/.exec(entry.body)!;
-    const value = priorPublication.parse(JSON.parse(json[1]));
-    if (value.kind === 'binding-receipt' && failure === 'wrong-session') value.threadId = 'foreign';
-    if (value.kind === 'binding-receipt' && failure === 'wrong-cycle') value.workCycle = 2;
-    if (value.kind === 'assignment' && failure === 'wrong-role') value.role = 'reviewer';
-    if (value.kind === 'assignment' && failure === 'wrong-issue') value.issue = ownerGithubUpdateFixture.taskUrl(12);
-    entry.body = entry.body.replace(json[1], JSON.stringify(value));
-  }
-  ownerGithubUpdateFixture.updateState.f.comments.set(8, entries);
-  expect(() => ownerGithubUpdateFixture.update(input)).toThrow(/Legacy/);
+function historicalUnownedIssue() {
+  const f = ownerGithubUpdateFixture.updateState.f;
+  const issue = f.issues.get(8)!;
+  coreStore(f.config).update((state, save) => {
+    delete state!.issueFacts?.[issue.html_url];
+    save(state!);
+  });
+  const comments = legacyRecords();
+  f.comments.set(8, comments);
+  return { f, issue, comments };
 }
-ownerGithubUpdateFixture.updateState.f = ownerGithubUpdateFixture.githubFixture(); ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body = ownerGithubUpdateFixture.canonicalText;
-ownerGithubUpdateFixture.updateState.f.comments.set(8, legacyRecords().slice(0, 2));
-expect(ownerGithubUpdateFixture.update(input).status).toBe('recorded');
+
+it('preserves legacy assignment and binding history without granting reconciliation authority', () => {
+  const { f, issue, comments } = historicalUnownedIssue();
+  issue.body += '\nNew requirement.';
+  const original = issue.body;
+  const input = { projectId: 'example', issue: 8, expectedVersion: 0, requestId: 'reconcile-historical', action: 'reconcile' };
+  expect(() => ownerGithubUpdateFixture.update(input)).toThrow('assignment ownership');
+  expect(f.comments.get(8)).toEqual(comments);
+  expect(f.calls.some(call => call.endpoint.includes('/comments'))).toBe(false);
+  expect(issue.body).toBe(original);
+  expectNoIssuePatch();
 });
 
 it('rejects reconciliation without an assigned owner', () => {
@@ -58,49 +51,44 @@ ownerGithubUpdateFixture.updateState.f.issues.get(8)!.number = 99;
 expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.base('wrong-issue-response', 'reconcile'))).toThrow('another issue');
 });
 
-it('handles an empty native body observed during reconciliation without inventing requirements', () => {
-let reads = 0;
-const issue = ownerGithubUpdateFixture.updateState.f.issues.get(8)!;
-const original = issue.body;
-ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => {
-  if (!(!patch && endpoint.endsWith('/issues/8'))) {
-    return;
-  }
-
-  reads++;
-  if (reads === 2) Object.assign(issue, { body: null });
-  if (reads === 3) issue.body = original;
-});
-expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.base('empty-observation', 'reconcile'))).toThrow('lacks canonical');
-expectNoIssuePatch();
+it('refuses reconciliation when the native requirements disappear during reconciliation', () => {
+  const f = ownerGithubUpdateFixture.updateState.f;
+  const issue = f.issues.get(8)!;
+  const accepted = f.state().requirements.hash;
+  issue.body += '\nNew requirement.';
+  let reads = 0;
+  f.hook((endpoint, patch) => {
+    if (!patch && endpoint.endsWith('/issues/8') && ++reads === 2) issue.body = '';
+  });
+  expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.base('empty-observation', 'reconcile'))).toThrow('Issue lacks canonical requirements');
+  expect(f.state().requirements.hash).toBe(accepted);
+  expect(f.comments.get(8)).toBeUndefined();
+  expectNoIssuePatch();
 });
 
-it('retires results whose head, cycle or requirements change', () => {
-ownerGithubUpdateFixture.updateState.f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) ownerGithubUpdateFixture.updateState.f.pull.head.sha = ownerGithubUpdateFixture.previousSha; });
-expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow('Publication pending');
-expect(ownerGithubUpdateFixture.updateState.f.state().requests.at(-1)?.publication?.status).toBe('superseded');
-for (const mode of ['initial-requirements', 'initial-cycle', 'late-requirements', 'late-cycle', 'confirmed-head']) {
-  ownerGithubUpdateFixture.updateState.f = ownerGithubUpdateFixture.githubFixture(); let sourceWrites = 0; let targetWritten = false; let sourceReads = 0; let done = false;
-  ownerGithubUpdateFixture.updateState.f.afterWrite(endpoint => {
-    if (endpoint.endsWith('/issues/8')) { sourceWrites++; if (mode === 'confirmed-head' && sourceWrites === 2) ownerGithubUpdateFixture.updateState.f.pull.head.sha = ownerGithubUpdateFixture.previousSha; }
-    if (!endpoint.endsWith('/pulls/17')) {
-      return;
+it.each(['head', 'cycle', 'requirements'])('retires a result when %s changes after the pending receipt is saved', change => {
+  const f = ownerGithubUpdateFixture.updateState.f;
+  const issue = f.issues.get(8)!;
+  let changed = false;
+  const save = afterIssueFactsSaved(state => {
+    if (changed || state.requests.at(-1)?.publication?.status !== 'pending') return;
+    changed = true;
+    if (change === 'head') f.pull.head.sha = ownerGithubUpdateFixture.previousSha;
+    else if (change === 'requirements') issue.body += '\nChanged requirement after result.';
+    else {
+      const successor = f.state();
+      successor.assignment!.workCycle++;
+      successor.version++;
+      f.setState(successor, issue.body);
     }
-
-    targetWritten = true; sourceReads = 0;
   });
-  ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => {
-    if (patch || done) return;
-    const initial = mode.startsWith('initial') && sourceWrites === 1 && !targetWritten && endpoint.endsWith('/pulls/17');
-    const late = mode.startsWith('late') && targetWritten && endpoint.endsWith('/issues/8') && ++sourceReads === 1;
-    if (!initial && !late) return;
-    done = true;
-    if (mode.endsWith('requirements')) ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body += '\nChanged after record.\n';
-    else { const state = ownerGithubUpdateFixture.updateState.f.state(); state.assignment!.workCycle++; ownerGithubUpdateFixture.updateState.f.setState(state); }
-  });
-  expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow(/Publication pending/);
-  expect(ownerGithubUpdateFixture.updateState.f.state().requests.at(-1)?.publication?.status).toBe('superseded');
-}
+  const input = ownerGithubUpdateFixture.result();
+  expect(() => ownerGithubUpdateFixture.update(input)).toThrow(/Publication pending|Issue changed before write/);
+  save.mockRestore();
+  const retry = { projectId: input.projectId, issue: input.issue, requestId: input.requestId, action: 'retry' };
+  expect(() => ownerGithubUpdateFixture.update(retry)).toThrow('Publication superseded');
+  expect(f.state().requests.at(-1)?.publication?.status).toBe('superseded');
+  expect(f.comments.get(8)).toBeUndefined();
 });
 
 it('keeps failed/blocked independent decisions visible and rejects each invalid assignment boundary', () => {
@@ -157,16 +145,15 @@ ownerGithubUpdateFixture.updateState.f = ownerGithubUpdateFixture.githubFixture(
 expect(() => publishReadiness(ownerGithubUpdateFixture.settings(), 17, ownerGithubUpdateFixture.candidateSha, { text: '<!-- project-24-7:readiness:end -->', expectedBodyHash: '0'.repeat(64) })).toThrow('Invalid guarded');
 });
 
-it('releases the actual stopped legacy primary without impersonating it or inventing ownership', () => {
-ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body = ownerGithubUpdateFixture.canonicalText;
-ownerGithubUpdateFixture.updateState.f.comments.set(8, legacyRecords());
-const input = { projectId: 'example', issue: 8, expectedVersion: 0, requestId: 'retire-legacy', action: 'release',
-  assignmentId: 'legacy-owned', workCycle: 1, disposition: 'stopped', reason: 'Native thread is stopped', reference: 't3-thread://v2/env/actual' };
-expect(() => ownerGithubUpdateFixture.update({ ...input, assignmentId: 'foreign' }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('Current primary');
-expect(ownerGithubUpdateFixture.update(input, ownerGithubUpdateFixture.actors.coordinator)).toMatchObject({ status: 'recorded', changed: true });
-expect(ownerGithubUpdateFixture.updateState.f.state().assignmentHistory?.[0]).toMatchObject({ assignment: { id: 'legacy-owned', owner: 'legacy-worker', sessionId: ownerGithubUpdateFixture.actors.implementer.sessionId, active: true }, disposition: 'stopped' });
-expect(ownerGithubUpdateFixture.updateState.f.state().legacy.references).toHaveLength(3);
-expect(ownerGithubUpdateFixture.updateState.f.state().assignment?.active).toBe(false);
+it('refuses to release a legacy comment assignment without installed ownership', () => {
+  const { f, issue, comments } = historicalUnownedIssue();
+  const description = issue.body;
+  const input = { projectId: 'example', issue: 8, expectedVersion: 0, requestId: 'release-historical', action: 'release',
+    assignmentId: 'legacy-owned', workCycle: 1, disposition: 'stopped', reason: 'Native thread is stopped', reference: 't3-thread://v2/env/actual' };
+  expect(() => ownerGithubUpdateFixture.update(input, ownerGithubUpdateFixture.actors.coordinator)).toThrow('assignment ownership');
+  expect(f.comments.get(8)).toEqual(comments);
+  expect(issue.body).toBe(description);
+  expectNoIssuePatch();
 });
 
 it('fails closed without an issue-specific contract or configured shared defaults', () => {
@@ -195,5 +182,3 @@ expect(() => ownerGithubUpdateFixture.decide(ownerGithubUpdateFixture.decision('
 expect(ownerGithubUpdateFixture.updateState.f.calls.some(call => call.endpoint.endsWith('/pulls/17'))).toBe(true);
 expectNoIssuePatch();
 });
-
-const priorPublication = z.record(z.string(), z.unknown());

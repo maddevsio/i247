@@ -45,8 +45,8 @@ function linkDecision(context: ReceiptContext, input: Extract<OwnedVerbInput, { 
 }
 
 function completedVerb(context: ReceiptContext, result: ReturnType<typeof updateGithubTask> | ReturnType<typeof recordGithubDecision>, observations: PublicationObservations) {
-  const { decision, settings, requestId, input, endpoint, issue, state, coordinator, actor, assignment } = context;
-  if (decision) finishGithubCommand(settings, requestId, 0, observations);
+  const { settings, requestId, input, endpoint, issue, state, coordinator, actor, assignment } = context;
+  if (input.command === 'review' || input.command === 'decide') finishGithubCommand(settings, requestId, 0, observations, input.notes);
   const assignedState = input.command === 'task-assign' ? issueProtocolState(settings, { ...issue, ...issueBodySchema.parse(github(endpoint)) })! : state!;
   if (input.command === 'task-assign') {
     releaseTaskCheckouts(settings.repository, input.issue, assignedState);
@@ -68,7 +68,7 @@ function publishedDecisionNext(context: ReceiptContext, observations: Publicatio
 
 function finishRefusedVerb(context: ReceiptContext, error: unknown) {
   const { endpoint, issue, requestId, settings } = context;
-  if (!(error instanceof VerbRefusal) || /^(Publication pending:|Canonical write failed or uncertain:)/.test(error.message)) return;
+  if (!(error instanceof VerbRefusal) || /^(Publication pending:|Canonical write failed or uncertain:|Issue event readback mismatch|Conflicting Issue event)/.test(error.message)) return;
   const latest = issueProtocolState(settings, { ...issue, ...issueBodySchema.parse(github(endpoint)) });
   for (const receipt of latest?.requests ?? []) {
     if ((receipt.id === requestId || receipt.id === `comment-${requestId}`) && receipt.command?.finishedAt === null) finishGithubCommand(settings, receipt.id, refusalExitCode);

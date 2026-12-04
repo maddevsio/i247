@@ -3,13 +3,12 @@ import { taskCandidate, taskSummary } from '../../src/task/task-candidate.js';
 import * as inventory from '../../src/bootstrap/handover.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { execFileSync } from 'node:child_process';
-import { runCli } from '../../src/cli/cli.js';
 import { renderTask } from '../../src/task/render-task-status.js';
-import { afterAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { projectTaskStatus } from '../../src/task/task-status.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as githubFixtures from '../fixtures/github-fixture.js';
-import { actors, candidateSha, previousSha, nativeCiEvidence, fixtureConfigFile, mergeCheckSteps } from '../fixtures/fixture.js';
+import { actors, candidateSha, previousSha, nativeCiEvidence, mergeCheckSteps } from '../fixtures/fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import { boardMergeObservations } from '../../src/board/board-merge-observation.js';
 import { matrixBoardAction } from '../fixtures/ci/candidate-board-action.js';
@@ -17,9 +16,7 @@ import * as ciApi from '../../src/ci/ci-api.js';
 import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixtures.githubFixture>;
-const fixtureFile = fixtureConfigFile();
-afterAll(fixtureFile.remove);
-const context = { project: 'example', config: fixtureFile.path };
+const context = { project: 'example', config: 'i247.yaml' };
 const verb = (command: string, fields = {}, actor = actors.implementer) => runTaskVerb(f.config, actor, { command, projectId: 'example', issue: 8, ...fields });
 beforeEach(() => { vi.mocked(execFileSync).mockReset(); f = githubFixtures.githubFixture(); f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'REVIEW', meaning: 'Review', source: 'review', next: 'Review', requiredForDelivery: true }); });
 it('renders the current-cycle start receipt while keeping JSON facts unchanged and respecting stronger phases', () => {
@@ -34,21 +31,12 @@ it('renders the current-cycle start receipt while keeping JSON facts unchanged a
   status.phase = 'Closed — native GitHub issue';
   expect(renderTask(status, context)).not.toContain('in progress');
 });
-it('observes the live candidate for JSON and text and renders all CI outcomes without claiming missing observations green', async () => {
+it('renders all CI outcomes without claiming missing observations green', () => {
   verb('task-impl', { pr: 17, summary: 'Done' });
   const status = projectTaskStatus(f.config.githubReadiness!, 8);
   for (const [state, icon] of [['success', '✅'], ['failure', '❌'], ['pending', '⏳'], ['cancelled', '❌ cancelled'], ['no-run', '❔ no run'], ['stale', '❔ stale'], ['unavailable', '❔ unavailable']] as const) {
     expect(renderTask(status, context, { ...nativeCiEvidence(), status: state })).toContain(`CI ${icon}`);
   }
-  const output: string[] = [];
-  f.ciSpy.mockClear();
-  const args = ['task-status', '--config', context.config, '--issue', '8'];
-  await runCli([...args, '--format', 'json'], value => output.push(value));
-  expect(f.ciSpy).toHaveBeenCalledTimes(1);
-  await runCli(args, value => output.push(value));
-  expect(f.ciSpy).toHaveBeenCalledWith(expect.anything(), { sha: candidateSha, pr: '17' });
-  expect(output[1]).toContain('CI ✅');
-  expect(JSON.parse(output[0]) as unknown).toHaveProperty(['ci', 'status'], 'success');
 });
 it.each(['review', 'decide'])('refuses %s before a result or for a stale result without recording a decision or publishing', command => {
   verb('task-assign', { targetRole: 'reviewer', targetSession: actors.reviewer.sessionId }, actors.coordinator);

@@ -1,35 +1,45 @@
 import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
+import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installation.js';
 import { expect, it } from 'vitest';
 import * as ownerGithubUpdate from '../../src/task/github-update.js';
 
-it('retains a retryable receipt after uncertain task-body preflight or readback', () => {
+it('refuses a concurrent task description change before retaining or publishing the result', () => {
+  const f = ownerGithubUpdateFixture.updateState.f;
+  const issue = f.issues.get(8)!;
   let reads = 0;
-  ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => { if (endpoint.endsWith('/issues/8') && !patch && ++reads === 2) ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body += 'Concurrent edit'; });
-  expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow('Canonical write failed or uncertain');
-  ownerGithubUpdateFixture.updateState.f.hook(); ownerGithubUpdateFixture.updateState.f.setState(ownerGithubUpdateFixture.canonicalState()); reads = 0;
-  ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => { if (endpoint.endsWith('/issues/8') && !patch && ++reads === 3) ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body += 'Human concurrent change'; });
-  expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow('Canonical write failed or uncertain');
-  ownerGithubUpdateFixture.updateState.f.hook(); ownerGithubUpdateFixture.updateState.f.setState(ownerGithubUpdateFixture.canonicalState());
-  let once = true;
-  ownerGithubUpdateFixture.updateState.f.afterWrite(endpoint => { if (!(once && endpoint.endsWith('/issues/8'))) {
-    return;
-  }
-
-  once = false; ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body += 'Concurrent human note'; });
-  expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow(/requestId=own-result/);
-  expect(ownerGithubUpdateFixture.updateState.f.state().requests.some(r => r.id === 'own-result')).toBe(true);
+  f.hook((endpoint, patch) => {
+    if (endpoint.endsWith('/issues/8') && !patch && ++reads === 2) issue.body += '\nConcurrent authored edit.';
+  });
+  expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow('Issue changed before write');
+  expect(issue.body).toContain('Concurrent authored edit.');
+  expect(f.state().requests).toEqual([]);
+  expect(f.comments.get(8)).toBeUndefined();
 });
 
-it('rejects conflicting request IDs and invalid retries while allowing legacy receipt replay', () => {
-  const input = ownerGithubUpdateFixture.result(); ownerGithubUpdateFixture.update(input);
+it('retries the original result after an interrupted response from managed state persistence', () => {
+  const f = ownerGithubUpdateFixture.updateState.f;
+  const input = ownerGithubUpdateFixture.result();
+  const save = afterIssueFactsSaved(() => { throw new Error('Controlled interruption after state save'); });
+  expect(() => ownerGithubUpdateFixture.update(input)).toThrow(/requestId=own-result/);
+  save.mockRestore();
+  expect(f.state().requests).toMatchObject([{ id: 'own-result', command: { finishedAt: null } }]);
+  expect(f.comments.get(8)).toBeUndefined();
+  expect(ownerGithubUpdateFixture.update(input)).toMatchObject({ status: 'published' });
+  expect(f.comments.get(8)).toHaveLength(1);
+});
+
+it('rejects conflicting request IDs and refuses retries without a typed admission receipt', () => {
+  const input = ownerGithubUpdateFixture.result();
+  ownerGithubUpdateFixture.update(input);
+  const retry = { projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' };
   expect(() => ownerGithubUpdateFixture.update({ ...input, progress: { ...input.progress, reason: 'different' } })).toThrow('different actor or payload');
-  expect(() => ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: 'absent', action: 'retry' })).toThrow('Unknown/legacy');
-  expect(() => ownerGithubUpdateFixture.decide({ projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' })).toThrow('Unknown/legacy');
-  const state = ownerGithubUpdateFixture.updateState.f.state(); state.requests[0].operation = '{"action":"retry"}'; ownerGithubUpdateFixture.updateState.f.setState(state);
-  expect(() => ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' })).toThrow('recursive');
-  const old = ownerGithubUpdateFixture.updateState.f.state(); old.requests[0].operation = undefined; old.requests[0].tool = undefined; ownerGithubUpdateFixture.updateState.f.setState(old);
-  expect(ownerGithubUpdateFixture.update(input).status).toBe('published');
-  expect(ownerGithubUpdateFixture.updateState.f.state().requests[0].operation).toBeDefined();
-  expect(() => ownerGithubUpdate.updateGithubTask(ownerGithubUpdateFixture.updateState.f.config, ownerGithubUpdateFixture.actors.implementer, { ...input, projectId: 'missing' })).toThrow('no GitHub BODY');
-  expect(() => ownerGithubUpdateFixture.update({ projectId: 'missing', issue: 8, requestId: 'absent', action: 'retry' })).toThrow('no GitHub BODY');
+  expect(() => ownerGithubUpdateFixture.update({ ...retry, requestId: 'absent' })).toThrow('No retry receipt');
+  expect(() => ownerGithubUpdateFixture.decide(retry)).toThrow('No retry receipt');
+  const f = ownerGithubUpdateFixture.updateState.f;
+  const state = f.state();
+  delete state.requests[0].mutation;
+  f.setState(state);
+  expect(() => ownerGithubUpdateFixture.update(retry)).toThrow('No authorized operation retained');
+  expect(() => ownerGithubUpdate.updateGithubTask(f.config, ownerGithubUpdateFixture.actors.implementer, { ...input, projectId: 'missing' })).toThrow('no GitHub readiness');
+  expect(() => ownerGithubUpdateFixture.update({ ...retry, projectId: 'missing' })).toThrow('no GitHub readiness');
 });

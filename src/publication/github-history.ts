@@ -8,7 +8,6 @@ export const historyLimits = {
   decisionHistoryLimit: 30,
   requirementsHistoryLimit: 8,
   legacyReferenceLimit: 30,
-  operationTextLimit: 65_536,
   requestHistoryLimit: 30,
   evidenceLimit: 20,
 };
@@ -37,7 +36,7 @@ export function boundHistory(state: BodyState, requestId = state.requests.at(-1)
   const histories = new Set(['requests', 'decisions', 'decisionAssignments', 'assignmentHistory', 'executionHistory', 'requirementsHistory']);
   // New live-state fields automatically become reference roots, including in-flight receipts.
   const roots = [JSON.stringify(Object.fromEntries(Object.entries(state).filter(([key]) => !histories.has(key)))),
-    ...state.requests.filter(r => pendingIds.has(r.id)).flatMap(r => [JSON.stringify(r), r.operation]),
+    ...state.requests.filter(r => pendingIds.has(r.id)).map(r => JSON.stringify(r)),
     ...state.requests.flatMap(r => r.command?.assignmentId ? [JSON.stringify(r.command.assignmentId)] : [])];
   const referenced = (value: string) => roots.some(root => root?.includes(JSON.stringify(value)));
   state.decisions = trim('decisions', state.decisions, historyLimits.decisionHistoryLimit, d => pendingIds.has(d.id) || d.id === requestId || referenced(d.id) || heads.get(d.pr) === d.sha || carried.has(d.id));

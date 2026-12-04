@@ -12,7 +12,8 @@ import { createHash } from 'node:crypto';
 import { beforeEach, vi } from 'vitest';
 import * as mergeObservations from '../../src/board/board-merge-observation.js';
 import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
-export const boardState = {} as { config: ReturnType<typeof ownerFixture.configuration>; issues: object[]; pulls: object[]; calls: string[]; comments: object[]; includeCatalog?: boolean };
+import { issueInstallation } from './github-update/issue-installation.js';
+export const boardState = {} as { config: ReturnType<typeof ownerFixture.configuration>; storage: ReturnType<typeof issueInstallation>; issues: object[]; pulls: object[]; calls: string[]; comments: object[]; includeCatalog?: boolean };
 
 
 vi.mock('node:child_process', async original => {
@@ -53,7 +54,8 @@ export function receipt(state: ownerGithubBody.BodyState, id: string) {
 }
 
 export function issue(number: number, state: ownerGithubBody.BodyState | null = null, text: string | null = body, native: 'open' | 'closed' = 'open') {
-  return { number, native: nativeFacts.nativeTaskFixture(number), title: `Task ${number}\nTitle`, body: state ? ownerGithubBody.replaceBodyState(text!, state) : text, html_url: ownerGithubFixture.taskUrl(number), updated_at: ownerGithubFixture.bodyTime, state: native, labels: [{ name: 'ready' }] };
+  if (state) boardState.storage.seed(state, text ?? '');
+  return { number, native: nativeFacts.nativeTaskFixture(number), title: `Task ${number}\nTitle`, body: text, html_url: ownerGithubFixture.taskUrl(number), updated_at: ownerGithubFixture.bodyTime, state: native, labels: [{ name: 'ready' }] };
 }
 
 export function pull(number: number, draft = false) {
@@ -63,11 +65,13 @@ export function pull(number: number, draft = false) {
 
 beforeEach(() => {
   boardState.config = ownerFixture.configuration(); boardState.issues = []; boardState.pulls = []; boardState.calls = []; boardState.comments = []; boardState.includeCatalog = false;
+  boardState.storage = issueInstallation(boardState.config);
   vi.spyOn(mergeObservations, 'boardMergeObservations').mockImplementation((settings, pulls, project) => pulls.map(pull => [`${pull.head.sha}:${pull.number}`, { ...ci.ciSnapshot(settings, { sha: pull.head.sha, pr: String(pull.number) }), project }] as const));
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(ownerFixture.nativeCiEvidence());
   vi.spyOn(boardCi, 'boardCi').mockImplementation(settings => ci.ciSnapshot(settings, { sha: ownerFixture.candidateSha }));
   vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
     const endpoint = args![1]; boardState.calls.push(endpoint);
+    if (endpoint === 'user') return JSON.stringify({ login: boardState.config.githubReadiness!.bodyWriter });
     if (endpoint === 'graphql') {
       const request = readGithubInput(options, githubGraphqlInputSchema);
       const data = request.query.includes('organization(') && !request.query.includes('pullRequests') ? nativeGithubFixture('maddevsio/i247').respond(request.query) : boardGraphql(boardState.issues, boardState.pulls, request.query);

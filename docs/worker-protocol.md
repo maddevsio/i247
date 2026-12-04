@@ -95,12 +95,12 @@ Keep short PR context in Summary and Notes. Put long explanations and operator-f
 instructions (such as cleanup commands) in an issue comment and link it from Notes.
 The publisher refuses extra PR sections: move their content to Notes or an issue
 comment before retrying publication. The four PR sections are Summary, Evidence,
-Notes and Final acceptance; Readiness lives in the managed issue block.
+Notes and Final acceptance. Use `task-status` for current Issue readiness.
 
-Managed metadata preserves unknown fields when reading and rewriting records. A newer
-`schemaVersion` can be observed, but any rewrite refuses with
-`metadata written by a newer factory; update the runtime`. Update the runtime rather
-than removing unknown data or retrying with branch code.
+The Issue description holds editable requirements. Use `task-status` for
+operational facts and the Issue timeline for confirmed outcomes. The
+[Issue event contract](issue-protocol-comments.md) describes retained recovery
+facts and source links.
 
 Projects may configure `githubReadiness.stateLabels` with the six PR states and
 label names/colors (see the factory config). Existing PR observations supply label

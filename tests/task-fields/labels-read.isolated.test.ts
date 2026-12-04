@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
 import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
 import { labelsInventory, labelsReadIssue, labelsRelations } from '../../src/task-fields/labels-read.js';
-import { readBodyState, replaceBodyState } from '../../src/publication/github-body.js';
 
 it('reads unmanaged and empty bodies without inventing task types or relations, and excludes PRs', () => {
   const f = labelsFixture();
@@ -26,10 +25,10 @@ it.each(['identity', 'pull request'])('refuses a dependency whose %s changed', m
   const issue = f.add(1);
   f.add(2);
   const peer = labelsReadIssue(f.repository, 2);
-  const state = readBodyState(issue.body, issue.html_url)!;
+  const state = f.read(issue.html_url, issue.body)!;
   state.taskFields = { blockedBy: [peer] };
-  issue.body = replaceBodyState(issue.body, state);
+  f.seed(state, issue.body);
   if (mode === 'identity') f.issues.get(2)!.node_id = 'replaced';
   else f.issues.get(2)!.pull_request = {};
-  expect(() => labelsReadIssue(f.repository, 1)).toThrow('identity changed');
+  expect(() => labelsReadIssue(f.repository, 1, { installation: f.config })).toThrow('identity changed');
 });

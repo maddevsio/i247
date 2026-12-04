@@ -5,7 +5,7 @@ import { decisionsFor, roleDecision } from '../publication/decisions.js';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { HistoryProtection } from '../publication/github-history.js';
 
-export type HistorySettings = Pick<ReadinessConfig, 'repository' | 'taskSections' | 'metadataBudgetBytes' | 'decisions' | 'decisionRoles' | 'root'>;
+export type HistorySettings = Pick<ReadinessConfig, 'repository' | 'taskSections' | 'decisions' | 'decisionRoles' | 'root'>;
 
 const revision = commitShaSchema;
 const pullRevisionSchema = z.object({ head: z.object({ sha: revision }), base: z.object({ sha: revision }).optional() });

@@ -15,446 +15,11 @@
     "json"
   ],
   "files": {
-    "$fixture": "aa9af75c1a115393"
+    "$fixture": "98f34b457fae1fe5"
   },
-  "transport": [
-    {
-      "$fixture": "0047b9675170343d"
-    },
-    {
-      "$fixture": "7e8489d99a44e616"
-    },
-    {
-      "$fixture": "2c2b73a39d670a7a"
-    },
-    {
-      "$fixture": "99ad1927376856f4"
-    },
-    {
-      "$fixture": "78ad44eb4cd5e2c4"
-    },
-    {
-      "$fixture": "2e61193e64695b4b"
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/pulls/17/reviews?per_page=100&page=1"
-      ],
-      "input": "",
-      "stdout": [],
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "$fixture": "cc1ad4111e1bd181"
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7"
-      ],
-      "input": "",
-      "stdout": {
-        "default_branch": "main"
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/branches/main"
-      ],
-      "input": "",
-      "stdout": {
-        "commit": {
-          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        }
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      ],
-      "input": "",
-      "stdout": {
-        "behind_by": 0
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7"
-      ],
-      "input": "",
-      "stdout": {
-        "default_branch": "main"
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/branches/main"
-      ],
-      "input": "",
-      "stdout": {
-        "commit": {
-          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        }
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      ],
-      "input": "",
-      "stdout": {
-        "behind_by": 0
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "$fixture": "7b99d0659a791309"
-    },
-    {
-      "$fixture": "71f0d21007f1c8a3"
-    },
-    {
-      "$fixture": "9c0c437fcfad7087"
-    },
-    {
-      "$fixture": "9e8e0d7dd59540c0"
-    },
-    {
-      "$fixture": "cc1ad4111e1bd181"
-    },
-    {
-      "$fixture": "99ad1927376856f4"
-    },
-    {
-      "$fixture": "73cc0b7e4874b737"
-    },
-    {
-      "$fixture": "7140337bcc9bee64"
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/pulls/17/files?per_page=100&page=2"
-      ],
-      "input": "",
-      "stdout": [
-        {
-          "filename": ".github/workflows/check.yml"
-        }
-      ],
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "$fixture": "f299189183fdb797"
-    },
-    {
-      "$fixture": "6533299baafefa24"
-    },
-    {
-      "$fixture": "0047b9675170343d"
-    },
-    {
-      "$fixture": "7e8489d99a44e616"
-    },
-    {
-      "$fixture": "2c2b73a39d670a7a"
-    },
-    {
-      "$fixture": "99ad1927376856f4"
-    },
-    {
-      "$fixture": "9303c791b3252020"
-    },
-    {
-      "$fixture": "2e61193e64695b4b"
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/pulls/17/reviews?per_page=100&page=1"
-      ],
-      "input": "",
-      "stdout": [],
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "$fixture": "cc1ad4111e1bd181"
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7"
-      ],
-      "input": "",
-      "stdout": {
-        "default_branch": "main"
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/branches/main"
-      ],
-      "input": "",
-      "stdout": {
-        "commit": {
-          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        }
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      ],
-      "input": "",
-      "stdout": {
-        "behind_by": 0
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7"
-      ],
-      "input": "",
-      "stdout": {
-        "default_branch": "main"
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/branches/main"
-      ],
-      "input": "",
-      "stdout": {
-        "commit": {
-          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        }
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      ],
-      "input": "",
-      "stdout": {
-        "behind_by": 0
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "$fixture": "24e2c1458bda4060"
-    },
-    {
-      "$fixture": "71f0d21007f1c8a3"
-    },
-    {
-      "$fixture": "9c0c437fcfad7087"
-    },
-    {
-      "$fixture": "9e8e0d7dd59540c0"
-    },
-    {
-      "$fixture": "cc1ad4111e1bd181"
-    },
-    {
-      "$fixture": "99ad1927376856f4"
-    },
-    {
-      "$fixture": "c871c27cff8a62f8"
-    },
-    {
-      "$fixture": "7140337bcc9bee64"
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/pulls/17/files?per_page=100&page=2"
-      ],
-      "input": "",
-      "stdout": [
-        {
-          "filename": ".github/workflows/check.yml"
-        }
-      ],
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "$fixture": "f299189183fdb797"
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7"
-      ],
-      "input": "",
-      "stdout": {
-        "default_branch": "main"
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/branches/main"
-      ],
-      "input": "",
-      "stdout": {
-        "commit": {
-          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        }
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      ],
-      "input": "",
-      "stdout": {
-        "behind_by": 0
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "pr",
-        "merge",
-        "17",
-        "--repo",
-        "maddevsio/project-24-7",
-        "--squash",
-        "--match-head-commit",
-        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      ],
-      "input": "",
-      "stdout": "",
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "$fixture": "e920b0201480d4a6"
-    },
-    {
-      "$fixture": "cc1ad4111e1bd181"
-    },
-    {
-      "args": [
-        "issue",
-        "close",
-        "8",
-        "--repo",
-        "maddevsio/project-24-7"
-      ],
-      "input": "",
-      "stdout": "",
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "$fixture": "b753a1453de9cb0c"
-    },
-    {
-      "$fixture": "e920b0201480d4a6"
-    },
-    {
-      "args": [
-        "api",
-        "user"
-      ],
-      "stdout": {
-        "login": "blitz-1306"
-      }
-    },
-    {
-      "$fixture": "b753a1453de9cb0c"
-    },
-    {
-      "$fixture": "a6a01f2181941934"
-    },
-    {
-      "$fixture": "b4490c13f6237988"
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/branches/feature%2Ftask"
-      ],
-      "input": "",
-      "stdout": {
-        "protected": false,
-        "commit": {
-          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        }
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/git/refs/heads/feature%2Ftask",
-        "--method",
-        "DELETE"
-      ],
-      "input": "",
-      "stdout": "",
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/branches/feature%2Ftask"
-      ],
-      "input": "",
-      "stdout": "",
-      "exit": 1,
-      "stderr": "gh: Not Found (HTTP 404)"
-    },
-    {
-      "$fixture": "99ad1927376856f4"
-    }
-  ],
+  "transport": {
+    "$fixture": "f6753e36d39ac66f"
+  },
   "expected": {
     "exit": 0,
     "output": {
@@ -469,7 +34,87 @@
       ]
     }
   },
-  "processes": {},
+  "processes": {
+    "git": [
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      }
+    ]
+  },
   "attempts": [
     {
       "exit": 0,
@@ -500,5 +145,8 @@
         ]
       }
     }
-  ]
+  ],
+  "modes": {
+    ".i247": 448
+  }
 }

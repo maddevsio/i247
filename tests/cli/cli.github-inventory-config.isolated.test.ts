@@ -23,12 +23,12 @@ it('keeps desired editing local and requires repository authority for GitHub ope
     const file = temp.path + '/config.json'; writeFileSync(file, JSON.stringify(config));
     const { githubCommandContext } = await import('../../src/cli/github-cli-context.js');
     const { issueWriter } = await import('../../src/findings/finding-authority.js');
-    const { retainedOperation } = await import('../../src/publication/mutation-retry.js');
+    const { updateGithubTask } = await import('../../src/task/github-update.js');
     const startup = { config: file, project: config.id, role: 'coordinator', session: 'actual-session', issue: '8' };
     expect(() => githubCommandContext(startup, false)).toThrow('readiness contract');
     expect(() => issueWriter(startup, 'task.create')).toThrow('repository');
     expect(() => issueWriter({ ...startup, project: 'foreign' }, 'task.create')).toThrow('repository');
-    expect(() => retainedOperation(config, { projectId: config.id, issue: 8, requestId: 'unavailable', action: 'retry' }, 'github.update')).toThrow('BODY contract');
+    expect(() => updateGithubTask(config, { role: 'coordinator', sessionId: 'actual-session' }, { projectId: config.id, issue: 8, requestId: 'unavailable', action: 'retry' })).toThrow('contract');
     expect(child.execFileSync).not.toHaveBeenCalled();
   } finally { temp.remove(); }
 });

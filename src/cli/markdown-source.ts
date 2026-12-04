@@ -5,13 +5,28 @@ export { maskComments } from './markdown-comments.ts';
 import { markdownLines, managedSection } from './markdown-structure.ts';
 export { markdownLines, managedSection } from './markdown-structure.ts';
 
+const issueMarkup = [
+  ['<!-- project-24-7:metadata:start -->', '<!-- project-24-7:metadata:end -->'],
+  ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->'],
+  ['<!-- project-24-7:issue-readiness:start -->', '<!-- project-24-7:issue-readiness:end -->'],
+];
+const issueAnchor = /^<!-- project-24-7:issue-records:v1 [a-f\d]{64} -->\r?\n/;
+
 /** Remove only factory projections, leaving human text for admission validation. */
 export function unmanagedIssueText(body: string): string {
-  for (const [start, end] of [['<!-- project-24-7:metadata:start -->', '<!-- project-24-7:metadata:end -->'], ['<!-- project-24-7:execution:start -->', '<!-- project-24-7:execution:end -->'], ['<!-- project-24-7:issue-readiness:start -->', '<!-- project-24-7:issue-readiness:end -->']]) {
+  for (const [start, end] of issueMarkup) {
     const section = managedSection(body, start, end);
     if (section) body = body.slice(0, section.start) + body.slice(section.end);
   }
-  return body.replace(/^<!-- project-24-7:issue-records:v1 [a-f\d]{64} -->\r?\n/, '');
+  return body.replace(issueAnchor, '');
+}
+
+/** An authorized prose edit preserves historical markup as opaque text until SUP removes it. */
+export function retainIssueMarkup(body: string, prose: string) {
+  const sections = issueMarkup.flatMap(([start, end]) => managedSection(body, start, end) ?? []).sort((a, b) => a.start - b.start);
+  if (sections.some((section, index) => index > 0 && sections[index - 1].end > section.start)) throw new InvalidIssueRequirements('Overlapping managed sections');
+  const archive = sections.map(section => body.slice(section.start, section.end));
+  return (issueAnchor.exec(body)?.[0] ?? '') + [...archive, prose].join('\n\n');
 }
 
 export class MissingConfiguredTaskSections extends InvalidIssueRequirements {}
