@@ -30,8 +30,9 @@ export function deliveryWaste(config: FactoryConfig) {
   if (!source) return { ...unknown, reason: 'CI source not configured.' };
   const root = `repos/${source.repository}`;
   const issues = githubPages(`${root}/issues?state=all&since=${since}`, issueSchema);
+  const settings = { taskSections: project.githubReadiness!.taskSections, installation: config };
   const states = issues.filter(issue => !issue.pull_request).flatMap(issue => {
-    const state = issueProtocolState(project.githubReadiness!, issue);
+    const state = issueProtocolState(settings, issue);
     const receipt = deliveryReceipt(state);
     return state && receipt ? [{ state, receipt, issue: issue.number }] : [];
   });

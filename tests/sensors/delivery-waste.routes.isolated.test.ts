@@ -33,7 +33,9 @@ async function report(at: Map<number, string>) {
     [`pr${index}`, { mergedAt, mergeCommit: { oid: queueState.pulls.get(number)!.merge_commit_sha } }]));
   vi.spyOn(graphql, 'githubGraphqlRequest').mockReturnValue({ repository });
   vi.spyOn(api, 'ciApi').mockReturnValue({ total_count: 0, workflow_runs: [] });
-  return sense(queueState.config, 'example', 'delivery-waste');
+  // Sensor workers receive a JSON round trip of the effective configuration.
+  const config: typeof queueState.config = JSON.parse(JSON.stringify(queueState.config));
+  return sense(config, 'example', 'delivery-waste');
 }
 
 it.each(['direct', 'serial', 'batch'])('measures observed green CI through %s delivery and both digest renderers', async route => {
