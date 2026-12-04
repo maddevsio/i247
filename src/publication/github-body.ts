@@ -13,6 +13,7 @@ import { boundHistory, historyLimits, type HistoryProtection } from './github-hi
 import { AdmissionBusy, VerbRefusal } from '../model/verb-refusal.js';
 import { decisionNotesSchema } from '../config/decision-notes.js';
 import { z } from 'zod';
+import { snapshotPointer, type issueSnapshotReader } from './github-requirements-snapshot.js';
 import { managedSection } from '../cli/markdown-source.js';
 
 export const metadataStart = '<!-- project-24-7:metadata:start -->';
@@ -72,6 +73,27 @@ export const bodyStateSchema = z.looseObject({ schemaVersion: z.int().positive()
 });
 export type BodyState = z.infer<typeof bodyStateSchema>;
 
+const snapshotBodyVersion = 2;
+const snapshotStorage = 'issue-comment-v1';
+const snapshotBodySchema = bodyStateSchema.extend({
+  schemaVersion: z.literal(snapshotBodyVersion),
+  requirementsStorage: z.literal(snapshotStorage),
+  requirements: snapshotPointer,
+  requirementsHistory: bodyStateSchema.shape.requirementsHistory.element.extend({ requirements: snapshotPointer }).array().max(historyLimits.requirementsHistoryLimit),
+});
+type SnapshotReader = ReturnType<typeof issueSnapshotReader>;
+
+function parseStoredState(value: unknown, issue: string, readSnapshot?: SnapshotReader): BodyState {
+  const storage = (value as { requirementsStorage?: unknown } | null)?.requirementsStorage;
+  if (storage !== snapshotStorage) return bodyStateSchema.parse(value);
+  if (!readSnapshot) throw new VerbRefusal('Snapshot-backed BODY requires a configured reader; no publication');
+  const stored = snapshotBodySchema.parse(value);
+  if (repositoryAlias(stored.issue) !== repositoryAlias(issue)) throw new Error('Production metadata names a different issue');
+  const requirements = readSnapshot(stored.requirements);
+  const requirementsHistory = stored.requirementsHistory.map(entry => ({ ...entry, requirements: readSnapshot(entry.requirements) }));
+  return { ...stored, requirements, requirementsHistory };
+}
+
 /** Old operations remain history; only the active work cycle can require recovery. */
 export function pendingPublications(state: BodyState | null) {
   const assignment = state?.assignment;
@@ -79,21 +101,21 @@ export function pendingPublications(state: BodyState | null) {
 }
 
 /** One bounded BODY protocol. Human tables and review-comment JSON are never parsed as evidence. */
-export function readBodyState(body: string, issue: string, sections?: string[]): BodyState | null {
-  const state = readStoredBodyState(body, issue);
+export function readBodyState(body: string, issue: string, sections?: string[], readSnapshot?: SnapshotReader): BodyState | null {
+  const state = readStoredBodyState(body, issue, readSnapshot);
   if (state?.schemaVersion === 1) upgradeRequirements(state, body, sections);
   return state;
 }
 
 /** Read persisted receipts without interpreting the issue's live requirements. */
-export function readStoredBodyState(body: string, issue: string): BodyState | null {
+export function readStoredBodyState(body: string, issue: string, readSnapshot?: SnapshotReader): BodyState | null {
   const located = managedSection(body, metadataStart, metadataEnd);
   if (!located) return null;
   const section = located.content;
   if (Buffer.byteLength(section, 'utf8') > bodyBudget.githubBodyByteLimit) throw new VerbRefusal('Production metadata exceeds 65536-byte cap');
   const match = /```json\n([\s\S]*?)\n```/.exec(section);
   if (!match) throw new Error('Missing production metadata JSON');
-  const state = bodyStateSchema.parse(JSON.parse(match[1]));
+  const state = parseStoredState(JSON.parse(match[1]), issue, readSnapshot);
   const creating = repositoryAlias(state.issue) === repositoryAlias(issue).replace(/\/[1-9]\d*$/, '/0') && state.requests.some(r => r.command?.verb === 'task-new' && r.command.issue === 0 && r.command.finishedAt === null);
   if (repositoryAlias(state.issue) !== repositoryAlias(issue) && !creating) throw new Error('Production metadata names a different issue');
   return state;

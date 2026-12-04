@@ -3,6 +3,7 @@ import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { imageAttachments } from './task-attachments.js';
 import { z } from 'zod';
+import { issueSnapshotReader } from '../publication/github-requirements-snapshot.js';
 import { requirementsText } from '../cli/markdown-source.js';
 import { readBodyState, requirementsSchema, type BodyState } from '../publication/github-body.js';
 import { github, githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
@@ -60,7 +61,8 @@ export function observeTask(config: ReadinessConfig, number: number, attachments
   const endpoint = `repos/${config.repository}/issues/${number}`;
   const issue = issueSchema.parse(github(endpoint, undefined, attachments));
   if (issue.number !== number) throw new Error('GitHub returned a different issue');
-  const metadata = readBodyState(issue.body ?? '', issue.html_url, config.taskSections);
+  const readSnapshot = issueSnapshotReader(config.repository, number, config.bodyWriter, github);
+  const metadata = readBodyState(issue.body ?? '', issue.html_url, config.taskSections, readSnapshot);
   const comments = !metadata || attachments ? githubPages(`${endpoint}/comments`, commentSchema, attachments) : [];
   const images = attachments ? imageAttachments(issue, comments) : [];
   if (metadata) return { issue, records: bodyRecords(metadata), metadata, images, source: 'managed-body' as const };
