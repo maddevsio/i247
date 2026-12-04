@@ -126,10 +126,9 @@ function authorizeRetainedMutation(config: FactoryConfig, settings: ReadinessCon
   authorizeOwnershipMutation(config, actor, action);
   if (['start', 'checkpoint', 'progress', 'reconcile'].includes(action)) authorize(config, actor, 'work.submit');
   if (action === 'triage') authorize(config, actor, 'task.triage');
-  if (['record', 'link-comment', 'revoke'].includes(action)) {
-    if (!purpose) throw new VerbRefusal('No authorized decision purpose retained for this retry');
-    authorize(config, actor, decisionPermission(settings, purpose));
-  }
+  if (!['record', 'link-comment', 'revoke'].includes(action)) return;
+  if (!purpose) throw new VerbRefusal('No authorized decision purpose retained for this retry');
+  authorize(config, actor, decisionPermission(settings, purpose));
 }
 
 function resumeMutation(state: BodyState, previous: BodyState['requests'][number], context: MutationContext, actor: Actor, observations: PublicationObservations | undefined, complete: boolean) {

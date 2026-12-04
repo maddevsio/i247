@@ -3,14 +3,14 @@ import { writeFileSync } from 'node:fs';
 import { coreStore } from '../../src/config/state/core-store.js';
 import * as graph from '../../src/github/github-graphql.js';
 import * as child from 'node:child_process';
-import { afterAll, beforeEach, expect, onTestFinished, vi } from 'vitest';
+import { afterAll, beforeEach, expect, vi } from 'vitest';
 import * as githubProcess from '../../src/github/github-process.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import { dependencyHeader } from './dependency-fixture.js';
 import * as fixtureData from './fixture.js';
 import { canonicalState, githubFixture } from './github-fixture.js';
 import { githubBodySchema, readGithubInput } from './input/github-request.js';
-import * as issueState from '../../src/publication/installation-issue-state.js';
+export { afterIssueFactsSaved } from './github-update/issue-installation.js';
 const { actors, candidateSha, fixtureConfigFile, previousSha } = fixtureData;
 export const verbState = {} as { f: ReturnType<typeof githubFixture>; comments: { html_url: string; body: string; user: { login: string } }[]; uncertain: string; readback: boolean; branchExists: boolean };
 
@@ -27,16 +27,6 @@ export function run(command: string, fields = {}, actor = actors.implementer) {
 export const assign = (role = 'reviewer', session = role) => run('task-assign', { targetRole: role, targetSession: session }, actors.coordinator);
 
 export const review = (verdict = 'approve') => run('review', { pr: 17, verdict, notes: 'Independent evidence' }, actors.reviewer);
-
-export function afterIssueFactsSaved(observe: (state: Parameters<typeof issueState.saveIssueFacts>[0]) => void) {
-  const save = issueState.saveIssueFacts;
-  const spy = vi.spyOn(issueState, 'saveIssueFacts').mockImplementation((...args) => {
-    save(...args);
-    observe(args[0]);
-  });
-  onTestFinished(() => spy.mockRestore());
-  return spy;
-}
 
 export const mergeCalls = () => vi.mocked(child.execFileSync).mock.calls.filter(c => c[1]?.[0] === 'pr');
 
