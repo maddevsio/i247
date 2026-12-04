@@ -39,8 +39,14 @@ gh label list --repo maddevsio/notetaker
 gh workflow list --repo maddevsio/notetaker
 ```
 
-Use `main` in this guide only if it is the actual default. Through a reviewed
-target-repository PR, add or reconcile:
+Run `i247 hello` from the target root. Read the target README, scoped agent
+instructions, quality commands, workflow inputs and repository rules. Verify the
+available T3 profiles and how the project handles task metadata and delivery.
+Use `main` in this guide only if it is the actual default. Reuse working settings
+and preserve project-owned labels and instructions.
+
+Prepare only the changes the target needs in a scratch checkout, including the
+configuration from the next step. Check for missing or incompatible pieces:
 
 - The factory [task issue template](../.github/ISSUE_TEMPLATE/task.md), retaining
   its four sections and sequential acceptance criteria. `task-new` inputs omit
@@ -71,13 +77,24 @@ selection, required candidate inputs, timeouts and retention. Verify a runner is
 available to the target; configured labels alone do not establish availability.
 Exact-head CI uses configured required checks; optional jobs do not block them.
 
-In GitHub branch protection/rulesets, require PRs and the actual `check` status on
-the default branch; verify the rule applies and the runner can execute the job.
-Merge the bootstrap PR through the repository's existing authorized process.
+Check branch protection and rulesets for the actual required status and verify
+that an available runner can produce it. A conditional workflow might expose
+one required aggregate such as `ci-ok`. Verify that the aggregate fails when
+a selected required job fails and use its name in `requiredChecks` and
+`ciSource.requiredJobs`. If exact-candidate dispatch is missing, propose the
+smallest patch that adds it and preserves the existing workflow.
+
+Reproduce preflight refusals and test supported remedies in the scratch checkout.
+For example, compare `git check-ignore -v --no-index` for a reported absent path
+and a representative nested path. If a directory-only pattern explains the
+difference, test a root-anchored pattern that matches both and rerun preflight.
+For a missing contract or permission, report the observed refusal, what still
+works and the smallest remedy or material decision. Continue unaffected setup.
 
 ## 3. Write and validate project configuration
 
-From the unrelated target checkout, keep its own README and generate its root config:
+Reuse and validate any existing config. For a new installation, draft it from
+the target scratch checkout with the target's own README:
 
 ```sh
 cd /srv/projects/notetaker
@@ -86,13 +103,19 @@ i247 config check
 i247 briefing --role supervisor
 ```
 
-Review `i247.yaml` before starting. Init detects the repository, publishing login,
-workflow and job names, uses the existing README as entry context, and removes
-factory-specific role context. It creates one installation, with the default
+Review `i247.yaml` before starting. Init detects the repository and publishing
+login, suggests a workflow and lists its job names. Compare the suggestions with
+the verified gate and delivery rules. Init uses the existing README as entry
+context and creates one installation with the default
 implementation → CI and independent review → delivery workflow. Review can
 start while CI runs. Delivery requires approval of the current head and green
 merge-result CI for the current base. Configure additional stages and project
 context when your process needs them.
+
+When validation is complete, show the owner the bootstrap diff or a file-by-file
+preview and explain each change. Open the PR only after the owner confirms the
+proposal. Merge it through the repository's existing authorized process. If the
+setup passes verification as-is, report the result and skip the PR.
 
 Init declares one five-minute T3 tick each for the supervisor and coordinator.
 After both sessions are bound, run `i247 diagnostics` for the live T3 schedule state.
