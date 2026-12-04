@@ -146,13 +146,24 @@ function legacyAssignmentComment(active: ReturnType<typeof data.canonicalState>)
     html_url: active.issue + '#issuecomment-1', body: '<!-- project-24-7:assignment:v1 -->\n```json\n' + JSON.stringify(legacyRecord) + '\n```' };
 }
 
-it.each([false, true])('enforces capacity across incompatible issue templates (legacy: %s)', legacy => {
-  const { config, issues, state, calls, comments } = verbState.f;
+function mockSlotIssueList() {
+  const { issues } = verbState.f;
   const transport = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
-    if (String(args?.[1]).includes('/issues?state=open&')) return JSON.stringify([...issues.values(), { ...issues.get(18)!, number: 19, body: null }]);
+    if (String(args?.[1]).includes('/issues?state=open&')) {
+      const counts = new Map<number, unknown>([[8, 1], [11, 0], [12, 0], [18, 0], [15, '0']]);
+      return JSON.stringify([
+        ...[...issues.values()].map(issue => ({ ...issue, comments: counts.get(issue.number) })),
+        { ...issues.get(18)!, number: 19, body: null, comments: null },
+      ]);
+    }
     return transport(command, args, options);
   });
+}
+
+it.each([false, true])('enforces capacity across incompatible issue templates (legacy: %s)', legacy => {
+  const { config, issues, state, calls, comments } = verbState.f;
+  mockSlotIssueList();
   const sections = ['Результат', 'Контекст', 'Критерии', 'Проверка'];
   config.githubReadiness!.taskSections = sections;
   const targetBody = sections.map(section => `## ${section}\n\nТребование.\n`).join('\n');
@@ -173,6 +184,8 @@ it.each([false, true])('enforces capacity across incompatible issue templates (l
     });
   };
   refuse('Implementer slots full');
+  const commentReads = calls.flatMap(({ endpoint }) => endpoint.match(/\/issues\/(\d+)\/comments\?/)?.[1] ?? []);
+  expect(commentReads).toEqual(legacy ? ['8', '13', '14', '15', '19'] : ['13', '14', '15', '19']);
   config.tasks.maxActive = 2;
   const oldBody = issues.get(18)!.body;
   issues.get(18)!.body = oldBody + '\n<!-- project-24-7:metadata:start -->';

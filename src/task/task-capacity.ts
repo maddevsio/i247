@@ -10,6 +10,7 @@ const issueSchema = z.object({
   number: z.number(),
   html_url: z.url(),
   body: z.string().nullable(),
+  comments: z.unknown().optional(),
   labels: z.array(z.object({ name: z.string() })),
   pull_request: z.unknown().optional(),
 });
@@ -43,6 +44,8 @@ function slotAssignment(issue: z.infer<typeof issueSchema>, settings: ReadinessC
     if (state.schemaVersion > 1) throw new VerbRefusal(`Issue #${issue.number} has metadata written by a newer factory`);
     return state.assignment;
   }
+  // Only an observed numeric zero proves there is no legacy comment history to inspect.
+  if (issue.comments === 0) return undefined;
   const assignments = readLegacyTaskRecords(settings, issue.number).map(entry => entry.record).filter(record => record.kind === 'assignment');
   const assignment = assignments[0];
   if (assignments.length > 1 || (assignment && repositoryAlias(assignment.issue) !== repositoryAlias(issue.html_url))) {
