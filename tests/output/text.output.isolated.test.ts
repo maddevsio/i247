@@ -10,11 +10,17 @@ import * as helpOutput from '../../src/output/command-help.js';
 import { commandHelp } from '../../src/cli/command-catalog.js';
 import * as childProcess from 'node:child_process';
 import * as cli from '../../src/cli/cli.js';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { saveIssueFacts } from '../../src/publication/installation-issue-state.js';
 
 import { nativeCiEvidence, configuration } from '../fixtures/fixture.js';
 import { githubFixture } from '../fixtures/github-fixture.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-beforeEach(() => { vi.mocked(childProcess.execFileSync).mockReset(); githubFixture(); });
+beforeEach(() => {
+  vi.mocked(childProcess.execFileSync).mockReset();
+  const f = githubFixture();
+  saveIssueFacts(f.state(), 0, readTrackedConfig(fixtureFile.path));
+});
 
 async function taskView(fixture: ReturnType<typeof githubFixture>) {
   const observer = await import('../../src/pr/pr-observation.js');
@@ -174,7 +180,8 @@ it('forwards the configured T3 environment to text links while machine output ke
   const fs = await import('node:fs');
   const path = `${temp.path}/factory.yaml`;
   try {
-    const config = configuration(); config.t3 = { environmentId: 'configured-env' };
+    const { config } = githubFixture();
+    config.t3 = { environmentId: 'configured-env' };
     fs.writeFileSync(path, JSON.stringify(config));
     const base = ['--config', path, '--issue', '8', 'task-status'];
     const output: string[] = [];

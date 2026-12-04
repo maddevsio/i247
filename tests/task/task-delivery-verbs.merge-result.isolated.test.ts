@@ -1,5 +1,6 @@
 import { fixtureFile, expectCoordinatorDelivery, assign, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
 import { mergeResultCandidate, wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
+import * as issueState from '../../src/publication/installation-issue-state.js';
 import { localDeliveries } from '../../src/delivery/delivery-marker.js';
 import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
 import * as ci from '../../src/ci/queue-ci.js';
@@ -94,8 +95,13 @@ it('detects and records a base move after the final observation without pretendi
 
 it('refuses the merge effect when observed-base intent cannot be persisted', () => {
   const c = candidate();
-  c.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/issues/8')) throw new Error('intent persistence failed'); });
+  const save = issueState.saveIssueFacts;
+  const interrupted = vi.spyOn(issueState, 'saveIssueFacts').mockImplementation((...args) => {
+    if (args[0].deliveryVerification?.status === 'pending') throw new Error('intent persistence failed');
+    save(...args);
+  });
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('intent persistence failed');
+  interrupted.mockRestore();
   expect(c.f.pull.merged).toBe(false);
   expect(mergeCalls()).toHaveLength(0);
   expect(c.f.issues.get(8)!.state).toBe('open');

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { requirementsText } from '../../src/cli/markdown-source.js';
-import * as ownerGithubBody from '../../src/publication/github-body.js';
+import * as ownerGithubBody from '../fixtures/github-update/legacy-issue-body.js';
 
 
 
@@ -23,16 +23,17 @@ it.each(['## Outcome and problem\n\nCurrent child requirements after manual refi
     targetReference: 't3-thread://v2/environment/fresh-worker', scope: ['TASK-IMPL'] };
   expect(() => ownerGithubUpdateFixture.update(input)).toThrow('Forbidden: task.assign');
   expect(() => ownerGithubUpdateFixture.update({ ...input, scope: ['FOREIGN'] }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('outside configured');
-  expect(() => ownerGithubUpdateFixture.update({ ...input, expectedVersion: 0 }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('Stale BODY version');
+  expect(() => ownerGithubUpdateFixture.update({ ...input, expectedVersion: 0 }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('Stale issue facts version');
   expect(issue.body).toBe(untouched);
   expect(ownerGithubUpdateFixture.update(input, ownerGithubUpdateFixture.actors.coordinator)).toMatchObject({ status: 'recorded', version: 3 });
   const requests = ownerGithubUpdateFixture.updateState.f.calls;
   expect(requests.some(call => !call.patch && call.endpoint.endsWith('/issues/12'))).toBe(true);
-  expect(requests.some(call => call.patch && call.endpoint.endsWith('/issues/12'))).toBe(true);
+  expect(requests.some(call => call.patch && call.endpoint.endsWith('/issues/12'))).toBe(false);
+  expect(issue.body).toBe(untouched);
   const assigned = ownerGithubUpdateFixture.updateState.f.state(12);
   expect(assigned.requirements.snapshot).toBe(requirementsText(text));
   expect(assigned.requirements.hash).toBe(createHash('sha256').update(requirementsText(text)).digest('hex'));
-  expect(assigned.requirementsHistory).toEqual([{ requirements: state.requirements, reference: ownerGithubUpdateFixture.taskUrl(12), at: state.updatedAt }]);
+  expect(assigned.requirementsHistory).toEqual([{ requirements: { algorithm: 'sha256', hash: state.requirements.hash } }]);
   expect(assigned.assignment).toMatchObject({ id: input.targetId, sessionId: ownerGithubUpdateFixture.actors.implementer.sessionId, workCycle: 1, scope: input.scope });
   expect(assigned.binding?.link).toBe(input.targetReference);
   expect(assigned.progress).toBeNull(); expect(assigned.decisions).toEqual([]);
@@ -58,8 +59,10 @@ it('does not assign a child when requirements change between observation and wri
   });
   expect(() => ownerGithubUpdateFixture.update({ projectId: 'example', issue: 12, expectedVersion: state.version, requestId: 'racing-child-owner', action: 'assign',
     targetId: 'child-owner', targetOwner: 'worker', targetRole: 'implementer', targetSession: ownerGithubUpdateFixture.actors.implementer.sessionId,
-    targetReference: 't3-thread://v2/environment/worker', scope: ['TASK-IMPL'] }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('Canonical write failed or uncertain');
+    targetReference: 't3-thread://v2/environment/worker', scope: ['TASK-IMPL'] }, ownerGithubUpdateFixture.actors.coordinator)).toThrow('Issue changed before write: issue body');
   expect(ownerGithubUpdateFixture.updateState.f.calls.some(call => call.patch)).toBe(false);
-  expect(ownerGithubUpdateFixture.updateState.f.state(12)).toEqual(state);
+  expect(ownerGithubUpdateFixture.updateState.f.state(12)).toMatchObject({
+    requirements: { hash: state.requirements.hash }, assignment: null, requests: [],
+  });
   expect(issue.body).toContain('Concurrent human requirement.');
 });

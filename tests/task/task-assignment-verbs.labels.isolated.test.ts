@@ -3,20 +3,19 @@ import { assignmentProposal } from '../fixtures/task-fields/labels-admission-fix
 import * as graphql from '../../src/github/github-graphql.js';
 import { expect, it, vi } from 'vitest';
 import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
-import { readBodyState, replaceBodyState } from '../../src/publication/github-body.js';
 import * as githubProcess from '../../src/github/github-process.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
-it('refuses actual assignment for open body dependencies and admits after verified closure', () => {
+it('refuses actual assignment for open labels-backed dependencies and admits after verified closure', () => {
   const f = labelsFixture();
   const issue = f.add(1);
   f.add(2);
 
   const peer = taskFieldsDriver(f.project).readIssue(f.repository, 2);
-  const state = readBodyState(issue.body, issue.html_url)!;
+  const state = f.read(issue.html_url, issue.body)!;
   state.taskFields = { blockedBy: [peer] };
-  issue.body = replaceBodyState(issue.body, state);
+  f.seed(state, issue.body);
   vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
   vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
   const assign = () => assignmentProposal(f.config, 1);

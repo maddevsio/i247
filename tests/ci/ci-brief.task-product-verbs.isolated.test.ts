@@ -1,5 +1,5 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { assign, checked, configured, data, decide, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { afterIssueFactsSaved, assign, checked, configured, data, decide, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as ciBrief from '../../src/ci/ci-brief.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
@@ -82,7 +82,7 @@ it('uses configured any policy and rejects a changed head during product comment
   decide();
   const contract = readinessForIssue(settings, 8);
   expect(ownerPrStatus.prStatus(contract, observePr(contract, 17)).rows.find(r => r.id === 'ACCEPTANCE')!.verdict).toBe('passed');
-  verbState.f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) verbState.f.pull.head.sha = data.previousSha; });
+  afterIssueFactsSaved(state => { if (state.decisions.at(-1)?.role === 'business') verbState.f.pull.head.sha = data.previousSha; });
   expect(() => decide('business')).toThrow(/candidate changed|Confirmed candidate|Publication pending/);
 });
 

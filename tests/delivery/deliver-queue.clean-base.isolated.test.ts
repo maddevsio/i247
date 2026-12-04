@@ -1,7 +1,6 @@
-import { add, edit, interceptQueueGit, queueState, run, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { queueFacts, add, edit, interceptQueueGit, queueState, run, runWithTimers } from '../fixtures/delivery-queue-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { deliverCandidate } from '../../src/delivery/delivery.js';
-import { readBodyState } from '../../src/publication/github-body.js';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { cleanBaseCi, requireCarriedCi } from '../../src/ci/clean-base-ci.js';
@@ -32,9 +31,9 @@ function scenario() {
     if (args[1] === 'diff-tree') return 'immutable patch';
     return tree;
   });
-  const settings = () => readinessForIssue({ ...config.githubReadiness!, root: config.root }, 1);
-  const check = (current: ReturnType<typeof ci.ciSnapshot> | null = missing) => {
-    const contract = settings();
+  const settings = (root = config.root) => readinessForIssue({ ...config.githubReadiness!, root, installation: config }, 1);
+  const check = (current: ReturnType<typeof ci.ciSnapshot> | null = missing, root?: string) => {
+    const contract = settings(root);
     return cleanBaseCi(contract, observePr(contract, 1), current);
   };
   return { config, pull, evidence, settings, check };
@@ -43,12 +42,10 @@ function scenario() {
 it.each(['carried', 'exact'])('delivers using %s CI without a new dispatch', async mode => {
   const { evidence } = scenario();
   if (mode === 'exact') vi.mocked(ci.ciSnapshot).mockReturnValue(evidence);
-  await withQueueRoot(async () => {
-    const result = await runWithTimers(() => run());
-    expect(result, JSON.stringify(result)).toMatchObject({ delivered: 1, skipped: 0 });
-    expect(queueState.dispatches).toEqual([]);
-    expect(queueState.merged).toEqual([1]);
-  });
+  const result = await runWithTimers(() => run());
+  expect(result, JSON.stringify(result)).toMatchObject({ delivered: 1, skipped: 0 });
+  expect(queueState.dispatches).toEqual([]);
+  expect(queueState.merged).toEqual([1]);
 });
 
 it('requires opt-in, missing exact CI and current decisions before observing a source run', () => {
@@ -64,10 +61,7 @@ it('requires opt-in, missing exact CI and current decisions before observing a s
   config.delivery.freshness = 'merge-result';
   expect(check()).toBeNull();
   config.delivery.freshness = 'head-contains-base';
-  const root = config.root;
-  config.root = '';
-  expect(check()).toBeNull();
-  config.root = root;
+  expect(check(undefined, '')).toBeNull();
   edit(1, state => { state.decisions[0].sha = sourceHead; });
   expect(check()).toBeNull();
   expect(ci.ciSnapshot).not.toHaveBeenCalled();
@@ -145,7 +139,7 @@ it('recovers external delivery with prior CI and a historical pre-merge base', a
   const result = await run();
   expect(result, JSON.stringify(result)).toMatchObject({ delivered: 1, skipped: 0 });
   expect(issue.state).toBe('closed');
-  expect(readBodyState(issue.body, issue.html_url)?.delivery).toMatchObject({ pr: 1, sha: candidateSha });
+  expect(queueFacts(issue.number)?.delivery).toMatchObject({ pr: 1, sha: candidateSha });
   const recorded = issue.body;
   expect(deliverMerged(fixture)).toMatchObject({ merged: true, closed: true });
   expect(issue.body).toBe(recorded);
@@ -169,7 +163,7 @@ it.each(['different head', 'extra parent', 'different tree', 'missing base', 'mi
   const issue = queueState.issues.get(1)!;
   expect(await run(undefined, [1])).toMatchObject({ delivered: 0, skipped: 1 });
   expect(issue.state).toBe('open');
-  expect(readBodyState(issue.body, issue.html_url)?.delivery).toBeUndefined();
+  expect(queueFacts(issue.number)?.delivery).toBeUndefined();
   expect(queueState.dispatches).toEqual([]);
   expect(queueState.merged).toEqual([]);
 });

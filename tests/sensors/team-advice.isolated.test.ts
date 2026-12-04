@@ -41,7 +41,8 @@ function worker(input: Input, number: number, progress: string | null = null) {
   state.execution = { assignmentId: state.assignment!.id, workCycle: 1, startedAt: at, progressedAt: at, progress,
     input: 'Task', output: 'Result', resources: [`file-${number}`], checkpointDue: null, wait: null, next: 'Implement' };
   const source = issue(number, state);
-  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, number), taskFromIssue({ ...source, state: 'open' }),
+  const settings = readinessForIssue(input.config.githubReadiness!, number);
+  const facts = projectTaskFacts(settings, taskFromIssue({ ...source, state: 'open' }, settings),
     { complete: true, items: [] }, input.now, () => null);
   boardState.issues.push(source);
   input.board = projectBoard(input.config, input.config.id, input.now);
@@ -157,7 +158,8 @@ it('does not prescribe planning when unclassified workers could already meet the
 
 it('does not upgrade actual unassigned resource-unknown projections to action advice', () => {
   const input = setup();
-  const facts = projectTaskFacts(readinessForIssue(input.config.githubReadiness!, 1), taskFromIssue({ ...issue(1), state: 'open' }),
+  const settings = readinessForIssue(input.config.githubReadiness!, 1);
+  const facts = projectTaskFacts(settings, taskFromIssue({ ...issue(1), state: 'open' }, settings),
     { complete: true, items: [] }, input.now, () => null);
   input.facts = [facts];
   expect(facts.advisory.conflicts.state).toBe('unknown');

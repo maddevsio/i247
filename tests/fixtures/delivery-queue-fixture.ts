@@ -5,10 +5,11 @@ import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import * as boardCi from '../../src/board/board-ci.js';
 import { nativeGithubFixture } from './native-github-fixture.js';
 import { execFileSync } from 'node:child_process';
-import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { deliverQueue } from '../../src/delivery/deliver-queue.js';
-import { readBodyState, replaceBodyState, type BodyState } from '../../src/publication/github-body.js';
+import { type BodyState } from '../../src/publication/github-body.js';
+import { issueInstallation } from './github-update/issue-installation.js';
 import { actors, candidateSha, configuration, nativeCiEvidence } from './fixture.js';
 import { bodyTime, canonicalState, canonicalText, taskUrl } from './github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
@@ -17,8 +18,10 @@ export const queueState = {} as { config: ReturnType<typeof configuration>; nati
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 
 export const root = 'repos/maddevsio/i247';
+let installation: ReturnType<typeof issueInstallation>;
+const issueComments = new Map<number, { id: number; html_url: string; body: string; user: { login: string } }[]>();
 
-export function add(number: number, labels: string[] = [], at = bodyTime) {
+export function add(number: number, labels: string[] = [], at = bodyTime, managed = true) {
   const state = canonicalState(number);
   const outcomes = queueState.config.githubReadiness!.taskDefaults!.outcomes;
   state.assignment!.scope = outcomes.map(row => row.id);
@@ -30,7 +33,8 @@ export function add(number: number, labels: string[] = [], at = bodyTime) {
     state.decisions.push({ id: role, pr: number, assignmentId: role, purpose, role, sessionId: role, sha: candidateSha, requirementsHash: state.requirements.hash, workCycle: 1, scope: [scope], verdict: 'passed', evidence: [taskUrl(number)], reason: 'Independent proof', at, revokedAt: null });
   }
   state.requests = ['result', 'reviewer', 'acceptor'].map(id => ({ id, digest: 'a'.repeat(64), publication: { pr: number, sha: candidateSha, workCycle: 1, status: 'published', error: null } }));
-  queueState.issues.set(number, { number, body: replaceBodyState(canonicalText, state), html_url: taskUrl(number), state: 'open', labels: labels.map(name => ({ name })) });
+  queueState.issues.set(number, { number, body: canonicalText, html_url: taskUrl(number), state: 'open', labels: labels.map(name => ({ name })) });
+  if (managed) installation.seed(state, canonicalText);
   queueState.native.add(number);
   queueState.branches.add(`feature-${number}`);
   queueState.pulls.set(number, { number, head: { sha: candidateSha, ref: `feature-${number}`, repo: { full_name: 'maddevsio/i247' } }, base: { sha: 'b'.repeat(40), ref: 'main' }, state: 'open', draft: false, mergeable: true, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/i247/pull/${number}`, body: '', user: { login: 'author' } });
@@ -38,16 +42,16 @@ export function add(number: number, labels: string[] = [], at = bodyTime) {
 
 export function edit(number: number, change: (state: BodyState) => void) {
   const issue = queueState.issues.get(number)!;
-  const state = readBodyState(issue.body, issue.html_url)!;  change(state);
-  issue.body = replaceBodyState(canonicalText, state);
+  const current = queueFacts(number)!;
+  change(current);
+  installation.seed(current, issue.body);
 }
 
 export const run = (max?: number, issues?: number[]) => deliverQueue(queueState.config, 'example', actors.coordinator, max, undefined, issues);
 
-export async function withQueueRoot(action: () => Promise<void>) {
-  const temp = temporaryDirectory('queue-state-');
-  try { queueState.config.root = temp.path; await action(); }
-  finally { temp.remove(); }
+export function queueFacts(number: number) {
+  const issue = queueState.issues.get(number)!;
+  return installation.read(issue.html_url, issue.body);
 }
 
 /** Advance the controlled clock through one delivery run, then restore real timers. */
@@ -108,6 +112,11 @@ afterEach(() => { vi.useRealTimers(); });
 beforeEach(() => {
   vi.spyOn(priority, 'cancelPriorityRuns').mockImplementation(() => {});
   queueState.config = configuration(); queueState.issues = new Map(); queueState.pulls = new Map(); queueState.behind = new Set(); queueState.branches = new Set(); queueState.merged = []; queueState.failure = ''; queueState.cleanBaseMerge = false; queueState.prepareMerge = false; queueState.rejectPush = false; queueState.currentPr = 1; queueState.advanceBase = false; queueState.liveBase = 'b'.repeat(40); queueState.parents = new Map(); queueState.dispatches = [];
+  const checkout = temporaryDirectory('i247-queue-checkout-');
+  onTestFinished(checkout.remove);
+  queueState.config.root = checkout.path;
+  installation = issueInstallation(queueState.config);
+  issueComments.clear();
   queueState.native = nativeGithubFixture('maddevsio/i247', number => queueState.issues.get(number)?.state);
   vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
   vi.spyOn(boardCi, 'boardCi').mockImplementation(() => ci.ciSnapshot(queueState.config.githubReadiness!, { sha: queueState.pulls.get(queueState.currentPr)!.head.sha }));
@@ -192,7 +201,20 @@ function githubResult(endpoint: string, args: ExecArgs, options: ExecOptions) {
   else if (endpoint.includes('/issues?')) return  [...queueState.issues.values()].filter(issue => issue.state === 'open');
   else if (endpoint.includes('/check-runs')) return  { total_count: 0, check_runs: [] };
   else if (endpoint.includes('/reviews')) return  [];
+  else if (endpoint.includes('/comments')) return commentResponse(endpoint, args, options);
   else return entityResponse(endpoint, args, options);
+}
+
+function commentResponse(endpoint: string, args: ExecArgs, options: ExecOptions) {
+  const number = Number(/\/issues\/(\d+)\/comments/.exec(endpoint)?.[1]);
+  const comments = issueComments.get(number) ?? [];
+  if (!args?.includes('POST')) return comments;
+  const id = comments.length + 1;
+  const comment = { id, html_url: `${taskUrl(number)}#issuecomment-${id}`,
+    body: readGithubInput(options, githubBodySchema).body, user: { login: 'blitz-1306' } };
+  comments.push(comment);
+  issueComments.set(number, comments);
+  return comment;
 }
 
 function branchResponse(endpoint: string) {

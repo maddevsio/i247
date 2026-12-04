@@ -70,6 +70,17 @@ it('preserves an unexpected PR transport fault as an ordinary error', () => {
   expect(run).not.toThrow(VerbRefusal);
 });
 
+it('is unable to reconcile an Issue whose newly observed description is missing', () => {
+  const { f } = updateState;
+  const state = canonicalState();
+  const original = structuredClone(state.requirements);
+  const input = { ...base('empty-description', 'reconcile'), action: 'reconcile' } as const;
+  Object.assign(f.issues.get(8)!, { body: null });
+  expect(() => worker.applyWorkerUpdate(f.config, actors.implementer, input, state, settings(), bodyTime)).toThrow('Issue lacks canonical requirements');
+  expect(state.requirements).toEqual(original);
+  expect(f.calls.some(call => call.patch)).toBe(false);
+});
+
 it('refuses each decision rule with recovery guidance', () => {
   const state = canonicalState();
   state.decisionAssignments = [{ ...state.assignment!, id: 'accept-assignment', role: 'acceptor', sessionId: actors.acceptor.sessionId }];

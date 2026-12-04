@@ -13,7 +13,7 @@ import { verbInput, type ActiveVerbInput } from './task-verb-input.js';
 import { verbOperation } from './task-verb-operation.js';
 import { prepareVerbPublication, publishVerb } from './task-verb-publication.js';
 import { verbReceipt } from './task-verb-receipt.js';
-import { recoverIssueNotices } from '../publication/github-issue-records.js';
+import { withIssueInstallation } from '../publication/installation-issue-state.js';
 
 type Result = ReturnType<typeof taskCleanup.cleanupTask> | ReturnType<typeof markTaskReady>
   | ReturnType<typeof deliverTask> | ReturnType<typeof publishVerb> | NonNullable<ReturnType<typeof alreadyAssigned>>;
@@ -27,7 +27,7 @@ type LaunchHint = CandidateLaunch & { requestedProfile: string; reason: string }
 export function runTaskVerb(config: FactoryConfig, actor: Actor, raw: unknown, progress?: (message: string) => void, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }, checkout?: string): CommonResult<Result> & { launch?: LaunchHint } {
   const input = verbInput.parse(raw);
   if (input.command === 'task-cleanup') return taskCleanup.cleanupTask(config, actor, input.projectId, input.issue, checkout);
-  const execute = () => executeTaskVerb(config, actor, input, progress, observations, checkout);
+  const execute = () => withIssueInstallation(config, () => executeTaskVerb(config, actor, input, progress, observations, checkout));
   return progressReporter.withPhaseProgress(input.command, execute, { reuse: true, counters: githubProgressCounters, owner: `${actor.role}/${actor.sessionId}` });
 }
 
@@ -51,10 +51,7 @@ function executeObservedVerb(context: VerbContext, input: ActiveVerbInput, progr
   if (input.command === 'task-ready') return markTaskReady(context);
   if (input.command === 'deliver') return deliverTask(context, input, observations);
   const existing = alreadyAssigned(context);
-  if (existing) {
-    recoverIssueNotices(context.settings, context.issue);
-    return existing;
-  }
+  if (existing) return existing;
   progressReporter.commandPhase('candidate');
   const receipt = verbReceipt(prepareVerbCandidate(context, input, checkout, progress));
   progressReporter.commandPhase('publication');

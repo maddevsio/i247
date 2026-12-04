@@ -2,7 +2,7 @@ import { deliveryWorkflowFixture } from '../fixtures/config-fixture.js';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
-import { deliveryCandidate, assign, data, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { afterIssueFactsSaved, deliveryCandidate, assign, data, mergeCalls, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as child from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -56,18 +56,20 @@ it.each(['task-ready', 'deliver'])('refuses %s while another actor has an unfini
 });
 
 
-it('serializes a second writer arriving between canonical preflight and PATCH', () => {
+it('refuses a second writer after the first decision is durably pending', () => {
   run('task-impl', { pr: 17, summary: 'Initial result' });
   const initialResult = verbState.f.state().progress;
   assign();
   let interleaved = false;
   let refusal: unknown;
-  verbState.f.hook((endpoint, patch) => {
-    if (interleaved || !patch || !endpoint.endsWith('/issues/8')) return;
+  const persisted = afterIssueFactsSaved(state => {
+    if (interleaved || !state.requests.some(receipt => receipt.command?.verb === 'review' && receipt.publication?.status === 'pending')) return;
     interleaved = true;
-    try { run('task-impl', { pr: 17, summary: 'Concurrent result' }); } catch (error) { refusal = error; }
+    try { run('task-impl', { pr: 17, summary: 'Competing result' }); }
+    catch (error) { refusal = error; }
   });
   review();
+  persisted.mockRestore();
   expect(interleaved).toBe(true);
   expect(refusal).toBeInstanceOf(ownerVerbRefusal.VerbRefusal);
   expect(verbState.f.state().progress).toEqual(initialResult);
@@ -104,6 +106,14 @@ it('records delivery before deferring a pending dependent and recovers on explic
 });
 
 
+function interruptDeliveryRecord(message: string) {
+  const persisted = afterIssueFactsSaved(state => {
+    if (state.delivery) throw new Error(message);
+  });
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow(message);
+  persisted.mockRestore();
+}
+
 it('recovers missing delivery records after merge and uncertain record writes', () => {
   deliveryCandidate(); verbState.f.pull.merged = true; verbState.f.issues.get(8)!.state = 'closed';
   const status = (): unknown => {
@@ -112,21 +122,19 @@ it('recovers missing delivery records after merge and uncertain record writes', 
     return JSON.parse(output[0]);
   };
   const original = readFileSync(fixtureFile.path, 'utf8');
-  writeFileSync(fixtureFile.path, JSON.stringify({ ...loadConfig(fixtureFile.path), workflow: deliveryWorkflowFixture() }));
+  writeFileSync(fixtureFile.path, JSON.stringify({ ...verbState.f.config, workflow: deliveryWorkflowFixture() }));
   try {
     const result = status();
     expect(result).toHaveProperty('phase', 'Delivered (record pending)');
     expect(result).toHaveProperty('next', expect.stringContaining('--issue 8 --pr 17'));
     expect(result).toHaveProperty('next', expect.stringContaining(`i247 deliver --config '${fixtureFile.path}' --role coordinator`));
+    interruptDeliveryRecord('Record outage');
+    run('deliver', { pr: 17 }, data.actors.coordinator);
+    expect(status()).toHaveProperty('phase', 'Delivered — merge and closure recorded');
+    expect(mergeCalls()).toHaveLength(0);
   } finally {
     writeFileSync(fixtureFile.path, original);
   }
-  verbState.f.hook((endpoint, patch) => { if (patch && endpoint.endsWith('/issues/8')) throw new Error('Record outage'); });
-  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Record outage');
-  verbState.f.hook();
-  run('deliver', { pr: 17 }, data.actors.coordinator);
-  expect(status()).toHaveProperty('phase', 'Delivered — merge and closure recorded');
-  expect(mergeCalls()).toHaveLength(0);
 });
 
 
@@ -136,12 +144,10 @@ it('refuses conflicting delivery record writes and recovers uncertain readback',
   verbState.f.hook(endpoint => {
     if (endpoint === 'user' && verbState.f.pull.merged) verbState.f.issues.get(8)!.body += '\nConcurrent edit';
   });
-  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Issue changed before delivery record');
+  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Issue changed before write: issue body');
   verbState.f.hook();
   verbState.f.issues.get(8)!.body = originalBody;
-  verbState.f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) verbState.f.issues.get(8)!.body += '\nReadback changed'; });
-  expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Delivery record readback mismatch');
-  verbState.f.afterWrite();
+  interruptDeliveryRecord('Interrupted after delivery record');
   verbState.f.setState(verbState.f.state());
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
   const state = verbState.f.state(); state.delivery!.sha = data.previousSha; state.delivery!.futureField = { retained: true }; verbState.f.setState(state);

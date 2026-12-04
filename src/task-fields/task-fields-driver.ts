@@ -82,8 +82,8 @@ const native: TaskFieldsDriver = {
   publishBatch: publishNativeBatch,
 };
 
-type Selection = { tasks?: FactoryConfig['tasks']; priorities?: FactoryConfig['priorities']; githubReadiness?: FactoryConfig['githubReadiness']; repository?: string; bodyWriter?: string; taskSections?: string[] };
-export function taskFieldsDriver(selection: 'native' | 'labels' | Selection = 'native'): TaskFieldsDriver {
+export type TaskFieldsSelection = FactoryConfig | { tasks?: FactoryConfig['tasks']; priorities?: FactoryConfig['priorities']; installation?: FactoryConfig; taskSections?: string[] };
+export function taskFieldsDriver(selection: 'native' | 'labels' | TaskFieldsSelection = 'native'): TaskFieldsDriver {
   const driver = typeof selection === 'string' ? selection : selection.tasks?.driver;
   return driver === 'labels' ? labelsDriver(native, typeof selection === 'string' ? {} : selection) : native;
 }

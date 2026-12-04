@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { boardState, issue, owned } from '../fixtures/board-fixture.js';
+import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
 import { projectBoard } from '../../src/board/board.js';
 import { renderBoard } from '../../src/board/render-board.js';
 import { bodyTime } from '../fixtures/github-fixture.js';
@@ -90,6 +91,7 @@ it('delivers stalled thresholds through renamed audiences with team advice off a
   const fixture = scheduleFixture('threshold');
   const config = boardState.config;
   config.root = fixture.config.root;
+  boardState.storage = issueInstallation(config);
   config.scheduling = fixture.config.scheduling;
   renameRoles(config, { coordinator: 'execution-lead', supervisor: 'planning-lead' });
   config.scheduling!.threads = { 'execution-lead': 'thread-c', 'planning-lead': 'thread-s' };

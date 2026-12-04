@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import { add, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, queueState, run } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import { deliverQueue } from '../../src/delivery/deliver-queue.js';
@@ -39,8 +39,6 @@ it('explicit batch honors the retained cap for an authorized alternative deliver
   project.githubReadiness!.delivery = project.delivery;
   project.roles.shipper = { ...project.roles.coordinator, permissions: ['github.update', 'delivery.execute'] };
   add(1); add(2); add(3);
-  await withQueueRoot(async () => {
-    expect(await deliverQueue(project, 'example', { role: 'shipper', sessionId: 'delivery-session' })).toMatchObject({ delivered: 3 });
-    expect(transport.runs).toHaveLength(1);
-  });
+  expect(await deliverQueue(project, 'example', { role: 'shipper', sessionId: 'delivery-session' })).toMatchObject({ delivered: 3 });
+  expect(transport.runs).toHaveLength(1);
 }, 15000);

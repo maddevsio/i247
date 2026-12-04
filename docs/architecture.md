@@ -214,6 +214,15 @@ duplicate window. `noIntent`, `perHour`, `duplicateFyi` and `inbound` support th
 existing threshold settings; board and schedule hooks use the existing sensor
 settings, with no message blocking or rewriting.
 
+## Issue state and events
+
+GitHub supplies current requirements, native task fields, PR evidence, CI
+and integration status. The managed installation retains the scoped actor,
+accepted requirements digest and incomplete operation facts needed to continue
+safely. Commands compare the current Issue description before saving task
+facts. The Issue timeline receives useful confirmed events with a compact JSON
+reference in the same comment. See the [Issue event contract](issue-protocol-comments.md).
+
 ## Launcher, builds and installation locks
 
 The Node launcher executes compiled `dist` with source maps. In a checkout it
@@ -247,7 +256,7 @@ CI keeps its explicit installation flow.
 Task metadata consumers use `TaskFieldsDriver` in `src/task-fields/task-fields-driver.ts`.
 `tasks.driver` defaults to `native`; `labels` supports repositories without native fields or types.
 The adapter retains the native schemas, GraphQL selections, mutation plans and
-durable retry journals; native observation and write behavior is unchanged. The labels adapter maps configured type/priority labels and managed-body relations into the same plans.
+durable retry journals; native observation and write behavior is unchanged. The labels adapter maps configured type and priority labels and relations retained by the installation into the same plans.
 
 ## Side-effect and identity boundaries
 

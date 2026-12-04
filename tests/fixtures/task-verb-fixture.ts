@@ -1,4 +1,6 @@
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { writeFileSync } from 'node:fs';
+import { coreStore } from '../../src/config/state/core-store.js';
 import * as graph from '../../src/github/github-graphql.js';
 import * as child from 'node:child_process';
 import { afterAll, beforeEach, expect, vi } from 'vitest';
@@ -8,6 +10,7 @@ import { dependencyHeader } from './dependency-fixture.js';
 import * as fixtureData from './fixture.js';
 import { canonicalState, githubFixture } from './github-fixture.js';
 import { githubBodySchema, readGithubInput } from './input/github-request.js';
+export { afterIssueFactsSaved } from './github-update/issue-installation.js';
 const { actors, candidateSha, fixtureConfigFile, previousSha } = fixtureData;
 export const verbState = {} as { f: ReturnType<typeof githubFixture>; comments: { html_url: string; body: string; user: { login: string } }[]; uncertain: string; readback: boolean; branchExists: boolean };
 
@@ -42,6 +45,12 @@ beforeEach(() => {
     { id: 'REVIEW', meaning: 'Independent review', source: 'review', next: 'Review candidate', requiredForDelivery: false },
     { id: 'ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Accept candidate', requiredForDelivery: false },
   );
+  const configured = coreStore(readTrackedConfig(fixtureFile.path)).read()!;
+  coreStore(verbState.f.config).update((state, save) => {
+    state!.bindings = configured.bindings;
+    save(state!);
+  });
+  writeFileSync(fixtureFile.path, JSON.stringify(verbState.f.config));
   verbState.comments = []; verbState.uncertain = ''; verbState.readback = true; verbState.branchExists = true;
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {

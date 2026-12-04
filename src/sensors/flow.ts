@@ -32,7 +32,8 @@ export function flowFacts(config: FactoryConfig, board: Board, now = Date.now(),
     }
   }
   const runningJobs = new Set(board.tasks.flatMap(task => (task.ci?.jobs ?? []).filter(job => job.status === 'in_progress').map(job => job.id)));
-  const freeSlots = freeImplementerSlots(config, board.tasks.map(task => task.assignment));
+  const freeSlots = board.tasks.some(task => task.facts.advisory.admission.reason === 'ownership_unavailable')
+    ? null : freeImplementerSlots(config, board.tasks.map(task => task.assignment));
   const readyIssues = freeSlots !== null && freeSlots > 0
     ? board.tasks.filter(task => task.actionable && !task.assignment?.active).map(task => task.issue)
     : [];

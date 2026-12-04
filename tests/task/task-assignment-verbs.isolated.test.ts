@@ -1,3 +1,4 @@
+import { coreStore } from '../../src/config/state/core-store.js';
 import { githubAccountingSnapshot, withGithubCommand } from '../../src/github/github-accounting.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
@@ -121,7 +122,7 @@ it('clears remerge re-check hints after publishing approval on the new head', ()
   verbState.f.ciSpy.mockReturnValue({ ...data.nativeCiEvidence(), candidate_sha: data.previousSha });
   run('task-impl', { pr: 17, summary: 'Resolved base merge' });
   const project = verbState.f.config;
-  const settings = readinessForIssue({ ...project.githubReadiness!, root: project.root }, 8);
+  const settings = readinessForIssue({ ...project.githubReadiness!, installation: project, root: project.root }, 8);
   expect(prStatus(settings, observePr(settings, 17)).next).toContain('range-diff');
   const result = run('review', { pr: 17, verdict: 'approve', notes: 'Re-checked resolved base merge' }, data.actors.reviewer);
   expect(result.next).not.toContain('Carry-over unavailable');
@@ -161,18 +162,24 @@ function mockSlotIssueList() {
   });
 }
 
-it.each([false, true])('enforces capacity across incompatible issue templates (legacy: %s)', legacy => {
-  const { config, issues, state, calls, comments } = verbState.f;
+it.each([false, true])('enforces capacity across incompatible issue templates (historical ownership: %s)', legacy => {
+  const { config, issues, state, calls, comments, setState } = verbState.f;
   mockSlotIssueList();
   const sections = ['Результат', 'Контекст', 'Критерии', 'Проверка'];
   config.githubReadiness!.taskSections = sections;
   const targetBody = sections.map(section => `## ${section}\n\nТребование.\n`).join('\n');
   issues.get(11)!.body = targetBody;
-  issues.get(18)!.body = 'Old issue without headings';
   const active = data.canonicalState();
   const comment = legacyAssignmentComment(active);
+  const activeIssue = issues.get(8)!;
+  activeIssue.body = 'Old issue without the current headings';
   if (legacy) {
-    issues.get(8)!.body = 'Old issue with a legacy assignment';
+    config.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'in-progress', color: 'ededed' } };
+    coreStore(config).update((installed, save) => {
+      delete installed!.issueFacts?.[activeIssue.html_url];
+      save(installed!);
+    });
+    activeIssue.labels.push({ name: 'in-progress' });
     comments.set(8, [comment]);
   }
   config.tasks.maxActive = 1;
@@ -183,28 +190,19 @@ it.each([false, true])('enforces capacity across incompatible issue templates (l
       expect(githubAccountingSnapshot().writes).toBe(0);
     });
   };
-  refuse('Implementer slots full');
-  const commentReads = calls.flatMap(({ endpoint }) => endpoint.match(/\/issues\/(\d+)\/comments\?/)?.[1] ?? []);
-  expect(commentReads).toEqual(legacy ? ['8', '13', '14', '15', '19'] : ['13', '14', '15', '19']);
+  refuse(legacy ? 'capacity unknown' : 'Implementer slots full');
+  expect(calls.some(call => call.endpoint.includes('/comments'))).toBe(false);
   config.tasks.maxActive = 2;
-  const oldBody = issues.get(18)!.body;
-  issues.get(18)!.body = oldBody + '\n<!-- project-24-7:metadata:start -->';
-  refuse('Malformed or duplicate managed metadata markers');
-  issues.get(18)!.body = oldBody;
+  issues.get(18)!.body = 'Old issue\n<!-- project-24-7:metadata:start -->';
   if (legacy) {
-    comments.set(8, [comment, { ...comment, id: 2 }]);
-    refuse('Legacy ownership is ambiguous');
-    comments.set(8, [{ ...comment, body: comment.body.replace(active.issue, issues.get(18)!.html_url) }]);
-    refuse('Legacy ownership is ambiguous');
-    comments.set(8, [comment]);
+    activeIssue.labels = activeIssue.labels.filter(label => label.name !== 'in-progress');
+    expect(comments.get(8)).toEqual([comment]);
   } else {
     active.assignment!.role = 'unknown-worker';
-    verbState.f.setState(active);
+    setState(active, activeIssue.body);
     refuse('Active assignment has unknown role');
-    issues.get(8)!.body = issues.get(8)!.body.replace('"schemaVersion": 1', '"schemaVersion": 2');
-    refuse('metadata written by a newer factory');
     active.assignment!.role = 'implementer';
-    verbState.f.setState(active);
+    setState(active, activeIssue.body);
   }
   refuse('Issue lacks configured task sections', 12);
   expect(run('task-assign', fields, data.actors.coordinator).command).toBe('task-assign');

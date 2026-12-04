@@ -21,7 +21,7 @@ function labeled() {
   const f = githubFixture();
   const example = loadConfig(new URL('../fixtures/factory.yaml', import.meta.url).pathname).githubReadiness!;
   example.delivery = { ...example.delivery, freshness: 'head-contains-base' };
-  const config = observation.readinessForIssue(example, 8);
+  const config = observation.readinessForIssue({ ...example, installation: f.config }, 8);
   const facts = observation.observePr(config, 17);
   facts.pull.draft = false;
   const rows = config.outcomes.map(row => ({ id: row.id, verdict: 'passed', requiredForDelivery: true }));
@@ -174,7 +174,7 @@ it('repairs stale membership on assign/release retries, preserves unrelated labe
   stateLabels.syncIssueStateLabel(settings);
   issue.body = canonicalText;
   stateLabels.syncIssueStateLabel(settings);
-  expect(f.state()).toBeNull();
+  expect(f.state().assignment).toBeNull();
   delete settings.issueStateLabels;
   stateLabels.syncIssueStateLabel(settings);
 });

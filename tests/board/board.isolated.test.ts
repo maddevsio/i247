@@ -118,8 +118,8 @@ it.each(['evidence', 'closing URL'])('discovers legacy repository %s through bot
   boardState.issues = [original]; boardState.pulls = [candidate];
   const board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].pr?.number).toBe(101);
-  expect(board.tasks[0].marks['TASK-CHECK']).toBe('passed');
-  expect(ci.ciSnapshot).toHaveBeenCalledOnce();
+  expect(board.tasks[0].marks['TASK-CHECK']).toBe(source === 'closing URL' ? 'passed' : 'unknown');
+  expect(ci.ciSnapshot).toHaveBeenCalledTimes(source === 'closing URL' ? 1 : 0);
   expect(original.body).toBe(stored);
   expect(candidate.body).toBe(source === 'closing URL' ? 'Closes https://github.com/maddevsio/project-24-7/issues/1' : null);
 });
@@ -191,6 +191,7 @@ it('shows active decision ownership in the board row and awaits its decision', (
 
 it('reports an unavailable local finding registry as unknown without querying GitHub finding tables', () => {
   boardState.issues = [issue(1)];
+  boardState.config.state.directory += '-unavailable';
   const board = projectBoard(boardState.config, 'example');
   expect(board.findingState).toMatchObject({ status: 'unknown', counts: null });
   expect(board.findings).toEqual([]);

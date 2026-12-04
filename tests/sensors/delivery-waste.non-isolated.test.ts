@@ -3,12 +3,12 @@ import * as api from '../../src/ci/ci-api.js';
 import { deliveryWaste } from '../../src/sensors/delivery-waste.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import * as receipts from '../fixtures/github-fixture.js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { sense, renderSense } from '../../src/sensors/sense.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import { configuration } from '../fixtures/config-fixture.js';
-import { replaceBodyState } from '../../src/publication/github-body.js';
+import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
 import { deliveryLogPath } from '../../src/delivery/delivery-step-log.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -21,22 +21,28 @@ const attempt = '3f10edc0-9333-42c4-8ad8-38c774679824';
 function fixture() {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-16T12:00:00Z'));
   const config = configuration(), state = receipts.canonicalState();
+  const root = temporaryDirectory('delivery-waste-');
+  onTestFinished(root.remove);
+  config.root = root.path;
+  const installation = issueInstallation(config);
+  const persist = () => installation.seed(state, receipts.canonicalText);
   const head = 'a'.repeat(40);
   state.delivery = { pr: 17, sha: head, at: mergedAt };
   state.decisions = [{ id: 'review', pr: 17, assignmentId: 'rev', purpose: 'review', role: 'reviewer', sessionId: 'review', sha: head,
     requirementsHash: state.requirements.hash, workCycle: 1, scope: ['TASK-REVIEW'], verdict: 'passed', evidence: [receipts.taskUrl()], reason: 'Approved', at: '2026-11-16T09:00:00Z', revokedAt: null }];
+  persist();
   const run = nativeCiEvidence().run;
   const runs = [1, 2, 3].map(id => ({ ...run, id, display_title: `PR #17 · merge ${'d'.repeat(7)} · head ${head.slice(0, 7)} · base ${(id === 3 ? 'c' : 'b').repeat(7)} · Checks`, created_at: `2026-11-16T0${id}:00:00Z` }));
   runs[1].created_at = runs[0].created_at;
   vi.spyOn(observation, 'githubPages').mockImplementation(() => [
-    { number: 8, html_url: receipts.taskUrl(), body: replaceBodyState(receipts.canonicalText, state) },
+    { number: 8, html_url: receipts.taskUrl(), body: receipts.canonicalText },
     { number: 9, html_url: receipts.taskUrl(9), body: null }, { number: 10, html_url: receipts.taskUrl(10), body: null, pull_request: {} }]);
   const read = vi.spyOn(api, 'ciApi').mockImplementation(path => {
     if (path.includes('/runs?')) return { total_count: runs.length, workflow_runs: runs };
     throw new Error(`Unexpected sensor request: ${path}`);
   });
   const facts = vi.spyOn(graphql, 'githubGraphqlRequest').mockReturnValue({ repository: { pr0: { mergedAt, mergeCommit: { oid: merge } } } });
-  return { config, state, runs, read, facts };
+  return { config, state, runs, read, facts, persist, installation };
 }
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
@@ -51,47 +57,57 @@ it('computes runs/delivery, observed base changes and decided-to-merged lag with
 });
 
 it('counts shared batch runs once and reports retained delivered batch positions', () => {
-  const { config, state, runs } = fixture();
+  const { config, state, runs, persist } = fixture();
   state.deliveryVerification = { pr: 17, head: state.delivery!.sha, expectedBase: 'b'.repeat(40), testedMerge: 'c'.repeat(40), mergeCommit: merge, actualParent: 'b'.repeat(40), status: 'matched', warning: null, at: state.delivery!.at,
     batch: { candidate: runs[0].head_sha, run: runs[0].html_url, position: 2 } };
   runs[0].head_branch = `i247/batch/${runs[0].head_sha}`;
   runs[0].display_title = 'batch';
   runs[0].run_attempt = 2;
+  persist();
   expect(deliveryWaste(config)).toMatchObject({ candidateRuns: 4, medianBatchSize: 2, maxBatchSize: 2 });
   state.deliveryVerification.status = 'mismatch';
+  persist();
   expect(deliveryWaste(config)).toMatchObject({ batchScope: 'unknown', medianBatchSize: null });
   state.deliveryVerification.status = 'matched';
   state.deliveryVerification.mergeCommit = 'e'.repeat(40);
+  persist();
   expect(deliveryWaste(config)).toMatchObject({ batchScope: 'unknown' });
   state.deliveryVerification.mergeCommit = merge;
   delete state.deliveryVerification.batch;
+  persist();
   expect(deliveryWaste(config)).toMatchObject({ batchScope: 'unknown' });
 });
 
 it('leaves missing delivery and decision observations unknown', () => {
-  const { config, state, facts } = fixture();
+  const { config, state, facts, persist } = fixture();
   state.decisions[0].revokedAt = state.delivery!.at;
+  persist();
   expect(deliveryWaste(config)).toMatchObject({ medianDecidedToMergedMs: null });
   state.decisions[0].revokedAt = null;
   state.decisions[0].sha = 'e'.repeat(40);
-  deliveryWaste(config);
+  persist();
+  expect(deliveryWaste(config).medianDecidedToMergedMs).toBeNull();
   state.decisions[0].sha = state.delivery!.sha;
   state.decisions[0].verdict = 'failed';
-  deliveryWaste(config);
+  persist();
+  expect(deliveryWaste(config).medianDecidedToMergedMs).toBeNull();
   state.decisions[0].verdict = 'passed';
   state.decisions[0].pr = 18;
-  deliveryWaste(config);
+  persist();
+  expect(deliveryWaste(config).medianDecidedToMergedMs).toBeNull();
   state.decisions[0].pr = 17;
   state.decisions[0].at = '2026-11-16T11:00:00Z';
-  deliveryWaste(config);
+  persist();
+  expect(deliveryWaste(config).medianDecidedToMergedMs).toBeNull();
   for (const mergedAt of [null, '2026-11-01T00:00:00Z', '2026-11-17T00:00:00Z']) {
     facts.mockReturnValue({ repository: { pr0: { mergedAt } } });
     expect(deliveryWaste(config)).toMatchObject({ deliveredPrs: 0, runsPerDelivery: null });
   }
   facts.mockReturnValue({ repository: {} });
-  deliveryWaste(config);
+  expect(deliveryWaste(config).runsPerDelivery).toBeNull();
   state.delivery = undefined;
-  deliveryWaste(config);
+  persist();
+  expect(deliveryWaste(config).runsPerDelivery).toBeNull();
   config.githubReadiness = undefined;
   expect(deliveryWaste(config)).toMatchObject({ runsPerDelivery: null, reason: 'CI source not configured.' });
 });
@@ -134,45 +150,38 @@ function writeSteps(config: ReturnType<typeof configuration>, steps: unknown[]) 
 
 it('uses the confirmed attempt, ignores stale candidates and alerts over configured thresholds', async () => {
   const { config } = fixture();
-  const temp = temporaryDirectory('delivery-waste-');
-  try {
-    config.root = temp.path;
-    const [start, green, confirmed] = timingSteps();
-    const retry = 'f3c32892-9aea-4187-b261-b61e569d1d08';
-    writeSteps(config, [{ ...green, base: 'e'.repeat(40), at: start.at }, start, green, confirmed,
-      { ...confirmed, issue: 18 }, { ...confirmed, pr: 18 }, { ...confirmed, sha: 'e'.repeat(40) },
-      { ...green, attempt: retry }, { ...confirmed, attempt: retry, mergeCommit: 'e'.repeat(40) },
-      { ...green, attempt: undefined, at: mergedAt },
-    ]);
-    config.sensors = { 'delivery-waste': sensorConfigSchema.parse({ windowDays: 1, thresholds: [
-      { path: 'maxDecidedToStartMs', above: 599999 }, { path: 'maxCandidateGreenToMergedMs', above: 599999 }] }) };
-    const result = await sense(config, 'example', 'delivery-waste');
-    expect(result.sensors[0]).toMatchObject({ actNow: true, data: { medianDecidedToStartMs: 600000, maxDecidedToStartMs: 600000,
-      medianCandidateGreenToMergedMs: 600000, maxCandidateGreenToMergedMs: 600000, decidedToStartSamples: 1, candidateGreenToMergedSamples: 1, batchScope: 'not-applicable' } });
-    expect(renderSense(result)).toContain('decided→start median 10m (1/1), max 10m; green→merged median 10m (1/1), max 10m; batch not applicable');
-  } finally { temp.remove(); }
+  const [start, green, confirmed] = timingSteps();
+  const retry = 'f3c32892-9aea-4187-b261-b61e569d1d08';
+  writeSteps(config, [{ ...green, base: 'e'.repeat(40), at: start.at }, start, green, confirmed,
+    { ...confirmed, issue: 18 }, { ...confirmed, pr: 18 }, { ...confirmed, sha: 'e'.repeat(40) },
+    { ...green, attempt: retry }, { ...confirmed, attempt: retry, mergeCommit: 'e'.repeat(40) },
+    { ...green, attempt: undefined, at: mergedAt },
+  ]);
+  config.sensors = { 'delivery-waste': sensorConfigSchema.parse({ windowDays: 1, thresholds: [
+    { path: 'maxDecidedToStartMs', above: 599999 }, { path: 'maxCandidateGreenToMergedMs', above: 599999 }] }) };
+  const result = await sense(config, 'example', 'delivery-waste');
+  expect(result.sensors[0]).toMatchObject({ actNow: true, data: { medianDecidedToStartMs: 600000, maxDecidedToStartMs: 600000,
+    medianCandidateGreenToMergedMs: 600000, maxCandidateGreenToMergedMs: 600000, decidedToStartSamples: 1, candidateGreenToMergedSamples: 1, batchScope: 'not-applicable' } });
+  expect(renderSense(result)).toContain('decided→start median 10m (1/1), max 10m; green→merged median 10m (1/1), max 10m; batch not applicable');
 });
 
 it('reports partial timing and scope coverage when historical receipts had no confirmed attempt', () => {
-  const { config, state, facts } = fixture();
-  const temp = temporaryDirectory('delivery-waste-history-');
-  try {
-    const head2 = 'e'.repeat(40), mergedAt2 = '2026-11-16T10:05:00Z';
-    const second = receipts.canonicalState(18);
-    second.delivery = { pr: 18, sha: head2, at: mergedAt2 };
-    second.deliveryVerification = { pr: 18, head: head2, status: 'unknown', at: mergedAt2,
-      expectedBase: null, testedMerge: null, mergeCommit: null, actualParent: null, warning: null };
-    second.decisions = [{ ...state.decisions[0], pr: 18, sha: head2, at: '2026-11-16T09:30:00Z' }];
-    vi.spyOn(observation, 'githubPages').mockReturnValue([
-      { number: 8, html_url: receipts.taskUrl(), body: replaceBodyState(receipts.canonicalText, state) },
-      { number: 18, html_url: receipts.taskUrl(18), body: replaceBodyState(receipts.canonicalText, second) },
-    ]);
-    facts.mockReturnValue({ repository: { pr0: { mergedAt, mergeCommit: { oid: merge } }, pr1: { mergedAt: mergedAt2 } } });
-    config.root = temp.path;
-    const [start, green, confirmed] = timingSteps();
-    writeSteps(config, [start, green, { ...confirmed, ciApplicable: false },
-      { at: green.at, pr: 18, issue: 18, sha: head2, step: 'candidate-green', run: 42 }]);
-    expect(deliveryWaste(config)).toMatchObject({ deliveredPrs: 2, decidedToMergedSamples: 2, decidedToStartSamples: 1,
-      medianCandidateGreenToMergedMs: null, candidateGreenToMergedSamples: 0, batchScope: 'unknown', knownBatchScopeDeliveries: 1 });
-  } finally { temp.remove(); }
+  const { config, state, facts, installation } = fixture();
+  const head2 = 'e'.repeat(40), mergedAt2 = '2026-11-16T10:05:00Z';
+  const second = receipts.canonicalState(18);
+  second.delivery = { pr: 18, sha: head2, at: mergedAt2 };
+  second.deliveryVerification = { pr: 18, head: head2, status: 'unknown', at: mergedAt2,
+    expectedBase: null, testedMerge: null, mergeCommit: null, actualParent: null, warning: null };
+  second.decisions = [{ ...state.decisions[0], pr: 18, sha: head2, at: '2026-11-16T09:30:00Z' }];
+  installation.seed(second, receipts.canonicalText);
+  vi.spyOn(observation, 'githubPages').mockReturnValue([
+    { number: 8, html_url: receipts.taskUrl(), body: receipts.canonicalText },
+    { number: 18, html_url: receipts.taskUrl(18), body: receipts.canonicalText },
+  ]);
+  facts.mockReturnValue({ repository: { pr0: { mergedAt, mergeCommit: { oid: merge } }, pr1: { mergedAt: mergedAt2 } } });
+  const [start, green, confirmed] = timingSteps();
+  writeSteps(config, [start, green, { ...confirmed, ciApplicable: false },
+    { at: green.at, pr: 18, issue: 18, sha: head2, step: 'candidate-green', run: 42 }]);
+  expect(deliveryWaste(config)).toMatchObject({ deliveredPrs: 2, decidedToMergedSamples: 2, decidedToStartSamples: 1,
+    medianCandidateGreenToMergedMs: null, candidateGreenToMergedSamples: 0, batchScope: 'unknown', knownBatchScopeDeliveries: 1 });
 });

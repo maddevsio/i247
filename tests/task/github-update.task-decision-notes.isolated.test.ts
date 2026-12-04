@@ -1,7 +1,6 @@
 import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it } from 'vitest';
 import * as ownerGithubUpdate from '../../src/task/github-update.js';
-import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 
 
 it.each([['review', 'x'], ['decide', 'x'], ['review', '"'], ['decide', '"'], ['review', 'я'], ['decide', 'я']])('supports 16000-character %s notes (%s) and refuses larger notes before side effects', (command, character) => {
@@ -9,10 +8,10 @@ it.each([['review', 'x'], ['decide', 'x'], ['review', '"'], ['decide', '"'], ['r
   const notes = character.repeat(16000);
   const fields = { pr: 17, verdict: 'approve', notes };
   const result = run(command, fields, data.actors.reviewer);
-  expect(verbState.f.state().decisions.at(-1)!.reason).toBe(notes.slice(0, 500));
+  expect(verbState.f.state().decisions.at(-1)!.reason).toBe('Decision evidence on the pull request');
   expect(verbState.f.state().decisions.at(-1)!.evidence).toContain(verbState.comments.at(-1)!.html_url);
   expect(verbState.comments.at(-1)!.body).toContain(notes);
-  expect(JSON.parse(verbState.f.state().requests.find(r => r.id === result.requestId)!.operation!)).toHaveProperty('reason.length', 500);
+  expect(verbState.f.state().requests.find(r => r.id === result.requestId)).not.toHaveProperty('operation');
   expect(JSON.stringify(verbState.f.state())).not.toContain(notes);
   expect(Buffer.byteLength(verbState.f.issues.get(8)!.body, 'utf8')).toBeLessThan(65536);
   expect(run(command, fields, data.actors.reviewer).requestId).toBe(result.requestId);
@@ -23,40 +22,20 @@ it.each([['review', 'x'], ['decide', 'x'], ['review', '"'], ['decide', '"'], ['r
 });
 
 
-it('recovers comment evidence publication after a persisted write throws without duplicating full notes', () => {
+it('recovers a lost PR comment response without duplicating full notes or announcing an unconfirmed review', () => {
   configured(); assign();
   const notes = '"'.repeat(16000);
-  verbState.f.afterWrite(endpoint => {
-    if (endpoint.endsWith('/issues/8') && verbState.f.state().requests.some(r => r.id.startsWith('comment-'))) throw new Error('Evidence write uncertain');
-  });
-  expect(() => run('review', { pr: 17, verdict: 'approve', notes }, data.actors.reviewer)).toThrow('Canonical write failed or uncertain');
+  verbState.uncertain = 'comment';
+  const submit = () => run('review', { pr: 17, verdict: 'approve', notes }, data.actors.reviewer);
+  expect(submit).toThrow('Comment outcome uncertain');
   expect(verbState.comments).toHaveLength(1);
-  verbState.f.afterWrite();
-  run('review', { pr: 17, verdict: 'approve', notes }, data.actors.reviewer);
+  expect(verbState.f.comments.get(8)?.some(comment => (comment as { body: string }).body.includes('approved'))).toBe(false);
+  verbState.uncertain = '';
+  submit();
   expect(verbState.comments).toHaveLength(1);
   expect(verbState.f.state().decisions[0].evidence).toEqual([verbState.f.pull.html_url, verbState.comments[0].html_url]);
-  expect(verbState.f.state().requests.every(r => !r.operation!.includes(notes))).toBe(true);
+  expect(JSON.stringify(verbState.f.state())).not.toContain(notes);
 });
-
-
-it('refuses metadata overflow before a decision or comment is saved and names the byte cap', () => {
-  configured(); assign();
-  const state = verbState.f.state();
-  state.legacy.references = ['https://example.com/' + 'x'.repeat(64000 - Buffer.byteLength(JSON.stringify(state, null, 2), 'utf8'))];
-  verbState.f.issues.get(8)!.body = verbState.f.issues.get(8)!.body.replace(/```json\n[\s\S]*?\n```/, () => '```json\n' + JSON.stringify(state, null, 2) + '\n```');
-  const patches = verbState.f.calls.filter(c => c.patch).length;
-  try {
-    run('review', { pr: 17, verdict: 'approve', notes: '"'.repeat(16000) }, data.actors.reviewer);
-    expect.fail('Metadata overflow must be refused');
-  } catch (error) {
-    expect(error).toBeInstanceOf(ownerVerbRefusal.VerbRefusal);
-    expect((error as Error).message).toContain('65536-byte cap');
-  }
-  expect(verbState.f.calls.filter(c => c.patch)).toHaveLength(patches);
-  expect(verbState.f.state().decisions).toHaveLength(0);
-  expect(verbState.comments).toHaveLength(0);
-});
-
 
 it('requires the same actor and a current independent decision before linking comment evidence', () => {
   configured(); assign(); const result = review();

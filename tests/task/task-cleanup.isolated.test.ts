@@ -42,6 +42,8 @@ function enterOther(branch: string) {
 function removedCalls() {  return vi.mocked(execFileSync).mock.calls.filter(c => c[0] === 'git' && (c[1]!.includes('remove') || c[1]!.includes('-D'))); }
 beforeEach(() => {
   vi.mocked(execFileSync).mockReset(); f = githubFixture();
+  f.config.topology.actors = { ...f.config.topology.actors, implementer: { placement: 'standalone' } };
+  fs.writeFileSync(fixtureFile.path, JSON.stringify(f.config));
   vi.mocked(checkout.bindTaskCheckout).mockRestore();
   f.issues.get(8)!.state = 'closed'; f.pull.merged = true;
   const state = f.state();
@@ -83,9 +85,10 @@ it('refuses open issues, unmerged PRs, absent publication and foreign canonical 
   expect(() => run({ ...actors.implementer, sessionId: 'foreign' })).toThrow('own task');
   expect(() => run(actors.coordinator)).toThrow('Forbidden');
   expect(() => run({ role: 'constructor', sessionId: 'unknown' })).toThrow('Forbidden');
-  f.issues.get(8)!.body = 'Legacy'; expect(() => run()).toThrow('own task');
-  expect(() => runTaskVerb(f.config, actors.implementer, { command: 'task-cleanup', projectId: 'missing', issue: 8 })).toThrow('BODY contract');
-  delete f.config.githubReadiness; expect(() => run()).toThrow('BODY contract');
+  const released = f.state(); released.assignment = null; f.setState(released);
+  expect(() => run()).toThrow('own task');
+  expect(() => runTaskVerb(f.config, actors.implementer, { command: 'task-cleanup', projectId: 'missing', issue: 8 })).toThrow('readiness contract');
+  delete f.config.githubReadiness; expect(() => run()).toThrow('readiness contract');
   expect(removedCalls()).toHaveLength(0);
 });
 it('rejects a response for another issue or pull request before removing work', () => {

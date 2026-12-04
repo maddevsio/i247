@@ -126,13 +126,10 @@ it('validates profile launch settings without defaulting effort or filtering opt
 });
 
 
-it('validates the metadata body target and retains an explicit project override', () => {
+it('rejects the removed Issue metadata body budget setting', () => {
   const config = configuration();
-  config.githubReadiness!.metadataBudgetBytes = 40000;
-  expect(ownerConfig.parseConfig(config).githubReadiness!.metadataBudgetBytes).toBe(40000);
-  for (const metadataBudgetBytes of [0, -1, 61441, 65536, 1.5, '60000']) {
-    expect(() => ownerConfig.parseConfig({ ...config, githubReadiness: { ...config.githubReadiness, metadataBudgetBytes } })).toThrow();
-  }
+  const githubReadiness = { ...config.githubReadiness, metadataBudgetBytes: 40000 };
+  expect(() => ownerConfig.parseConfig({ ...config, githubReadiness })).toThrow('metadataBudgetBytes');
 });
 
 

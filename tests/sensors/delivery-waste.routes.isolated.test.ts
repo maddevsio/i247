@@ -1,4 +1,4 @@
-import { add, observeQueueCommand, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, observeQueueCommand, queueState, run } from '../fixtures/delivery-queue-fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { actors, nativeCiEvidence } from '../fixtures/fixture.js';
 import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
@@ -44,47 +44,43 @@ it.each(['direct', 'serial', 'batch'])('measures observed green CI through %s de
     ? { ...snapshot, status: 'success', run: nativeCiEvidence().run }
     : snapshot);
   for (const member of members) add(member, [], decideAt);
-  await withQueueRoot(async () => {
-    vi.useFakeTimers(); vi.setSystemTime(startAt);
-    const at = new Map<number, string>();
-    setMergeTime(at);
-    if (route === 'direct') expect(direct()).toMatchObject({ merged: true });
-    else {
-      const pending = run();
-      await vi.runAllTimersAsync();
-      expect(await pending).toMatchObject({ delivered: members.length });
-    }
-    const steps = deliverySteps(queueState.config);
-    expect(batch?.runs ?? queueState.dispatches).toEqual([]);
-    for (const step of ['start', 'candidate-green', 'merged']) {
-      expect(steps.filter(row => row.step === step).map(row => row.pr)).toEqual(members);
-    }
-    const digest = await report(at);
-    expect(digest.sensors[0].data).toMatchObject({ deliveredPrs: members.length, decidedToStartSamples: members.length,
-      candidateGreenToMergedSamples: members.length, medianDecidedToStartMs: 120000,
-      batchScope: route === 'batch' ? 'batch' : 'not-applicable' });
-    const timing = `green→merged median 2m (${members.length}/${members.length})`;
-    expect(compactDigest(digest)).toContain(timing);
-    expect(humanDigest({ ...digestFixture(), digest }, 'en', 'UTC')).toContain(timing);
-    expect(compactDigest(digest)).toContain(route === 'batch' ? 'batch median 2 (2/2)' : 'batch not applicable');
-  });
+  vi.useFakeTimers(); vi.setSystemTime(startAt);
+  const at = new Map<number, string>();
+  setMergeTime(at);
+  if (route === 'direct') expect(direct()).toMatchObject({ merged: true });
+  else {
+    const pending = run();
+    await vi.runAllTimersAsync();
+    expect(await pending).toMatchObject({ delivered: members.length });
+  }
+  const steps = deliverySteps(queueState.config);
+  expect(batch?.runs ?? queueState.dispatches).toEqual([]);
+  for (const step of ['start', 'candidate-green', 'merged']) {
+    expect(steps.filter(row => row.step === step).map(row => row.pr)).toEqual(members);
+  }
+  const digest = await report(at);
+  expect(digest.sensors[0].data).toMatchObject({ deliveredPrs: members.length, decidedToStartSamples: members.length,
+    candidateGreenToMergedSamples: members.length, medianDecidedToStartMs: 120000,
+    batchScope: route === 'batch' ? 'batch' : 'not-applicable' });
+  const timing = `green→merged median 2m (${members.length}/${members.length})`;
+  expect(compactDigest(digest)).toContain(timing);
+  expect(humanDigest({ ...digestFixture(), digest }, 'en', 'UTC')).toContain(timing);
+  expect(compactDigest(digest)).toContain(route === 'batch' ? 'batch median 2 (2/2)' : 'batch not applicable');
 });
 
 it('recovers an already-merged delivery with a pending canonical receipt and keeps the original attempt', async () => {
   add(1, [], decideAt);
-  await withQueueRoot(async () => {
-    const at = new Map<number, string>();
-    vi.useFakeTimers(); vi.setSystemTime(startAt);
-    setMergeTime(at);
-    let failClose = true;
-    observeQueueCommand(args => {
-      if (failClose && args?.[0] === 'issue' && args[1] === 'close') throw new Error('Issue closure unavailable');
-    });
-    expect(direct).toThrow();
-    expect(queueState.pulls.get(1)?.merged).toBe(true);
-    failClose = false;
-    expect(await run()).toMatchObject({ delivered: 1, skipped: 0 });
-    expect(deliverySteps(queueState.config).map(row => row.step)).toEqual(['start', 'candidate-green', 'merged']);
-    expect((await report(at)).sensors[0].data).toMatchObject({ candidateGreenToMergedSamples: 1, medianCandidateGreenToMergedMs: 120000 });
+  const at = new Map<number, string>();
+  vi.useFakeTimers(); vi.setSystemTime(startAt);
+  setMergeTime(at);
+  let failClose = true;
+  observeQueueCommand(args => {
+    if (failClose && args?.[0] === 'issue' && args[1] === 'close') throw new Error('Issue closure unavailable');
   });
+  expect(direct).toThrow();
+  expect(queueState.pulls.get(1)?.merged).toBe(true);
+  failClose = false;
+  expect(await run()).toMatchObject({ delivered: 1, skipped: 0 });
+  expect(deliverySteps(queueState.config).map(row => row.step)).toEqual(['start', 'candidate-green', 'merged']);
+  expect((await report(at)).sensors[0].data).toMatchObject({ candidateGreenToMergedSamples: 1, medianCandidateGreenToMergedMs: 120000 });
 });

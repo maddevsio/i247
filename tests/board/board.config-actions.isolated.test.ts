@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { boardState, issue, owned, pull, receipt } from '../fixtures/board-fixture.js';
+import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
 import { actionTopologyFixture } from '../fixtures/action-topology-fixture.js';
 import { projectBoard } from '../../src/board/board.js';
 import * as candidateProjection from '../../src/task/task-candidate.js';
@@ -109,6 +110,7 @@ it('follows configured stages before any result, retaining pending-publication p
 
 function topologySettings() {
   boardState.config = actionTopologyFixture();
+  boardState.storage = issueInstallation(boardState.config);
   return boardState.config.githubReadiness!;
 }
 

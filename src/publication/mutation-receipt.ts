@@ -30,7 +30,11 @@ export function mutationReceipt(config: FactoryConfig, input: Update | Decision,
   const command = receipts.commandReceipt(actor, { verb, issue: input.issue, pr: publication?.pr ?? null, head: publication?.sha ?? null,
     alias: owner ? owner.owner : roleAlias(config, actor.role),
     recovery: `Repeat the original ${verb} command with requestId=${input.requestId}` }, input, now).command;
-  return { id: input.requestId, digest: hash, publication, command, operation: JSON.stringify(input), tool: ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update' };
+  let targetId = input.action === 'assign' ? input.targetId : undefined;
+  if ('decisionId' in input) targetId = input.decisionId;
+  const mutation = { action: input.action, ...(input.action === 'assign-decision' ? { purpose: input.purpose } : {}),
+    ...(targetId ? { targetId } : {}), ...(input.action === 'release' ? { assignmentId: input.assignmentId } : {}) };
+  return { id: input.requestId, digest: hash, publication, command, mutation, tool: ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update' };
 }
 
 

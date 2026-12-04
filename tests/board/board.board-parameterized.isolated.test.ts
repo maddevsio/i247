@@ -69,7 +69,7 @@ it.each([
   expect(board.tasks[0].actionable).toBe(false);
   expect(board.actionable).toEqual([]);
   const settings = { ...ownerBoardFixture.boardState.config.githubReadiness!, policy: ownerBoardFixture.boardState.config.policy };
-  const status = taskProjection.projectTaskStatus(settings, 1, Date.parse(ownerGithubFixture.bodyTime));
+  const status = ownerBoardFixture.boardState.storage.run(() => taskProjection.projectTaskStatus(settings, 1, Date.parse(ownerGithubFixture.bodyTime)));
   expect(status.advisory.admission.state).toBe('no');
   expect(status.reason).toContain(expected);
   if (status.advisory.admission.reason === 'invalid_factory_task') {
