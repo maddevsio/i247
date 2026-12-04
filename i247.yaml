@@ -1,7 +1,7 @@
 version: 1
 policy:
-  ciWaitInitialMs: 30000
-  ciWaitMaxMs: 30000
+  ciWaitInitial: 30s
+  ciWaitMax: 30s
 profiles:
   gpt-6-2-sol-low-priority:
     provider: codex
@@ -22,6 +22,7 @@ profiles:
 
 roles:
   supervisor:
+    placement: standalone
     human: ask
     alias: "sup"
     language: ru
@@ -38,6 +39,7 @@ roles:
       - task.backlog
       - supervision.read
   coordinator:
+    placement: standalone
     human: inform
     alias: "crd"
     language: en
@@ -56,6 +58,8 @@ roles:
       - delivery.execute
       - capacity.reset
   implementer:
+    placement: delegate
+    parent: coordinator
     human: none
     alias: "imp"
     context:
@@ -73,6 +77,8 @@ roles:
       - verification.run
       - work.submit
   reviewer:
+    placement: delegate
+    parent: coordinator
     human: none
     alias: "rev"
     context:
@@ -91,6 +97,8 @@ roles:
       - github.decision
       - review.record
   acceptor:
+    placement: delegate
+    parent: coordinator
     human: none
     alias: "acc"
     context:
@@ -105,20 +113,6 @@ roles:
       - github.decision
       - acceptance.record
 topology:
-  actors:
-    supervisor:
-      placement: standalone
-    coordinator:
-      placement: standalone
-    implementer:
-      placement: delegate
-      parent: coordinator
-    reviewer:
-      placement: delegate
-      parent: coordinator
-    acceptor:
-      placement: delegate
-      parent: coordinator
   entrypoint: supervisor
 id: i247
 ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
@@ -127,7 +121,7 @@ tasks:
   {
     driver: native,
     maxActive: 8,
-    stall: { afterHours: 1, ownReturns: 2, externalReturns: 2 }
+    stall: { after: 1h, ownReturns: 2, externalReturns: 2 }
   }
 root: .
 priorities:
@@ -155,26 +149,26 @@ capacity:
         onThreshold: [ credits, narrow ]
         keepResets: 1
         windows:
-          - windowMinutes: 10080
+          - window: 7d
             thresholds:
               - { id: low, belowPercent: 20, recoverPercent: 25, strategy: notify }
               - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
       opencode:
         windows:
-          - windowMinutes: 300
+          - window: 5h
             thresholds:
               - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
-          - windowMinutes: 10080
+          - window: 7d
             thresholds:
               - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
       claude:
         onThreshold: [ narrow ]
         keepResets: 1
         windows:
-          - windowMinutes: 300
+          - window: 5h
             thresholds:
               - { id: empty, belowPercent: 5, recoverPercent: 8, strategy: stop }
-          - windowMinutes: 10080
+          - window: 7d
             thresholds:
               - {
                   id: low,
@@ -201,36 +195,36 @@ operatingRules:
     source: "supervisor 2026-11-11"
 sensors:
   thread-observation:
-    timeoutMs: 30000
+    timeout: 30s
     enabled: true
     audience: [ supervisor, coordinator, owner ]
     threadObservation:
       workerRoles: [ implementer ]
       queueWarningAt: 5
-      freshnessMs: 900000
+      freshness: 15m
       contextSourcePath: /home/blitz/.t3/userdata/statev2.sqlite
   schedule-health:
-    timeoutMs: 30000
+    timeout: 30s
     enabled: true
     audience: [ supervisor, coordinator ]
     thresholds:
       - { path: unknown, above: 0 }
       - { path: actionable, above: 0 }
   host-load:
-    timeoutMs: 30000
+    timeout: 30s
     at: [ task-assign, board ]
     thresholds: [ { path: load5, above: 15 } ]
   flow:
-    timeoutMs: 30000
+    timeout: 30s
     at: [ task-assign, board ]
     audience: [ coordinator ]
-    waitingMinutes: 20
+    waiting: 20m
     thresholds:
       - { path: greenWaiting, above: 0 }
       - { path: decidedWaiting, above: 0 }
       - { path: readyWaiting, above: 0 }
   delivery-waste:
-    timeoutMs: 30000
+    timeout: 30s
     at: [ board ]
     audience:
       - supervisor
@@ -238,26 +232,26 @@ sensors:
       - owner
     thresholds: [ { path: runsPerDelivery, above: 2 } ]
   coordinator-turn-rate:
-    timeoutMs: 30000
+    timeout: 30s
     audience: [ supervisor ]
   message-load:
-    timeoutMs: 30000
+    timeout: 30s
     at: [ board ]
     audience:
       - supervisor
       - owner
   board:
-    timeoutMs: 30000
+    timeout: 30s
   capacity:
-    timeoutMs: 30000
+    timeout: 30s
   ci-times:
-    timeoutMs: 30000
+    timeout: 30s
   conflicts:
-    timeoutMs: 30000
+    timeout: 30s
   lead-time:
-    timeoutMs: 30000
+    timeout: 30s
   local-findings:
-    timeoutMs: 30000
+    timeout: 30s
 
 notifications:
   channels:
@@ -343,7 +337,7 @@ deliveryAuthority:
 verification:
   quality:
     target: check
-    timeoutMs: 1200000
+    timeout: 20m
 githubReadiness:
   repository: maddevsio/i247
   bodyWriter: blitz-1306

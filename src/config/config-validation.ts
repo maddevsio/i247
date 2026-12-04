@@ -11,8 +11,16 @@ import type { ExecutionTopologyConfig } from './execution-topology/schema.js';
 type Project = FactoryConfig;
 
 /** Validate the single canonical actor graph and its explicit selectors. */
-export function resolveExecutionTopology(roles: Record<string, unknown>, topology: ExecutionTopologyConfig) {
-  const result = validateExecutionTopology({ configuredRoles: Object.keys(roles), ...topology });
+export function resolveExecutionTopology(roles: Record<string, { profile: string; placement?: 'standalone' | 'delegate'; parent?: string }>, topology: ExecutionTopologyConfig) {
+  const declared = Object.entries(roles).filter(([, role]) => role.placement !== undefined || role.parent !== undefined);
+  if (topology.actors && declared.length) {
+    configProblem('topology.actors', 'Conflicting role placements', 'Declare placement and parent only under roles', {});
+  }
+  const actors = topology.actors ?? Object.fromEntries(declared.map(([id, { placement, parent }]) => {
+    if (placement === undefined) configProblem(`roles.${id}.placement`, 'Missing placement', 'Standalone or delegate placement', 'delegate');
+    return [id, parent === undefined ? { placement } : { placement, parent }];
+  }));
+  const result = validateExecutionTopology({ configuredRoles: Object.keys(roles), entrypoint: topology.entrypoint, actors });
   if (!result.valid) throw new ConfigValidationError(result.diagnostics.map(row => ({
     path: `topology.${row.path}`, problem: row.problem, expected: row.correction,
     example: 'Correct the referenced role placement or selection',

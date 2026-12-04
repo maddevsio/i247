@@ -1,6 +1,4 @@
-import { z } from 'zod';
-import { readFileSync } from 'node:fs';
-import { parse } from 'yaml';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { expect, it } from 'vitest';
 import { throttleSchema } from '../../src/config/throttle-schema.js';
 import { throttlePolicy } from '../fixtures/throttle-fixture.js';
@@ -27,8 +25,7 @@ it('rejects invalid, duplicate, non-descending and unsupported policies before a
 
 
 it.each(['tests/fixtures/factory.yaml', 'i247.bootstrap.yaml'])('ships notices and a 1% stop without default narrowing in %s', path => {
-  const project = projectThrottle.parse(parse(readFileSync(path, 'utf8')));
-  const policy = throttleSchema.parse(project.capacity.throttle);
+  const policy = readTrackedConfig(path).capacity.throttle!;
   const thresholds = [...Object.values(policy.providers).flatMap(provider => provider.windows.map(window => window.thresholds)),
     ...Object.values(policy.github).map(bucket => bucket.thresholds)];
   for (const levels of thresholds) {
@@ -36,5 +33,3 @@ it.each(['tests/fixtures/factory.yaml', 'i247.bootstrap.yaml'])('ships notices a
     expect(levels.at(-1)).toMatchObject({ strategy: 'stop', belowPercent: 1 });
   }
 });
-
-const projectThrottle = z.object({ capacity: z.object({ throttle: z.unknown() }) });
