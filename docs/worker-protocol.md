@@ -157,21 +157,9 @@ head-bound result and independent decisions. Run `ci-status` with `--sha`, `--pr
 and `--ref`, follow its explicit `ci-dispatch` suggestion if needed, then retry
 `deliver` after green. Do not repair managed metadata manually.
 
-## Example implementation route
-
-For example, after bootstrap, read issue 65 and its assignment with
-`i247 task-status --issue 65 --format json`. Create a feature branch,
-make the change, run the configured local gate, push and open a PR to main with `Closes #65`.
-Use the [write command reference](task-verbs.md) to publish your result under the current assignment, then observe CI for the full
-pushed SHA. Run the suggested CI command once if no run exists. Yield
-while CI is pending. The current result and green CI admit independent review of that SHA. The reviewer
-starts the PR comment with `Review: APPROVE|CHANGES @ <sha>` and records their own
-assigned decision. Follow [worker protocol](worker-protocol.md) through
-acceptance, guarded merge and issue closure; a green check alone is not acceptance.
-
-Keep one writer per conflicting checkout, file set and PR body. Do not restart
-stopped workers. Use the actual assigned T3 thread ID as `SESSION`; role selection
-is a trusted local operator boundary, not authentication against shell users.
+For a first run with a new target project, follow the [onboarding task](onboarding.md#6-deliver-and-verify-it).
+Role selection is a trusted local operator boundary. Pass your actual assigned
+T3 thread ID as `SESSION`.
 
 ## Observed CI and approved scope
 

@@ -1,4 +1,12 @@
-# Metadata publication budget
+# Project configuration
+
+Use `i247 config reference` for the supported settings and
+`i247 config show` to inspect effective operational values. Start with the
+[bootstrap example](../i247.bootstrap.yaml) or a [complete project example](../examples/config/README.md).
+For setup, follow [onboarding](onboarding.md). For desired values and actual
+installation state, see [operational configuration](operational-config.md).
+
+## Metadata publication budget
 
 The per-project key githubReadiness.metadataBudgetBytes sets the target for the
 entire serialized issue body, including requirements and execution projections.
@@ -35,7 +43,7 @@ recovery text. Readers accept earlier full receipts; the next supported publishe
 compacts and bounds them before writing. Historical issue bodies around 71 KB
 can therefore be repaired by a normal next command without a manual body edit.
 
-# Operating policy (first slice, #174)
+## Operating policy
 
 `policy:` accepts the keys below at factory level and under each project. Resolution
 is built-in defaults, then factory values, then that project's explicitly supplied
@@ -72,7 +80,7 @@ Use `i247 config reference` for schema keys, types, defaults and operational fla
 [commented example](../i247.bootstrap.yaml) for installation structure. The [operating-policy ADR](adr/active/operating-policy-and-protocol.md)
 records the invariant boundary and deferred migration areas under #174.
 
-# Task priorities
+## Task priorities
 
 See [priority ranking and switches](task-verbs.md) for the current behavior and
 the [schema](../src/config/config.ts) for accepted configuration.

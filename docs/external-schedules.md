@@ -378,6 +378,19 @@ sensors:
 observation/delivery pass. External timers own cadence; T3 ticks remain
 self-reminders and wake-ups. Use `i247 schedule loop` for a foreground scheduler (60 s tick). See [the cross-platform startup and recovery guide](external-schedules.md).
 
+### Delivery and coordination sensors
+
+| Sensor | Observation |
+| --- | --- |
+| `lead-time` | Uses managed execution start, recorded delivered-head decisions or successful required checks, and merge time. |
+| `delivery-waste` | Uses retained delivery and decision records and candidate runs in its configured `windowDays`. An observed base change alone does not establish why a run was dispatched. |
+| `coordinator-turn-rate` | Uses the observed planning thread. When T3 supplies the thread's creation time and run count, the brief labels the rate over the thread's lifetime. |
+| `message-load` | Samples recent inbound messages for configured intent headers and repeated publication notices. Missing T3 timestamps leave the hourly rate unknown. |
+| `ci-times` | Reads identity-bound check timings. [CI timing sensor](ci-brief.md#ci-timing-sensor) |
+
+Sensor bounds, thresholds and audiences apply through `i247 sense` and the
+configured schedules. Incomplete evidence remains unknown.
+
 ## Action-time host load
 
 Any sensor can opt into CLI notices with `at`; omitted lists produce no notice.

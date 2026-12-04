@@ -210,6 +210,18 @@ invalid configurations return `valid: false` and problems with `path`, `problem`
 `expected` and `example`, exiting with code 2. Config loading in other commands
 uses the same diagnostic formatter.
 
+Use `i247 conflict-hotspots --since 1d` to count files touched by manual
+merge resolutions in local Git refs. It counts each file once per two-parent
+merge and sorts by count, then path. Use `--format json` for structured counts.
+
+## Command registration
+
+Each `src/commands/<verb>/entry.ts` registers its verb. The command catalog
+uses the registration for help, schema and execution. Flags, JSON and Markdown
+input share validation. Markdown maps scalar front matter and the body to
+the same request shape, using the registered body field. New verbs use
+verb-scoped flags. See [repository quality rules](code-quality.md) for placement.
+
 ## Progress and command discovery
 
 Long commands report phases, elapsed time and wait heartbeats on stderr. Use
