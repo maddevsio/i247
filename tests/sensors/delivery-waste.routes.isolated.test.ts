@@ -34,7 +34,7 @@ async function report(at: Map<number, string>) {
   vi.spyOn(graphql, 'githubGraphqlRequest').mockReturnValue({ repository });
   vi.spyOn(api, 'ciApi').mockReturnValue({ total_count: 0, workflow_runs: [] });
   // Sensor workers receive a JSON round trip of the effective configuration.
-  const config: typeof queueState.config = JSON.parse(JSON.stringify(queueState.config));
+  const config = JSON.parse(JSON.stringify(queueState.config)) as typeof queueState.config;
   return sense(config, 'example', 'delivery-waste');
 }
 
