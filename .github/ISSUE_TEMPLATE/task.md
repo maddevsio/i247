@@ -16,7 +16,30 @@ Describe the problem and the expected result.
 
 ## In scope
 
-- Describe the work included in this task.
+- Name the artifact expected in the PR and explain how to verify it.
+
+### After implementation
+
+- List each observable change on its own line for the affected person, agent,
+  or component. Link applicable ADRs and identify the relevant decision.
+
+### Expected contracts
+
+- For a changed contract, identify the recipient or interface, the input or
+  triggering condition, and the observable result.
+- Name each success, partial-result, and failure scenario. Give its channel or
+  recipient, triggering condition, and CLI command where applicable. Put each
+  expected output in its own fenced code block and preserve line breaks. You
+  can also supply a fenced template with named variables. Define what each
+  variable means and when optional lines appear. State when a scenario has no
+  output or cannot produce a partial result. Reference scenario names in the
+  acceptance criteria.
+- For each new or changed data format, list the fields, their types, whether
+  they are required or optional, allowed values, and any defined defaults.
+  Include a fenced example of the data.
+- Identify any output text, shape, or fields that must match exactly.
+- For a bug, give reproduction steps, impact, version and environment details,
+  and available logs. Put actual and expected output in separate fenced blocks.
 
 ## Out of scope
 

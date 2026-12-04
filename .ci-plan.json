@@ -1,4 +1,11 @@
 {
-  "documentation": ["docs/", "README.md", "AGENTS.md", "CLAUDE.md"],
+  "documentation": [
+    "docs/",
+    "README.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".github/pull_request_template.md",
+    ".github/ISSUE_TEMPLATE/task.md"
+  ],
   "adr": ["docs/adr/"]
 }
