@@ -1,5 +1,14 @@
-import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import * as ownerBoardFixture from '../fixtures/board-fixture.js';
+import { taskFromIssue } from '../../src/task/task-observation.js';
+import { taskStatus } from '../../src/task/task-status.js';
+import { english } from '../../src/config/task-headings.js';
+import { commandReceipt, finishCommand } from '../../src/cli/command-receipt.js';
+import { actors } from '../fixtures/fixture.js';
+import { githubRequest } from '../../src/github/github-request.js';
+import { writeFileSync } from 'node:fs';
+import { testConfigFile } from '../fixtures/config-file.js';
+import { requirements } from '../../src/publication/github-requirements.js';
+import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -68,6 +77,53 @@ it('projects superseded receipts from the PR list without extra reads or retryin
   expect(ownerBoardFixture.boardState.calls).toHaveLength(3);
 });
 
+
+it('reads mixed historical and managed issues through the CLI without extra GitHub calls', async () => {
+  const { config } = ownerBoardFixture.boardState;
+  const sections = ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'];
+  config.githubReadiness!.taskSections = sections;
+  const historical = ownerBoardFixture.owned(2, 1);
+  const historicalBody = english.sections.map(section => `## ${section}\n\nDetails`).join('\n\n');
+  historical.requirements = requirements(historicalBody, english.sections);
+  historical.progress!.requirementsHash = historical.requirements.hash;
+  const receipt = commandReceipt(actors.implementer, { verb: 'task-impl', issue: 2, pr: 102,
+    head: historical.progress!.sha, alias: 'implementer-2', recovery: 'Retry original task-impl' }, {}, historical.updatedAt);
+  finishCommand(receipt, historical.updatedAt, 0);
+  historical.requests[0].command = receipt.command;
+  const active = ownerBoardFixture.owned(3);
+  const currentBody = sections.map(section => `## ${section}\n\nDetails`).join('\n\n');
+  active.requirements = requirements(currentBody, sections);
+  ownerBoardFixture.receipt(active, 'old-head');
+  Object.assign(active.requests[0].publication!, { status: 'pending', sha: 'b'.repeat(40) });
+  const { issue, pull, boardState } = ownerBoardFixture;
+  boardState.issues = [issue(1), issue(2, historical, historicalBody), issue(3, active, currentBody)];
+  boardState.pulls = [pull(2), pull(3)];
+  const fixture = testConfigFile();
+  writeFileSync(fixture.path, JSON.stringify(config));
+  const args = ['board', '--config', fixture.path, '--format', 'json'];
+  const output: string[] = [];
+  await ownerCli.runCli(args, line => output.push(line));
+  const report = JSON.parse(output.join('')) as ReturnType<typeof ownerBoard.projectBoard>;
+  expect(report.tasks.map(task => task.issue).sort()).toEqual([1, 2, 3]);
+  const oldTask = report.tasks.find(task => task.issue === 2);
+  expect(oldTask).toMatchObject({ owner: 'implementer-2', phase: '⛔ blocked — requirements changed', facts: {
+    requirementsCurrent: false, reason: 'Issue lacks configured task sections.', progress: null, publication: [],
+    reported: { requirementsCurrent: false },
+  } });
+  expect(oldTask?.marks['TASK-IMPL']).toBe('unknown');
+  expect(report.tasks.find(task => task.issue === 3)?.readiness?.publication).toBe('superseded — old-head; never retry');
+  expect(boardState.calls).toEqual(['graphql', 'graphql', 'graphql']);
+  const requests = vi.mocked(execFileSync).mock.calls.filter(([command]) => command === 'gh');
+  expect(requests.map(([, args, options]) => githubRequest(args ?? [], String(options?.input ?? '')).mutation)).toEqual([false, false, false]);
+  expect(() => taskStatus({ ...taskFromIssue(issue(3, active)), taskSections: sections })).toThrow('Issue lacks configured task sections');
+  historical.requests[0].publication!.status = 'pending';
+  boardState.issues = [issue(2, historical, historicalBody)];
+  const invalid = ownerBoard.projectBoard(config, 'example').tasks[0];
+  expect(invalid.facts.requirementsCurrent).toBe(false);
+  expect(invalid.facts.publication).toMatchObject([{ requestId: 'result', status: 'superseded' }]);
+  boardState.issues = [issue(3, active, `## ${sections[0]}\n\nIncomplete`)];
+  expect(() => ownerBoard.projectBoard(config, 'example')).toThrow('Incomplete or ambiguous template requirements sections');
+});
 
 it('reuses organization definitions from the same board observation', () => {
   ownerBoardFixture.boardState.includeCatalog = true;

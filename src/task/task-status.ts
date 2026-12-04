@@ -3,12 +3,12 @@ import { commitShaSchema } from '../model/commit-sha.js';
 import { workflowResult } from '../publication/workflow-admission.js';
 import { stalledSignal } from './task-stalled.js';
 import * as commandStorage from '../cli/command-storage.js';
-import { unmanagedIssueText, requirementsText as issueRequirements } from '../cli/markdown-source.js';
+import { unmanagedIssueText } from '../cli/markdown-source.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { taskHeadings } from '../config/task-headings.js';
 import { taskFieldsDriver, type TaskFieldsDriver, type TaskFieldsIssue } from '../task-fields/task-fields-driver.js';
 import { resolvedDecision, decisionsFor } from '../publication/decisions.js';
-import { createHash } from 'node:crypto';
+import { requirements } from '../publication/github-requirements.js';
 import { github, readinessForIssue, type PrObservation } from '../pr/pr-observation.js';
 import { z } from 'zod';
 import { publicationOwner, pendingPublications } from '../publication/github-body.js';
@@ -30,7 +30,7 @@ function executionStatus(facts: TaskObservation) {
   if (repositoryAlias(assignment.issue) !== repositoryAlias(facts.issue.html_url)) throw new Error('Assignment names a different canonical issue');
   const { common, expected, observed, reported } = executionEvidence(facts, assigned, assignment, baseline);
   if (observed !== expected.hash) return { ...common, phase: '⛔ blocked — requirements changed',
-    reason: `MAIN requirements hash ${observed} differs from assigned/reconciled ${expected.hash}.`,
+    reason: observed === null ? 'Issue lacks configured task sections.' : `MAIN requirements hash ${observed} differs from assigned/reconciled ${expected.hash}.`,
     next: `${assignment.owner} runs i247 task-reconcile --config <config> --role ${assignment.role} --session <assigned-thread> --issue ${facts.issue.number}`,
     trigger: 'New matching owner/cycle requirements-reconcile record', requirements: 'Changed — reconciliation required' };
   if (reported?.record.kind !== 'worker-progress') return { ...common, phase: '⏳ pending — assigned; execution unverified',
@@ -74,7 +74,8 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
   const metadata = observation.metadata;
   const publicationPr = metadata?.requests.findLast(r => r.publication)?.publication?.pr;
   const pull = publicationPr ? observePull(publicationPr) : null;
-  const decisions = decisionRows(config, parent, metadata, pull);
+  const currentMetadata = parent.requirementsCurrent ? metadata : null;
+  const decisions = decisionRows(config, parent, currentMetadata, pull);
   const { publication, screen } = publicationScreen(metadata, parent);
   const execution = currentTaskExecution(metadata);
   const advisory = taskAdvisory(config, metadata, observation, dependencies, now, execution);
@@ -88,7 +89,7 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
       return [{ requestId: receipt.id, ...commandStorage.storedCommand(metadata!, receipt), summary: command.finishedAt === null ? `in flight: ${who}` : `finished: ${who}; end ${command.finishedAt}; exit ${command.exit}` }];
     }),
     ...canonicalTaskState(metadata), decisions, publication,
-    criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery, ...(config.workflow && source === 'result' ? { verdict: workflowResult(config, metadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' } : {}) })) };
+    criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery, ...(config.workflow && source === 'result' ? { verdict: workflowResult(config, currentMetadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' } : {}) })) };
 }
 
 type TaskRecord = TaskObservation['records'][number];
@@ -112,7 +113,7 @@ function executionEvidence(facts: TaskObservation, assigned: TaskRecord, assignm
     && item.record.workCycle === assignment.workCycle && item.id > assigned.id);
   const reconciled = related.findLast(item => item.record.kind === 'requirements-reconcile');
   const expected = reconciled?.record.kind === 'requirements-reconcile' ? reconciled.record.requirements : assignment.requirements;
-  const observed = createHash('sha256').update(issueRequirements(facts.issue.body ?? '', facts.taskSections)).digest('hex');
+  const observed = facts.readRequirementsHash ? facts.readRequirementsHash() : requirements(facts.issue.body ?? '', facts.taskSections).hash;
   const binding = related.findLast(item => item.record.kind === 'binding-receipt');
   const reported = related.findLast(item => item.record.kind === 'worker-progress');
   const requirementSource = reconciled ?? assigned;
@@ -124,7 +125,7 @@ function executionEvidence(facts: TaskObservation, assigned: TaskRecord, assignm
   return { common, expected, observed, reported };
 }
 
-function executionReport(reported: TaskRecord | undefined, observed: string, expected: { hash: string }) {
+function executionReport(reported: TaskRecord | undefined, observed: string | null, expected: { hash: string }) {
   return reported?.record.kind === 'worker-progress' ? { reason: reported.record.reason, next: reported.record.next,
       trigger: reported.record.trigger, at: reported.timestamp, reference: reported.url, revision: reported.record.revision,
       requirementsHash: reported.record.requirementsHash ?? null, requirementsCurrent: reported.record.requirementsHash ? reported.record.requirementsHash === observed && observed === expected.hash : null } : null;
@@ -138,7 +139,7 @@ type TaskPull = Pick<PrObservation['pull'], 'head' | 'base'> | null;
 function decisionRows(config: StatusConfig, parent: TaskParent, metadata: TaskMetadata, pull: TaskPull) {
   const decisions = config.outcomes.filter(row => row.source === 'review' || row.source === 'decision').map(row => {
     const purpose = Object.keys(decisionsFor(config)).find(p => decisionsFor(config)[p].criterion === row.id) ?? (row.source === 'review' ? 'review' : 'acceptance');
-    return { scope: row.id, purpose, ...resolvedDecision(config, parent.requirementsCurrent ? metadata : null, purpose, row.id, pull?.head.sha ?? metadata?.progress?.sha ?? parent.progress?.revision ?? '', pull?.base?.sha) };
+    return { scope: row.id, purpose, ...resolvedDecision(config, metadata, purpose, row.id, pull?.head.sha ?? metadata?.progress?.sha ?? parent.progress?.revision ?? '', pull?.base?.sha) };
   });
   return decisions;
 }
