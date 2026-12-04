@@ -1,5 +1,6 @@
 version: 1
 policy:
+  taskReadyLabel: 'i247:ready'
   ciWaitInitial: 30s
   ciWaitMax: 30s
 profiles:
