@@ -21,7 +21,7 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 test.each([
   ['board', read.showBoard], ['handover', read.showHandover], ['deliver-queue', queue.deliverCliQueue],
-  ['ci-status', ci.showCliCi], ['ci-dispatch', ci.dispatchCliCi], ['harness-update', runtime.runCliRuntime],
+  ['ci-status', ci.showCliCi], ['ci-dispatch', ci.dispatchCliCi], ['harness-install', runtime.runCliRuntime],
 ] as const)('routes %s through elapsed phases and slow wait heartbeats without changing JSON', async (command, handler) => {
   vi.useFakeTimers();
   vi.spyOn(performance, 'now').mockImplementation(() => Date.now());
@@ -33,7 +33,7 @@ test.each([
   const common = ['--config', '/controlled/config.json'];
   const identity = ['--role', 'coordinator', '--session', 'coordinator'];
   let flags;
-  if (command === 'harness-update') flags = common.slice(0, 2);
+  if (command === 'harness-install') flags = common.slice(0, 2);
   else if (command === 'ci-status') flags = [...common, '--sha', 'a'.repeat(40)];
   else if (command === 'ci-dispatch') flags = [...common, '--pr', '17', '--sha', 'a'.repeat(40), '--ref', 'feature'];
   else if (['handover', 'deliver-queue'].includes(command)) flags = [...common, ...identity];

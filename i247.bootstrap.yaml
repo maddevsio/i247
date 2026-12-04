@@ -38,6 +38,7 @@ roles:
   # Short role aliases name agents in assignments, thread titles and messages.
   # T3 destination for coordinator questions.
   supervisor:
+    placement: standalone
     human: ask
     alias: "super"
     language: ru
@@ -54,6 +55,7 @@ roles:
       - task.backlog
       - supervision.read
   coordinator:
+    placement: standalone
     human: inform
     alias: "crd"
     language: en
@@ -72,6 +74,8 @@ roles:
       - task.triage
       - capacity.snapshot
   implementer:
+    placement: delegate
+    parent: coordinator
     human: none
     alias: "imp"
     language: en
@@ -83,6 +87,8 @@ roles:
       - verification.run
       - work.submit
   reviewer:
+    placement: delegate
+    parent: coordinator
     human: none
     alias: "rev"
     language: en
@@ -92,26 +98,15 @@ roles:
       - review.record
 # Coordinating role; specialists stay independent.
 topology:
-  actors:
-    supervisor:
-      placement: standalone
-    coordinator:
-      placement: standalone
-    implementer:
-      placement: delegate
-      parent: coordinator
-    reviewer:
-      placement: delegate
-      parent: coordinator
   entrypoint: supervisor
 # Timing, label and input defaults; structural policy stays reviewed.
 policy:
-  ciWaitInitialMs: 15000
-  ciWaitMaxMs: 60000
-  ciWaitTimeoutMs: 1800000
-  capacityReuseMs: 60000
-  capacityFreshMs: 300000
-  capacityHistoryMs: 3600000
+  ciWaitInitial: 15s
+  ciWaitMax: 1m
+  ciWaitTimeout: 30m
+  capacityReuse: 1m
+  capacityFresh: 5m
+  capacityHistory: 1h
   taskReadyLabel: ready
   taskWaitingLabel: waiting
   taskBacklogLabel: backlog
@@ -124,7 +119,7 @@ ci:
   # always, cancel-when-saturated or never.
   precedence: always
   # full runs make check; quick runs the configured local subset.
-  staleQueuedMinutes: 60 # Queued runs older than this count only if they have jobs.
+  staleQueued: 1h # Queued runs older than this count only if they have jobs.
   localCheck: full
 delivery:
   # serial sends one decided PR per candidate CI; batch groups up to batch.max.
@@ -135,9 +130,9 @@ delivery:
   # Durable queue location, polling limits and merge author identity.
   queue:
     stateDirectory: .state/delivery-queue
-    gitTimeoutMs: 30000
-    ciPollIntervalMs: 60000
-    ciWaitTimeoutMs: 1800000
+    gitTimeout: 30s
+    ciPollInterval: 1m
+    ciWaitTimeout: 30m
     commitAuthorName: Example factory
     commitAuthorEmail: factory@example.invalid
 root: .
@@ -147,7 +142,7 @@ tasks:
   stall:
     ownReturns: 3
     externalReturns: 3
-    afterHours: 6
+    after: 6h
     # Optional advice; existing thresholds above still activate detection.
     # Highest matching level wins; equal levels use configuration order.
     advice:
@@ -191,7 +186,7 @@ capacity:
         spendCredits: false
         # Window lengths in minutes and ordered entry/recovery thresholds.
         windows:
-          - windowMinutes: 10080
+          - window: 7d
             # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
             thresholds:
               - id: low
@@ -204,11 +199,11 @@ capacity:
                 strategy: stop
       opencode:
         windows:
-          - windowMinutes: 300
+          - window: 5h
             thresholds:
               - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
               - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
-          - windowMinutes: 10080
+          - window: 7d
             thresholds:
               - { id: low, belowPercent: 10, recoverPercent: 15, strategy: notify }
               - { id: empty, belowPercent: 1, recoverPercent: 8, strategy: stop }
@@ -217,7 +212,7 @@ capacity:
         spendCredits: false
         # Window lengths in minutes and ordered entry/recovery thresholds.
         windows:
-          - windowMinutes: 300
+          - window: 5h
             # Descending entry thresholds; recovery must exceed entry; narrow requires maxImplementers.
             thresholds:
               - id: low
@@ -264,7 +259,7 @@ supervisor: {}
 verification:
   quality:
     target: check
-    timeoutMs: 1200000
+    timeout: 20m
 githubReadiness:
   # trustedApprovers: [your-maintainer-login]
   # Optional ordered heading names; English defaults, independent of language.
@@ -344,7 +339,7 @@ githubReadiness:
         requiredForDelivery: true
   testFixture: false
   metadataBudgetBytes: 60000
-  progressLimitMs: 1800000
+  progressLimit: 30m
 workflow:
   entry:
     roles: [ coordinator ]

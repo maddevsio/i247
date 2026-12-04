@@ -29,11 +29,10 @@ it('routes explicit runtime actions with runtime and revision defaults', async (
   expect(() => runCli(['harness-install'], () => {})).toThrow('require --config');
   await runCli(['harness-install', '--config', 'example.yaml'], () => {});
   expect(update).toHaveBeenLastCalledWith('harness-install', '/tmp/default-runtime', 'example.yaml', 'origin/main', undefined, expect.any(Function));
-  await runCli(['harness-update', '--config', 'example.yaml', '--runtime', '/tmp/selected', '--ref', 'HEAD'], () => {});
-  expect(update).toHaveBeenLastCalledWith('harness-update', '/tmp/selected', 'example.yaml', 'HEAD', undefined, expect.any(Function));
+  expect(() => runCli(['harness-update'], () => {})).toThrow('Unknown command');
   expect(root).toHaveBeenCalledOnce();
   update.mockImplementation(() => { throw new Error('runtime failed'); });
-  expect(() => runCli(['harness-update', '--config', 'example.yaml'], () => {})).toThrow('runtime failed');
+  expect(() => runCli(['harness-install', '--config', 'example.yaml'], () => {})).toThrow('runtime failed');
 });
 
 it.each(commandCatalog)('parses the advertised $name usage', entry => {

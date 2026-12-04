@@ -49,7 +49,7 @@ it.each([
 
 it('rejects coordinator-only topology without a canonical actor graph', () => {
   const source = configuration();
-  expect(() => parseConfig({ ...source, topology: { coordinator: 'coordinator' } })).toThrow('topology.actors');
+  expect(() => parseConfig({ ...source, topology: { coordinator: 'coordinator' } })).toThrow('topology.entrypoint');
 });
 
 it('revalidates the same graph while applying an independent operational override', () => {
@@ -109,4 +109,24 @@ it.each(['coordinating', 'entrypoint'])('rejects old per-actor %s booleans inste
   expect(() => parseConfig({ ...source, topology: { ...source.topology, actors: {
     ...source.topology.actors, planner: { placement: 'standalone', [field]: true },
   } } })).toThrow('Unrecognized key');
+});
+
+it('loads old and new YAML layouts into the same role graph and timing policy', () => {
+  const source = input();
+  const roles = Object.fromEntries(Object.entries(source.roles).map(([id, role]) => [id, {
+    ...role, ...source.topology.actors[id],
+  }]));
+  const migrated = {
+    ...source, roles,
+    topology: { entrypoint: source.topology.entrypoint },
+    policy: { ciWaitInitial: '15s', ciWaitMax: '1m', ciWaitTimeout: '30m' },
+  };
+  expect(parseConfig(migrated)).toEqual(parseConfig({ ...source, policy: {} }));
+  expect(() => parseConfig({ ...migrated, topology: source.topology })).toThrow('Conflicting role placements');
+  expect(() => parseConfig({ ...migrated, roles: { ...roles, builder: { ...roles.builder, placement: undefined } } })).toThrow('roles.builder.placement');
+  expect(() => parseConfig({ ...migrated, policy: { ciWaitInitial: '15s', ciWaitInitialMs: 15000 } })).toThrow('Conflicting duration fields');
+});
+
+it.each([15000, '0s', '999999999999999999999d'])('refuses an invalid readable duration %s', ciWaitInitial => {
+  expect(() => parseConfig({ ...input(), policy: { ciWaitInitial } })).toThrow('Invalid duration');
 });

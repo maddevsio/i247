@@ -112,7 +112,7 @@ export function activateRuntime(root: string, stage: ((release: string, current:
 
 /** Fresh releases never share dependencies with the development checkout or each other. */
 export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): void {
-  if (!['harness-install', 'harness-update', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
+  if (!['harness-install', 'update-from-source', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
   const stage = action === 'harness-rollback' ? null : (release: string, current: string | null) => {
     const config = loadConfig(configPath);
     const smoke = config.harnessSmoke;
@@ -130,7 +130,7 @@ export function updateRuntime(action: string, root: string, configPath: string, 
     run('npm', ['ci'], release, env);
     runtimeConformance(release, env, run);
     commandPhase('smoke verification');
-    runtimeSmoke(manifest, release, action === 'harness-update' ? current : null, env, run, log);
+    runtimeSmoke(manifest, release, action === 'update-from-source' ? current : null, env, run, log);
     writeFileSync(join(release, '.verified-runtime.json'), JSON.stringify({ sha }));
     return `Runtime verified: ${sha} at ${release}`;
   };
