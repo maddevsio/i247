@@ -1,4 +1,3 @@
-import * as child from 'node:child_process';
 import type { execFileSync } from 'node:child_process';
 import { expect, vi, type MockedFunction } from 'vitest';
 import { mergeCheckSteps } from '../ci-evidence.js';
@@ -40,7 +39,7 @@ export function wireMergeCandidate(f: typeof verbState.f, execute: MockedFunctio
   return { f, observed, merge, actual, before: f.state(), head: f.pull.head.sha };
 }
 
-export function mergeResultCandidate(short = false) {
+export function mergeResultCandidate(execute: MockedFunction<typeof execFileSync>, short = false) {
   const f = verbState.f;
   const role = f.config.roles.coordinator;
   role.permissions = [...new Set([...role.permissions, 'delivery.execute' as const])];
@@ -53,5 +52,5 @@ export function mergeResultCandidate(short = false) {
   f.pull.draft = false;
   f.config.delivery = { ...f.config.delivery, freshness: 'merge-result' };
   settings.delivery = { freshness: 'merge-result' };
-  return wireMergeCandidate(f, vi.mocked(child.execFileSync), short);
+  return wireMergeCandidate(f, execute, short);
 }

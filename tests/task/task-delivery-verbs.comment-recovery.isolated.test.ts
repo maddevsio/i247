@@ -1,12 +1,13 @@
+import { data, mergeCalls, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { migrateIssueRecords } from '../../src/publication/github-issue-record-migration.js';
 import { issueProtocolState } from '../../src/publication/github-issue-records.js';
 import { mergeResultCandidate } from '../fixtures/delivery/merge-result.js';
-import { data, mergeCalls, run, verbState } from '../fixtures/task-verb-fixture.js';
 
 const nearBodyLimit = 65_000;
+const candidate = () => mergeResultCandidate(vi.mocked(child.execFileSync));
 
 function padDescription(issue: { body: string }) {
   issue.body = 'Background. ' + 'x'.repeat(nearBodyLimit - Buffer.byteLength(issue.body) - 14) + '\n\n' + issue.body;
@@ -14,7 +15,7 @@ function padDescription(issue: { body: string }) {
 }
 
 it('recovers a lost delivery receipt, repairs labels and promotes a dependent on a closed near-cap issue', () => {
-  const c = mergeResultCandidate();
+  const c = candidate();
   c.f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'OPTIONAL', meaning: 'Optional report', source: 'result', next: 'Optional', requiredForDelivery: false });
   const actor = data.actors.coordinator;
   const issue = c.f.issues.get(8)!;
@@ -51,7 +52,7 @@ it('recovers a lost delivery receipt, repairs labels and promotes a dependent on
 });
 
 it('converts and rolls back a near-cap issue with exact-head review and a pending publication', () => {
-  const c = mergeResultCandidate();
+  const c = candidate();
   const issue = c.f.issues.get(8)!;
   const state = c.f.state();
   const pending = { id: 'pending-evidence', digest: 'a'.repeat(64), publication: {
@@ -61,7 +62,7 @@ it('converts and rolls back a near-cap issue with exact-head review and a pendin
   c.f.setState(state);
   padDescription(issue);
   const settings = readinessForIssue(c.f.config.githubReadiness!, 8);
-  expect(state.decisions).toContainEqual(expect.objectContaining({ sha: c.head }));
+  expect(state.decisions).toContainEqual(expect.objectContaining({ purpose: 'review', sha: c.head, verdict: 'passed' }));
   for (const storage of ['comments', 'body'] as const) {
     expect(migrateIssueRecords(c.f.config, data.actors.coordinator, 8, storage)).toMatchObject({ changed: true, mode: storage });
     const observed = issueProtocolState(settings, { ...issue })!;

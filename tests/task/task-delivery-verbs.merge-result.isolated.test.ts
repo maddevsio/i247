@@ -1,6 +1,6 @@
-import { mergeResultCandidate as candidate, wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
-import { localDeliveries } from '../../src/delivery/delivery-marker.js';
 import { fixtureFile, expectCoordinatorDelivery, assign, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
+import { mergeResultCandidate, wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
+import { localDeliveries } from '../../src/delivery/delivery-marker.js';
 import * as ci from '../../src/ci/queue-ci.js';
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { deliverWithCi } from '../../src/task/task-delivery-ci.js';
@@ -14,6 +14,8 @@ beforeEach(() => {
   const role = verbState.f.config.roles.coordinator;
   role.permissions = [...new Set([...role.permissions, 'delivery.execute' as const])];
 });
+
+const candidate = (short = false) => mergeResultCandidate(vi.mocked(child.execFileSync), short);
 
 it('delivers a behind clean PR with short-title CI without commits or repeated decisions', () => {
   const c = candidate(true);
