@@ -1,4 +1,7 @@
 import { add, edit, interceptQueueGit, queueState, run, runWithTimers, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { execFileSync } from 'node:child_process';
+import { deliverCandidate } from '../../src/delivery/delivery.js';
+import { readBodyState } from '../../src/publication/github-body.js';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { cleanBaseCi, requireCarriedCi } from '../../src/ci/clean-base-ci.js';
@@ -119,4 +122,79 @@ it.each([
   const { check } = scenario();
   interceptQueueGit(args => args[0] === '--no-replace-objects' && args[1] === operation ? response : undefined);
   expect(check()).toBeNull();
+});
+
+const mergeCommit = '9'.repeat(40);
+
+function externallyMerged() {
+  const fixture = scenario();
+  const { pull } = fixture;
+  Object.assign(pull, { merged: true, state: 'closed', merge_commit_sha: mergeCommit });
+  queueState.liveBase = 'f'.repeat(40);
+  const base = pull.base.sha;
+  interceptQueueGit(args => {
+    if (args[0] !== '--no-replace-objects' || args[1] !== 'show') return undefined;
+    return args.includes(mergeCommit) ? `${base} ${candidateSha}` : `${sourceHead} ${base}`;
+  });
+  return fixture;
+}
+
+it('recovers external delivery with prior CI and a historical pre-merge base', async () => {
+  const fixture = externallyMerged();
+  const issue = queueState.issues.get(1)!;
+  const result = await run();
+  expect(result, JSON.stringify(result)).toMatchObject({ delivered: 1, skipped: 0 });
+  expect(issue.state).toBe('closed');
+  expect(readBodyState(issue.body, issue.html_url)?.delivery).toMatchObject({ pr: 1, sha: candidateSha });
+  const recorded = issue.body;
+  expect(deliverMerged(fixture)).toMatchObject({ merged: true, closed: true });
+  expect(issue.body).toBe(recorded);
+  expect(queueState.dispatches).toEqual([]);
+  expect(queueState.merged).toEqual([]);
+});
+
+it.each(['different head', 'extra parent', 'different tree', 'missing base', 'missing merge', 'overlap', 'missing decision'])('refuses external recovery with %s', async problem => {
+  externallyMerged();
+  if (problem === 'missing decision') edit(1, state => { state.decisions[0].sha = sourceHead; });
+  interceptQueueGit(args => {
+    if (args[0] !== '--no-replace-objects') return undefined;
+    if (problem === 'different head' && args.includes(mergeCommit)) return `${queueState.liveBase} ${sourceHead}`;
+    if (problem === 'extra parent' && args.includes(mergeCommit)) return `${queueState.liveBase} ${candidateSha} ${sourceHead}`;
+    if (problem === 'different tree' && args.includes(`${mergeCommit}^{tree}`)) return '7'.repeat(40);
+    if (problem === 'missing merge' && args.includes(mergeCommit)) throw new Error('missing merge object');
+    if (problem === 'missing base' && args[1] === 'merge-base') throw new Error('missing base object');
+    if (problem === 'overlap' && args[1] === 'diff') return 'task.md\0';
+    return undefined;
+  });
+  const issue = queueState.issues.get(1)!;
+  expect(await run(undefined, [1])).toMatchObject({ delivered: 0, skipped: 1 });
+  expect(issue.state).toBe('open');
+  expect(readBodyState(issue.body, issue.html_url)?.delivery).toBeUndefined();
+  expect(queueState.dispatches).toEqual([]);
+  expect(queueState.merged).toEqual([]);
+});
+
+function deliverMerged(fixture: ReturnType<typeof externallyMerged>, cachedCarry = false) {
+  const missing = { ...fixture.evidence, status: 'no-run' as const, run: null };
+  const snapshot = cachedCarry ? { ...fixture.evidence, cleanBase: { sourceHead, sourceBase, base: 'b'.repeat(40) } } : missing;
+  return deliverCandidate(fixture.settings(), 1, { ci: new Map([[candidateSha, snapshot]]), briefs: new Map(), scopedDelivery: true });
+}
+
+it('checks required worker evidence before closing an externally merged candidate', () => {
+  const fixture = externallyMerged();
+  edit(1, state => { state.progress!.sha = sourceBase; });
+  expect(() => deliverMerged(fixture)).toThrow('Merged recovery blocked');
+  expect(queueState.issues.get(1)!.state).toBe('open');
+});
+
+it('refuses a contradictory merge SHA on readback', () => {
+  const fixture = externallyMerged();
+  const transport = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    const result = transport(command, args, options);
+    return command === 'gh' && args?.includes('repos/maddevsio/i247/pulls/1')
+      ? JSON.stringify({ ...fixture.pull, merge_commit_sha: '8'.repeat(40) }) : result;
+  });
+  expect(() => deliverMerged(fixture, true)).toThrow('Merge readback failed');
+  expect(queueState.issues.get(1)!.state).toBe('open');
 });

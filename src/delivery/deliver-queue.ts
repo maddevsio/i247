@@ -63,7 +63,9 @@ async function deliverSerial(context: QueueContext, candidates: QueueCandidate[]
             value => value.reason, reason => step('retry', { reason }), Date.now() + context.project.delivery.queue.ciWaitTimeoutMs);
           if (ci.status === 'success') step('candidate-green', { reason: ci.reason, run: ci.run?.id });
           else if (ci.status === 'failure') step('candidate-red', { reason: ci.reason, run: ci.run?.id });
-          requireQueueCi(context, item, ci, facts, status);
+          if (!(facts.pull.merged && contract.delivery.carryCiAcrossCleanBaseMerge && ci.status === 'no-run')) {
+            requireQueueCi(context, item, ci, facts, status);
+          }
           verified.set(facts.pull.head.sha, ci);
         }
         const delivered = runTaskVerb(config, actor, { command: 'deliver', projectId, issue: item.issue, pr: item.pr }, undefined, { ci: verified, briefs: new Map(), scopedDelivery: context.explicitScope });
