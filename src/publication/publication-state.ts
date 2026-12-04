@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { issueRequirements } from '../task/task-observation.js';
+import { requirements } from './github-requirements.js';
 import { historyProtection, type HistorySettings, type ObservedHistoryPull } from '../runtime/history-protection.js';
 import { withIssueWriter } from './issue-writer.js';
 import type { Actor } from '../config/authorization.js';
@@ -30,11 +29,12 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
   body?: string,
 ) {
   if (!state) return;
-  const requirementsHash = body === undefined ? state.requirements.hash : createHash('sha256').update(issueRequirements(body, settings.taskSections)).digest('hex');
+  let requirementsHash: string | undefined;
   const pulls = new Map<number, PublicationPull>();
   for (const receipt of state.requests) {
     const publication = receipt.publication;
     if (!publication || retiredOrCompleted(publication, receipt.command)) continue;
+    requirementsHash ??= liveRequirementsHash(state, body, settings.taskSections);
     if (state.requirements.hash !== requirementsHash || state.assignment?.workCycle !== publication.workCycle) {
       publication.status = 'superseded';
       continue;
@@ -48,6 +48,10 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
     }
     if (pull.head.sha !== publication.sha || pull.state === 'closed' || pull.merged) publication.status = 'superseded';
   }
+}
+
+function liveRequirementsHash(state: BodyState, body: string | undefined, sections?: string[]) {
+  return body === undefined ? state.requirements.hash : requirements(body, sections).hash;
 }
 
 /** A body writer retires observed receipts durably, preserving all other metadata. */

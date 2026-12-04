@@ -1,3 +1,7 @@
+import { githubRequest } from '../../src/github/github-request.js';
+import { writeFileSync } from 'node:fs';
+import { testConfigFile } from '../fixtures/config-file.js';
+import { requirements } from '../../src/publication/github-requirements.js';
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import * as ownerBoardFixture from '../fixtures/board-fixture.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
@@ -68,6 +72,36 @@ it('projects superseded receipts from the PR list without extra reads or retryin
   expect(ownerBoardFixture.boardState.calls).toHaveLength(3);
 });
 
+
+it('reads mixed historical and managed issues through the CLI without extra GitHub calls', async () => {
+  const { config } = ownerBoardFixture.boardState;
+  const sections = ['Проблема / цель', 'Входит в задачу', 'Не входит в задачу', 'Критерии готовности'];
+  config.githubReadiness!.taskSections = sections;
+  const historical = ownerBoardFixture.owned(2);
+  historical.assignment!.active = false;
+  ownerBoardFixture.receipt(historical, 'completed');
+  const active = ownerBoardFixture.owned(3);
+  const currentBody = sections.map(section => `## ${section}\n\nDetails`).join('\n\n');
+  active.requirements = requirements(currentBody, sections);
+  ownerBoardFixture.receipt(active, 'old-head');
+  Object.assign(active.requests[0].publication!, { status: 'pending', sha: 'b'.repeat(40) });
+  const { issue, pull, boardState } = ownerBoardFixture;
+  boardState.issues = [issue(1), issue(2, historical), issue(3, active, currentBody)];
+  boardState.pulls = [pull(3)];
+  const fixture = testConfigFile();
+  writeFileSync(fixture.path, JSON.stringify(config));
+  const args = ['board', '--config', fixture.path, '--format', 'json'];
+  const output: string[] = [];
+  await ownerCli.runCli(args, line => output.push(line));
+  const report = JSON.parse(output.join('')) as ReturnType<typeof ownerBoard.projectBoard>;
+  expect(report.tasks.map(task => task.issue).sort()).toEqual([1, 2, 3]);
+  expect(report.tasks.find(task => task.issue === 3)?.readiness?.publication).toBe('superseded — old-head; never retry');
+  expect(boardState.calls).toEqual(['graphql', 'graphql', 'graphql']);
+  const requests = vi.mocked(execFileSync).mock.calls.filter(([command]) => command === 'gh');
+  expect(requests.map(([, args, options]) => githubRequest(args ?? [], String(options?.input ?? '')).mutation)).toEqual([false, false, false]);
+  boardState.issues = [issue(3, active)];
+  await expect(async () => ownerCli.runCli(args, vi.fn())).rejects.toThrow('Issue lacks configured task sections');
+});
 
 it('reuses organization definitions from the same board observation', () => {
   ownerBoardFixture.boardState.includeCatalog = true;
