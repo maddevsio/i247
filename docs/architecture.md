@@ -1,286 +1,116 @@
 # Architecture
 
-The [Architecture decision catalog](adr/README.md) records accepted decisions and their reasons;
-acceptance does not imply implementation has shipped.
+```mermaid
+flowchart LR
+    Owner["People · product direction and authority"] --> T3["T3 Code · role threads, worktrees and wake-ups"]
+    T3 -->|"Roles call CLI and read results"| I["i247 · project configuration, plugins, sensors and CLI"]
+    I -->|"Observe and publish"| G["GitHub · issues, PRs, Actions and merges"]
+    I -->|"Record local state"| S["Installation · assignments, evidence bindings, STOP and recovery"]
+    I -->|"Observe threads and send configured digests"| T3
+```
 
-Use `i247 <verb> --help` / `--schema` for available entry points and the
-[config schema](../src/config/config.ts) and [example](../i247.bootstrap.yaml) for fields and examples.
-`i247 config reference` renders a compact schema view; `i247 config show` observes operational values.
+i247 provides the portable configuration, plugins, sensors and CLI tools that
+work with T3 Code to run a 24/7 agent factory. T3 Code hosts the role threads.
+Each role reads its i247 briefing and uses the configured task stages and
+observed status to decide its next action within its authority. The coordinator
+advances the task and delegates specialists from its own thread.
+[Principles and roles](principles.md) · [T3 Code responsibilities](adr/active/complement-t3-code.md)
 
-See the [worker protocol](worker-protocol.md) and [quality rules](../AGENTS.md)
-when changing the implementation. Per-verb directory entries in `src/commands/<verb>/entry.ts` register their
-metadata and execution. Directory discovery assembles the catalog and Zod schemas; flags, JSON and front matter + Markdown share validation, help and schema generation. The legacy `commands.json` snapshot
-is retained for smoke compatibility with older runtime installations; new verbs
-do not edit it.
-The Markdown decoder maps scalar front matter and the unchanged body to that
-same request object; encoding metadata declares each supported verb’s body field.
-Command lifecycle descriptions remain in the [write-command reference](task-verbs.md).
+## One task from READY to delivery
 
-Role names and execution placement grant no authority. Concrete permissions govern
-assignment, release, direct readiness, guarded delivery and capacity reset spending.
-GitHub publication still requires its transport permission. Workflow entry roles
-name planning actors; explicit stage roles or decision references name subsequent
-owners. Missing or ambiguous delivery routes are diagnosed rather than replaced by
-a global coordinator. Task/session ownership and independent revision-bound decisions
-remain authoritative. Topology contains placement, parent and cold-start entrypoint
-only. Installation configuration conversion and restart are one-time operator actions
-with effective-value and actual binding readback, outside the runtime.
+```mermaid
+flowchart TD
+    Ready["Approved issue is READY"] --> Assign["Coordinator checks admission and assigns the bound worker"]
+    Assign --> Implement["Implementer starts in a worker branch and runs the local gate"]
+    Implement --> Candidate["Push PR and publish the result for its head SHA"]
+    Candidate -->|If the result satisfies review prerequisites| Review["Assigned independent review"]
+    Candidate --> CI["Hosted CI for the exact candidate"]
+    CI -->|If green CI is a review prerequisite| Review
+    Review -->|Changes requested| Implement
+    CI -->|Candidate needs a fix| Implement
+    Review -->|Approved, acceptance required| Accept["Assigned product acceptance after its prerequisites pass"]
+    Review -->|Approved, review is the last required decision| Delivery["Coordinator joins green CI and all required decisions"]
+    Accept -->|Approved| Delivery
+    CI -->|Required checks pass| Delivery
+    Delivery -->|New base with merge-result freshness and clean merge| Refresh["Check CI for a new merge result"]
+    Refresh -->|Green on current base| Delivery
+    Refresh -->|Candidate needs a fix| Implement
+    Delivery -->|Conflict or required head update| Implement
+    Delivery -->|Current evidence and guarded merge| Done["Verify merge and issue closure, then record delivery"]
+```
 
-`command-progress.ts` provides invocation-scoped progress on stderr without
-changing command results. `withPhaseProgress(command, action, options)` accepts
-synchronous or async actions and injectable monotonic clock, counters and sink.
-`commandPhase(name)` starts a phase and closes its predecessor;
-`commandWaiting({ what, owner?, ageMs? })`
-prints public wait metadata immediately and every ten seconds; pass `null` to
-resume. Phase completion, command completion and failure cancel its timer.
-`commandHeartbeat()` supports polling code whose synchronous waits prevent Node
-timers from firing; a timer cannot interrupt a blocking subprocess. Ages use the
-caller's initial age plus the injected clock's elapsed time. Each invocation and
-nested command keeps its own phases and waits. Callers must supply public
-identifiers rather than credentials or raw subprocess errors. Long task verbs use the shared `runTaskVerb` dispatcher; board, handover, CI,
-delivery queues and runtime updates wrap their CLI invocation. The CLI reporter
-starts before throttle preparation; internal task dispatch reuses that invocation.
-Capacity collection reports its wait reason while throttle preparation is pending. `--quiet` suppresses
-progress, including dependency bootstrap. Synchronous backoff services heartbeat
-boundaries explicitly; npm has an asynchronous child reporter. Writer locks wait up to two minutes before refusing. Foreign unfinished receipts
-and pending publications are reobserved at process entry for up to two minutes,
-after each attempt has released its writer locks. Only pre-effect admission
-contention is retried automatically; uncertain external effects retain explicit retry.
+READY is an admission signal. The coordinator checks approved scope,
+dependencies, active owners, conflicting resources and available capacity.
+Projects can require the latest READY event to come from a trusted approver.
+[Trusted READY intake](configuration.md#trusted-ready-intake)
+For a delegate role, the coordinator launches the specialist in T3 and
+registers the actual parent, child and task placement. The assigned implementer
+records the start from a feature worktree. Each independent decision comes from
+its assigned decision owner. The configured stage prerequisites determine
+whether review may start on publication or must wait for green CI. Product
+acceptance has its own assignment and decision when configured. In the batch
+example, the review must pass before the coordinator assigns the acceptor.
+[Coordinator entry](coordinator-entry.md) · [Worker protocol](worker-protocol.md) ·
+[Stage and decision configuration](../examples/config/README.md)
 
-`githubAccountingSnapshot()` returns a detached, deeply frozen observation of
-command calls and writes by REST/core and GraphQL bucket. It reports GraphQL
-points as unknown while charged cost is pending or unavailable, and all counters
-as unknown outside a command. `github-progress.ts` adapts these observations for
-the reporter; opaque merge/close CLI operations keep their points unknown.
+The CLI binds writes to trusted role and session selectors and checks
+operation permissions, assignment scope and the current work cycle.
+The coordinator keeps one writer per conflicting checkout, file set or PR
+body and releases ownership before reassigning. Checkout-bound verbs verify
+the worker's linked worktree. Task commands compare the current issue
+requirements before saving task facts. The installation checks the task version
+and serializes cooperating writers for the same repository and issue.
+Publication observes the external effect to confirm the write.
+[Task commands](task-verbs.md) · [Owned evidence and recovery](adr/active/owned-exact-revision-evidence.md)
 
-Operational configuration uses schema metadata (`operational: true`) to select
-project-relative keys. `loadConfig` combines tracked structure with the selected
-store and validates the complete result on every invocation. `config show`
-reports each effective operational value and its source. `config set` and `config unset` require
-trusted coordinator/supervisor identity and released code; invalid keys and
-values refuse before any store write. Unset removes one override and restores
-the tracked value/source; an absent override is a no-op. See the operational configuration ADR.
+| Changed fact | Effect on the task |
+| --- | --- |
+| Requirements | The approved text lives in the issue. If its digest changes, the assigned owner reconciles the updated scope before starting or submitting work. Evidence retains its original digest. [Requirements edits](interfaces.md#editing-task-requirements) |
+| PR head | Publish the new result and obtain CI and decisions for the new candidate. A project can explicitly allow decision carry-over for a verified clean base-only merge. The policy for this repository requires a fresh review. [Worker protocol](worker-protocol.md) |
+| Base with `merge-result` freshness | If the head and requirements stay current, retain head-bound results and decisions. Delivery needs green CI for the tested merge result against the live base. [Merge-result freshness](adr/active/validate-delivery-freshness-on-the-merge-result.md) |
+| Base with `head-contains-base` freshness, or a merge conflict | Direct delivery sends the branch update back to the implementer. The configured queue can prepare a clean base merge and reevaluate evidence. Conflicts go to the implementer. [Guarded delivery](task-verbs.md) |
 
-`deliver-queue` resolves `delivery.strategy`. Explicit `serial` sends one decided
-PR per candidate CI regardless of `delivery.batch.max`; explicit `batch` groups up
-to `delivery.batch.max` (default 3). Omitted strategy keeps legacy max-based
-behavior: a cap of 1 is serial, a larger cap batches. The strategy and cap are
-operational policy, so operators can switch them through the existing config store
-without a PR or delivery cycle. Freshness stays independent, and head-contains-base
-remains serial. Batch delivery builds a deterministic ordered
-merge chain on a temporary candidate branch and runs exact-commit CI once. Before
-each merge, it reobserves every admitted head, PR state and decision, and checks the
-live base. After a merge it verifies the actual tree against the tested prefix
-before continuing. Each issue retains the batch candidate, CI run and position in
-its delivery verification record. Conflicts are skipped. Invalidated batches and
-red CI fall back to ordinary single delivery; there is no bisect. Unknown CI or
-uncertain writes stop the batch for explicit recovery.
+## Who owns each fact
 
-Delivery ordering is owned by `delivery.ts` through the narrow `DeliveryForge`
-interface. The GitHub adapter persists the observed merge/base tuple before the merge,
-then records a post-merge first-parent comparison and warns on a mismatch or
-unavailable proof. This detects an accepted residual race; no atomic base guard
-is claimed. Already-merged recovery does not request new merge-result CI.
-The adapter keeps publication guards and merge/readback before issue closure,
-durable delivery recording and label refresh, then branch cleanup and dependent
-promotion. Merge-result deletion uses an exact lease; a failed deletion whose
-readback shows the ref gone or moved emits a notice and continues. Its owned
-readiness query reads the candidate,
-issue decision metadata, live default-base comparison and head check suites in
-one GraphQL request (1376 bounded connection nodes, estimated one primary point).
-Large connections fall back to the previous paginated readers and their existing
-refusals; inconsistent candidate identities refuse. Native CI
-retains the independent REST job-attempt membership verification used by the board;
-GraphQL CheckRun does not expose an attempt. With `head-contains-base`, the normal candidate snapshot uses at most two
-calls for its readiness snapshot: one GraphQL query and one REST attempt-membership check.
-The snapshot also includes bounded file paths and live-base CI suites. Complete
-added/modified/deleted paths establish the workflow-scope preflight; other changes,
-workflow paths and incomplete file connections retain the complete paginated REST
-file reader. Workflow preflight reuses the active token OAuth scopes from the same
-GraphQL response headers; absent scope observations retain the REST header reader.
-Receipt retirement reuses the observed issue body and candidate for decision-history
-protection, retaining pre-write comparison and readback. An unchanged delivery
-confirmation reuses the immediately verified publication readback; a canonical
-metadata change or another body write still requires its own confirmation read.
-The controlled workflow readiness profile drops from eight requests/two writes
-to four requests/two writes, and an unchanged repeat needs one query/no writes.
-These process-boundary budgets do not establish the live under-five-second AC.
+| Owner | Responsibilities and source of truth | Where to look |
+| --- | --- | --- |
+| Human owner and supervisor | The human sets direction and delegates authority. The supervisor resolves scope and priority within that delegation. Approved requirements belong in the GitHub issue. | [Roles](principles.md#roles) |
+| Coordinator and specialists | The coordinator assigns and routes work and performs authorized delivery. Specialists publish their own results and independent decisions. T3 holds execution, conversations and actual thread identities. | [Coordinator entry](coordinator-entry.md) · [Worker protocol](worker-protocol.md) |
+| i247 | The selected configuration defines desired roles, permissions, stages, CI and schedules. The CLI validates transitions and publishes evidence. Sensors provide bounded observations and report missing facts as unknown. | [Configuration](configuration.md) · [CLI reference](interfaces.md) |
+| GitHub | Issue descriptions hold current requirements, with labels and native fields for admission. The issue timeline shows confirmed events. PRs hold changes and evidence, including independent decision text. PR refs and Actions supply revision and check evidence. GitHub records merge and issue closure. | [Issue events](issue-protocol-comments.md) · [Exact-candidate CI](adr/active/exact-candidate-ci.md) |
+| Installation-local state | The installation retains active assignments and execution, the accepted requirements digest, and the exact candidate and decision bindings. It also keeps verified delivery facts, pending command receipts, STOP, role bindings and schedule receipts. | [Installation state](operational-config.md) · [Schedules](external-schedules.md) |
 
-Merge-result readiness uses four requests in two sequential rounds. Round one is
-the GraphQL snapshot, including the first ten step names from each check run.
-Its input-derived full tuple claim, or a legacy full workflow run title, supplies
-addresses for three concurrent REST reads: factory refs, the claimed merge commit,
-and exact-attempt jobs. The merge-result query bounds 11876 connection nodes
-(12 estimated primary points); head-only snapshots retain 1376 nodes (one point).
-A short title without an identity name in that page uses the REST observation,
-which reads step names from the exact job attempt. The ref must select that exact commit, its two ordered
-parents must match the live base and PR head, and job ownership must match the
-run/attempt/commit. The batch holds three ordinary read admissions, accounts for
-each request, and bounds each child to 30 seconds and the batch to 35 seconds.
-GraphQL cannot observe custom factory refs, and its potential merge can retain an
-old base; neither supplies authority for the selected tuple. Missing, ambiguous
-or disagreeing evidence uses the existing safe CI reader. Other readiness verdicts
-retain its refusal guidance. Workflow changes additionally read the active token's
-OAuth scope header before writes. Known missing workflow scope
-refuses before writes. Merge refusals report invocation write requests and whether
-each completed or has an unknown outcome. The default
-`merge-result` strategy additionally observes the generated merge and its ordered
-parents, current base, and tuple-bound workflow run/jobs. Immediately before merge,
-the forge rechecks current-base merge CI without changing the PR head. This fresh
-observation uses the same two-round CI reader: a GraphQL default-base/head-suite
-query followed by concurrent ref, commit-parent and exact-attempt job reads.
-It does not reuse readiness CI across publication writes. Uncertain evidence
-retains the complete CI reader and the existing freshness refusal text.
-Pagination and additional workflow runs are exceptional paths that make extra
-reads while preserving existing readiness verdicts and refusals; the normal-path
-budget does not create a new refusal condition. Already verified exact-head CI in the
-same command is reused. Publication mutations and their safety readbacks remain
-separate from this read snapshot.
+## Operate and recover
 
-`i247 conflict-hotspots --since 1d` reads Git merge history across all local refs and counts each
-file with a manual merge resolution once per merge, ordered by count then path.
-Durations accept positive integer seconds, minutes, hours, days or weeks (`s/m/h/d/w`).
-Use `--format json` for the same counts as structured data.
+- **Configure and inspect.** One selected project file describes the installation.
+  Use `i247 config reference` for supported settings and `i247 config show` for
+  effective operational values. Follow the bootstrap route for provider profiles,
+  GitHub permissions and a trusted CLI. [Onboarding](onboarding.md) ·
+  [Verified runtime](harness-runtime.md)
+- **Schedule observations.** T3 schedules wake existing role threads. The
+  foreground i247 scheduler runs configured sensor passes and sends digests.
+  Inspect observed backend receipts before changing an existing schedule.
+  [Schedules](external-schedules.md)
+- **Stop and resume.** Installation STOP holds new admissions and ordinary sensor
+  dispatch. On owner-authorized resume, read the installed state, task status and
+  pending obligations before selecting the next action. [Installation state](operational-config.md) ·
+  [Coordinator entry](coordinator-entry.md)
+- **Recover a write.** i247 retains intent and receipts so an operator can inspect
+  actual GitHub or T3 state when a reply is lost. Follow the owning command's
+  explicit retry guidance. After uncertain issue creation, retry can finish
+  when the original response confirmed the new issue number. After an
+  uncertain merge, verify the PR and issue before concluding
+  delivery. [In-flight receipts](interfaces.md#in-flight-command-receipts) ·
+  [Task commands](task-verbs.md)
 
-New verb flags are scoped to that verb; existing registrations explicitly retain
-the legacy global option vocabulary for compatibility. Command entry modules
-only register side effects and cannot export symbols; the organisation gate
-enforces this boundary. The hotspot report skips octopus merges because Git
-cannot produce remerge diffs for them.
+## Find the implementation
 
-The `lead-time`, `ci-times` and `coordinator-turn-rate` built-ins extend `sense`.
-Lead time samples the latest 100 updated GitHub issue/PR records and uses managed
-execution start, delivered-head acceptance time (or successful required-check completion),
-and PR merge time. One REST read supplies the issue sample; one bounded GraphQL
-query batches delivered PR merge times and exact-head check timestamps. Lead-time brief
-durations use whole hours/minutes (sub-minute durations show `0m`); JSON retains milliseconds. These derived observations add no stored timestamp and grant no readiness.
-Brief output includes median/max start→ready, ready→delivered and total durations.
-`maxLeadTimeMs` supports numeric thresholds. CI timing scans the latest 100 successful
-workflow dispatches and main pushes for full reports with passed tests,
-skipping selective checks and main short passes. The native identity step supplies
-the tested candidate merge SHA. It reuses the identity-bound structured stage report and completed
-`test-progress.json` from that run attempt's check artifact. It returns the ten
-slowest test files and median/max step and slowest-test durations;
-missing/expired artifacts stay unknown. Existing sensor `audience`, `enabled` and
-`thresholds` settings apply to all three adapters.
+| Area | Owning source |
+| --- | --- |
+| Project configuration and CLI registration | [`src/config/`](../src/config) · [`src/commands/`](../src/commands) |
+| Task and publication rules | [`src/task/`](../src/task) · [`src/publication/`](../src/publication) |
+| T3 transport and sensors | [`src/t3/`](../src/t3) · [`src/sensors/`](../src/sensors) |
+| Runtime installation and verification | [`src/runtime/`](../src/runtime) · [Verification guide](verification.md) |
 
-Coordinator turn rate uses `scheduling.command` (the T3 CLI executable and any
-prefix arguments) and the resolved planning thread. CLI callers
-resolve bare `t3` through PATH first, then `os.homedir()/.t3/bin/t3`. Explicit
-commands are unchanged; `scheduling.command` supports an operational override for
-unusual hosts. No sensor command override or inline script is needed; missing
-scheduling settings keep the rate unknown.
-
-Standalone startup checks and scheduler delivery use the local Orchestrator V2
-adapter. The [transport decision](adr/active/prefer-t3-server-adapter.md)
-records the required native authentication and the remaining CLI consumers.
-
-`schedule loop` is the reconnect entry for the existing foreground scheduler.
-Its lock records installation/backend identity and the process's Linux boot/start
-identity. A repeated invocation reuses a verified survivor. Serialized recovery
-reconciles proven dead instances and their receipts before admitting one replacement;
-only matching installation/process-instance receipts can be retired. Ownerless
-legacy locks remain ambiguous even when earlier guards name dead PIDs. Normal
-release removes only the exact guard records registered by that lease. PID reuse
-never authorizes signalling the new occupant. Darwin can start with a process-local
-identity; its bounded `ps` probe supplies absence evidence, while external live-instance
-identity remains unknown. Missing instance evidence or an unowned live process
-remains explicit unknown. Receipt history, digest memory,
-bindings, desired declarations and STOP survive recovery. `start` stays read-only
-and points missing/unavailable i247 schedules to this entry; it creates no timer.
-
-This read-only adapter calls `t3 thread show --json --messages 100`.
-The installed CLI omits message timestamps, so recent turns per hour stay
-unavailable. When thread `createdAt` and `runCount` are available, the adapter
-returns `turnsPerHour` as total runs divided by elapsed hours since creation,
-with `window: lifetime`, `since` and `until`; brief output labels it `(lifetime)`.
-This includes all recorded runs and idle time, not just active work. Missing or
-unusable creation time, CLI or thread activity keeps the rate unknown. No polling
-or additional store is needed.
-
-The built-in `message-load` sensor reads `role=user` messages with
-`scheduling.command` from the single workflow entry role's resolved thread.
-It parses the configured
-`communication.intents` header `<alias> · <intent>: <text>` and reports the inbound
-count, counts per configured intent, messages with no or unknown intent
-(`noIntent`), and `fyi` messages that repeat a verb publication (`task-impl`,
-`review`, `deliver`) for the same issue. Publication evidence is a literal verb plus
-a publication result word in an earlier inbound message; duplicate detection uses
-the publication's issue from the sender alias first, then the text. The CLI omits
-message timestamps, so live readings sample the latest 100 messages and keep
-`perHour` unknown; duplicate recency falls back to transcript order. Recorded
-messages that all carry `at` timestamps use the last hour and a five-minute
-duplicate window. `noIntent`, `perHour`, `duplicateFyi` and `inbound` support the
-existing threshold settings; board and schedule hooks use the existing sensor
-settings, with no message blocking or rewriting.
-
-## Issue state and events
-
-GitHub supplies current requirements, native task fields, PR evidence, CI
-and integration status. The managed installation retains the scoped actor,
-accepted requirements digest and incomplete operation facts needed to continue
-safely. Commands compare the current Issue description before saving task
-facts. The Issue timeline receives useful confirmed events with a compact JSON
-reference in the same comment. See the [Issue event contract](issue-protocol-comments.md).
-
-## Launcher, builds and installation locks
-
-The Node launcher executes compiled `dist` with source maps. In a checkout it
-compares the build's HEAD and dirty-tree content hash before execution and rebuilds
-on mismatch. Dependencies are checked only when the lockfile hash changes or the
-installed dependency marker is missing. Missing hash evidence forces an initial
-locked install; newer filesystem timestamps cannot authorize that admission.
-A waiter reuses dependencies only with a matching hash receipt written under the
-install lock after successful `npm ci`; the launcher cannot mint that receipt.
-The old launcher-owned stamp is ignored; `.state/dependencies-installed.json`
-records completed installs and cannot be promoted from marker timestamps. Make targets retain their automatic dependency
-preflight. `make setup` checks tools and authentication and forces a fresh install.
-Packages ship prebuilt dist and run without Git, tsx or a compiler; npm creates
-platform shims for the Node entry point, including Windows cmd/PowerShell shims.
-Concurrent launchers wait up to three minutes on the existing build lock, reporting
-one progress line, and reuse the completed build if its source stamp matches.
-Builds refuse source changes during compilation. Inspect
-an abandoned `.state/build.lock` before removing it and retrying. Diagnostics stay
-on stderr and command output stays on stdout.
-Installation uses a checkout-local Node directory lock under `.state/`;
-concurrent callers wait and recheck the dependency marker before installing.
-Setup holds its process group so surviving npm children retain exclusion after
-the installer exits. Abandoned holder records are recovered only once that group
-is gone, with the same recovery diagnostic.
-Linux and macOS are supported natively; Windows is supported through WSL.
-Shell entry points use POSIX sh; the Makefile requires GNU Make (on macOS,
-invoke `gmake` if the installed `make` is not GNU Make). Locking, timestamps and
-path handling use Node built-ins without GNU-only shell flags.
-CI keeps its explicit installation flow.
-
-Task metadata consumers use `TaskFieldsDriver` in `src/task-fields/task-fields-driver.ts`.
-`tasks.driver` defaults to `native`; `labels` supports repositories without native fields or types.
-The adapter retains the native schemas, GraphQL selections, mutation plans and
-durable retry journals; native observation and write behavior is unchanged. The labels adapter maps configured type and priority labels and relations retained by the installation into the same plans.
-
-## Side-effect and identity boundaries
-
-Trusted CLI startup role/session defines identity, never operation payloads.
-Commands enforce role, ownership and transitions. Persist state before side
-effects, retry explicitly, and never claim exactly-once external execution.
-
-Before compiling stale output, the source launcher checks tracked build inputs in
-primary checkouts with one scoped `git status --porcelain`. Dirty sources refuse
-with their paths and a warning that a worker may be writing outside its worktree.
-Ignored launcher state and linked development worktrees do not trigger this guard.
-
-The `ci-times` brief shows seconds and the three slowest stages and test files
-for the latest successful full candidate and main runs. Short main passes are
-skipped; unavailable artifacts stay unknown. JSON retains millisecond fields
-for existing thresholds and exposes separate `candidate` and `main` profiles.
-
-The built-in `delivery-waste` sensor uses `windowDays` (default 1), retained
-canonical delivery/decision receipts and candidate workflow runs. It reports
-`runsPerDelivery`, observed base changes for an unchanged delivered head,
-decided→merged median/max and observed delivered batch positions. Runs count
-attempts, with shared batch runs counted once. Only delivered PRs and merges
-inside the window contribute; it does not infer missing decisions or claim
-that a base change proves why an operator dispatched a run. Incomplete bounded
-issue/run collections keep metrics unknown. Existing sensor audiences,
-thresholds (for example `runsPerDelivery` above 2), board hooks and schedules
-apply without new delivery behavior or channels.
+See the [architecture decision catalog](adr/README.md) for the decisions behind
+these boundaries and the [repository quality guide](code-quality.md) for checks.
