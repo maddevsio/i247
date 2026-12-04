@@ -1,3 +1,5 @@
+import { MissingConfiguredTaskSections } from '../cli/markdown-source.js';
+import { requirements } from '../publication/github-requirements.js';
 import { decisionAssignees } from '../task/task-decision-assignees.js';
 import * as aliases from '../github/repository-alias.js';
 import { createHash } from 'node:crypto';
@@ -62,9 +64,11 @@ function evidencedStage(task: Task, readiness: ReturnType<typeof rowReadiness>, 
 function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const { settings, pulls, now, ciByHead } = context;
   const contract = readinessForIssue(settings, issue.number);
-  const observation = taskObservation.taskFromIssue(issue);
+  const body = issue.body ?? '';
+  const readRequirementsHash = () => boardRequirementsHash(body, contract.taskSections);
+  const observation = { ...taskObservation.taskFromIssue(issue), readRequirementsHash };
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
-  supersedePublications(contract, observation.metadata, observePull, issue.body ?? '');
+  supersedePublications(contract, observation.metadata, observePull, readRequirementsHash);
   const task = projectTaskFacts(contract, observation, taskFieldsDriver(context.project).dependencies(issue.native), now, observePull, issue.native.issueType);
   const candidates = pulls.filter(pull => task.progress?.refs.map(aliases.repositoryAlias).includes(aliases.repositoryAlias(pull.html_url))
     || aliases.closesIssue(pull.body ?? '', settings.repository, issue.number));
@@ -75,6 +79,15 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const ci = pull ? rowCi(contract, pull, ciByHead) : undefined;
   const retainedReview = reviewFromRetainedCi(contract, task, pull, readiness, ci);
   return { task, candidates, pull, integration, readiness, contract, ci, retainedReview };
+}
+
+function boardRequirementsHash(body: string, sections?: string[]) {
+  try {
+    return requirements(body, sections).hash;
+  } catch (error) {
+    if (error instanceof MissingConfiguredTaskSections) return null;
+    throw error;
+  }
 }
 
 function reviewFromRetainedCi(contract: ReturnType<typeof readinessForIssue>, task: Task, pull: ReturnType<typeof readPull> | null, readiness: ReturnType<typeof rowReadiness>, ci: ReturnType<typeof observeCi> | undefined) {
