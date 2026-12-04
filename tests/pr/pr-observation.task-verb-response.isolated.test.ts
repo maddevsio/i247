@@ -9,8 +9,11 @@ import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 
 
 it('rejects unknown projects and absent assignments without manufacturing identity', () => {
-  expect(() => ownerTaskVerbs.runTaskVerb(verbState.f.config, data.actors.implementer, { command: 'task-start', projectId: 'constructor', issue: 8 })).toThrow('BODY contract');
-  verbState.f.issues.get(8)!.body = '## New task\n';
+  expect(() => ownerTaskVerbs.runTaskVerb(verbState.f.config, data.actors.implementer, { command: 'task-start', projectId: 'constructor', issue: 8 })).toThrow('GitHub readiness contract');
+  const state = verbState.f.state();
+  state.assignment = null;
+  state.binding = null;
+  verbState.f.setState(state);
   expect(() => review()).toThrow('owned');
   expect(() => assign()).toThrow('Active primary');
   expect(() => run('task-release', { targetRole: 'implementer' }, data.actors.coordinator)).toThrow('Exactly one');

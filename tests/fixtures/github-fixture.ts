@@ -66,6 +66,7 @@ export function githubFixture(transport: 'module-mock' | 'test-spy' = 'module-mo
   for (const number of issues.keys()) native.add(number);
   installFixtureTransport({ issues, native, pull, checks, reviews, calls, comments, controls }, transport);
   return { config, issues, native, pull, checks, reviews, calls, comments, ciSpy, boardCiSpy, run: stateStore.run,
+    clearFacts: (number = 8) => stateStore.clear(issues.get(number)!.html_url),
     state: (number = 8) => stateStore.read(taskUrl(number), issues.get(number)!.body)!,
     setState: (state: BodyState, body = canonicalText) => {
       issues.get(Number(state.issue.split('/').at(-1)))!.body = body;

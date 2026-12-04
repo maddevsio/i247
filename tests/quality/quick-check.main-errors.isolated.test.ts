@@ -1,6 +1,7 @@
-import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
-import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { canonicalState } from '../fixtures/github-fixture.js';
 
@@ -32,31 +33,35 @@ it('prints expected refusals on one stderr line with exit 2 and preserves unexpe
   }
 });
 
-it.each(['read', 'write', 'history'] as const)('reports the metadata %s cap with exit 2 on one stderr line', async mode => {
+it.each(['read', 'write', 'history'] as const)('reports the publication %s budget with exit 2 on one stderr line', async mode => {
   vi.resetModules();
-  const { readBodyState, replaceBodyState, metadataStart, metadataEnd } = await import('../fixtures/github-update/legacy-issue-body.js');
+  const { readCoreRecord } = await import('../../src/config/state/core-record.js');
+  const { assertBodyBudget } = await import('../../src/github/body-budget.js');
+  const { boundHistory } = await import('../../src/publication/github-history.js');
   const { runCli } = await import('../../src/cli/cli.js');
+  const directory = temporaryDirectory('publication-entry-budget-');
+  const path = join(directory.path, 'state.json');
   const large = 'x'.repeat(65537);
+  writeFileSync(path, large);
   const state = canonicalState();
-  state.execution = undefined;
-  state.requirements = { algorithm: 'sha256', hash: createHash('sha256').update(large).digest('hex'), snapshot: large };
+  state.requests = Array.from({ length: 31 }, (_, i) => ({ id: `pending-${i}`, digest: 'a'.repeat(64),
+    publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: null } }));
   vi.mocked(runCli).mockImplementation(() => {
-    if (mode === 'read') readBodyState(`${metadataStart}\n${large}\n${metadataEnd}`, state.issue);
-    else {
-      if (mode === 'history') {
-        state.requirements = canonicalState().requirements;
-        state.requests = Array.from({ length: 31 }, (_, i) => ({ id: `pending-${i}`, digest: 'a'.repeat(64),
-          publication: { pr: 17, sha: 'a'.repeat(40), workCycle: 1, status: 'pending', error: null } }));
-      }
-      replaceBodyState('', state);
-    }
+    if (mode === 'read') readCoreRecord(path, 65536);
+    else if (mode === 'write') assertBodyBudget(large);
+    else boundHistory(state);
   });
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  await import('../../src/main.js');
-  const diagnostics = { history: 'refused: Metadata requests limit 30: all remaining entries are pending or referenced\n'
-   , read: 'refused: Production metadata exceeds 65536-byte cap\n', write: asymmetric.stringMatching(/^refused: Metadata body exceeds 65536-byte cap: largest protected fields requirements=\d+ bytes, [A-Za-z]+=\d+ bytes, [A-Za-z]+=\d+ bytes\n$/) };
-  expect(stderr.mock.calls).toEqual([[diagnostics[mode]], ['github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n']]);
-  expect(process.exitCode).toBe(2);
+  try {
+    await import('../../src/main.js');
+    const diagnostics = {
+      read: 'Core state exceeds its finite area byte budget; preserve original and recover explicitly',
+      write: 'Body exceeds 65536-byte cap; reduce unreferenced content before retry',
+      history: 'Metadata requests limit 30: all remaining entries are pending or referenced',
+    };
+    expect(stderr.mock.calls).toEqual([[`refused: ${diagnostics[mode]}\n`], ['github calls: 0 (writes 0) · REST 0 · GraphQL 0 · graphql points: 0\n']]);
+    expect(process.exitCode).toBe(2);
+  } finally { directory.remove(); }
 });
 async function entryFailure(expected: string) {
   const { GithubReserve, VerbRefusal } = await import('../../src/model/verb-refusal.js');

@@ -123,7 +123,9 @@ it('reads mixed historical and managed issues through the CLI without extra GitH
   expect(invalid.facts.requirementsCurrent).toBe(false);
   expect(invalid.facts.publication).toMatchObject([{ requestId: 'result', status: 'superseded' }]);
   boardState.issues = [issue(3, active, `## ${sections[0]}\n\nIncomplete`)];
-  expect(() => ownerBoard.projectBoard(config, 'example')).toThrow('Incomplete or ambiguous template requirements sections');
+  const incomplete = ownerBoard.projectBoard(config, 'example').tasks[0];
+  expect(incomplete.facts.requirementsCurrent).toBe(false);
+  expect(incomplete.facts.reason).toBe('Issue lacks configured task sections.');
 });
 
 it('reuses organization definitions from the same board observation', () => {

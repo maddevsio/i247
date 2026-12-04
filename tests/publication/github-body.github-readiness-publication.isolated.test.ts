@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { expect, it } from 'vitest';
-import { metadataEnd, metadataStart, replaceBodyState } from '../fixtures/github-update/legacy-issue-body.js';
 import * as ownerPrObservation from '../../src/pr/pr-observation.js';
 import { confirmPrCheck, prCheck, prStatus, publishReadiness, readinessMarkdown } from '../../src/pr/pr-status.js';
 import * as ownerTaskStatus from '../../src/task/task-status.js';
@@ -32,12 +31,16 @@ it('publishes the issue 12 result and independent review from its own configured
   expect(ownerGithubUpdateFixture.updateState.f.state(12).decisions).toHaveLength(1);
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('Independent review');
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('## Summary');
-  expect(ownerGithubUpdateFixture.updateState.f.issues.get(12)!.body).toContain('| AC-01 | 🟡');
+  const settings = ownerPrObservation.readinessForIssue(ownerGithubUpdateFixture.updateState.f.config.githubReadiness!, 12);
+  const criteria = () => prStatus(settings, ownerPrObservation.observePr(settings, 17)).body.acRows;
+  expect(criteria()[0]).toMatchObject({ id: 'AC-01', status: 'in-progress' });
   ownerGithubUpdateFixture.update({ ...assigned, expectedVersion: ownerGithubUpdateFixture.updateState.f.state(12).version, requestId: 'issue12-accept-assignment', purpose: 'acceptance', targetId: 'accept-12', targetRole: 'acceptor', targetSession: ownerGithubUpdateFixture.actors.acceptor.sessionId, scope: ['TASK-ACCEPTANCE'] }, ownerGithubUpdateFixture.actors.coordinator);
   expect(ownerGithubUpdateFixture.decide({ ...review, expectedVersion: ownerGithubUpdateFixture.updateState.f.state(12).version, requestId: 'issue12-accept', assignmentId: 'accept-12', purpose: 'acceptance', scope: ['TASK-ACCEPTANCE'] })).toMatchObject({ ready: true });
-  expect(ownerGithubUpdateFixture.updateState.f.issues.get(12)!.body).toContain('| AC-01 | 🟢 Verified');
-  expect(ownerGithubUpdateFixture.updateState.f.issues.get(12)!.body).not.toContain('| AC-01 | 🟡');
-  expect(ownerGithubUpdateFixture.updateState.f.issues.get(12)!.body).toContain('| AC-02 | 🟡 In progress | Pending | After landing: live measurements by coordinator |');
+  expect(criteria()).toMatchObject([
+    { id: 'AC-01', status: 'verified' },
+    { id: 'AC-02', status: 'in-progress', evidence: [], remaining: 'After landing: live measurements by coordinator' },
+  ]);
+  expect(ownerGithubUpdateFixture.updateState.f.issues.get(12)!.body).toBe(text);
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).not.toContain('[evidence]');
 
 });
@@ -149,11 +152,9 @@ it('shows optional task criteria and native merge disposition without inventing 
   ownerGithubUpdateFixture.updateState.f.pull.state = 'open'; ownerGithubUpdateFixture.updateState.f.pull.draft = false;
   expect(prStatus(ownerGithubUpdateFixture.settings(), ownerPrObservation.observePr(ownerGithubUpdateFixture.settings(), 17)).disposition).toContain('Open');
   const state = ownerGithubUpdateFixture.canonicalState(); state.assignment = null; state.binding = null;
-  ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body = replaceBodyState(ownerGithubUpdateFixture.canonicalText, state);
+  ownerGithubUpdateFixture.updateState.f.setState(state);
   expect(ownerTaskStatus.projectTaskStatus(ownerGithubUpdateFixture.settings(), 8).owner).toBe('Unassigned');
-  ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body = ownerGithubUpdateFixture.canonicalText;
-  expect(prStatus(ownerGithubUpdateFixture.settings(), ownerPrObservation.observePr(ownerGithubUpdateFixture.settings(), 17)).owner).toContain('Unknown');
-  expect(() => replaceBodyState(metadataStart+'\n'+metadataEnd, state)).toThrow('Missing');
+  expect(prStatus(ownerGithubUpdateFixture.settings(), ownerPrObservation.observePr(ownerGithubUpdateFixture.settings(), 17)).owner).toContain('Unknown — no current canonical owner');
 });
 
 it('bounds guarded prose while allowing cleanup of an existing long legacy body', () => {

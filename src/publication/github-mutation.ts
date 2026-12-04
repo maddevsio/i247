@@ -120,20 +120,22 @@ function authorizeOwnershipMutation(config: FactoryConfig, actor: Actor, action:
   if (action === 'release') authorize(config, actor, 'task.release');
 }
 
-function authorizeRetainedMutation(config: FactoryConfig, settings: ReadinessConfig, actor: Actor, mutation: BodyState['requests'][number]['mutation']) {
+function authorizeRetainedMutation({ config, settings }: MutationContext, actor: Actor, state: BodyState, receipt: BodyState['requests'][number]) {
+  const { mutation } = receipt;
   if (!mutation) throw new VerbRefusal('No authorized operation retained for this retry');
-  const { action, purpose } = mutation;
+  const { action, targetId } = mutation;
   authorizeOwnershipMutation(config, actor, action);
   if (['start', 'checkpoint', 'progress', 'reconcile'].includes(action)) authorize(config, actor, 'work.submit');
   if (action === 'triage') authorize(config, actor, 'task.triage');
   if (!['record', 'link-comment', 'revoke'].includes(action)) return;
-  if (!purpose) throw new VerbRefusal('No authorized decision purpose retained for this retry');
-  authorize(config, actor, decisionPermission(settings, purpose));
+  const decision = state.decisions.find(item => item.id === (targetId ?? receipt.id));
+  if (!decision) throw new VerbRefusal('No authorized decision retained for this retry');
+  authorize(config, actor, decisionPermission(settings, decision.purpose));
 }
 
 function resumeMutation(state: BodyState, previous: BodyState['requests'][number], context: MutationContext, actor: Actor, observations: PublicationObservations | undefined, complete: boolean) {
-  const { settings, endpoint, config } = context;
-  authorizeRetainedMutation(config, settings, actor, previous.mutation);
+  const { settings, endpoint } = context;
+  authorizeRetainedMutation(context, actor, state, previous);
   if (previous.publication?.status === 'superseded') {
     retirePublications(settings, settings.issue);
     throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile${invocationConfigFlag(context.config)} --role <owner-role> --session <assigned-thread> --issue ${settings.issue}`);

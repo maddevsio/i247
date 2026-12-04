@@ -15,7 +15,12 @@ export function issueInstallation(config: FactoryConfig) {
   const run = <T>(operation: () => T) => issueState.withIssueInstallation(config, operation);
   const read = (url: string, body: string) => run(() => issueState.readIssueFacts({ html_url: url, body }, config.githubReadiness?.taskSections));
   const seed = (facts: BodyState, body: string) => run(() => issueState.saveIssueFacts(facts, read(facts.issue, body)?.version ?? 0));
-  return { run, read, seed };
+  const clear = (url: string) => coreStore(config).update((state, save) => {
+    if (!state?.issueFacts) return;
+    delete state.issueFacts[url.toLowerCase()];
+    save(state);
+  });
+  return { run, read, seed, clear };
 }
 
 export function afterIssueFactsSaved(observe: (state: BodyState) => void) {

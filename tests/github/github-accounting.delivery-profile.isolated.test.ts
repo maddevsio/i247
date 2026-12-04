@@ -26,7 +26,7 @@ it('profiles delivery phases at the controlled gh process boundary', async () =>
     ",
       "deliver: issue-close 3.0s; calls 3, writes 1, points unknown
     ",
-      "deliver: delivery-record 5.0s; calls 5, writes 1, points unknown
+      "deliver: delivery-record 3.0s; calls 3, writes 0, points unknown
     ",
       "deliver: issue-label 0.0s; calls 0, writes 0, points unknown
     ",
@@ -36,7 +36,7 @@ it('profiles delivery phases at the controlled gh process boundary', async () =>
     ",
       "deliver: dependents 1.0s; calls 1, writes 0, points unknown
     ",
-      "deliver: total 20.0s; calls 20, writes 4, points unknown
+      "deliver: total 18.0s; calls 18, writes 3, points unknown
     ",
     ]
   `);

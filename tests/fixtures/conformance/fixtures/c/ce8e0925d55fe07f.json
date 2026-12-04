@@ -1,0 +1,256 @@
+[
+  {
+    "args": [
+      "api",
+      "user",
+      "--include"
+    ],
+    "stdout": {
+      "login": "blitz-1306"
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\nAccepted after a real requirements edit.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\nAccepted after a real requirements edit.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "graphql",
+      "--include",
+      "--method",
+      "POST",
+      "--input",
+      "-"
+    ],
+    "input": "{\"query\":\"query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issue(number:8){number body lastEditedAt userContentEdits(first:100){nodes{id editedAt deletedAt}}}} rateLimit{cost remaining resetAt}}\",\"variables\":{\"owner\":\"maddevsio\",\"name\":\"project-24-7\"}}",
+    "stdout": {
+      "data": {
+        "repository": {
+          "issue": {
+            "lastEditedAt": null,
+            "userContentEdits": {
+              "nodes": []
+            }
+          }
+        },
+        "rateLimit": {
+          "cost": 1
+        }
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\nAccepted after a real requirements edit.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\nAccepted after a real requirements edit.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8/comments?per_page=100&page=1",
+      "--include"
+    ],
+    "stdout": []
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8/comments",
+      "--method",
+      "POST",
+      "--input",
+      "-",
+      "--include"
+    ],
+    "input": "{\"body\":\"Accepted updated [#8](https://github.com/maddevsio/project-24-7/issues/8) requirements: `93b356595917` → `b814c9c5f1ff`. The previous and accepted revisions could not be located in GitHub edit history.\\n\\n<!-- i247:event {\\\"v\\\":1,\\\"event\\\":\\\"reconciled\\\",\\\"id\\\":\\\"f18c98fd5b3e858f40295bc0f71292c86e342afdae5dab2421f06fabf8efcb90\\\",\\\"data\\\":{\\\"from\\\":{\\\"sha256\\\":\\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\"},\\\"to\\\":{\\\"sha256\\\":\\\"b814c9c5f1ff81b23eb822d72c7c263ed8290f9de41feb16afcd7fa299a779a8\\\"}}} -->\"}",
+    "stdout": {
+      "id": 5008,
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8#issuecomment-5008",
+      "body": "Accepted updated [#8](https://github.com/maddevsio/project-24-7/issues/8) requirements: `93b356595917` → `b814c9c5f1ff`. The previous and accepted revisions could not be located in GitHub edit history.\n\n<!-- i247:event {\"v\":1,\"event\":\"reconciled\",\"id\":\"f18c98fd5b3e858f40295bc0f71292c86e342afdae5dab2421f06fabf8efcb90\",\"data\":{\"from\":{\"sha256\":\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\"},\"to\":{\"sha256\":\"b814c9c5f1ff81b23eb822d72c7c263ed8290f9de41feb16afcd7fa299a779a8\"}}} -->",
+      "user": {
+        "login": "blitz-1306"
+      }
+    },
+    "exit": 1,
+    "stderr": "gh: event response unavailable"
+  },
+  {
+    "args": [
+      "api",
+      "user",
+      "--include"
+    ],
+    "stdout": {
+      "login": "blitz-1306"
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\nAccepted after a real requirements edit.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\nAccepted after a real requirements edit.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\nAccepted after a real requirements edit.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8/comments?per_page=100&page=1",
+      "--include"
+    ],
+    "stdout": [
+      {
+        "id": 5008,
+        "html_url": "https://github.com/maddevsio/project-24-7/issues/8#issuecomment-5008",
+        "body": "Accepted updated [#8](https://github.com/maddevsio/project-24-7/issues/8) requirements: `93b356595917` → `b814c9c5f1ff`. The previous and accepted revisions could not be located in GitHub edit history.\n\n<!-- i247:event {\"v\":1,\"event\":\"reconciled\",\"id\":\"f18c98fd5b3e858f40295bc0f71292c86e342afdae5dab2421f06fabf8efcb90\",\"data\":{\"from\":{\"sha256\":\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\"},\"to\":{\"sha256\":\"b814c9c5f1ff81b23eb822d72c7c263ed8290f9de41feb16afcd7fa299a779a8\"}}} -->",
+        "user": {
+          "login": "blitz-1306"
+        }
+      }
+    ]
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\nAccepted after a real requirements edit.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  }
+]

@@ -17,173 +17,11 @@
     "json"
   ],
   "files": {
-    "$fixture": "aa5cbd4d6f9841cf"
+    "$fixture": "7856d47aeffe24fe"
   },
-  "transport": [
-    {
-      "$fixture": "966777dfed64b710"
-    },
-    {
-      "$fixture": "99ad1927376856f4"
-    },
-    {
-      "$fixture": "436d56592b8b6544"
-    },
-    {
-      "$fixture": "7140337bcc9bee64"
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/pulls/17/files?per_page=100&page=2"
-      ],
-      "input": "",
-      "stdout": [
-        {
-          "filename": ".github/workflows/check.yml"
-        }
-      ],
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "$fixture": "f299189183fdb797"
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7"
-      ],
-      "input": "",
-      "stdout": {
-        "default_branch": "main"
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/branches/main"
-      ],
-      "input": "",
-      "stdout": {
-        "commit": {
-          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        }
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      ],
-      "input": "",
-      "stdout": {
-        "behind_by": 0
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "pr",
-        "merge",
-        "17",
-        "--repo",
-        "maddevsio/project-24-7",
-        "--squash",
-        "--match-head-commit",
-        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      ],
-      "input": "",
-      "stdout": "",
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "$fixture": "02dda8ea809e3b73"
-    },
-    {
-      "$fixture": "966777dfed64b710"
-    },
-    {
-      "args": [
-        "issue",
-        "close",
-        "8",
-        "--repo",
-        "maddevsio/project-24-7"
-      ],
-      "input": "",
-      "stdout": "",
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "$fixture": "b4f2a6085dcc2250"
-    },
-    {
-      "args": [
-        "api",
-        "user"
-      ],
-      "stdout": {
-        "login": "blitz-1306"
-      }
-    },
-    {
-      "$fixture": "b4f2a6085dcc2250"
-    },
-    {
-      "$fixture": "cb30cfd1e2ab90b3"
-    },
-    {
-      "$fixture": "f0c838b0f7c12f12"
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/branches/feature%2Ftask"
-      ],
-      "input": "",
-      "stdout": {
-        "protected": false,
-        "commit": {
-          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        }
-      },
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/git/refs/heads/feature%2Ftask",
-        "--method",
-        "DELETE"
-      ],
-      "input": "",
-      "stdout": "",
-      "exit": 0,
-      "stderr": ""
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/branches/feature%2Ftask"
-      ],
-      "input": "",
-      "stdout": "",
-      "exit": 1,
-      "stderr": "gh: Not Found (HTTP 404)"
-    },
-    {
-      "$fixture": "99ad1927376856f4"
-    }
-  ],
+  "transport": {
+    "$fixture": "1e090996d2f31cfd"
+  },
   "expected": {
     "exit": 0,
     "output": {
@@ -192,5 +30,44 @@
       "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     }
   },
-  "processes": {}
+  "processes": {
+    "git": [
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      }
+    ]
+  },
+  "modes": {
+    ".i247": 448
+  }
 }

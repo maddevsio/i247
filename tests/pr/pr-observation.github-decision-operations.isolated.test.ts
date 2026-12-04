@@ -40,8 +40,10 @@ it('marks an old decision unknown when upgrading its receipt after requirements 
   ownerGithubUpdateFixture.updateState.f.setState(state);
   ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body += '\nNew requirement.\n';
   expect(() => ownerGithubUpdateFixture.decide(input)).toThrow('Publication pending');
-  expect(ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body).toContain('Requirements changed; explicit reconciliation required');
-  expect(ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body).toContain('unknown — stale, revoked or publication pending');
+  const settings = ownerGithubUpdateFixture.settings();
+  expect(projectTaskStatus(settings, 8).requirements).toBe('Changed — reconciliation required');
+  expect(ownerPrStatus.prStatus(settings, ownerPrObservation.observePr(settings, 17)).rows[0].verdict).toBe('unknown');
+  expect(ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body).toBe(ownerGithubUpdateFixture.canonicalText + '\nNew requirement.\n');
 });
 
 
