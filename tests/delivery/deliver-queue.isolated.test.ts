@@ -1,7 +1,7 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { setNativePriority } from '../fixtures/native-fixture.js';
-import { add, edit, expectDropReason, queueState, run, runWithTimers, staleCi } from '../fixtures/delivery-queue-fixture.js';
-import { expect, it, vi } from 'vitest';
+import { add, edit, expectDropReason, observeQueueMerge, queueState, run, runWithTimers, staleCi } from '../fixtures/delivery-queue-fixture.js';
+import { beforeEach, expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as configFile from '../../src/config/config-file.js';
@@ -10,6 +10,7 @@ import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
 import { actors } from '../fixtures/fixture.js';
 import { canonicalText, taskUrl } from '../fixtures/github-fixture.js';
 
+beforeEach(() => observeQueueMerge());
 
 it('delivers by priority and approval age with conflicting labels unprioritized; reruns are empty', async () => {
   queueState.config.priorities = [{ name: 'urgent', option: 'Urgent' }, 'high', 'medium', 'low'];

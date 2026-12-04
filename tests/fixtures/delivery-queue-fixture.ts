@@ -146,6 +146,15 @@ export function observeQueueCommand(observe: (args: ExecArgs) => void) {
   });
 }
 
+export function observeQueueMerge(observe: (pr: number) => void = () => {}) {
+  observeQueueCommand(args => {
+    if (args?.[0] !== 'pr' || args[1] !== 'merge') return;
+    const pr = Number(args[2]);
+    queueState.pulls.get(pr)!.merge_commit_sha = pr.toString(16).padStart(40, 'e');
+    observe(pr);
+  });
+}
+
 function gitResponse(args: ExecArgs) {
 
   if (['check-ref-format', 'fetch'].includes(String(args?.[0]))) return '';
@@ -172,8 +181,7 @@ function gitWriteResponse(args: ExecArgs) {
 
 function mergeResponse(args: readonly string[]) {
 
-  const number = Number(args[2]);  queueState.merged.push(number);
-  Object.assign(queueState.pulls.get(number)!, { merged: true, merge_commit_sha: number.toString(16).padStart(40, 'e') });
+  const number = Number(args[2]);  queueState.merged.push(number);  queueState.pulls.get(number)!.merged = true;
   if (queueState.advanceBase) { queueState.liveBase = 'e'.repeat(39) + String(number); for (const pull of queueState.pulls.values()) if (!pull.merged) queueState.behind.add(pull.number); }
   if (queueState.failure === 'merge') throw new Error('uncertain');
   return '';

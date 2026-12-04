@@ -1,4 +1,4 @@
-import { add, observeQueueCommand, queueState, run } from '../fixtures/delivery-queue-fixture.js';
+import { add, observeQueueCommand, observeQueueMerge, queueState, run } from '../fixtures/delivery-queue-fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { actors, nativeCiEvidence } from '../fixtures/fixture.js';
 import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
@@ -20,10 +20,9 @@ const direct = () => runTaskVerb(queueState.config, actors.coordinator, { comman
 afterEach(() => vi.useRealTimers());
 
 function setMergeTime(at: Map<number, string>) {
-  observeQueueCommand(args => {
-    if (args?.[0] !== 'pr' || args[1] !== 'merge') return;
+  observeQueueMerge(pr => {
     vi.setSystemTime(mergedAt);
-    at.set(Number(args[2]), mergedAt.toISOString());
+    at.set(pr, mergedAt.toISOString());
   });
 }
 
