@@ -9,6 +9,22 @@ Closes #N
 | Criterion | Status | Evidence | Remaining work / owner |
 | --- | --- | --- | --- |
 
+## Expected contracts
+
+Link the approved task scenarios. For each verified scenario, give the condition,
+channel or recipient, and verification command or run. Include the observed output
+in a fenced code block with its original line breaks. For templated output, include
+the fenced template, define each named variable and when optional lines appear,
+and give a concrete observed example. Identify scenarios awaiting independent
+verification.
+
+For each new or changed data format, link the approved schema or list the fields,
+types, required or optional status, allowed values, and defaults where defined.
+Include a fenced example of the resulting data.
+
+<!-- For i247-managed PRs, put this evidence in Notes or an issue comment linked
+from Notes. Remove this heading and its guidance before running i247 task-impl. -->
+
 ## Notes
 
 Name material limits in a few lines. Publish per-AC evidence with i247 task-impl;
