@@ -64,7 +64,8 @@ function evidencedStage(task: Task, readiness: ReturnType<typeof rowReadiness>, 
 function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const { settings, pulls, now, ciByHead } = context;
   const contract = readinessForIssue(settings, issue.number);
-  const readRequirementsHash = () => boardRequirementsHash(issue.body ?? '', contract.taskSections);
+  const body = issue.body ?? '';
+  const readRequirementsHash = () => boardRequirementsHash(body, contract.taskSections);
   const observation = { ...taskObservation.taskFromIssue(issue), readRequirementsHash };
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
   supersedePublications(contract, observation.metadata, observePull, readRequirementsHash);
