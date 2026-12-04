@@ -1,6 +1,6 @@
+import { issueProtocolState } from './github-issue-records.js';
 import { finishCommand } from '../cli/command-receipt.js';
 import { writeIssue } from './github-body-write.js';
-import { readBodyState } from './github-body.js';
 import { issueResponse } from '../task/github-update-input.js';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
@@ -9,7 +9,7 @@ import type { PublicationObservations } from '../pr/pr-status.js';
 export function finishGithubCommand(settings: ReadinessConfig, requestId: string, exit = 0, observations?: PublicationObservations) {
   const endpoint = `repos/${settings.repository}/issues/${settings.issue}`;
   const before = observations?.issue ?? issueResponse.parse(github(endpoint));
-  const state = readBodyState(before.body, before.html_url)!;
+  const state = issueProtocolState(settings, before)!;
   const receipt = state.requests.find(entry => entry.id === requestId)!;
   if (!receipt.command || receipt.command.finishedAt !== null) return state.version;
   finishCommand(receipt, new Date().toISOString(), exit);

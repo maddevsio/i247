@@ -11,7 +11,7 @@ export function unmanagedIssueText(body: string): string {
     const section = managedSection(body, start, end);
     if (section) body = body.slice(0, section.start) + body.slice(section.end);
   }
-  return body;
+  return body.replace(/^<!-- project-24-7:issue-records:v1 [a-f\d]{64} -->\r?\n/, '');
 }
 
 export class MissingConfiguredTaskSections extends Error {}

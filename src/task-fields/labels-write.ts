@@ -4,28 +4,33 @@ import { readBodyState, replaceBodyState } from '../publication/github-body.js';
 import { nativeOperationState, nativeOperationValue } from '../native/native-write.js';
 import { nativeTarget, type NativeOperation, type NativePlan } from '../native/native-plan.js';
 import { assertNativeIdentity } from '../native/native-read.js';
+import { nativeReference } from '../native/native-schema.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { labelsIssueSchema, labelsReadIssue, labelsRelations } from './labels-read.js';
+import { issueProtocolState, issueRecordGeneration, publishIssueRecord } from '../publication/github-issue-records.js';
+import { transitionRecord } from '../publication/github-comment-record.js';
+
+type Storage = Parameters<typeof issueProtocolState>[0];
 
 /** Persisted operations are retried by observing their intended final value first. */
-export function labelsPublishBatch(plan: NativePlan) {
+export function labelsPublishBatch(plan: NativePlan, storage?: Storage) {
   const final = new Map(plan.operations.map(operation => [operationKey(operation), operation]));
-  const done = completedOperations(plan, final);
+  const done = completedOperations(plan, final, storage);
   for (const operation of plan.operations) {
     if (done.has(operationKey(operation))) continue;
-    if (nativeOperationState(observe(plan, operation), operation) === 'done') continue;
-    apply(plan, operation);
-    if (nativeOperationState(observe(plan, operation), operation) !== 'done') throw new VerbRefusal('Labels mutation readback mismatch; retry the same command');
+    if (nativeOperationState(observe(plan, operation, storage), operation) === 'done') continue;
+    apply(plan, operation, storage);
+    if (nativeOperationState(observe(plan, operation, storage), operation) !== 'done') throw new VerbRefusal('Labels mutation readback mismatch; retry the same command');
   }
 }
 
-function completedOperations(plan: NativePlan, final: Map<string, NativeOperation>) {
+function completedOperations(plan: NativePlan, final: Map<string, NativeOperation>, storage?: Storage) {
   const observed = new Map<string, ReturnType<typeof observe>>();
   const done = new Set<string>();
   for (const [key, operation] of final) {
     let current = observed.get(operation.issue);
     if (!current) {
-      current = observe(plan, operation);
+      current = observe(plan, operation, storage);
       observed.set(operation.issue, current);
     }
     if (nativeOperationValue(current, operation) === operation.to) done.add(key);
@@ -41,11 +46,11 @@ function target(plan: NativePlan, id: string) {
   if (value.repository.toLowerCase() !== plan.repository.toLowerCase()) throw new VerbRefusal('Labels relation outside configured repository');
   return value;
 }
-function observe(plan: NativePlan, operation: NativeOperation) {
+function observe(plan: NativePlan, operation: NativeOperation, storage?: Storage) {
   const value = target(plan, operation.issue);
-  return labelsReadIssue(value.repository, value.number);
+  return labelsReadIssue(value.repository, value.number, storage);
 }
-function apply(plan: NativePlan, operation: NativeOperation) {
+function apply(plan: NativePlan, operation: NativeOperation, storage?: Storage) {
   const value = target(plan, operation.issue);
   const endpoint = `repos/${value.repository}/issues/${value.number}`;
   const current = labelsIssueSchema.parse(github(endpoint));
@@ -59,20 +64,38 @@ function apply(plan: NativePlan, operation: NativeOperation) {
     }
   } else {
     const body = current.body ?? '';
-    const state = readBodyState(body, current.html_url);
+    const generation = storage && issueRecordGeneration(body);
+    const before = generation ? issueProtocolState(storage, current) : readBodyState(body, current.html_url);
+    const state = structuredClone(before);
     if (!state) throw new VerbRefusal('Labels relations require managed task metadata');
-    const relations = labelsRelations(body, current.html_url);
+    const relations = labelsRelations(body, current.html_url, storage);
     const peerId = operation.to ?? operation.from!;
     const peerTarget = target(plan, peerId);
-    const peer = labelsReadIssue(peerTarget.repository, peerTarget.number);
+    const peer = labelsReadIssue(peerTarget.repository, peerTarget.number, storage);
     assertNativeIdentity(plan.repository, peer.number, peer);
     if (peer.id !== peerId) throw new VerbRefusal('Labels relation target identity mismatch');
-    if (operation.kind === 'parent') relations.parent = operation.to ? peer : null;
-    else relations.blockedBy = [...relations.blockedBy.filter(ref => ref.id !== peerId), ...(operation.to ? [peer] : [])];
+    const relation = generation ? nativeReference.parse(peer) : peer;
+    updateRelation(relations, operation, peerId, relation);
     state.taskFields = relations;
+    if (generation) {
+      state.updatedAt = new Date().toISOString();
+      const record = transitionRecord(before!, state, generation);
+      if (record) publishIssueRecord(storage, record);
+      return;
+    }
     payload.body = replaceBodyState(body, state);
   }
   githubExec('gh', ['api', endpoint, '--method', 'PATCH', '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) });
+}
+
+function updateRelation(relations: ReturnType<typeof labelsRelations>, operation: NativeOperation, id: string, peer: ReturnType<typeof nativeReference.parse>) {
+  const target = operation.to ? peer : null;
+  if (operation.kind === 'parent') {
+    relations.parent = target;
+    return;
+  }
+  relations.blockedBy = relations.blockedBy.filter(reference => reference.id !== id);
+  if (target) relations.blockedBy.push(target);
 }
 
 export function ensureLabel(repository: string, ...names: string[]) {

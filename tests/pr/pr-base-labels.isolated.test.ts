@@ -3,6 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { refreshOtherPrStateLabels } from '../../src/pr/pr-base-labels.js';
 import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 import { bulkLabels, labelSettings } from '../fixtures/pr-label-fixture.js';
+import { checkpointRecord, renderCommentRecord } from '../../src/publication/github-comment-record.js';
+import { issueRecordAnchor } from '../../src/publication/github-issue-records.js';
+import { readBodyState } from '../../src/publication/github-body.js';
+import { canonicalText } from '../fixtures/github-fixture.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 afterEach(() => vi.restoreAllMocks());
 function fixture(count = 5) {
@@ -53,6 +57,19 @@ it('requires a same-repository issue with valid published metadata', () => {
   pending.body = pending.body.replace('"status": "published"', '"status": "pending"');
   refresh();
   expect(requests).toHaveLength(1);
+});
+it('looks up the linked issue comment receipt before invalidating a base-bound label', () => {
+  const { config, data, execute, refresh, requests } = fixture(1);
+  const issue = data.repository.pullRequests.nodes[0].closingIssuesReferences.nodes[0];
+  const generation = 'a'.repeat(64);
+  const body = renderCommentRecord(checkpointRecord(readBodyState(issue.body, issue.url)!, generation), '');
+  issue.body = issueRecordAnchor(generation) + '\n' + canonicalText;
+  const transport = execute.getMockImplementation()!;
+  execute.mockImplementation((command, args, options) => args?.[1].includes('/comments?')
+    ? JSON.stringify([{ id: 1, body, html_url: issue.url + '#issuecomment-1', user: { login: config.bodyWriter } }])
+    : transport(command, args, options));
+  refresh();
+  expect(requests[1].query).toContain('add20:addLabelsToLabelable');
 });
 it('skips drift-free writes and disabled configuration', () => {
   const { data, requests, refresh, config } = fixture(1);

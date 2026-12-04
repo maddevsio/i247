@@ -66,7 +66,7 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const contract = readinessForIssue(settings, issue.number);
   const body = issue.body ?? '';
   const readRequirementsHash = () => boardRequirementsHash(body, contract.taskSections);
-  const observation = { ...taskObservation.taskFromIssue(issue), readRequirementsHash };
+  const observation = { ...taskObservation.taskFromIssue(issue, contract), readRequirementsHash };
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
   supersedePublications(contract, observation.metadata, observePull, readRequirementsHash);
   const task = projectTaskFacts(contract, observation, taskFieldsDriver(context.project).dependencies(issue.native), now, observePull, issue.native.issueType);

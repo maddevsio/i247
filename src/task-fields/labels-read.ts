@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { github, githubPages } from '../pr/pr-observation.js';
 import { readStoredBodyState } from '../publication/github-body.js';
+import { issueProtocolState, issueRecordGeneration } from '../publication/github-issue-records.js';
 import { nativeIssueSchema, nativeReference, type NativeIssue } from '../native/native-schema.js';
 import { assertNativeIdentity } from '../native/native-read.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -9,8 +10,12 @@ export const labelsIssueSchema = z.object({ node_id: z.string(), number: z.numbe
 const relationsSchema = z.object({ parent: nativeReference.nullable().default(null), blockedBy: z.array(nativeReference).default([]) });
 export const labelsFieldId = 'labels:priority';
 
-export function labelsRelations(body: string, url: string) {
-  return relationsSchema.parse(readStoredBodyState(body, url)?.taskFields ?? {});
+type Storage = Parameters<typeof issueProtocolState>[0];
+
+export function labelsRelations(body: string, url: string, storage?: Storage) {
+  const state = storage && issueRecordGeneration(body)
+    ? issueProtocolState(storage, { body, html_url: url }) : readStoredBodyState(body, url);
+  return relationsSchema.parse(state?.taskFields ?? {});
 }
 
 export function labelsInventory(repository: string) {
@@ -18,11 +23,11 @@ export function labelsInventory(repository: string) {
 }
 
 /** Relationship identities are persisted; their open/closed state is always observed afresh. */
-export function labelsReadIssue(repository: string, number: number): NativeIssue {
-  return labelsReadIssueWithInventory(repository, number).issue;
+export function labelsReadIssue(repository: string, number: number, storage?: Storage): NativeIssue {
+  return labelsReadIssueWithInventory(repository, number, storage).issue;
 }
 
-export function labelsReadIssueWithInventory(repository: string, number: number) {
+export function labelsReadIssueWithInventory(repository: string, number: number, storage?: Storage) {
   const source = labelsIssueSchema.parse(github(`repos/${repository}/issues/${number}`));
   assertNativeIdentity(repository, number, { number: source.number, url: source.html_url });
   if (source.pull_request) throw new VerbRefusal('A pull request is not a labels task');
@@ -34,10 +39,12 @@ export function labelsReadIssueWithInventory(repository: string, number: number)
     if (peer.node_id !== ref.id || peer.pull_request) throw new VerbRefusal('Labels dependency identity changed');
     return reference(peer);
   };
-  const relations = labelsRelations(source.body ?? '', source.html_url);
+  const stored = (item: z.infer<typeof labelsIssueSchema>) => labelsRelations(item.body ?? '', item.html_url, storage);
+  const relations = stored(source);
   const inventory = labelsInventory(repository);
-  const inverse = inventory.filter(item => labelsRelations(item.body ?? '', item.html_url).blockedBy.some(ref => ref.id === source.node_id));
-  const children = inventory.filter(item => labelsRelations(item.body ?? '', item.html_url).parent?.id === source.node_id);
+  const indexed = inventory.map(item => ({ item, relations: stored(item) }));
+  const inverse = indexed.filter(row => row.relations.blockedBy.some(ref => ref.id === source.node_id)).map(row => row.item);
+  const children = indexed.filter(row => row.relations.parent?.id === source.node_id).map(row => row.item);
   const priority = labelsPriority(source);
   const type = singleLabel(source.labels, 'type:');
   const connection = (nodes: unknown[]) => ({ nodes, pageInfo: { hasNextPage: false, endCursor: null } });

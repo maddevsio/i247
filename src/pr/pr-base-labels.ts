@@ -3,6 +3,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
 import { readStoredBodyState } from '../publication/github-body.js';
+import { issueRecordGeneration, storedIssueRecordState } from '../publication/github-issue-records.js';
 import type { ReadinessConfig } from './pr-observation.js';
 
 const page = { pageInfo: z.object({ hasNextPage: z.boolean().refine(value => !value, 'GraphQL label refresh exceeds the PR or label page limit; narrow the repository before retrying') }) };
@@ -12,11 +13,15 @@ const schema = z.object({ repository: z.object({ label: z.object({ id: z.string(
   labels: z.object({ ...page, nodes: z.array(z.object({ id: z.string(), name: z.string() })) }),
 })) }) }) });
 
-function hasPublishedReadiness(pull: z.infer<typeof schema>['repository']['pullRequests']['nodes'][number], repository: string): boolean {
+function hasPublishedReadiness(pull: z.infer<typeof schema>['repository']['pullRequests']['nodes'][number], settings: ReadinessConfig): boolean {
+  const { repository } = settings;
   return pull.closingIssuesReferences.nodes.some(issue => {
     if (issue.url.toLowerCase() !== `https://github.com/${repository.toLowerCase()}/issues/${issue.number}`) return false;
     try {
-      const state = readStoredBodyState(issue.body, issue.url);
+      const generation = issueRecordGeneration(issue.body);
+      const state = generation
+        ? storedIssueRecordState(settings, issue.url, generation)
+        : readStoredBodyState(issue.body, issue.url);
       return state?.requests.some(receipt => receipt.publication?.pr === pull.number && receipt.publication.status === 'published') ?? false;
     } catch {
       // Missing or invalid issue metadata cannot authorize label writes.
@@ -36,7 +41,7 @@ export function refreshOtherPrStateLabels(settings: ReadinessConfig, delivered: 
   const managed = new Set(Object.values(settings.stateLabels).map(label => label.name));
   const mutations: string[] = [];
   for (const pull of repository.pullRequests.nodes) {
-    if (pull.number === delivered || pull.baseRefName !== base || !hasPublishedReadiness(pull, settings.repository)) continue;
+    if (pull.number === delivered || pull.baseRefName !== base || !hasPublishedReadiness(pull, settings)) continue;
     // Delivery creates a new base commit absent from every other PR head at that
     // instant, even with clean or unknown mergeability. Each PR's next own
     // publication recomputes exact readiness; here only base labels are invalidated.

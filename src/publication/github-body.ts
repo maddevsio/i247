@@ -32,8 +32,8 @@ const reference = z.url();
 const evidenceLinks = z.array(reference).max(historyLimits.evidenceLimit);
 const assignmentScope = z.array(text).min(1).max(publicationLimits.assignmentScopeLimit);
 const checkpointResources = z.array(text).max(publicationLimits.resourceLimit);
-export const requirementsSchema = z.looseObject({ algorithm: z.literal('sha256'), hash: sha256DigestSchema, snapshot: z.string() })
-  .refine(value => snapshotHash(value.snapshot) === value.hash, 'Invalid requirements snapshot hash');
+export const requirementsSchema = z.looseObject({ algorithm: z.literal('sha256'), hash: sha256DigestSchema, snapshot: z.string().optional(), editId: z.string().min(1).optional() })
+  .refine(value => value.snapshot === undefined || snapshotHash(value.snapshot) === value.hash, 'Invalid requirements snapshot hash');
 export const sliceSchema = z.looseObject({ issue: githubNumberSchema, phase: z.enum(['not-started', 'implementing', 'blocked', 'reported-complete']),
   reason: text, next: text, trigger: text });
 const resultSchema = z.looseObject({ id: text, verdict: z.enum(['passed', 'failed', 'pending', 'blocked', 'unknown']), summary: text,

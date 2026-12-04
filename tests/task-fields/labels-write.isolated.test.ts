@@ -4,6 +4,8 @@ import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
 import { adoptLabelsPublication } from '../../src/task-fields/labels-write.js';
 import { readBodyState } from '../../src/publication/github-body.js';
 import { nativePlanFixture } from '../fixtures/native-fixture.js';
+import { migrateIssueRecords } from '../../src/publication/github-issue-record-migration.js';
+import { actors } from '../fixtures/fixture.js';
 
 function planFixture() {
   const f = labelsFixture(); f.add(1); f.add(2); f.add(3);
@@ -11,6 +13,52 @@ function planFixture() {
   const plan = { ...nativePlanFixture(), repository: f.repository, targets: Object.fromEntries([1, 2, 3].map(number => [`issue-${number}`, { repository: f.repository, number }])) };
   return { ...f, fields, plan, current: fields.readIssue(f.repository, 1), peer: fields.readIssue(f.repository, 2), catalog: fields.catalog(f.repository) };
 }
+
+function commentTransport(f: ReturnType<typeof planFixture>) {
+  const comments: { id: number; body: unknown; html_url: string; user: { login: string } }[] = [];
+  f.controls.before = (endpoint, method, input) => {
+    if (endpoint.includes('/issues/1/comments?')) return JSON.stringify(comments);
+    if (!endpoint.endsWith('/issues/1/comments') || method !== 'POST') return;
+    const id = comments.length + 1;
+    const comment = { id, body: input.body, html_url: f.issues.get(1)!.html_url + `#issuecomment-${id}`, user: { login: f.project.githubReadiness!.bodyWriter } };
+    comments.push(comment);
+    return JSON.stringify(comment);
+  };
+  migrateIssueRecords(f.config, actors.coordinator, 1, 'comments');
+  return comments;
+}
+
+it('publishes labels relationships through comment state and reuses a concurrent matching relationship', () => {
+  const f = planFixture();
+  const comments = commentTransport(f);
+  const issue = f.issues.get(1)!;
+  const description = issue.body;
+  const operations = f.fields.plan(f.current, { parent: f.peer }, f.catalog);
+  const publish = () => f.fields.publishBatch({ ...f.plan, operations });
+  publish();
+  expect(f.fields.readIssue(f.repository, 1).parent?.number).toBe(2);
+  expect(issue.body).toBe(description);
+  const applied = comments.pop()!;
+  const transport = f.controls.before!;
+  let issueReads = 0;
+  f.controls.before = (endpoint, method, input) => {
+    if (endpoint.endsWith('/issues/1') && ++issueReads === 3) comments.push(applied);
+    return transport(endpoint, method, input);
+  };
+  const previousCalls = f.calls.length;
+  publish();
+  expect(f.calls.slice(previousCalls).some(call => call.method === 'POST')).toBe(false);
+  expect(f.fields.readIssue(f.repository, 1).parent?.number).toBe(2);
+});
+
+it('edits labels and native-style relationships on a comment-backed issue through task-edit', () => {
+  const f = planFixture();
+  commentTransport(f);
+  const result = f.command('task-edit', { issue: '1', role: 'coordinator', session: 'director', state: 'auto', parent: '#2' });
+  expect(result).toMatchObject({ issue: 1, next: 'Coordinator may assign task #1' });
+  expect(f.fields.readIssue(f.repository, 1).parent?.number).toBe(2);
+  expect(f.issues.get(1)!.body).not.toContain('Production metadata');
+});
 
 it('recovers a parent replacement after the removal completed and the addition failed', () => {
   const f = planFixture();

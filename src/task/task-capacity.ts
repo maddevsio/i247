@@ -5,6 +5,7 @@ import { githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { readLegacyTaskRecords } from './task-observation.js';
 import { readStoredBodyState } from '../publication/github-body.js';
+import { issueRecordGeneration, storedIssueRecordState } from '../publication/github-issue-records.js';
 
 const issueSchema = z.object({
   number: z.number(),
@@ -39,7 +40,9 @@ export function requireImplementerSlot(config: FactoryConfig, settings: Readines
 }
 
 function slotAssignment(issue: z.infer<typeof issueSchema>, settings: ReadinessConfig) {
-  const state = readStoredBodyState(issue.body ?? '', issue.html_url);
+  const body = issue.body ?? '';
+  const generation = issueRecordGeneration(body);
+  const state = generation ? storedIssueRecordState(settings, issue.html_url, generation) : readStoredBodyState(body, issue.html_url);
   if (state) {
     if (state.schemaVersion > 1) throw new VerbRefusal(`Issue #${issue.number} has metadata written by a newer factory`);
     return state.assignment;

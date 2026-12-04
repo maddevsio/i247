@@ -14,7 +14,7 @@ function resultOperation(context: ReceiptContext, input: Extract<OwnedVerbInput,
   const { config, pull, assignment, common, settings } = context;
   const summary = conciseProse(input.summary, settings.prBody?.summaryLimit ?? defaultPrProseLimits.summaryLimit, 'Summary');
   const notes = conciseProse(input.notes ?? '', settings.prBody?.notesLimit ?? defaultPrProseLimits.notesLimit, 'Notes');
-  const criteria = acceptanceCriteria(context.state!.requirements.snapshot, settings.taskSections);
+  const criteria = acceptanceCriteria(context.state!.requirements.snapshot ?? context.issue.body, settings.taskSections);
   if (input.acEvidence?.some(row => !criteria.includes(row.id))) throw new VerbRefusal(`AC evidence outside current issue acceptance criteria; expected task headings: ${taskHeadings(settings).sections.map(name => `## ${name}`).join(', ')}`);
   const ci = ciSnapshot(config, { project: input.projectId, sha: pull!.head.sha, pr: String(input.pr) });
   observations.ci.set(pull!.head.sha, ci);

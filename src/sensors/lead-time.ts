@@ -2,7 +2,7 @@ import { leadTimeFacts } from './lead-time-facts.js';
 import { median } from './timing-summary.js';
 import { z } from 'zod';
 import { github } from '../pr/pr-observation.js';
-import { readBodyState } from '../publication/github-body.js';
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import type { FactoryConfig } from '../config/config.js';
 
 const observedIssuesSchema = z.array(z.object({ number: z.number(), html_url: z.string(), body: z.string().nullable(), pull_request: z.unknown().optional() }));
@@ -17,7 +17,7 @@ export function leadTime(config: FactoryConfig) {
   const issues = observedIssuesSchema
     .parse(github(`repos/${repository}/issues?state=all&sort=updated&direction=desc&per_page=100`));
   const records = issues.filter(issue => !issue.pull_request).flatMap(issue => {
-    const state = readBodyState(issue.body ?? '', issue.html_url);
+    const state = issueProtocolState(config.githubReadiness!, issue);
     return state ? [{ issue, state }] : [];
   });
   const deliveries = records.flatMap(({ state }) => state.delivery ? [state.delivery] : []);

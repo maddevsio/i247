@@ -1,3 +1,4 @@
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import { selectedConfigSource } from '../config/config-source.js';
 import { readWorkflow } from '../config/workflow.js';
 import { z } from 'zod';
@@ -5,7 +6,6 @@ import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { validateNotesLength } from '../config/decision-notes.js';
 import * as decisionPolicy from '../publication/decisions.js';
-import * as bodyState from '../publication/github-body.js';
 import * as githubObservation from '../pr/pr-observation.js';
 import * as publicationState from '../publication/publication-state.js';
 import { admissionRefusal } from './task-state.js';
@@ -52,7 +52,7 @@ export function observeVerb(config: FactoryConfig, actor: Actor, input: ActiveVe
     const refusal = admissionRefusal(labels.map(l => l.name), settings.policy);
     if (refusal) throw new VerbRefusal(refusal);
   }
-  const state = bodyState.readBodyState(issue.body, issue.html_url, settings.taskSections);
+  const state = issueProtocolState(settings, issue);
   const candidateFacts = decision && 'pr' in input ? githubObservation.observePr(settings, input.pr, issue) : undefined;
   publicationState.supersedePublications(settings, state, candidateFacts ? number => number === candidateFacts.pull.number ? candidateFacts.pull : githubObservation.observePull(settings, number) : undefined, issue.body);
   return { config, actor, input, decision, coordinator, settings, policies, purpose, policy, endpoint, labels, nativeState, issue, state, candidateFacts };

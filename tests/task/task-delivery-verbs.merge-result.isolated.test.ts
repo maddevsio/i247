@@ -9,6 +9,9 @@ import * as child from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as api from '../../src/ci/ci-api.js';
 import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
+import { migrateIssueRecords } from '../../src/publication/github-issue-record-migration.js';
+import { issueProtocolState } from '../../src/publication/github-issue-records.js';
+import { readinessForIssue } from '../../src/pr/pr-observation.js';
 
 beforeEach(() => {
   const role = verbState.f.config.roles.coordinator;
@@ -125,12 +128,28 @@ it.each(['result', 'decision', 'requirements'])('does not bypass required %s evi
   expect(mergeCalls()).toHaveLength(0);
 });
 
-it('preserves optional criteria while recovering required evidence for an already-merged PR', () => {
+it('recovers a lost delivery receipt for an already merged and closed comment-backed task', () => {
   const c = candidate();
   c.f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'OPTIONAL', meaning: 'Optional report', source: 'result', next: 'Optional', requiredForDelivery: false });
-  Object.assign(c.f.pull, { merged: true, state: 'closed' });
-  vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  expectCoordinatorDelivery();
+  const actor = data.actors.coordinator;
+  const issue = c.f.issues.get(8)!;
+  migrateIssueRecords(c.f.config, actor, 8, 'comments');
+  Object.assign(c.f.pull, { merged: true, state: 'closed', merge_commit_sha: c.actual });
+  issue.state = 'closed';
+  const description = issue.body;
+  const settings = readinessForIssue(c.f.config.githubReadiness!, 8);
+  const deliver = () => run('deliver', { pr: 17 }, actor);
+  c.f.afterWrite(endpoint => {
+    if (endpoint.endsWith('/issues/8/comments') && issueProtocolState(settings, { ...issue })?.delivery) throw new Error('delivery POST response lost');
+  });
+  expect(deliver).toThrow('delivery POST response lost');
+  c.f.afterWrite();
+  expect(deliver()).toMatchObject({ merged: true, closed: true });
+  expect(issueProtocolState(settings, issue)?.delivery).toMatchObject({ pr: 17, sha: c.head, mergeCommit: c.actual });
+  expect(mergeCalls()).toHaveLength(0);
+  expect(vi.mocked(child.execFileSync).mock.calls.some(call => call[1]?.[0] === 'issue')).toBe(false);
+  expect(verbState.branchExists).toBe(false);
+  expect(issue.body).toBe(description);
 });
 
 it('names redispatch after a failed merge regenerates the merge commit and retains head evidence', async () => {
