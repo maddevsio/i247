@@ -1,3 +1,4 @@
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { commitShaSchema } from '../model/commit-sha.js';
@@ -5,7 +6,6 @@ import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
-import { readBodyState } from '../publication/github-body.js';
 import { github, readinessForIssue } from '../pr/pr-observation.js';
 import { taskCheckout } from './task-checkout.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -35,7 +35,7 @@ function cleanupCandidate(config: FactoryConfig, actor: Actor, projectId: string
   const settings = readinessForIssue(contract, issue);
   const task = cleanupIssue.parse(github(`repos/${settings.repository}/issues/${issue}`));
   requireGithubIdentity('issue number', task.number, issue);
-  const state = readBodyState(task.body, task.html_url);
+  const state = issueProtocolState(settings, task);
   const assignment = [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.role === actor.role && a.sessionId === actor.sessionId);
   if (!assignment) throw new VerbRefusal('Cleanup requires your own task assignment');
   const pr = state!.requests.findLast(r => r.publication?.status === 'published')?.publication?.pr;

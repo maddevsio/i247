@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { beforeEach, vi } from 'vitest';
 import * as mergeObservations from '../../src/board/board-merge-observation.js';
 import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
-export const boardState = {} as { config: ReturnType<typeof ownerFixture.configuration>; issues: object[]; pulls: object[]; calls: string[]; includeCatalog?: boolean };
+export const boardState = {} as { config: ReturnType<typeof ownerFixture.configuration>; issues: object[]; pulls: object[]; calls: string[]; comments: object[]; includeCatalog?: boolean };
 
 
 vi.mock('node:child_process', async original => {
@@ -62,7 +62,7 @@ export function pull(number: number, draft = false) {
 }
 
 beforeEach(() => {
-  boardState.config = ownerFixture.configuration(); boardState.issues = []; boardState.pulls = []; boardState.calls = []; boardState.includeCatalog = false;
+  boardState.config = ownerFixture.configuration(); boardState.issues = []; boardState.pulls = []; boardState.calls = []; boardState.comments = []; boardState.includeCatalog = false;
   vi.spyOn(mergeObservations, 'boardMergeObservations').mockImplementation((settings, pulls, project) => pulls.map(pull => [`${pull.head.sha}:${pull.number}`, { ...ci.ciSnapshot(settings, { sha: pull.head.sha, pr: String(pull.number) }), project }] as const));
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(ownerFixture.nativeCiEvidence());
   vi.spyOn(boardCi, 'boardCi').mockImplementation(settings => ci.ciSnapshot(settings, { sha: ownerFixture.candidateSha }));
@@ -75,7 +75,7 @@ beforeEach(() => {
       return JSON.stringify({ data });
     }
     if (/\/issues\/\d+$/.test(endpoint)) return JSON.stringify(boardState.issues.find(row => (row as { number: number }).number === Number(endpoint.split('/').at(-1))));
-    if (endpoint.includes('/comments?')) return '[]';
+    if (endpoint.includes('/comments?')) return JSON.stringify(boardState.comments);
     if (endpoint.includes('/issues?')) return JSON.stringify(boardState.issues);
     if (endpoint.includes('/pulls?')) return JSON.stringify(boardState.pulls);
     if (/\/pulls\/\d+$/.test(endpoint)) return JSON.stringify(boardState.pulls.find(p => (p as { number: number }).number === Number(endpoint.split('/').at(-1))));

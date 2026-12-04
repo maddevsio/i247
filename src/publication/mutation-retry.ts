@@ -1,9 +1,9 @@
+import { issueProtocolState } from './github-issue-records.js';
 import type { Actor } from '../config/authorization.js';
 import { digest } from './github-requirements.js';
 import type { FactoryConfig } from '../config/config.js';
 import { z } from 'zod';
 import { retryInput, issueResponse, type Update, type Decision } from '../task/github-update-input.js';
-import { readBodyState } from './github-body.js';
 import { github } from '../pr/pr-observation.js';
 
 const operationSelectors = z.looseObject({ action: z.string().optional(), projectId: z.string().optional() });
@@ -13,7 +13,7 @@ export function retainedOperation(config: FactoryConfig, input: z.infer<typeof r
   const settings = config.githubReadiness;
   if (!settings) throw new Error('Project has no GitHub BODY contract');
   const issue = issueResponse.parse(github(`repos/${settings.repository}/issues/${input.issue}`));
-  const state = readBodyState(issue.body, issue.html_url);
+  const state = issueProtocolState(settings, issue);
   const receipt = state?.requests.find(r => r.id === input.requestId);
   if (!receipt?.operation || receipt.tool !== tool) throw new Error('Unknown/legacy retry receipt; provide the original request without inventing a new ID');
   const original = operationSelectors.parse(JSON.parse(receipt.operation));

@@ -2,7 +2,7 @@ import { githubNumberSchema } from '../model/github-number.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import * as observation from '../pr/pr-observation.js';
-import * as bodyState from '../publication/github-body.js';
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import { alias } from './message-alias.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
@@ -12,9 +12,10 @@ const issueSchema = z.object({ number: githubNumberSchema, html_url: z.string(),
 export function sessionAlias(config: FactoryConfig, role: string, session: string) {
 
   const settings = config.githubReadiness;
-  const issues = settings ? observation.githubPages(`repos/${settings.repository}/issues?state=open`, issueSchema) : [];
+  if (!settings) return alias(config, role);
+  const issues = observation.githubPages(`repos/${settings.repository}/issues?state=open`, issueSchema);
   const matched = issues.filter(issue => issue.pull_request === undefined).flatMap(issue => {
-    const state = bodyState.readBodyState(issue.body ?? '', issue.html_url);
+    const state = issueProtocolState(settings, issue);
     return [state?.assignment, ...state?.decisionAssignments ?? []]
       .filter(assignment => assignment?.active && assignment.role === role && assignment.sessionId === session)
       .map(assignment => assignment!.owner);

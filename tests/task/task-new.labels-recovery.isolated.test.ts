@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
-import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
+import { labelsFixture, observeIssueComments } from '../fixtures/task-fields/labels-fixture.js';
 import { readBodyState } from '../../src/publication/github-body.js';
+import { migrateIssueRecords } from '../../src/publication/github-issue-record-migration.js';
+import { actors } from '../fixtures/fixture.js';
 
 type Issue = ReturnType<ReturnType<typeof labelsFixture>['add']>;
 
@@ -37,6 +39,20 @@ it('normal labels creation publishes and verifies one child without writing the 
   expect(f.receipt()).toMatchObject({ issue: 90, exit: 0 });
   expect(f.calls.filter(call => call.method === 'PATCH').every(call => call.endpoint.endsWith('/issues/90'))).toBe(true);
   expect(f.calls).toHaveLength(45);
+});
+
+it('recovers the completed creation receipt after conversion without another issue POST', () => {
+  const f = creation();
+  f.run();
+  const comments = observeIssueComments(f, 90);
+  expect(migrateIssueRecords(f.config, actors.coordinator, 90, 'comments')).toMatchObject({ changed: true });
+  const description = f.created().body;
+  const before = f.calls.length;
+  expect(f.run()).toMatchObject({ issue: 90, label: 'ready' });
+  expect(f.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
+  expect(f.issuePosts()).toHaveLength(1);
+  expect(comments).toHaveLength(1);
+  expect(f.created().body).toBe(description);
 });
 
 it.each([

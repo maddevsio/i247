@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import type { Update } from '../task/github-update-input.js';
-import { currentResult, pendingPublications, readBodyState } from '../publication/github-body.js';
+import { currentResult, pendingPublications } from '../publication/github-body.js';
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import { requirements } from '../publication/github-requirements.js';
 import { githubPages } from '../pr/pr-observation.js';
 import { readThrottleLedger, saveThrottleLedger, type ThrottleLedger } from './throttle-ledger.js';
@@ -27,7 +28,7 @@ export function withOwnershipThrottle<T>(config: FactoryConfig, input: Update, o
     const repository = config.githubReadiness!.repository;
     const issues = githubPages(`repos/${repository}/issues?state=all`, issueSchema).filter(issue => issue.pull_request === undefined);
     const results = config.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source === 'result').map(row => row.id);
-    const lanes = assignmentLanes(issues, ledger, results, roles);
+    const lanes = assignmentLanes(issues, ledger, results, roles, config.githubReadiness!);
     if (!lanes.has(input.issue) && lanes.size >= cap) process.stderr.write(`notice: ${lanes.size}/${cap} implementation lanes occupied; proceeding with assignment\n`);
     if (!ledger.assignments.some(slot => slot.issue === input.issue)) ledger.assignments.push({ issue: input.issue, request: input.requestId, assignment: input.action === 'assign' ? input.targetId : null, role: target });
     saveThrottleLedger(ledgerPath, ledger);
@@ -35,8 +36,8 @@ export function withOwnershipThrottle<T>(config: FactoryConfig, input: Update, o
   return result;
 }
 
-function assignmentLanes(issues: z.infer<typeof issueSchema>[], ledger: ThrottleLedger, results: string[], roles: string[]): Set<number> {
-  const states = issues.map(issue => ({ issue, state: readBodyState(issue.body ?? '', issue.html_url) }));
+function assignmentLanes(issues: z.infer<typeof issueSchema>[], ledger: ThrottleLedger, results: string[], roles: string[], settings: NonNullable<FactoryConfig['githubReadiness']>): Set<number> {
+  const states = issues.map(issue => ({ issue, state: issueProtocolState(settings, issue) }));
   ledger.assignments = ledger.assignments.filter(slot => {
     const found = states.find(entry => entry.issue.number === slot.issue);
     if (!found) return true;

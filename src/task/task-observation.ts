@@ -5,6 +5,7 @@ import { imageAttachments } from './task-attachments.js';
 import { z } from 'zod';
 import { requirementsText } from '../cli/markdown-source.js';
 import { readBodyState, requirementsSchema, type BodyState } from '../publication/github-body.js';
+import { issueProtocolState, issueRecordGeneration } from '../publication/github-issue-records.js';
 import { github, githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
 
 const progressSliceLimit = 5;
@@ -49,9 +50,10 @@ function bodyRecords(state: BodyState): SourceRecord[] {
 }
 
 /** Project list observations without fetching legacy comment history. */
-export function taskFromIssue(issue: z.infer<typeof issueSchema>) {
-  const metadata = readBodyState(issue.body ?? '', issue.html_url);
-  if (metadata) return { issue, records: bodyRecords(metadata), metadata, source: 'managed-body' as const };
+export function taskFromIssue(issue: z.infer<typeof issueSchema>, config?: Pick<ReadinessConfig, 'repository' | 'bodyWriter' | 'taskSections'>) {
+  const comments = config && issueRecordGeneration(issue.body ?? '');
+  const metadata = comments ? issueProtocolState(config, issue) : readBodyState(issue.body ?? '', issue.html_url);
+  if (metadata) return { issue, records: bodyRecords(metadata), metadata, source: comments ? 'managed-comments' as const : 'managed-body' as const };
   return { issue, records: [], metadata: null, source: 'legacy-comments-read-only' as const };
 }
 
@@ -60,10 +62,11 @@ export function observeTask(config: ReadinessConfig, number: number, attachments
   const endpoint = `repos/${config.repository}/issues/${number}`;
   const issue = issueSchema.parse(github(endpoint, undefined, attachments));
   if (issue.number !== number) throw new Error('GitHub returned a different issue');
-  const metadata = readBodyState(issue.body ?? '', issue.html_url, config.taskSections);
+  const commentStorage = issueRecordGeneration(issue.body ?? '');
+  const metadata = issueProtocolState(config, issue);
   const comments = !metadata || attachments ? githubPages(`${endpoint}/comments`, commentSchema, attachments) : [];
   const images = attachments ? imageAttachments(issue, comments) : [];
-  if (metadata) return { issue, records: bodyRecords(metadata), metadata, images, source: 'managed-body' as const };
+  if (metadata) return { issue, records: bodyRecords(metadata), metadata, images, source: commentStorage ? 'managed-comments' as const : 'managed-body' as const };
   return { issue, records: legacyRecords(comments, config.bodyWriter), metadata: null, images, source: 'legacy-comments-read-only' as const };
 }
 

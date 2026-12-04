@@ -1,3 +1,6 @@
+import { issueProtocolState, issueRecordGeneration, recoverIssueNotices } from './github-issue-records.js';
+import { requirementReference } from './github-issue-record-message.js';
+import { recordRequirementRevision } from './github-requirement-revision.js';
 import { requireImplementerSlot } from '../task/task-capacity.js';
 import { withIssueWriter } from './issue-writer.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
@@ -13,7 +16,7 @@ import type { FactoryConfig } from '../config/config.js';
 import * as decisionNotes from '../config/decision-notes.js';
 import { initialState } from './github-body-legacy.js';
 import { writeIssue } from './github-body-write.js';
-import { readBodyState, refusePendingPublication, type BodyState } from './github-body.js';
+import { refusePendingPublication, type BodyState } from './github-body.js';
 import { requireDecisionAssignment } from '../task/github-decision-assignment.js';
 import { rethrowGithubRateLimit } from '../github/github-process.js';
 import { finishMutation, publicationError } from './github-publication.js';
@@ -57,6 +60,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const state = createMutationState(actor, input, context, now);
   operation(state, settings, now);
   if (input.action === 'assign') refreshRequirements(state, before.body, settings.taskSections);
+  if (input.action === 'assign' || input.action === 'reconcile') recordRequirementRevision(settings, before.body, state);
   state.version = (current?.version ?? 0) + 1;  state.updatedAt = now;
   const publication = mutationPublication(input, state, settings);
   state.requests.push(mutationReceipt(config, input, actor, state, hash, publication, now));
@@ -75,7 +79,7 @@ function observeMutation(config: FactoryConfig, actor: Actor, input: Update | De
   const rawIssue = observations?.issue ?? github(endpoint);
   const before = observations?.issue ?? issueResponse.parse(rawIssue);
   if (before.number !== input.issue) throw new Error('GitHub returned another issue');
-  const current = readBodyState(before.body, before.html_url, settings.taskSections);
+  const current = issueProtocolState(settings, before);
   supersedePublications(settings, current, observations?.candidate ? number => number === observations.candidate!.pull.number ? observations.candidate!.pull : observePull(settings, number) : undefined, before.body);
   refusePendingPublication(current, input.requestId, actor);
   return { settings, endpoint, before, current, config, rawIssue };
@@ -106,6 +110,7 @@ function resumeMutation(input: Update | Decision, state: BodyState, previous: Bo
     throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile${invocationConfigFlag(context.config)} --role <owner-role> --session <assigned-thread> --issue ${input.issue}`);
   }
   if (previous.digest !== hash) throw new Error('Request ID already has a different actor or payload');
+  recoverIssueNotices(settings, before);
   if (input.action === 'assign-decision') requireDecisionAssignment(settings, state, input.purpose);
   const tool = ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update';
   const upgrade = previous.operation === undefined;
@@ -118,7 +123,13 @@ function resumeMutation(input: Update | Decision, state: BodyState, previous: Bo
 
 function validateFreshRequirements(current: BodyState | null, input: Update | Decision, before: IssueResponse, settings: ReadinessConfig) {
   if (!current && input.action !== 'reconcile' && input.action !== 'assign' && input.action !== 'release') throw new Error('Reconcile/migrate BODY before ordinary updates');
-  if (current && input.action !== 'reconcile' && input.action !== 'assign' && input.action !== 'release' && current.requirements.hash !== requirements(before.body, settings.taskSections).hash) throw new Error('Current MAIN requirements changed; reconcile first');
+  if (!current || ['reconcile', 'assign', 'release'].includes(input.action)) return;
+  const observed = requirements(before.body, settings.taskSections);
+  if (current.requirements.hash === observed.hash) return;
+  if (issueRecordGeneration(before.body) && input.action === 'progress') {
+    throw new VerbRefusal(`TASK-IMPL refused: requirements changed (${requirementReference(current.requirements)} → ${requirementReference(observed)})\nRun task-reconcile before submitting.`);
+  }
+  throw new Error('Current MAIN requirements changed; reconcile first');
 }
 
 function createMutationState(actor: Actor, input: Update | Decision, context: MutationContext, now: string) {
@@ -128,7 +139,9 @@ function createMutationState(actor: Actor, input: Update | Decision, context: Mu
 
 function persistMutation(context: MutationContext, state: BodyState, input: Update | Decision, observations?: PublicationObservations) {
   const { settings, endpoint, before } = context;
-  try { return writeIssue(endpoint, before, state, settings, observations); } catch (error) {
+  const write = () => writeIssue(endpoint, before, state, settings, observations);
+  const exclusive = ['assign', 'assign-decision', 'release', 'rework'].includes(input.action) && issueRecordGeneration(before.body);
+  try { return exclusive ? withIssueWriter(settings.repository, settings.issue, write) : write(); } catch (error) {
     rethrowGithubRateLimit(error);
     const failure = publicationError(error);
     failure.message = `Canonical write failed or uncertain: ${failure.message}; inspect and retry the same requestId=${input.requestId}`;

@@ -1,10 +1,11 @@
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { ensureLabel } from '../task-fields/labels-write.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
 import { defaultPolicy, taskLabelEqual } from '../config/policy.js';
 import { retirePublications, supersedePublications } from '../publication/publication-state.js';
-import { readBodyState, refusePendingPublication } from '../publication/github-body.js';
+import { refusePendingPublication } from '../publication/github-body.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { githubExec as execFileSync } from '../github/github-process.js';
 import { z } from 'zod';
@@ -25,7 +26,7 @@ export function readyTask(settings: ReadinessConfig, number: number) {
   const observe = () => observeIssue(settings.repository, number);
   const issue = observe();
   if (issue.labels.some(l => taskLabelEqual(l.name, policy.taskBacklogLabel))) throw new VerbRefusal('Only supervisor may leave backlog with task-edit --state auto');
-  const metadata = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${number}`);
+  const metadata = issueProtocolState(settings, { ...issue, html_url: `https://github.com/${settings.repository}/issues/${number}` });
   supersedePublications(settings, metadata, undefined, issue.body ?? '');
   refusePendingPublication(metadata);
   if (issue.state !== 'open') throw new VerbRefusal('Only open tasks may become ready');

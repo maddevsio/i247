@@ -1,7 +1,8 @@
+import { issueProtocolState } from './github-issue-records.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import { writeIssue } from './github-body-write.js';
-import { readBodyState, type BodyState } from './github-body.js';
+import { type BodyState } from './github-body.js';
 import { finishGithubCommand } from './github-command.js';
 import { rethrowGithubRateLimit } from '../github/github-process.js';
 import { requirements } from './github-requirements.js';
@@ -44,7 +45,7 @@ function checkAuthorizedCandidate(settings: ReadinessConfig, publication: NonNul
 
 function finishPublication(settings: ReadinessConfig, endpoint: string, requestId: string, changed: boolean, observations?: PublicationObservations, readback?: IssueResponse) {
   let observed = readback ?? issueResponse.parse(github(endpoint));
-  let state = readBodyState(observed.body, observed.html_url, settings.taskSections)!;
+  let state = issueProtocolState(settings, observed)!;
   let receipt = state.requests.find(r => r.id === requestId)!;
   if (!receipt.publication) return { changed, status: 'recorded', version: state.version, url: observed.html_url };
   try {
@@ -56,7 +57,7 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     // Keep the last verified PR projection until confirmation renders this canonical receipt.
     const published = checkAuthorizedCandidate(settings, receipt.publication, observations);
     // The canonical issue readback remains owned here; writeIssue preflights it before mutation.
-    state = readBodyState(observed.body, observed.html_url, settings.taskSections)!;
+    state = issueProtocolState(settings, observed)!;
     receipt = state.requests.find(r => r.id === requestId)!;
     if (receipt.publication!.status === 'published' && !published.changed) {
       writePrStateLabel(settings, receipt.publication!.pr, published.stateLabel);
@@ -80,7 +81,7 @@ export function finishMutation(settings: ReadinessConfig, endpoint: string, requ
   const result = finishPublication(settings, endpoint, requestId, changed, observations, readback);
   if (settings.issueStateLabels) {
     const observed = readback ?? issueResponse.parse(github(endpoint));
-    const receipt = readBodyState(observed.body, observed.html_url, settings.taskSections)!.requests.find(r => r.id === requestId)!;
+    const receipt = issueProtocolState(settings, observed)!.requests.find(r => r.id === requestId)!;
     const operation = receiptActionSchema.parse(JSON.parse(receipt.operation!));
     if (['assign', 'release'].includes(operation.action)) syncIssueStateLabel(settings);
   }
@@ -97,7 +98,7 @@ function publicationFailure(error: unknown, settings: ReadinessConfig, endpoint:
   let movedHead: string | undefined;
   try {
     const latest = issueResponse.parse(github(endpoint));
-    const retained = readBodyState(latest.body, latest.html_url, settings.taskSections)!;
+    const retained = issueProtocolState(settings, latest)!;
     const pending = retained.requests.find(r => r.id === requestId)!.publication!;
     if (retained.requests.find(r => r.id === requestId)!.tool === 'github.decision') {
       const live = livePullHeadSchema.parse(github(`repos/${settings.repository}/pulls/${pending.pr}`));

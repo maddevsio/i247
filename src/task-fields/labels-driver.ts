@@ -7,7 +7,7 @@ import { nativeGraph, resolveNativeReference } from '../native/native-graph.js';
 import { nativeReference } from '../native/native-schema.js';
 import { rankedPriorities } from '../config/task-priority.js';
 
-type Selection = { tasks?: FactoryConfig['tasks']; priorities?: FactoryConfig['priorities'] };
+type Selection = { tasks?: FactoryConfig['tasks']; priorities?: FactoryConfig['priorities']; githubReadiness?: FactoryConfig['githubReadiness']; repository?: string; bodyWriter?: string; taskSections?: string[] };
 
 /** Adapt labels/body relations to the existing driver representation and durable plans. */
 export function labelsDriver(base: TaskFieldsDriver, selection: Selection): TaskFieldsDriver {
@@ -24,13 +24,16 @@ export function labelsDriver(base: TaskFieldsDriver, selection: Selection): Task
     if (!found) throw new VerbRefusal(`Labels priority ${option} has no configured policy`);
     return found;
   };
-  const resolve: TaskFieldsDriver['resolveReference'] = reference => resolveNativeReference(reference, labelsReadIssue);
+  const storage = selection.githubReadiness ?? (selection.repository && selection.bodyWriter
+    ? { repository: selection.repository, bodyWriter: selection.bodyWriter, taskSections: selection.taskSections } : undefined);
+  const readIssue: TaskFieldsDriver['readIssue'] = (repository, issue) => labelsReadIssue(repository, issue, storage);
+  const resolve: TaskFieldsDriver['resolveReference'] = reference => resolveNativeReference(reference, readIssue);
   const blocker = <Issue extends { number: number }>(values: FactoryConfig['priorities'], option: string | null, issues: Issue[], openPriority: (issue: Issue) => string | null) => {
     if (policy(values, option)?.blocksOtherDeliveries) return null;
     const blocked = issues.filter(issue => policy(values, openPriority(issue))?.blocksOtherDeliveries);
     return blocked.length ? `Delivery blocked by priority: ${blocked.map(issue => '#' + issue.number).join(', ')}` : null;
   };
-  return { ...base, catalog, catalogSelection: '', readIssue: labelsReadIssue, publishBatch: labelsPublishBatch,
+  return { ...base, catalog, catalogSelection: '', readIssue, publishBatch: operations => labelsPublishBatch(operations, storage),
     issueSelection: 'id number url state', priorityOptions, priorityPolicy: policy,
     taskPriority: (values, option) => {
       policy(values, option);
@@ -48,7 +51,7 @@ export function labelsDriver(base: TaskFieldsDriver, selection: Selection): Task
       });
     },
     observeDeliveryAdmission: (project, number) => {
-      const { issue, inventory } = labelsReadIssueWithInventory(project.githubReadiness!.repository, number);
+      const { issue, inventory } = labelsReadIssueWithInventory(project.githubReadiness!.repository, number, project.githubReadiness);
       if (issue.state === 'CLOSED') return null;
       base.requireDependencies(issue);
       const priorities = inventory.map(source => ({ number: source.number, state: source.state, priority: labelsPriority(source) }));

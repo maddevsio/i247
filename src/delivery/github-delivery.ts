@@ -21,6 +21,7 @@ import type { PublicationObservations } from '../pr/pr-status.js';
 import { confirmPrCheck, prCheck, prStatus } from '../pr/pr-status.js';
 
 import type { DeliveryForge } from './delivery-forge.js';
+import { issueRecordGeneration } from '../publication/github-issue-records.js';
 
 /** GitHub operations retain their independent observation/write/readback boundaries. */
 const deliveryIssueSchema = z.object({ state: z.string(), body: z.string() });
@@ -41,16 +42,17 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
     cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository, undefined, pr); return deleteDeliveredBranch(settings.repository, head); },
     issue: () => deliveryIssueSchema.parse(github(`${root}/issues/${settings.issue}`)),
     close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
-    record: (sha, body) => recordDelivery(settings, pr, sha, body, observations),
+    record: (sha, body, merge) => recordDelivery(settings, pr, sha, body, observations, merge),
     labels: base => refreshDeliveredLabels(settings, pr, base, observations.scopedDelivery),
     dependents: () => observations.scopedDelivery ? { promoted: [], deferred: [], discoveryError: null } : readyDependents(settings),
   };
 }
 
-function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, beforeBody: string, observations: PublicationObservations) {
+function recordDelivery(settings: ReadinessConfig, pr: number, sha: string, beforeBody: string, observations: PublicationObservations, merge?: string | null) {
   deliveryRecord.writeDeliveryState(settings, beforeBody, (state, at) => {
     if (state.delivery?.pr === pr && state.delivery.sha === sha) return false;
     state.delivery = { ...state.delivery, pr, sha, at };
+    if (merge && issueRecordGeneration(beforeBody)) state.delivery.mergeCommit = merge;
     return true;
   }, state => prStatus(settings, { ...observations.candidate!, metadata: state }, observations.ci.get(sha)));
 }

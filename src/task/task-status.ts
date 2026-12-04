@@ -8,7 +8,7 @@ import { repositoryAlias } from '../github/repository-alias.js';
 import { taskHeadings } from '../config/task-headings.js';
 import { taskFieldsDriver, type TaskFieldsDriver, type TaskFieldsIssue } from '../task-fields/task-fields-driver.js';
 import { resolvedDecision, decisionsFor } from '../publication/decisions.js';
-import { requirements } from '../publication/github-requirements.js';
+import { observedRequirements, requirements } from '../publication/github-requirements.js';
 import { github, readinessForIssue, type PrObservation } from '../pr/pr-observation.js';
 import { z } from 'zod';
 import { publicationOwner, pendingPublications } from '../publication/github-body.js';
@@ -30,20 +30,27 @@ function executionStatus(facts: TaskObservation) {
   if (repositoryAlias(assignment.issue) !== repositoryAlias(facts.issue.html_url)) throw new Error('Assignment names a different canonical issue');
   const { common, expected, observed, reported } = executionEvidence(facts, assigned, assignment, baseline);
   if (observed !== expected.hash) return { ...common, phase: '⛔ blocked — requirements changed',
-    reason: observed === null ? 'Issue lacks configured task sections.' : `MAIN requirements hash ${observed} differs from assigned/reconciled ${expected.hash}.`,
+    reason: changedRequirementsReason(facts, observed, expected),
     next: `${assignment.owner} runs i247 task-reconcile --config <config> --role ${assignment.role} --session <assigned-thread> --issue ${facts.issue.number}`,
     trigger: 'New matching owner/cycle requirements-reconcile record', requirements: 'Changed — reconciliation required' };
+  const requirements = facts.source === 'managed-comments' ? 'Matched — current requirements digest' : 'Matched — current MAIN snapshot';
   if (reported?.record.kind !== 'worker-progress') return { ...common, phase: '⏳ pending — assigned; execution unverified',
     reason: 'Assignment exists; no current owner/cycle progress record proves execution started.',
     next: `${assignment.owner} publishes own actual progress/stop/next trigger; coordinator does not invent running state.`,
-    trigger: 'Worker-authored progress record for this assignment/cycle', requirementsCurrent: true, requirements: 'Matched — current MAIN snapshot' };
+    trigger: 'Worker-authored progress record for this assignment/cycle', requirementsCurrent: true, requirements };
   if (!reported.record.requirementsHash || reported.record.requirementsHash !== observed) return { ...common, phase: '❔ unknown — worker report unverified',
     reason: 'Worker report is unverified for current requirements.', next: `${assignment.owner} records a result for current requirements.`,
-    trigger: 'Worker-authored result for the current requirements', requirementsCurrent: true, requirements: 'Matched — current MAIN snapshot' };
-  return { ...common, phase: '⏳ pending — reported work; independent verification required', requirementsCurrent: true, requirements: 'Matched — current MAIN snapshot',
+    trigger: 'Worker-authored result for the current requirements', requirementsCurrent: true, requirements };
+  return { ...common, phase: '⏳ pending — reported work; independent verification required', requirementsCurrent: true, requirements,
     reason: reported.record.reason, next: reported.record.next, trigger: reported.record.trigger,
     sourceTimestamp: reported.timestamp, sourceRefs: [...common.sourceRefs, reported.url],
     progress: { revision: reported.record.revision, timestamp: reported.timestamp, refs: reported.record.evidence }, slices: reported.record.slices };
+}
+
+function changedRequirementsReason(facts: TaskObservation, observed: string | null, expected: { hash: string }) {
+  if (observed === null) return 'Issue lacks configured task sections.';
+  const comparison = `MAIN requirements hash ${observed} differs from assigned/reconciled ${expected.hash}.`;
+  return facts.source === 'managed-comments' ? `${comparison} The previously accepted text is unavailable from protocol records.` : comparison;
 }
 
 /** Native closure is an observed disposition, never evidence of passed delivery criteria. */
@@ -113,7 +120,7 @@ function executionEvidence(facts: TaskObservation, assigned: TaskRecord, assignm
     && item.record.workCycle === assignment.workCycle && item.id > assigned.id);
   const reconciled = related.findLast(item => item.record.kind === 'requirements-reconcile');
   const expected = reconciled?.record.kind === 'requirements-reconcile' ? reconciled.record.requirements : assignment.requirements;
-  const observed = facts.readRequirementsHash ? facts.readRequirementsHash() : requirements(facts.issue.body ?? '', facts.taskSections).hash;
+  const observed = currentRequirementsHash(facts);
   const binding = related.findLast(item => item.record.kind === 'binding-receipt');
   const reported = related.findLast(item => item.record.kind === 'worker-progress');
   const requirementSource = reconciled ?? assigned;
@@ -123,6 +130,13 @@ function executionEvidence(facts: TaskObservation, assigned: TaskRecord, assignm
     sourceTimestamp: requirementSource.timestamp,
     sourceRefs: [facts.issue.html_url, assigned.url, requirementSource.url, ...(binding ? [binding.url] : [])] };
   return { common, expected, observed, reported };
+}
+
+function currentRequirementsHash(facts: TaskObservation) {
+  if (facts.readRequirementsHash) return facts.readRequirementsHash();
+  const body = facts.issue.body ?? '';
+  if (facts.source === 'managed-comments') return observedRequirements(body, facts.taskSections)?.hash ?? null;
+  return requirements(body, facts.taskSections).hash;
 }
 
 function executionReport(reported: TaskRecord | undefined, observed: string | null, expected: { hash: string }) {

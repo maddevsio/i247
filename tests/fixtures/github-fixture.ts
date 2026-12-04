@@ -64,7 +64,8 @@ export function githubFixture(transport: 'module-mock' | 'test-spy' = 'module-mo
   return { config, issues, native, pull, checks, reviews, calls, comments, ciSpy, boardCiSpy,
     state: (number = 8) => readBodyState(issues.get(number)!.body, taskUrl(number))!,
     setState: (state: BodyState, body = canonicalText) => { issues.get(Number(state.issue.split('/').at(-1)))!.body = replaceBodyState(body, state); },
-    hook: (value?: FixtureControls['hook']) => { controls.hook = value; }, afterWrite: (value?: FixtureControls['afterWrite']) => { controls.afterWrite = value; } };
+    hook: (value?: FixtureControls['hook']) => { controls.hook = value; }, afterWrite: (value?: FixtureControls['afterWrite']) => { controls.afterWrite = value; },
+    issueEdits: (value: FixtureControls['issueEdits']) => { controls.issueEdits = value; } };
 }
 
 export function pendingPublicationState(id: string, sha = candidateSha) {
@@ -100,6 +101,7 @@ export function checkpointState(config: ReturnType<typeof configuration>, state:
 type FixtureControls = {
   hook?: (endpoint: string, patch: boolean) => void;
   afterWrite?: (endpoint: string) => void;
+  issueEdits?: { lastEditedAt: string | null; userContentEdits: { nodes: { id: string; editedAt: string; deletedAt: string | null }[] } | null };
 };
 type FixtureTransport = Pick<ReturnType<typeof githubFixture>, 'issues' | 'native' | 'pull' | 'checks' | 'reviews' | 'calls' | 'comments'> & { controls: FixtureControls };
 type ExecOptions = Parameters<typeof execFileSync>[2];
@@ -114,6 +116,11 @@ function installFixtureTransport(context: FixtureTransport, transport: 'module-m
       if (request.query.includes('commits(last:1)')) {
         const data = snapshotFixture(context);
         return JSON.stringify({ data });
+      }
+      if (request.query.includes('userContentEdits(')) {
+        const issue = context.issues.get(Number(/issue\(number:(\d+)\)/.exec(request.query)?.[1]));
+        const history = context.controls.issueEdits ?? { lastEditedAt: null, userContentEdits: { nodes: [] } };
+        return JSON.stringify({ data: { repository: { issue: { ...issue, ...history } } } });
       }
       return JSON.stringify({ data: context.native.respond(request.query, request.variables) });
     }
@@ -148,15 +155,30 @@ function fixtureResponse(context: FixtureTransport, args: readonly string[], opt
     pull.labels = readGithubInput(options, githubLabelsInputSchema).labels.map(name => ({ name }));
     return JSON.stringify(pull.labels);
   }
-  const match = /\/issues\/(\d+)/.exec(endpoint);
+  const match = /\/issues\/(?:comments\/)?(\d+)/.exec(endpoint);
   if (match) return issueResponse(context, Number(match[1]), endpoint, args, options, patch);
   if (patch) { pull.body = readGithubInput(options, githubBodySchema).body; controls.afterWrite?.(endpoint); }
   return JSON.stringify(pull);
 }
 
+function patchIssueComment({ comments, controls }: FixtureTransport, endpoint: string, options: ExecOptions) {
+  const id = Number(endpoint.split('/').at(-1));
+  const body = readGithubInput(options, githubBodySchema).body;
+  const marker = body.split('\n').at(-1);
+  const entry = [...comments.values()].flat().find(value => {
+    const comment = value as { id: number; body: string };
+    return comment.id === id && comment.body.split('\n').at(-1) === marker;
+  }) as { body: string } | undefined;
+  if (!entry) throw new Error('Unknown issue comment in fixture');
+  entry.body = body;
+  controls.afterWrite?.(endpoint);
+  return JSON.stringify(entry);
+}
+
 function issueResponse(context: FixtureTransport, number: number, endpoint: string, args: readonly string[], options: ExecOptions, patch: boolean) {
   const { issues, controls } = context;
 
+  if (endpoint.includes('/issues/comments/')) return patchIssueComment(context, endpoint, options);
   if (endpoint.includes('/comments')) return issueComments(context, number, args, options);
   const entry = issues.get(number)!;
   if (args!.includes('PUT') && endpoint.endsWith('/labels')) entry.labels = readGithubInput(options, githubLabelsInputSchema).labels.map(name => ({ name }));
@@ -168,14 +190,21 @@ function issueResponse(context: FixtureTransport, number: number, endpoint: stri
 }
 
 function issueComments(context: FixtureTransport, number: number, args: readonly string[], options: ExecOptions) {
-  const { comments, pull } = context;
+  const { comments, pull, issues, controls } = context;
 
   const entries = comments.get(number) ?? [];
   if (args!.includes('POST')) {
     const submitted = readGithubInput(options, githubBodySchema).body;
-    entries.push({ body: submitted, user: { login: 'blitz-1306' }, html_url: `${pull.html_url}#issuecomment-${entries.length + 1}` });
+    const id = entries.length + 1;
+    const url = issues.get(number)?.html_url ?? pull.html_url;
+    const comment = { id, body: submitted, user: { login: 'blitz-1306' }, html_url: `${url}#issuecomment-${id}`, created_at: bodyTime };
+    entries.push(comment);
     comments.set(number, entries);
+    controls.afterWrite?.(args[1]);
+    return JSON.stringify(comment);
   }
-  return JSON.stringify(entries);
+  const pageSize = 100;
+  const page = Number(new URLSearchParams(args[1].split('?')[1]).get('page') ?? 1);
+  return JSON.stringify(entries.slice((page - 1) * pageSize, page * pageSize));
 
 }

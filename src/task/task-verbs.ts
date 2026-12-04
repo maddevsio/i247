@@ -13,6 +13,7 @@ import { verbInput, type ActiveVerbInput } from './task-verb-input.js';
 import { verbOperation } from './task-verb-operation.js';
 import { prepareVerbPublication, publishVerb } from './task-verb-publication.js';
 import { verbReceipt } from './task-verb-receipt.js';
+import { recoverIssueNotices } from '../publication/github-issue-records.js';
 
 type Result = ReturnType<typeof taskCleanup.cleanupTask> | ReturnType<typeof markTaskReady>
   | ReturnType<typeof deliverTask> | ReturnType<typeof publishVerb> | NonNullable<ReturnType<typeof alreadyAssigned>>;
@@ -50,7 +51,10 @@ function executeObservedVerb(context: VerbContext, input: ActiveVerbInput, progr
   if (input.command === 'task-ready') return markTaskReady(context);
   if (input.command === 'deliver') return deliverTask(context, input, observations);
   const existing = alreadyAssigned(context);
-  if (existing) return existing;
+  if (existing) {
+    recoverIssueNotices(context.settings, context.issue);
+    return existing;
+  }
   progressReporter.commandPhase('candidate');
   const receipt = verbReceipt(prepareVerbCandidate(context, input, checkout, progress));
   progressReporter.commandPhase('publication');

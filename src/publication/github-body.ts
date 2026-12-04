@@ -32,8 +32,8 @@ const reference = z.url();
 const evidenceLinks = z.array(reference).max(historyLimits.evidenceLimit);
 const assignmentScope = z.array(text).min(1).max(publicationLimits.assignmentScopeLimit);
 const checkpointResources = z.array(text).max(publicationLimits.resourceLimit);
-export const requirementsSchema = z.looseObject({ algorithm: z.literal('sha256'), hash: sha256DigestSchema, snapshot: z.string() })
-  .refine(value => snapshotHash(value.snapshot) === value.hash, 'Invalid requirements snapshot hash');
+export const requirementsSchema = z.looseObject({ algorithm: z.literal('sha256'), hash: sha256DigestSchema, snapshot: z.string().optional(), editId: z.string().min(1).optional() })
+  .refine(value => value.snapshot === undefined || snapshotHash(value.snapshot) === value.hash, 'Invalid requirements snapshot hash');
 export const sliceSchema = z.looseObject({ issue: githubNumberSchema, phase: z.enum(['not-started', 'implementing', 'blocked', 'reported-complete']),
   reason: text, next: text, trigger: text });
 const resultSchema = z.looseObject({ id: text, verdict: z.enum(['passed', 'failed', 'pending', 'blocked', 'unknown']), summary: text,
@@ -71,6 +71,12 @@ export const bodyStateSchema = z.looseObject({ schemaVersion: z.int().positive()
   requests: z.array(z.looseObject({ id: text, digest: sha256DigestSchema, tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(historyLimits.operationTextLimit).optional(), command: z.looseObject({ verb: text, issue: z.int().nonnegative(), pr: githubNumberSchema.nullable().optional(), head: sha.nullable().optional(), alias: text, role: text, sessionId: text.optional(), assignmentId: text.optional(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), exit: z.int().nullable(), recovery: text.optional() }).optional(), publication: z.looseObject({ pr: githubNumberSchema, sha, workCycle: z.int().positive(), status: z.enum(['pending', 'published', 'superseded']), error: text.nullable() }).nullable() })).max(historyLimits.requestHistoryLimit),
 });
 export type BodyState = z.infer<typeof bodyStateSchema>;
+
+type DecisionScope = Pick<BodyState['decisionAssignments'][number], 'role' | 'scope'>;
+
+export function decisionScopesOverlap(first: DecisionScope, second: DecisionScope) {
+  return first.role === second.role && first.scope.some(scope => second.scope.includes(scope));
+}
 
 /** Old operations remain history; only the active work cycle can require recovery. */
 export function pendingPublications(state: BodyState | null) {

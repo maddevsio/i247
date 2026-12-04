@@ -1,0 +1,10 @@
+{
+  "name": "task-records",
+  "inputs": "--role id --session actual-thread-id --issue N [--rollback] [--format json]",
+  "description": "Convert one issue between protocol comments and legacy BODY storage",
+  "installation": true,
+  "permission": "task.edit",
+  "order": 27,
+  "releasedWriter": true,
+  "globalOptions": true
+}

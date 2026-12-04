@@ -1,5 +1,5 @@
 import { MissingConfiguredTaskSections } from '../cli/markdown-source.js';
-import { requirements } from '../publication/github-requirements.js';
+import { observedRequirements, requirements } from '../publication/github-requirements.js';
 import { decisionAssignees } from '../task/task-decision-assignees.js';
 import * as aliases from '../github/repository-alias.js';
 import { createHash } from 'node:crypto';
@@ -65,8 +65,10 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const { settings, pulls, now, ciByHead } = context;
   const contract = readinessForIssue(settings, issue.number);
   const body = issue.body ?? '';
-  const readRequirementsHash = () => boardRequirementsHash(body, contract.taskSections);
-  const observation = { ...taskObservation.taskFromIssue(issue), readRequirementsHash };
+  const observed = taskObservation.taskFromIssue(issue, contract);
+  const readRequirementsHash = () => observed.source === 'managed-comments'
+    ? observedRequirements(body, contract.taskSections)?.hash ?? null : legacyRequirementsHash(body, contract.taskSections);
+  const observation = { ...observed, readRequirementsHash };
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
   supersedePublications(contract, observation.metadata, observePull, readRequirementsHash);
   const task = projectTaskFacts(contract, observation, taskFieldsDriver(context.project).dependencies(issue.native), now, observePull, issue.native.issueType);
@@ -81,10 +83,9 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   return { task, candidates, pull, integration, readiness, contract, ci, retainedReview };
 }
 
-function boardRequirementsHash(body: string, sections?: string[]) {
-  try {
-    return requirements(body, sections).hash;
-  } catch (error) {
+function legacyRequirementsHash(body: string, sections?: string[]) {
+  try { return requirements(body, sections).hash; }
+  catch (error) {
     if (error instanceof MissingConfiguredTaskSections) return null;
     throw error;
   }

@@ -1,4 +1,4 @@
-import { templateRequirements } from '../task/template-requirements.ts';
+import { InvalidIssueRequirements, templateRequirements } from '../task/template-requirements.ts';
 import { maskComments } from './markdown-comments.ts';
 export { maskComments } from './markdown-comments.ts';
 
@@ -11,10 +11,10 @@ export function unmanagedIssueText(body: string): string {
     const section = managedSection(body, start, end);
     if (section) body = body.slice(0, section.start) + body.slice(section.end);
   }
-  return body;
+  return body.replace(/^<!-- project-24-7:issue-records:v1 [a-f\d]{64} -->\r?\n/, '');
 }
 
-export class MissingConfiguredTaskSections extends Error {}
+export class MissingConfiguredTaskSections extends InvalidIssueRequirements {}
 
 /** Prefer template requirement sections; retain legacy extraction for older issue formats. */
 export function requirementsText(body: string, sections?: string[]): string {
@@ -27,14 +27,14 @@ export function requirementsText(body: string, sections?: string[]): string {
   if (headings.length === 0) {
     // Managed views add surrounding separators; they must not change the snapshot.
     body = body.trim();
-    if (!body) throw new Error('Issue lacks canonical requirements or non-empty body; unknown');
+    if (!body) throw new InvalidIssueRequirements('Issue lacks canonical requirements or non-empty body; unknown');
     return body;
   }
-  if (headings.length !== 1) throw new Error('Ambiguous canonical requirements heading');
+  if (headings.length !== 1) throw new InvalidIssueRequirements('Ambiguous canonical requirements heading');
   if (/^## (?:Outcome|Problem and bounded result)[ \t]*\r?$/.test(headings[0].line)) {
     const content = maskComments(body.slice(headings[0].offset + headings[0].line.length));
     const next = markdownLines(content).find(item => !item.code && /^ {0,3}#{1,6}(?:[ \t]+|\r?$)/.test(item.line));
-    if (!content.slice(0, next?.offset).trim()) throw new Error('Issue lacks outcome requirements; unknown');
+    if (!content.slice(0, next?.offset).trim()) throw new InvalidIssueRequirements('Issue lacks outcome requirements; unknown');
   }
   return body.slice(headings[0].offset);
 }
