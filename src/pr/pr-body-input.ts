@@ -7,9 +7,16 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 const evidenceLinksPerCriterion = 10;
 const remainingTextLimit = 200;
 const criteriaPerPullRequest = 30;
+const acStatus = z.enum(['verified', 'in-progress', 'failed']);
+
+export const acEvidenceDescription = `JSON array with up to ${criteriaPerPullRequest} rows. Each row requires id, status, evidence and remaining.
+  id: unique acceptance criterion ID from the issue, AC- followed by digits.
+  status: ${acStatus.options.join(', ')}.
+  evidence: array of up to ${evidenceLinksPerCriterion} https://github.com/ URLs; verified rows require at least one.
+  remaining: string up to ${remainingTextLimit} characters; use an empty string when no work remains.`;
 
 export const acEvidence = z.array(z.strictObject({
-  id: z.string().regex(/^AC-\d+$/), status: z.enum(['verified', 'in-progress', 'failed']),
+  id: z.string().regex(/^AC-\d+$/), status: acStatus,
   evidence: z.array(z.url().startsWith('https://github.com/')).max(evidenceLinksPerCriterion),
   remaining: z.string().max(remainingTextLimit),
 })).max(criteriaPerPullRequest).refine(rows => new Set(rows.map(row => row.id)).size === rows.length, 'Duplicate AC evidence')

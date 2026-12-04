@@ -58,6 +58,6 @@ function optionalFields(command: string, input: Record<string, unknown>, values:
   if (command !== 'task-impl') return;
   if (values.notes !== undefined) input.notes = values.notes;
   if (values['ac-evidence'] !== undefined) {
-    try { input.acEvidence = JSON.parse(values['ac-evidence']); } catch { throw new VerbRefusal('ac-evidence requires a JSON array'); }
+    try { input.acEvidence = JSON.parse(values['ac-evidence']); } catch { throw new VerbRefusal('ac-evidence requires a JSON array; see i247 task-impl --help for the row fields and example'); }
   }
 }

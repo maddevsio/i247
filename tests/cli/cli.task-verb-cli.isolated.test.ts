@@ -11,6 +11,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { resumeOwnerStop } from '../../src/state/state-resume.js';
+import { acEvidence } from '../../src/pr/pr-body-input.js';
 
 
 
@@ -123,7 +124,39 @@ it('passes implementation notes and AC JSON through the shared verb input', asyn
     return { alias: 'worker', next: 'Review' } as ReturnType<typeof ownerTaskVerbs.runTaskVerb>;
   });
   await ownerCli.runCli([...args, 'task-impl', '--pr', '17', '--summary', 'Done', '--notes', 'A limit', '--ac-evidence', JSON.stringify(evidence)], () => {});
-  expect(() => ownerCli.runCli([...args, 'task-impl', '--pr', '17', '--summary', 'Done', '--ac-evidence', 'invalid'], () => {})).toThrow('JSON array');
+  expect(() => ownerCli.runCli([...args, 'task-impl', '--pr', '17', '--summary', 'Done', '--ac-evidence', 'invalid'], () => {}))
+    .toThrow('ac-evidence requires a JSON array; see i247 task-impl --help');
+});
+
+it('documents the encoded AC evidence argument and its decoded rows in task-impl help and schema', async () => {
+  const output: string[] = [];
+  const write = (text: string) => output.push(text);
+  await ownerCli.runCli(['task-impl', '--help'], write);
+  await ownerCli.runCli(['task-impl', '--schema'], write);
+  const [help, schema] = output;
+  const { input } = JSON.parse(schema) as {
+    input: { required: string[]; properties: Record<string, { description: string; examples: string[] }> };
+  };
+  const option = input.properties['ac-evidence'];
+  expect(help).toContain(`--ac-evidence JSON  ${option.description}`);
+  expect(help).toContain('https://github.com/ URLs');
+  expect(help).toContain('verified rows require at least one');
+  expect(help).toContain(`Example: --ac-evidence '${option.examples[0]}'`);
+  expect(acEvidence.parse(JSON.parse(option.examples[0]))).toHaveLength(1);
+  expect(input.required).not.toContain('ac-evidence');
+  expect(option).toMatchObject({
+    type: 'string', contentMediaType: 'application/json',
+    contentSchema: {
+      type: 'array', maxItems: 30,
+      items: {
+        required: ['id', 'status', 'evidence', 'remaining'],
+        properties: {
+          id: { pattern: '^AC-\\d+$' }, status: { enum: ['verified', 'in-progress', 'failed'] },
+          evidence: { type: 'array', maxItems: 10 }, remaining: { maxLength: 200 },
+        },
+      },
+    },
+  });
 });
 
 it('refuses the retired selector before dispatching delivery CI', () => {
