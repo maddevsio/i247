@@ -121,7 +121,7 @@ delivery: { strategy: batch, freshness: merge-result, batch: { max: 3 } }
 tasks:
   {
     driver: native,
-    maxActive: 8,
+    maxActive: 3,
     stall: { after: 1h, ownReturns: 2, externalReturns: 2 }
   }
 root: .
