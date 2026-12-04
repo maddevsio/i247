@@ -1,6 +1,7 @@
 # CLI audit for issue 442
 
-This records the bounded AC-01/AC-02 delivery and remaining work.
+This is the historical AC-01/AC-02 audit for issue #442. For current
+installation commands, see the [runtime contract](harness-runtime.md).
 
 ### Hidden defaults and decisions
 
