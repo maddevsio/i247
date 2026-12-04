@@ -17,7 +17,7 @@ it.each([false, true])('shows active aliases until a decision is published (work
     project.workflow!.stages.review.requires = ['SCOPE'];
     project.workflow!.stages.delivery.requires = ['SCOPE', 'REVIEW'];
   }
-  const settings = pr.readinessForIssue({ ...project.githubReadiness!, workflow: workflowModel.readWorkflow(verbState.f.config, project) }, 8);
+  const settings = pr.readinessForIssue({ ...project.githubReadiness!, installation: project, workflow: workflowModel.readWorkflow(verbState.f.config, project) }, 8);
   const current = () => taskCandidate(settings, tasks.projectTaskStatus(settings, 8), verbState.f.config);
   const text = () => renderTask(current(), { project: 'example', config: 'fixture' });
   expect(text()).toContain('decision_assignees: reviewer-8');

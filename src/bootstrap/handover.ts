@@ -17,7 +17,7 @@ export function handover(config: FactoryConfig, projectId: string, role: string,
   const project = (config.id === projectId) ? config : undefined;
   if (!project) throw new Error('handover project identity mismatch');
   if (inventory && !project.githubReadiness) throw new Error('handover task inventory requires project GitHub readiness');
-  const readiness = { ...project.githubReadiness, root: project.root, policy: project.policy };
+  const readiness = { ...project.githubReadiness, installation: config, root: project.root, policy: project.policy };
   const issues = inventory ? githubPages(`repos/${project.githubReadiness!.repository}/issues?state=open`, inventoryIssueSchema) : [];
   const tasks = issues.filter(issue => issue.pull_request === undefined).map(issue => {
     const status = taskCandidate(readinessForIssue({ ...readiness, ...project.githubReadiness! }, issue.number), projectTaskStatus({ ...readiness, ...project.githubReadiness! }, issue.number), config);

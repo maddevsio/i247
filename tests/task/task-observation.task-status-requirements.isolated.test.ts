@@ -1,37 +1,45 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { assignment, body, comment, digest, now, observations, progress, relation, requirements, root, settings, status } from '../fixtures/task-status-fixture.js';
+import { assignment, body, comment, digest, now, observations, progress, root, setFacts, settings, status } from '../fixtures/task-status-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { issueRequirements } from '../../src/task/task-observation.js';
+import { requirements } from '../../src/publication/github-requirements.js';
+import { canonicalState } from '../fixtures/github-fixture.js';
 import * as projection from '../../src/task/task-status.js';
 
-  it('distinguishes assignment from execution and does not treat a ready label or header as proof', () => {
-    expect(status()).toMatchObject({ phase: '⏳ pending — assigned; execution unverified', owner: 'github-pilot-worker', cycle: 1,
-      requirements: 'Matched — current MAIN snapshot', sourceTimestamp: now, progress: null });
-    observations.records = [];
-    expect(status()).toMatchObject({ owner: 'Unassigned', phase: '❔ unknown — execution unverified', sourceTimestamp: null });
-    observations.records = [comment(2, { ...assignment, issue: root+'/wrong' })];
-    expect(status).toThrow('different canonical issue');
-    observations.records = [comment(1, assignment), comment(2, { ...assignment, requestId: 'second-owner' })];
-    expect(status).toThrow('Multiple assignments');
-  });
+function ownedTask() {
+  const state = canonicalState();
+  state.assignment!.owner = 'github-pilot-worker';
+  state.requirements = requirements(body);
+  state.updatedAt = now;
+  return state;
+}
 
+it('distinguishes verified installation ownership from issue labels and historical assignment comments', () => {
+  expect(status()).toMatchObject({ owner: 'Unassigned', phase: '❔ unknown — execution unverified', sourceTimestamp: null });
+  observations.records = [comment(2, { ...assignment, issue: root + '/wrong' }), comment(3, { ...assignment, requestId: 'second-owner' })];
+  expect(status().owner).toBe('Unassigned');
+  setFacts(ownedTask(), body);
+  expect(status()).toMatchObject({ source: 'installation', phase: '⏳ pending — assigned; execution unverified', owner: 'github-pilot-worker', cycle: 1,
+    requirements: 'Matched — current requirements digest', sourceTimestamp: now, progress: null });
+});
 
-  it('detects MAIN edits, preserves reconciliation history and ignores projected header changes', () => {
-    observations.currentBody = 'header not authoritative\n'+body;
-    expect(status().requirements).toContain('Matched');
-    observations.currentBody += 'New requirements\n';
-    expect(status()).toMatchObject({ next: asymmetric.stringContaining('i247 task-reconcile'), phase: '⛔ blocked — requirements changed', owner: 'github-pilot-worker', trigger: 'New matching owner/cycle requirements-reconcile record' });
-    expect(status().reason).toContain(digest(issueRequirements(observations.currentBody)));
-    const snapshot = issueRequirements(observations.currentBody);
-    observations.records.push(comment(3, { ...relation, kind: 'requirements-reconcile', requestId: 'explicit-reconciliation', requirements: { ...requirements, hash: digest(snapshot), snapshot } }));
-    expect(status().requirements).toContain('Matched');
-    expect(status().sourceRefs).toContain(`${root}#issuecomment-3`);
-    observations.currentBody = null;
-    expect(status).toThrow('lacks canonical');
-    expect(issueRequirements('no required heading')).toBe('no required heading');
-  });
-
+it('detects requirements edits through live issue prose and reads the accepted digest from the installation', () => {
+  const state = ownedTask();
+  setFacts(state, 'header not authoritative\n' + body);
+  expect(status().requirements).toContain('Matched');
+  const changed = 'header not authoritative\n' + body + 'New requirements\n';
+  observations.currentBody = changed;
+  expect(status()).toMatchObject({ next: asymmetric.stringContaining('i247 task-reconcile'), phase: '⛔ blocked — requirements changed', owner: 'github-pilot-worker' });
+  expect(status().reason).toContain(digest(issueRequirements(changed)));
+  state.requirements = requirements(changed);
+  setFacts(state, changed);
+  expect(status().requirements).toContain('Matched');
+  expect(status().sourceRefs).toContain(root);
+  observations.currentBody = null;
+  expect(status().reason).toBe('Issue lacks configured task sections.');
+  expect(issueRequirements('no required heading')).toBe('no required heading');
+});
 
   it('hashes arbitrary issue text without managed metadata or execution views and rejects empty requirements', () => {
     const metadata = '<!-- project-24-7:metadata:start -->\nManaged metadata\n<!-- project-24-7:metadata:end -->';
@@ -49,20 +57,19 @@ import * as projection from '../../src/task/task-status.js';
   });
 
 
-  it('reports owner-declared concrete wait/next/trigger and bounded child blockers without inventing child assignments', () => {
-    observations.records.push(comment(2, { ...relation, kind: 'binding-receipt', requestId: 'actual-binding', threadId: 'actual', link: 't3-thread://v2/environment/thread' }), comment(3, progress()));
-    const result = projection.projectTaskStatus(settings(), 8);
-    expect(result).toMatchObject({ owner: 'github-pilot-worker', thread: 't3-thread://v2/environment/thread',
-      sourceTimestamp: now, reason: asymmetric.stringContaining('independent reviewer'), trigger: 'Candidate gate and independent review reply',
-      progress: { revision: 'a'.repeat(40), timestamp: now } });
-    expect(vi.mocked(execFileSync).mock.calls.every(call => !call[1]!.includes('PATCH'))).toBe(true);
-    // Same SHA in a different cycle and foreign owner never supplies current progress.
-    observations.records.push(comment(4, { ...progress(), owner: 'someone-else' }), comment(5, { ...progress(), workCycle: 2 }));
-    expect(status().sourceRefs.at(-1)).toBe(`${root}#issuecomment-3`);
-    observations.records = [comment(3, progress()), comment(10, assignment)];
-    expect(status().phase).toContain('execution unverified');
-  });
-
+it('projects owner-declared wait, next and trigger from installed facts', () => {
+  const state = ownedTask();
+  state.binding = { threadId: 'actual', link: 't3-thread://v2/environment/thread', reference: root };
+  const { revision, reason, next, trigger, evidence, slices } = progress();
+  state.progress = { sha: revision, at: now, requirementsHash: state.requirements.hash, reason, next, trigger, evidence,
+    slices: slices.map(item => ({ ...item, phase: item.issue === 11 ? 'reported-complete' : 'implementing' })) };
+  setFacts(state, body);
+  const result = projection.projectTaskStatus(settings(), 8);
+  expect(result).toMatchObject({ owner: 'github-pilot-worker', thread: 't3-thread://v2/environment/thread',
+    sourceTimestamp: now, reason: asymmetric.stringContaining('independent reviewer'), trigger: 'Candidate gate and independent review reply',
+    progress: { revision, timestamp: now } });
+  expect(vi.mocked(execFileSync).mock.calls.every(call => !call[1]!.includes('PATCH'))).toBe(true);
+});
 
   it('hashes an actual heading outside projections, quotes and code fences while preserving MAIN bytes', () => {
     const start = '<!-- project-24-7:execution:start -->';

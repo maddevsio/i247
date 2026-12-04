@@ -15,7 +15,7 @@ export function sessionAlias(config: FactoryConfig, role: string, session: strin
   if (!settings) return alias(config, role);
   const issues = observation.githubPages(`repos/${settings.repository}/issues?state=open`, issueSchema);
   const matched = issues.filter(issue => issue.pull_request === undefined).flatMap(issue => {
-    const state = issueProtocolState(settings, issue);
+    const state = issueProtocolState({ ...settings, installation: config }, issue);
     return [state?.assignment, ...state?.decisionAssignments ?? []]
       .filter(assignment => assignment?.active && assignment.role === role && assignment.sessionId === session)
       .map(assignment => assignment!.owner);

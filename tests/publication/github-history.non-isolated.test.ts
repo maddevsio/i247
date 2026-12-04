@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import { boundHistory } from '../../src/publication/github-history.js';
 
-import { currentDecision, replaceBodyState, readBodyState, type BodyState } from '../../src/publication/github-body.js';
+import { bodyStateSchema, currentDecision, type BodyState } from '../../src/publication/github-body.js';
 
-import { canonicalState, canonicalText, bodyTime, taskUrl } from '../fixtures/github-fixture.js';
+import { canonicalState, bodyTime, taskUrl } from '../fixtures/github-fixture.js';
 
 import { candidateSha, previousSha } from '../fixtures/fixture.js';
 
@@ -58,8 +58,8 @@ function receiptRetentionCases() {
       ...Array.from({ length: 23 }, (_, i) => request(`history-${i}`, i % 2 ? 'superseded' : 'published'))];
     state.progress = { sha: candidateSha, assignmentId: state.assignment!.id, operationId: 'history-0', reason: 'Owner result', next: 'Review', trigger: 'Review', evidence: [], slices: [], at: bodyTime };
     state.requests.push(request('next', 'pending'));
-    const body = replaceBodyState(canonicalText, state);
-    const saved = readBodyState(body, state.issue)!;
+    boundHistory(state);
+    const saved = bodyStateSchema.parse(state);
     expect(saved.requests).toHaveLength(30);
     expect(saved.requests.some(r => r.id === 'oldest')).toBe(false);
     expect(saved.requests.some(r => r.id === 'history-0')).toBe(true);
@@ -126,8 +126,8 @@ function assignmentHistoryCases() {
     state.assignmentHistory = Array.from({ length: 31 }, (_, i) => ({ assignment: assignment(i === 0 ? 'execution-root' : `old-${i}`),
       binding: null, progress: null, disposition: 'stopped', reason: 'Stopped', reference: taskUrl(), at: bodyTime }));
     state.executionHistory = Array.from({ length: 31 }, (_, i) => execution(i === 0 ? 'execution-root' : `old-${i}`));
-    const pending = request('snapshot-reference', 'pending'); pending.operation = JSON.stringify({ requirementsHash: '1'.repeat(64) });
-    state.requests.push(pending);
+    state.progress = { sha: candidateSha, requirementsHash: '1'.repeat(64), reason: 'Linked candidate',
+      next: 'Review', trigger: 'New evidence', evidence: [], slices: [], at: bodyTime };
     state.requirementsHistory = Array.from({ length: 9 }, (_, i) => ({ requirements: { ...state.requirements, hash: i === 0 ? state.requirements.hash : `${i}`.repeat(64) }, reference: taskUrl(), at: bodyTime }));
     boundHistory(state);
     expect(state.assignmentHistory.map(h => h.assignment.id)).not.toContain('old-1');
@@ -144,14 +144,14 @@ function decisionReferenceCases() {
     state.decisionAssignments = [assignment('released')];
     state.decisions = Array.from({ length: 30 }, (_, i) => ({ ...decision(`d-${i}`, 'released'), sha: previousSha }));
     state.decisions.push(decision('latest', 'released'));
-    state.requests = [request('referenced'), request('discard'), ...Array.from({ length: 28 }, (_, i) => request(`r-${i}`))];
-    const pending = request('pending', 'pending'); pending.operation = JSON.stringify({ decisionId: 'd-0', operationId: 'referenced', assignmentId: 'released' });
+    state.requests = [request('comment-d-0'), request('discard'), ...Array.from({ length: 28 }, (_, i) => request(`r-${i}`))];
+    const pending = request('pending', 'pending'); pending.mutation = { action: 'revoke', targetId: 'd-0' };
     state.requests.push(pending);
     boundHistory(state);
     expect(state.decisions.map(d => d.id)).toContain('d-0');
     expect(state.decisions.map(d => d.id)).toContain('latest');
     expect(state.decisions.map(d => d.id)).not.toContain('d-1');
-    expect(state.requests.map(r => r.id)).toContain('referenced');
+    expect(state.requests.map(r => r.id)).toContain('comment-d-0');
     expect(state.requests.map(r => r.id)).not.toContain('discard');
   });
 

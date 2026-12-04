@@ -1,6 +1,5 @@
 import { args, data, fixtureFile, verbState } from '../fixtures/task-verb-fixture.js';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { sessionBindingKey } from '../../src/config/state/bindings.js';
@@ -41,7 +40,11 @@ function prepare(configure?: (config: FactoryConfig) => void) {
   configure?.(config);
   writeFileSync(fixtureFile.path, JSON.stringify(config));
   const store = coreStore(readTrackedConfig(fixtureFile.path));
-  store.update((state, save) => { delete state!.bindings[key]; save(state!); });
+  store.update((state, save) => {
+    delete state!.bindings[key];
+    delete state!.issueFacts?.[verbState.f.issues.get(8)!.html_url];
+    save(state!);
+  });
   verbState.f.issues.get(8)!.body = data.header('—');
   return store;
 }
@@ -148,7 +151,7 @@ it('names an observed but unregistered parent before suggesting a bind', () => {
   const store = prepare();
   hostThread({ threadId: child, parentThreadId: 'other-parent', relationshipToParent: 'subagent' });
   expect(assignmentReceiptSchema.parse(invoke(assign)).start).toMatchObject({ state: 'blocked', nextCommand: null, next: expect.stringContaining('Parent thread other-parent is unobserved') as unknown });
-  rmSync(join(store.directory, 'state.json'));
+  store.update((state, save) => { state!.bindings = {}; save(state!); });
   expect(invoke(status)).toMatchObject({ state: 'blocked', nextCommand: null, next: expect.stringContaining('register the actual parent receipt first') as unknown });
 });
 

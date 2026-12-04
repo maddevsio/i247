@@ -15,3 +15,10 @@ export function admissionRefusal(labels: string[], policy = defaultPolicy): stri
   if (!labels.some(name => taskLabelEqual(name, policy.taskReadyLabel))) return 'ready label required; coordinator may run task-ready after checking dependencies';
   return null;
 }
+
+/** An in-progress label without local ownership warrants operator reconciliation. */
+export function unknownOwnership(labels: string[], inProgress: string | undefined, active: boolean | undefined) {
+  return !active && inProgress !== undefined && labels.some(name => taskLabelEqual(name, inProgress));
+}
+
+export const ownershipDiagnosis = 'GitHub marks this Issue in progress. The supervisor reconciles existing ownership before reassignment.';

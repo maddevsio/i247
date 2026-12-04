@@ -53,9 +53,9 @@ The supervisor and configured coordinator can file approved tasks with `task-new
 use trusted ROLE/SESSION selectors and the configured task template.
 
 The harness derives the assignment, version, cycle, PR head SHA and request ID.
-It publishes through the issue’s [active protocol storage](issue-protocol-comments.md)
-and reads back. `task-impl`
-records an owner declaration for owned result criteria; CI evidence comes from
+It retains actionable facts in the managed installation and verifies GitHub
+readback. Confirmed outcomes use the [Issue event contract](issue-protocol-comments.md).
+`task-impl` records an owner declaration for owned result criteria; CI evidence comes from
 `ci-status` observation and does not grant independent review or acceptance.
 Independent decisions use one configured verb:
 
@@ -110,9 +110,10 @@ posting again. A pending publication is superseded when its requirements or work
 
 A write waits for another actor whose command receipt has started but not finished, including the interval after canonical persistence and before confirmed publication. The refusal names the actor alias, verb and request. Superseded publications do not retain admission. Pending publications retry in persisted request order: only the oldest may retry now, as named by task-status. Younger requests wait for it to finish. While a publication is pending, new requests on that issue are refused; the named owner must retry the original command. Review, decision and result retries retain the original candidate SHA. If the head changed, re-check the new head and provide a new scoped report instead of replaying the original evidence. Later configured decision purposes require earlier purposes to have published passing decisions for the same head.
 
-Repeating an unfinished `task-new` recovers the open issue with the same title
-and existing command digest before creating another issue. A matching finished
-receipt returns the existing issue without another creation write. Unfinished commands
+Repeating an unfinished `task-new` uses the Issue number confirmed by the
+original creation response. If that number is unknown after an interrupted POST,
+the command refuses a second create and reports that the outcome needs inspection.
+A finished receipt returns the existing Issue. Unfinished commands
 older than the 30-minute CI wait deadline retain admission and show their original
 recovery instructions as stale. A verb refusal after a persisted start finishes
 its command receipt with exit 2.
@@ -271,15 +272,11 @@ Malformed external issues without managed metadata require `--input-file <full-t
 For state-only edits omit --input-file to keep the existing requirements. Requirements
 edits still use --input-file. A coordinator editing backlog must pass --state backlog.
 
-Canonical BODY persistence and compatibility publication hold a nonblocking Node directory
-lock per repository and issue, shared across checkouts through the account cache.
-The lock covers final observation, admission, PATCH and readback. A competing
-local process is refused before writing and must explicitly retry its original
-command. The holder records its PID and process start time. A dead holder is recovered
-on retry; a live holder is never expired. This serializes cooperating writers on
-one host. Writers on different
-hosts or external GitHub clients still require operational single-writer routing;
-GitHub BODY edits do not provide a cross-host compare-and-swap transaction.
+Task facts are saved under the managed installation's writer boundary with a
+version check. The repository-and-Issue lock serializes cooperating writers
+during assignment and Issue event publication. Publish work for one repository
+through its configured installation. GitHub supplies live requirements and
+native evidence, and Issue comments show confirmed outcomes.
 
 `i247 deliver-queue --role coordinator --session actual-thread-id [--max n] [--issues 12,34]`
 processes published approved candidates in configured native Priority rank order.

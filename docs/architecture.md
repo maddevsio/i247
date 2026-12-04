@@ -5,7 +5,7 @@ flowchart LR
     Owner["People · product direction and authority"] --> T3["T3 Code · role threads, worktrees and wake-ups"]
     T3 -->|"Roles call CLI and read results"| I["i247 · project configuration, plugins, sensors and CLI"]
     I -->|"Observe and publish"| G["GitHub · issues, PRs, Actions and merges"]
-    I -->|"Record local state"| S["Installation · bindings, STOP and recovery"]
+    I -->|"Record local state"| S["Installation · assignments, evidence bindings, STOP and recovery"]
     I -->|"Observe threads and send configured digests"| T3
 ```
 
@@ -23,11 +23,14 @@ flowchart TD
     Ready["Approved issue is READY"] --> Assign["Coordinator checks admission and assigns the bound worker"]
     Assign --> Implement["Implementer starts in a worker branch and runs the local gate"]
     Implement --> Candidate["Push PR and publish the result for its head SHA"]
-    Candidate --> Review["Independent review and product acceptance when configured"]
+    Candidate -->|If the result satisfies review prerequisites| Review["Assigned independent review"]
     Candidate --> CI["Hosted CI for the exact candidate"]
+    CI -->|If green CI is a review prerequisite| Review
     Review -->|Changes requested| Implement
     CI -->|Candidate needs a fix| Implement
-    Review -->|Required decisions pass| Delivery["Coordinator checks delivery eligibility"]
+    Review -->|Approved, acceptance required| Accept["Assigned product acceptance after its prerequisites pass"]
+    Review -->|Approved, review is the last required decision| Delivery["Coordinator joins green CI and all required decisions"]
+    Accept -->|Approved| Delivery
     CI -->|Required checks pass| Delivery
     Delivery -->|New base with merge-result freshness and clean merge| Refresh["Check CI for a new merge result"]
     Refresh -->|Green on current base| Delivery
@@ -45,7 +48,8 @@ registers the actual parent, child and task placement. The assigned implementer
 records the start from a feature worktree. Each independent decision comes from
 its assigned decision owner. The configured stage prerequisites determine
 whether review may start on publication or must wait for green CI. Product
-acceptance has its own decision when the project requires it.
+acceptance has its own assignment and decision when configured. In the batch
+example, the review must pass before the coordinator assigns the acceptor.
 [Coordinator entry](coordinator-entry.md) · [Worker protocol](worker-protocol.md) ·
 [Stage and decision configuration](../examples/config/README.md)
 
@@ -53,8 +57,10 @@ The CLI binds writes to trusted role and session selectors and checks
 operation permissions, assignment scope and the current work cycle.
 The coordinator keeps one writer per conflicting checkout, file set or PR
 body and releases ownership before reassigning. Checkout-bound verbs verify
-the worker's linked worktree. Publication checks the relevant issue state and
-verifies the write by reading it back.
+the worker's linked worktree. Task commands compare the current issue
+requirements before saving task facts. The installation checks the task version
+and serializes cooperating writers for the same repository and issue.
+Publication observes the external effect to confirm the write.
 [Task commands](task-verbs.md) · [Owned evidence and recovery](adr/active/owned-exact-revision-evidence.md)
 
 | Changed fact | Effect on the task |
@@ -71,8 +77,8 @@ verifies the write by reading it back.
 | Human owner and supervisor | The human sets direction and delegates authority. The supervisor resolves scope and priority within that delegation. Approved requirements belong in the GitHub issue. | [Roles](principles.md#roles) |
 | Coordinator and specialists | The coordinator assigns and routes work and performs authorized delivery. Specialists publish their own results and independent decisions. T3 holds execution, conversations and actual thread identities. | [Coordinator entry](coordinator-entry.md) · [Worker protocol](worker-protocol.md) |
 | i247 | The selected configuration defines desired roles, permissions, stages, CI and schedules. The CLI validates transitions and publishes evidence. Sensors provide bounded observations and report missing facts as unknown. | [Configuration](configuration.md) · [CLI reference](interfaces.md) |
-| GitHub | Issue descriptions hold requirements. The task protocol records assignments, accepted requirements identity, submissions, decisions and delivery verification in managed issue metadata or publisher comments on converted issues. PR refs and Actions supply head, base, tested commit and check evidence. GitHub records the merge and issue closure. | [Issue protocol](issue-protocol-comments.md) · [Exact-candidate CI](adr/active/exact-candidate-ci.md) |
-| Installation-local state | The installation records role bindings, STOP, schedule receipts and pending obligations. The observed T3 and GitHub records supply external execution and publication facts. | [Installation state](operational-config.md) · [Schedules](external-schedules.md) |
+| GitHub | Issue descriptions hold current requirements, with labels and native fields for admission. The issue timeline shows confirmed events. PRs hold changes and evidence, including independent decision text. PR refs and Actions supply revision and check evidence. GitHub records merge and issue closure. | [Issue events](issue-protocol-comments.md) · [Exact-candidate CI](adr/active/exact-candidate-ci.md) |
+| Installation-local state | The installation retains active assignments and execution, the accepted requirements digest, and the exact candidate and decision bindings. It also keeps verified delivery facts, pending command receipts, STOP, role bindings and schedule receipts. | [Installation state](operational-config.md) · [Schedules](external-schedules.md) |
 
 ## Operate and recover
 
@@ -90,8 +96,10 @@ verifies the write by reading it back.
   pending obligations before selecting the next action. [Installation state](operational-config.md) ·
   [Coordinator entry](coordinator-entry.md)
 - **Recover a write.** i247 retains intent and receipts so an operator can inspect
-  actual GitHub or T3 state when a reply is lost. Retry the same task command
-  explicitly. For an uncertain merge, verify the PR and issue before concluding
+  actual GitHub or T3 state when a reply is lost. Follow the owning command's
+  explicit retry guidance. After uncertain issue creation, retry can finish
+  when the original response confirmed the new issue number. After an
+  uncertain merge, verify the PR and issue before concluding
   delivery. [In-flight receipts](interfaces.md#in-flight-command-receipts) ·
   [Task commands](task-verbs.md)
 

@@ -112,8 +112,11 @@ New users need a verified way to launch the application locally.
 
 ## Acceptance criteria
 - [ ] **AC-01** — A fresh user can follow README and see the documented result.
-- [ ] **AC-02** — Required CI passes for the candidate and independent review approves it.
+- [ ] **AC-02** — make check and CI check green on the head SHA; independent review.
 ```
+
+If the project sets `ci.localCheck: quick`, use `make quick` in the final
+criterion. Keep the exact-head CI and independent review requirements.
 
 From the trusted coordinator session, use the actual session ID. Preview the
 request with `--dry-run`, then remove that flag to create the issue:
@@ -131,8 +134,10 @@ Select a priority from the project configuration. The built-in priorities are:
 
 `--state auto` makes the task READY when dependencies are closed and waiting
 otherwise. Read the returned issue with `i247 task-status --issue N --format json`.
-On uncertain creation, inspect GitHub and repeat the same request. To adopt an
-existing issue, reconcile its body against the task template and use
+On uncertain creation, inspect GitHub and follow the recovery guidance for the
+original request. [Issue event recovery](issue-protocol-comments.md#recovery-facts)
+
+To adopt an existing issue, reconcile its body against the task template and use
 `task-edit` with an explicit state and the configured priority and type.
 [Task creation and editing](interfaces.md#creating-tasks)
 
@@ -146,7 +151,8 @@ existing issue, reconcile its body against the task template and use
    head. Read `ci-status` for that candidate and follow the dispatch hint when
    authorized. [Worker protocol](worker-protocol.md)
 3. An independently assigned reviewer checks the current candidate. Obtain any
-   additional configured decisions, such as product acceptance. [Task commands](task-verbs.md)
+   additional configured decisions when their prerequisites pass. A project can
+   require review approval before assigning product acceptance. [Task commands](task-verbs.md)
 4. The authorized delivery role runs guarded delivery after the required
    decisions and green CI. Confirm the merged revision, closed issue and
    durable delivery receipt. Use task status to identify an outstanding owner

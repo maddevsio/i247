@@ -3,7 +3,6 @@ import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { quality, scenario, source } from '../fixtures/task-new-fixture.js';
 import * as files from 'node:fs';
 import { expect, it } from 'vitest';
-import { readBodyState } from '../../src/publication/github-body.js';
 import * as mutations from '../../src/task/github-update.js';
 import * as markdown from '../../src/cli/markdown-source.js';
 import { actors } from '../fixtures/fixture.js';
@@ -17,7 +16,6 @@ it('renders the exact template, resolves all links once, creates a ready issue a
   const s = scenario();
     s.own({ parent: '#1', depends: '#1,#2', blocks: '#3' });
     expect(s.gh.mock.calls.filter(call => call[1]!.includes('graphql')).length).toBeGreaterThan(0);
-    expect(s.gh).toHaveBeenCalledWith('gh', ['api', '--paginate', '--jq', '.[] | select(.title == "New task") | {number, title, body, html_url}', 'repos/maddevsio/i247/issues?state=open&per_page=100', '--include'], expect.objectContaining({ encoding: 'utf8' }));
     const created = createdTask.parse(JSON.parse(s.output[0]));
     expect(created).toEqual({ issue: 90, url: 'https://github.com/maddevsio/i247/issues/90', label: 'ready', repository: 'maddevsio/i247', next: 'Read task-status for the created issue before assigning work.' });
     const post = s.gh.mock.calls.find(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))!;
@@ -27,11 +25,9 @@ it('renders the exact template, resolves all links once, creates a ready issue a
     expect(s.native.issues.get(90)!.parent!.number).toBe(1);
     const body = payload.body;
     expect(markdown.requirementsText(body)).toBe(source.trim());
-    const started = readBodyState(body, created.url)!;
-    expect(started.requests[0].command).toMatchObject({ verb: 'task-new', issue: 0, sessionId: 'actual-thread', startedAt: new Date(bodyTime).toISOString(), finishedAt: null, exit: null });
-    const patch = s.gh.mock.calls.find(call => call[1]!.includes('PATCH'))!;
-    const completed = readBodyState(readGithubInput(patch[2], githubBodySchema).body, created.url)!;
-    expect(completed.requests[0].command).toMatchObject({ issue: 90, exit: 0, finishedAt: new Date(bodyTime).toISOString() });
+    expect(body).not.toContain('project-24-7:metadata');
+    const completed = s.read(created.url, body)!;
+    expect(completed.requests[0].command).toMatchObject({ verb: 'task-new', sessionId: 'actual-thread', issue: 90, exit: 0, finishedAt: new Date(bodyTime).toISOString() });
 });
 
 
@@ -168,7 +164,7 @@ it('lets the supervisor file tasks with its own trusted identity', async () => {
   await s.run([], s.args.map((arg, index) => index === s.args.indexOf('--role') + 1 ? 'supervisor' : arg));
   const post = s.gh.mock.calls.find(call => (call[1]!.includes('POST') && !call[1]!.includes('graphql')))!;
   const body = readGithubInput(post[2], githubBodySchema).body;
-  expect(readBodyState(body, 'https://github.com/maddevsio/i247/issues/0')!.requests[0].command!.role).toBe('supervisor');
+  expect(s.read('https://github.com/maddevsio/i247/issues/90', body)!.requests[0].command!.role).toBe('supervisor');
 });
 
 it('accepts inline prose through the same task creation path', () => {

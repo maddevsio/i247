@@ -2,8 +2,7 @@ import { githubNumberSchema } from '../model/github-number.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
-import { readStoredBodyState } from '../publication/github-body.js';
-import { issueRecordGeneration, storedIssueRecordState } from '../publication/github-issue-records.js';
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import type { ReadinessConfig } from './pr-observation.js';
 
 const page = { pageInfo: z.object({ hasNextPage: z.boolean().refine(value => !value, 'GraphQL label refresh exceeds the PR or label page limit; narrow the repository before retrying') }) };
@@ -17,15 +16,9 @@ function hasPublishedReadiness(pull: z.infer<typeof schema>['repository']['pullR
   const { repository } = settings;
   return pull.closingIssuesReferences.nodes.some(issue => {
     if (issue.url.toLowerCase() !== `https://github.com/${repository.toLowerCase()}/issues/${issue.number}`) return false;
-    const generation = issueRecordGeneration(issue.body);
-    const state = generation ? storedIssueRecordState(settings, issue.url, generation) : legacyReadiness(issue);
+    const state = issueProtocolState(settings, { body: issue.body, html_url: issue.url });
     return state?.requests.some(receipt => receipt.publication?.pr === pull.number && receipt.publication.status === 'published') ?? false;
   });
-}
-
-function legacyReadiness(issue: { body: string; url: string }) {
-  try { return readStoredBodyState(issue.body, issue.url); }
-  catch { return null; }
 }
 
 /** One bounded bulk query and at most one aliased mutation; no readiness or body publication. */

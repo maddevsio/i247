@@ -1,20 +1,20 @@
-import { issueProtocolState, issueRecordGeneration, recoverIssueNotices } from './github-issue-records.js';
-import { requirementReference } from './github-issue-record-message.js';
+import { issueProtocolState } from './github-issue-records.js';
+import { requirementReference } from './github-issue-outcome.js';
 import { recordRequirementRevision } from './github-requirement-revision.js';
 import { requireImplementerSlot } from '../task/task-capacity.js';
 import { withIssueWriter } from './issue-writer.js';
 import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
-import { admissionRefusal } from '../task/task-state.js';
+import { admissionRefusal, ownershipDiagnosis, unknownOwnership } from '../task/task-state.js';
 import { requireIntakeApproval } from '../task/intake-approval.js';
 import { selectedConfigSource } from '../config/config-source.js';
 import { readWorkflow } from '../config/workflow.js';
-import { retainedOperation, retainedDigest } from './mutation-retry.js';
+import { withIssueInstallation } from './installation-issue-state.js';
 import { mutationPublication, mutationReceipt } from './mutation-receipt.js';
 import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import * as decisionNotes from '../config/decision-notes.js';
-import { initialState } from './github-body-legacy.js';
+import { newTaskState } from '../task/task-metadata.js';
 import { writeIssue } from './github-body-write.js';
 import { refusePendingPublication, type BodyState } from './github-body.js';
 import { requireDecisionAssignment } from '../task/github-decision-assignment.js';
@@ -28,16 +28,17 @@ import { invocationConfigFlag } from '../config/config-source.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 import { retirePublications, supersedePublications } from './publication-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { storedCommand } from '../cli/command-storage.js';
+import { decisionPermission } from './decisions.js';
 
 export function runMutation<T extends Update | Decision>(config: FactoryConfig, actor: Actor, raw: unknown,
   tool: 'github.update' | 'github.decision', schema: z.ZodType<T | z.infer<typeof retryInput>>,
   operation: (input: T, state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date = () => new Date(), observations?: PublicationObservations, complete = true): unknown {
   authorize(config, actor, tool);
   const input = schema.parse(raw);
-  if (input.action === 'retry') return runMutation(config, actor, retainedOperation(config, input, tool), tool, schema, operation, clock, observations, complete);
-  if (input.action === 'assign' || input.action === 'assign-decision' || input.action === 'rework') authorize(config, actor, 'task.assign');
-  if (input.action === 'release') authorize(config, actor, 'task.release');
-  const execute = () => mutate(config, actor, input, (state, settings, now) => operation(input as T, state, settings, now), clock, observations, complete);
+  if (input.action === 'retry') return withIssueInstallation(config, () => retryMutation(config, actor, input, tool, observations, complete));
+  authorizeOwnershipMutation(config, actor, input.action);
+  const execute = () => withIssueInstallation(config, () => mutate(config, actor, input, (state, settings, now) => operation(input as T, state, settings, now), clock, observations, complete));
   if (input.action === 'assign' && config.tasks.maxActive !== undefined && config.githubReadiness) {
     return withIssueWriter(config.githubReadiness.repository, 0, execute);
   }
@@ -50,14 +51,14 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const hash = digest({ actor, input });
   const previous = current?.requests.find(r => r.id === input.requestId);
   if (previous) {
-    const retainedHash = retainedDigest(input, actor, previous.operation, hash);
-    return resumeMutation(input, current!, previous, retainedHash, context, observations, complete);
+    if (previous.digest !== hash) throw new VerbRefusal('Request ID already has a different actor or payload');
+    return resumeMutation(current!, previous, context, actor, observations, complete);
   }
-  if ((current?.version ?? 0) !== input.expectedVersion) throw new Error('Stale BODY version; reconcile before explicit retry');
+  if ((current?.version ?? 0) !== input.expectedVersion) throw new Error('Stale issue facts version; reconcile before explicit retry');
   if (input.action === 'assign') requireAssignmentAdmission(context);
   const now = clock().toISOString();
   validateFreshRequirements(current, input, before, settings);
-  const state = createMutationState(actor, input, context, now);
+  const state = createMutationState(context, now);
   operation(state, settings, now);
   if (input.action === 'assign') refreshRequirements(state, before.body, settings.taskSections);
   if (input.action === 'assign' || input.action === 'reconcile') recordRequirementRevision(settings, before.body, state);
@@ -68,10 +69,10 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   return finishMutation(settings, endpoint, input.requestId, true, observations, complete, readback);
 }
 
-function observeMutation(config: FactoryConfig, actor: Actor, input: Update | Decision, observations?: PublicationObservations) {
+function observeMutation(config: FactoryConfig, actor: Actor, input: Update | Decision | z.infer<typeof retryInput>, observations?: PublicationObservations) {
   const project = (config.id === input.projectId) ? config : undefined;
-  if (!project?.githubReadiness) throw new Error('Project has no GitHub BODY contract');
-  const settings = readinessForIssue({ ...project.githubReadiness, invocationConfigPath: selectedConfigSource(config, 'invocation'), workflow: readWorkflow(config, project), root: project.root, policy: project.policy, stalled: project.tasks.stall }, input.issue);
+  if (!project?.githubReadiness) throw new Error('Project has no GitHub readiness contract');
+  const settings = readinessForIssue({ ...project.githubReadiness, installation: config, invocationConfigPath: selectedConfigSource(config, 'invocation'), workflow: readWorkflow(config, project), root: project.root, policy: project.policy, stalled: project.tasks.stall }, input.issue);
   if (input.action === 'record') decisionNotes.validateNotesLength(input.reason, project.policy.decisionNotesCharacters);
   if (!observations?.writerVerified) verifyBodyWriter(settings);
   if (observations) observations.writerVerified = true;
@@ -92,10 +93,12 @@ const assignmentIssueSchema = z.object({
   labels: z.array(z.object({ name: z.string() })),
 });
 
-function requireAssignmentAdmission({ settings, before, config, rawIssue }: MutationContext) {
+function requireAssignmentAdmission({ settings, before, config, rawIssue, current }: MutationContext) {
   const { state, labels } = assignmentIssueSchema.parse(rawIssue);
   if (state !== 'open') throw new VerbRefusal('Only open tasks may be assigned');
-  const refusal = admissionRefusal(labels.map(label => label.name), config.policy);
+  const names = labels.map(label => label.name);
+  if (unknownOwnership(names, settings.issueStateLabels?.['in-progress'].name, current?.assignment?.active)) throw new VerbRefusal(ownershipDiagnosis);
+  const refusal = admissionRefusal(names, config.policy);
   if (refusal) throw new VerbRefusal(refusal);
   if (settings.trustedApprovers) requireIntakeApproval(settings, before, config.policy.taskReadyLabel);
   const fields = taskFieldsDriver(config);
@@ -103,44 +106,71 @@ function requireAssignmentAdmission({ settings, before, config, rawIssue }: Muta
   requireImplementerSlot(config, settings);
 }
 
-function resumeMutation(input: Update | Decision, state: BodyState, previous: BodyState['requests'][number], hash: string, context: MutationContext, observations: PublicationObservations | undefined, complete: boolean) {
-  const { settings, endpoint, before } = context;
+function retryMutation(config: FactoryConfig, actor: Actor, input: z.infer<typeof retryInput>, tool: 'github.update' | 'github.decision', observations: PublicationObservations | undefined, complete: boolean) {
+  const context = observeMutation(config, actor, input, observations);
+  const previous = context.current?.requests.find(receipt => receipt.id === input.requestId);
+  if (!previous?.command || previous.tool !== tool || previous.command.role !== actor.role || storedCommand(context.current!, previous).sessionId !== actor.sessionId) {
+    throw new VerbRefusal('No retry receipt for this operation and trusted actor');
+  }
+  return resumeMutation(context.current!, previous, context, actor, observations, complete);
+}
+
+function authorizeOwnershipMutation(config: FactoryConfig, actor: Actor, action: string) {
+  if (['assign', 'assign-decision', 'rework'].includes(action)) authorize(config, actor, 'task.assign');
+  if (action === 'release') authorize(config, actor, 'task.release');
+}
+
+function authorizeRetainedMutation({ config, settings }: MutationContext, actor: Actor, state: BodyState, receipt: BodyState['requests'][number]) {
+  const { mutation } = receipt;
+  if (!mutation) throw new VerbRefusal('No authorized operation retained for this retry');
+  const { action, targetId } = mutation;
+  authorizeOwnershipMutation(config, actor, action);
+  if (['start', 'checkpoint', 'progress', 'reconcile'].includes(action)) authorize(config, actor, 'work.submit');
+  if (action === 'triage') authorize(config, actor, 'task.triage');
+  if (!['record', 'link-comment', 'revoke'].includes(action)) return;
+  const decision = state.decisions.find(item => item.id === (targetId ?? receipt.id));
+  if (!decision) throw new VerbRefusal('No authorized decision retained for this retry');
+  authorize(config, actor, decisionPermission(settings, decision.purpose));
+}
+
+function resumeMutation(state: BodyState, previous: BodyState['requests'][number], context: MutationContext, actor: Actor, observations: PublicationObservations | undefined, complete: boolean) {
+  const { settings, endpoint } = context;
+  authorizeRetainedMutation(context, actor, state, previous);
   if (previous.publication?.status === 'superseded') {
-    retirePublications(settings, input.issue);
-    throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile${invocationConfigFlag(context.config)} --role <owner-role> --session <assigned-thread> --issue ${input.issue}`);
+    retirePublications(settings, settings.issue);
+    throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile${invocationConfigFlag(context.config)} --role <owner-role> --session <assigned-thread> --issue ${settings.issue}`);
   }
-  if (previous.digest !== hash) throw new Error('Request ID already has a different actor or payload');
-  recoverIssueNotices(settings, before);
-  if (input.action === 'assign-decision') requireDecisionAssignment(settings, state, input.purpose);
-  const tool = ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update';
-  const upgrade = previous.operation === undefined;
-  if (upgrade) {
-    previous.operation = JSON.stringify(input); previous.tool = tool; state.version++;
-    writeIssue(endpoint, before, state, settings, observations);
-  }
-  return finishMutation(settings, endpoint, input.requestId, upgrade, observations, complete);
+  if (previous.mutation?.action === 'assign-decision') requireDecisionAssignment(settings, state, previous.mutation.purpose!);
+  return finishMutation(settings, endpoint, previous.id, false, observations, complete);
 }
 
 function validateFreshRequirements(current: BodyState | null, input: Update | Decision, before: IssueResponse, settings: ReadinessConfig) {
-  if (!current && input.action !== 'reconcile' && input.action !== 'assign' && input.action !== 'release') throw new Error('Reconcile/migrate BODY before ordinary updates');
-  if (!current || ['reconcile', 'assign', 'release'].includes(input.action)) return;
+  if (!current && input.action !== 'assign') throw new VerbRefusal('Active GitHub assignment ownership required');
+  if (!current || ['assign', 'release'].includes(input.action)) return;
   const observed = requirements(before.body, settings.taskSections);
+  if (input.action === 'reconcile') {
+    if (current.requirements.hash === observed.hash) throw new VerbRefusal('Requirements have not changed');
+    return;
+  }
   if (current.requirements.hash === observed.hash) return;
-  if (issueRecordGeneration(before.body) && input.action === 'progress') {
+  if (input.action === 'progress') {
     throw new VerbRefusal(`TASK-IMPL refused: requirements changed (${requirementReference(current.requirements)} → ${requirementReference(observed)})\nRun task-reconcile before submitting.`);
   }
   throw new Error('Current MAIN requirements changed; reconcile first');
 }
 
-function createMutationState(actor: Actor, input: Update | Decision, context: MutationContext, now: string) {
+function createMutationState(context: MutationContext, now: string) {
   const { settings, before, current } = context;
-  return current ? structuredClone(current) : initialState(settings, actor, input.issue, before.body, before.html_url, now, input.action === 'assign', input.action === 'release');
+  if (current) return structuredClone(current);
+  const state = newTaskState(before.html_url, before.body, now);
+  state.requirements = requirements(before.body, settings.taskSections);
+  return state;
 }
 
 function persistMutation(context: MutationContext, state: BodyState, input: Update | Decision, observations?: PublicationObservations) {
   const { settings, endpoint, before } = context;
   const write = () => writeIssue(endpoint, before, state, settings, observations);
-  const exclusive = ['assign', 'assign-decision', 'release', 'rework'].includes(input.action) && issueRecordGeneration(before.body);
+  const exclusive = ['assign', 'assign-decision', 'release', 'rework'].includes(input.action);
   try { return exclusive ? withIssueWriter(settings.repository, settings.issue, write) : write(); } catch (error) {
     rethrowGithubRateLimit(error);
     const failure = publicationError(error);

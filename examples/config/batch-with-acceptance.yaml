@@ -359,7 +359,6 @@ githubReadiness:
         next: Assigned acceptor records the product decision
         requiredForDelivery: true
   testFixture: false
-  metadataBudgetBytes: 60000
   progressLimit: 30m
   trustedApprovers:
     - example-maintainer

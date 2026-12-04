@@ -4,7 +4,6 @@ vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { writeFileSync } from 'node:fs';
 import { runTaskNew } from '../../src/task/task-new.js';
 import { runTaskEdit } from '../../src/task/task-edit.js';
-import { readBodyState } from '../../src/publication/github-body.js';
 import { nativeTaskCase, taskSource } from '../fixtures/task-native-command-fixture.js';
 
 function createNativeTask(s: Parameters<Parameters<typeof nativeTaskCase>[0]>[0]) {
@@ -23,7 +22,7 @@ it('creates native tasks with a safe pending label, completes native readback th
     expect(s.calls.filter(call => call.includes('--method POST repos/'))).toHaveLength(1);
     const creation = s.execute.mock.calls.find(call => call[1]?.includes('POST') && !call[1]?.includes('graphql'))!;
     expect(JSON.parse(String((creation[2] as { input: string }).input)) as unknown).toHaveProperty('labels', ['waiting']);
-    const state = readBodyState(s.issue.body, s.issue.html_url)!;
+    const state = s.state();
     expect(state.requests[0].command?.finishedAt).not.toBeNull();
     runTaskNew(s.values, ['task-new'], write);
     expect(s.calls.filter(call => call.includes('--method POST repos/'))).toHaveLength(1);
@@ -32,6 +31,7 @@ it('creates native tasks with a safe pending label, completes native readback th
 it('edits type and requirements using native metadata, and dry-runs remain read-only', () => nativeTaskCase(s => {
     const write = createNativeTask(s);
     const before = s.issue.body;
+    const accepted = s.state().requirements.hash;
     const values = { config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', state: 'auto', type: 'Bug', format: 'json' };
     runTaskEdit({ ...values, 'dry-run': true }, ['task-edit'], write);
     expect(s.issue.body).toBe(before);
@@ -43,7 +43,8 @@ it('edits type and requirements using native metadata, and dry-runs remain read-
     writeFileSync(s.input, taskSource.replace('Result.', 'Changed result.'));
     runTaskEdit({ ...values, 'input-file': s.input }, ['task-edit'], write);
     expect(s.issue.body).toContain('Changed result.');
-    expect(readBodyState(s.issue.body, s.issue.html_url)!.requirements.snapshot).toContain('Result.');
+    expect(s.state().requirements.hash).toBe(accepted);
+    expect(s.state().requirements.snapshot).toBeUndefined();
 }));
 
 it('retains an uncertain native creation and resumes the same intent without another issue or duplicate scalar write', () => nativeTaskCase(s => {
@@ -58,7 +59,7 @@ it('retains an uncertain native creation and resumes the same intent without ano
   const write = (text: string) => s.output.push(text);
   expect(() => runTaskNew(s.values, ['task-new'], write)).toThrow('Uncertain native response');
   expect(s.issue.labels).toEqual([{ name: 'waiting' }]);
-  expect(readBodyState(s.issue.body, s.issue.html_url)!.requests[0].command?.finishedAt).toBeNull();
+  expect(s.state().requests[0].command?.finishedAt).toBeNull();
   runTaskNew(s.values, ['task-new'], write);
   expect(s.issue.labels).toEqual([{ name: 'ready' }]);
   expect(s.calls.filter(call => call.includes('--method POST repos/'))).toHaveLength(1);
@@ -83,7 +84,7 @@ it('preserves a concurrent body edit during native creation and keeps its receip
   expect(() => runTaskNew(s.values, ['task-new'], () => undefined)).toThrow('changed during native publication');
   expect(s.issue.body).toContain('External change.');
   expect(s.issue.labels).toEqual([{ name: 'waiting' }]);
-  expect(readBodyState(s.issue.body, s.issue.html_url)!.requests[0].command?.finishedAt).toBeNull();
+  expect(s.state().requests[0].command?.finishedAt).toBeNull();
 }));
 
 it.each(['body', 'labels'])('refuses completion after concurrent %s changes during a native edit', field => nativeTaskCase(s => {
@@ -100,7 +101,7 @@ it.each(['body', 'labels'])('refuses completion after concurrent %s changes duri
   const values = { config: s.values.config, project: 'example', role: 'coordinator', session: 'coordinator-session', issue: '90', state: 'auto', type: 'Bug' };
   expect(() => runTaskEdit(values, ['task-edit'], () => undefined)).toThrow('Issue changed during native edit');
   expect(s.native.issueType?.name).toBe('Bug');
-  expect(readBodyState(s.issue.body, s.issue.html_url)!.requests.at(-1)!.command?.finishedAt).toBeNull();
+  expect(s.state().requests.at(-1)!.command?.finishedAt).toBeNull();
   if (field === 'body') expect(s.issue.body).toContain('Concurrent requirements.');
   else expect(s.issue.labels).toContainEqual({ name: 'external' });
 }));

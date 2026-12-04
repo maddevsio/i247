@@ -36,7 +36,7 @@ function workerEvidence(row: ReadinessConfig['outcomes'][number], config: Readin
 
 function scopedResult(native: ReturnType<typeof nativeResult>, outcome: ReturnType<typeof workerEvidence>, decision: ReturnType<typeof decisionEvidence>['decision'], resolved: ReturnType<typeof decisionEvidence>['resolved'], purpose: string, metadata: PrObservation['metadata'], config: ReadinessConfig) {
   const icons = { passed: '✅ passed', failed: '❌ failed', pending: '⏳ pending', blocked: '⛔ blocked', unknown: '❔ unknown' };
-  if (outcome) return { verdict: outcome.verdict, status: `${icons[outcome.verdict]} — worker result: ${outcome.summary}`, owner: `${metadata!.progress!.role} / ${metadata!.assignment!.owner}`, refs: outcome.evidence };
+  if (outcome) return { verdict: outcome.verdict, status: `${icons[outcome.verdict]} — worker result: ${outcome.summary ?? 'See the PR description'}`, owner: `${metadata!.progress!.role} / ${metadata!.assignment!.owner}`, refs: outcome.evidence };
   if (!decision || native.verdict === 'blocked') return native;
   return { verdict: decision.verdict, status: `${icons[decision.verdict]} — ${decision.reason}${resolved!.carriedFrom ? `; ${purpose} ✅ (carried from ${abbreviateCommitSha(resolved!.carriedFrom)})` : ''}`,
     owner: `${decision.role} / ${decision.sessionId}`, refs: [`https://github.com/${config.repository}/issues/${config.issue}`, ...decision.evidence] };

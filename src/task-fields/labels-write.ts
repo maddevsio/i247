@@ -1,14 +1,12 @@
 import { githubExec } from '../github/github-process.js';
 import { github } from '../pr/pr-observation.js';
-import { readBodyState, replaceBodyState } from '../publication/github-body.js';
 import { nativeOperationState, nativeOperationValue } from '../native/native-write.js';
 import { nativeTarget, type NativeOperation, type NativePlan } from '../native/native-plan.js';
 import { assertNativeIdentity } from '../native/native-read.js';
-import { nativeReference } from '../native/native-schema.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { labelsIssueSchema, labelsReadIssue, labelsRelations } from './labels-read.js';
-import { issueProtocolState, issueRecordGeneration, publishIssueRecord } from '../publication/github-issue-records.js';
-import { transitionRecord } from '../publication/github-comment-record.js';
+import { labelsIssueSchema, labelsReadIssue, labelsRelationIdentity, labelsRelations } from './labels-read.js';
+import { issueProtocolState } from '../publication/github-issue-records.js';
+import { saveIssueFacts } from '../publication/installation-issue-state.js';
 
 type Storage = Parameters<typeof issueProtocolState>[0];
 
@@ -54,7 +52,7 @@ function apply(plan: NativePlan, operation: NativeOperation, storage?: Storage) 
   const value = target(plan, operation.issue);
   const endpoint = `repos/${value.repository}/issues/${value.number}`;
   const current = labelsIssueSchema.parse(github(endpoint));
-  const payload: { body?: string; labels?: string[] } = {};
+  const payload: { labels?: string[] } = {};
   if (operation.kind === 'type' || operation.kind === 'priority') {
     const prefix = `${operation.kind}:`;
     payload.labels = current.labels.map(label => label.name).filter(name => !name.startsWith(prefix));
@@ -64,8 +62,7 @@ function apply(plan: NativePlan, operation: NativeOperation, storage?: Storage) 
     }
   } else {
     const body = current.body ?? '';
-    const generation = storage && issueRecordGeneration(body);
-    const before = generation ? issueProtocolState(storage, current) : readBodyState(body, current.html_url);
+    const before = issueProtocolState(storage ?? {}, current);
     const state = structuredClone(before);
     if (!state) throw new VerbRefusal('Labels relations require managed task metadata');
     const relations = labelsRelations(body, current.html_url, storage);
@@ -74,21 +71,18 @@ function apply(plan: NativePlan, operation: NativeOperation, storage?: Storage) 
     const peer = labelsReadIssue(peerTarget.repository, peerTarget.number, storage);
     assertNativeIdentity(plan.repository, peer.number, peer);
     if (peer.id !== peerId) throw new VerbRefusal('Labels relation target identity mismatch');
-    const relation = generation ? nativeReference.parse(peer) : peer;
+    const relation = labelsRelationIdentity.parse(peer);
     updateRelation(relations, operation, peerId, relation);
     state.taskFields = relations;
-    if (generation) {
-      state.updatedAt = new Date().toISOString();
-      const record = transitionRecord(before!, state, generation);
-      if (record) publishIssueRecord(storage, record);
-      return;
-    }
-    payload.body = replaceBodyState(body, state);
+    const version = state.version++;
+    state.updatedAt = new Date().toISOString();
+    saveIssueFacts(state, version, storage?.installation);
+    return;
   }
   githubExec('gh', ['api', endpoint, '--method', 'PATCH', '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) });
 }
 
-function updateRelation(relations: ReturnType<typeof labelsRelations>, operation: NativeOperation, id: string, peer: ReturnType<typeof nativeReference.parse>) {
+function updateRelation(relations: ReturnType<typeof labelsRelations>, operation: NativeOperation, id: string, peer: ReturnType<typeof labelsRelationIdentity.parse>) {
   const target = operation.to ? peer : null;
   if (operation.kind === 'parent') {
     relations.parent = target;
@@ -107,16 +101,6 @@ export function ensureLabel(repository: string, ...names: string[]) {
     githubExec('gh', ['api', `repos/${repository}/labels`, '--method', 'POST', '--input', '-'], { encoding: 'utf8', input: JSON.stringify({ name, color: 'ededed' }) });
     labels.add(key);
   }
-}
-
-/** Keep caller-owned receipts while adopting only the driver's verified body/label changes. */
-export function adoptLabelsPublication(before: { body: string; labels: { name: string }[] }, after: { body: string; labels: { name: string }[] }, state: NonNullable<ReturnType<typeof readBodyState>>, number: number) {
-  let observed;
-  try { observed = readBodyState(after.body, state.issue); }
-  catch { observed = null; } // Invalid observed metadata cannot match the serialized body below.
-  const expected = { ...state, taskFields: observed?.taskFields };
-  requireLabelsPublication(before, after, replaceBodyState(before.body, expected), number);
-  state.taskFields = expected.taskFields;
 }
 
 export function requireLabelsPublication(before: { labels: { name: string }[] }, after: { body: string; labels: { name: string }[] }, expectedBody: string, number: number) {

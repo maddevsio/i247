@@ -12,7 +12,8 @@ export function bodyFacts(config: ReadinessConfig, facts: PrObservation, outcome
   const passed = required.length > 0 && required.every(row => row.verdict === 'passed');
   const state = facts.metadata;
   const progress = currentProgress(facts);
-  const prose = progress ? { summary: progress.reason, notes: progress.notes ?? '' } : bodyProse(facts.pull.body ?? '');
+  const published = progress && state?.requests.some(item => item.id === progress.operationId && item.command?.exit === 0);
+  const prose = progress && !published ? { summary: progress.reason, notes: progress.notes ?? '' } : bodyProse(facts.pull.body ?? '');
   const criteria = acceptanceCriteria(state?.requirements.snapshot ?? '', config.taskSections);
   return { ...prose, issue: config.issue, acRows: criteria.map(id => {
     const evidence = progress?.acEvidence?.find(row => row.id === id);

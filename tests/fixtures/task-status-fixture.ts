@@ -1,12 +1,16 @@
 import { nativeGithubFixture } from './native-github-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { beforeEach, vi } from 'vitest';
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { observeTask } from '../../src/task/task-observation.js';
 import { taskStatus } from '../../src/task/task-status.js';
 import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
+import { testConfigFile } from './config-file.js';
+import { issueInstallation } from './github-update/issue-installation.js';
+import type { BodyState } from '../../src/publication/github-body.js';
 
 export const observations: { labels: string[]; currentBody: string | null; nativeState: 'open' | 'closed'; records: ReturnType<typeof comment>[]; childRecords: Map<number, ReturnType<typeof comment>[]>; childBodies: Map<number, string> } = { labels: [], currentBody: undefined!, nativeState: undefined!, records: undefined!, childRecords: undefined!, childBodies: undefined! };
 
@@ -30,7 +34,15 @@ export const progress = () => ({ ...relation, kind: 'worker-progress', requestId
   evidence: ['https://github.com/maddevsio/i247/pull/16'],
   slices: [{ issue: 11, phase: 'reported-complete', reason: 'Renderer shipped; review pending.', next: 'Await independent review reply.', trigger: 'Reviewer event' },
     { issue: 12, phase: 'implementing', reason: 'Read-only status under development; lifecycle not delivered.', next: 'Deliver read-only candidate.', trigger: 'Exact candidate gate' }] });
-export const settings = () => readinessForIssue(loadConfig('tests/fixtures/factory.yaml').githubReadiness!, 8);
+let config: ReturnType<typeof loadConfig>;
+let path: string;
+let installation: ReturnType<typeof issueInstallation>;
+export const configPath = () => path;
+export const settings = () => readinessForIssue(config.githubReadiness!, 8);
+export function setFacts(state: BodyState, text: string) {
+  observations.currentBody = text;
+  installation.seed(state, text);
+}
 export function install() {
   const native = nativeGithubFixture('maddevsio/i247', () => observations.nativeState); for (const number of [8, 11, 12]) native.add(number);
   vi.mocked(execFileSync).mockImplementation((_cmd, args, options) => {
@@ -43,5 +55,14 @@ export function install() {
       state: observations.nativeState, labels: observations.labels.map(name => ({ name })) });
   });
 }
-beforeEach(() => { observations.labels = ['ready']; observations.childRecords = new Map(); observations.childBodies = new Map(); observations.currentBody = body; observations.nativeState = 'open'; observations.records = [comment(1, assignment)]; vi.mocked(execFileSync).mockReset(); install(); });
+beforeEach(() => {
+  ({ path } = testConfigFile());
+  config = loadConfig(path);
+  installation = issueInstallation(config);
+  writeFileSync(path, JSON.stringify(config));
+  observations.labels = ['ready']; observations.childRecords = new Map(); observations.childBodies = new Map(); observations.currentBody = body;
+  observations.nativeState = 'open'; observations.records = [comment(1, assignment)];
+  vi.mocked(execFileSync).mockReset();
+  install();
+});
 export const status = () => taskStatus(observeTask(settings(), 8));

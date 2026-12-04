@@ -1,30 +1,33 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { assign, data, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
+import { afterIssueFactsSaved, assign, data, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as ownerTaskCheckout from '../../src/task/task-checkout.js';
 import * as ownerTaskStatus from '../../src/task/task-status.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
+import { sessionBindingKey } from '../../src/config/state/bindings.js';
+import { coreStore } from '../../src/config/state/core-store.js';
 
 
 it.each(['pending', 'published'])('refuses the second writer during the result %s window before any write', status => {
   assign();
   let observed = false;
-  verbState.f.afterWrite(endpoint => {
-    if (observed || !endpoint.endsWith('/issues/8')) return;
-    const receipt = verbState.f.state().requests.find(r => r.command?.verb === 'task-impl');
+  const saved = afterIssueFactsSaved(state => {
+    if (observed) return;
+    const receipt = state.requests.find(r => r.command?.verb === 'task-impl');
     if (receipt?.publication?.status !== status || receipt.command!.finishedAt !== null) return;
     observed = true;
     const before = verbState.f.calls.filter(c => c.patch).length;
     expect(() => review()).toThrow(`wait for worker task-impl ${receipt.id} to finish since`);
     expect(verbState.f.calls.filter(c => c.patch)).toHaveLength(before);
     expect(verbState.comments).toHaveLength(0);
-    expect(ownerTaskStatus.projectTaskStatus(verbState.f.config.githubReadiness!, 8).commands.find(r => r.requestId === receipt.id)).toMatchObject({ finishedAt: null });
+    const settings = { ...verbState.f.config.githubReadiness!, installation: verbState.f.config };
+    expect(ownerTaskStatus.projectTaskStatus(settings, 8).commands.find(r => r.requestId === receipt.id)).toMatchObject({ finishedAt: null });
   });
   run('task-impl', { pr: 17, summary: 'Done' });
   expect(observed).toBe(true);
-  verbState.f.afterWrite();
+  saved.mockRestore();
   review();
   expect(verbState.comments).toHaveLength(1);
 });
@@ -101,7 +104,7 @@ it('retains progress across publication failure and resumes the same command aft
 
 it('uses the existing GitHub reads for a healthy candidate publication', () => {
   run('task-impl', { pr: 17, summary: 'Done' });
-  expect(verbState.f.calls.filter(call => !call.patch)).toHaveLength(23);
+  expect(verbState.f.calls.filter(call => !call.patch)).toHaveLength(25);
 });
 
 
@@ -127,7 +130,9 @@ it('requires comment readback and rejects a head change between decision and com
   assign(); verbState.readback = false;
   expect(() => review()).toThrow('comment readback');
   verbState.readback = true; review();
-  verbState.f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) verbState.f.pull.head.sha = data.previousSha; });
+  afterIssueFactsSaved(state => {
+    if (state.decisions.some(decision => decision.verdict === 'failed')) verbState.f.pull.head.sha = data.previousSha;
+  });
   const changedReview = () => run('review', { pr: 17, verdict: 'changes', notes: 'New finding' }, data.actors.reviewer);
   expect(changedReview).toThrow(`head moved to ${data.previousSha}; wait for task-impl on it (task-status), then review that SHA`);
   vi.mocked(ownerTaskCheckout.bindTaskCheckout).mockImplementationOnce(() => { throw new Error('misleading binding refusal'); });
@@ -168,12 +173,15 @@ it('enforces roles, ownership, configured contracts, response identity and unamb
   verbState.f.issues.get(8)!.number = 99;
   expect(() => run('task-start')).toThrow('another issue');
   delete verbState.f.config.githubReadiness;
-  expect(() => run('task-start')).toThrow('BODY contract');
+  expect(() => run('task-start')).toThrow('GitHub readiness contract');
 });
 
 
-it('handles absent metadata, result without green CI and coordinator decision role assignment', () => {
-  verbState.f.issues.get(8)!.body = '## New task\n';
+it('handles absent issue facts, result without green CI and coordinator decision role assignment', () => {
+  coreStore(verbState.f.config).update((state, save) => {
+    delete state!.issueFacts?.[verbState.f.issues.get(8)!.html_url];
+    save(state!);
+  });
   assign('implementer', data.actors.implementer.sessionId);
   expect(() => assign('acceptor')).toThrow('Current task-impl');
   run('task-impl', { pr: 17, summary: 'Initial result' }); assign(); review(); assign('acceptor');
@@ -201,6 +209,10 @@ it('blocks delivery before readiness and confirms an uncertain merge without a d
 
 it('derives stable aliases, advances aliases with the cycle and derives configured thread links', () => {
   verbState.f.config.t3 = { environmentId: 'test-env' };
+  coreStore(verbState.f.config).update((state, save) => {
+    delete state!.bindings[sessionBindingKey('implementer', data.actors.implementer.sessionId, '8')];
+    save(state!);
+  });
   run('task-release', { targetRole: 'implementer' }, data.actors.coordinator);
   const second = assign('implementer', data.actors.implementer.sessionId);
   expect(second).toMatchObject({ alias: 'implementer-8-c2', start: { state: 'blocked' } });

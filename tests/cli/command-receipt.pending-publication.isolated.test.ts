@@ -1,3 +1,4 @@
+import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installation.js';
 import { commandReceipt, finishCommand, refuseUnfinishedCommand } from '../../src/cli/command-receipt.js';
 import { expect, it, vi } from 'vitest';
 import { refusePendingPublication } from '../../src/publication/github-body.js';
@@ -36,7 +37,7 @@ it('uses one native PR observation for multiple pending receipts on the same PR'
   expect(f.calls.filter(c => c.endpoint.endsWith('/pulls/17'))).toHaveLength(1);
 });
 
-it.each(['preflight', 'readback'])('refuses uncertain retirement at %s and preserves the explicit retry boundary', failure => {
+it.each(['preflight', 'after commit'])('refuses uncertain retirement at %s and preserves the explicit retry boundary', failure => {
   const f = githubFixture();
   const state = pendingPublicationState('old');
   f.setState(state); f.pull.state = 'closed';
@@ -45,8 +46,29 @@ it.each(['preflight', 'readback'])('refuses uncertain retirement at %s and prese
     f.hook((endpoint, patch) => {
       if (!patch && endpoint.endsWith('/issues/8') && ++reads === 2) f.issues.get(8)!.body += 'Concurrent edit';
     });
-  } else f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) f.issues.get(8)!.body += 'Uncertain edit'; });
-  expect(() => retirePublications(readinessForIssue(f.config.githubReadiness!, 8), 8)).toThrow(failure === 'preflight' ? 'Issue changed before retirement' : 'Retirement readback mismatch');
+  } else afterIssueFactsSaved(() => { throw new Error('Retirement response unavailable'); });
+  const retire = () => retirePublications(readinessForIssue(f.config.githubReadiness!, 8), 8);
+  expect(retire).toThrow(failure === 'preflight' ? 'Issue changed before retirement' : 'Retirement response unavailable');
+  expect(f.state().requests[0].publication?.status).toBe(failure === 'preflight' ? 'pending' : 'superseded');
+  if (failure === 'after commit') expect(retire()).toBe(false);
+});
+
+it('retires stale receipts from other PRs and treats a removed Issue description as unknown', () => {
+  const f = githubFixture();
+  const settings = readinessForIssue(f.config.githubReadiness!, 8);
+  const state = pendingPublicationState('old');
+  f.setState(state);
+  f.pull.state = 'closed';
+  const observation = { ...f.pull, number: 18, state: 'open' };
+  expect(retirePublications(settings, 8, false, undefined, observation)).toBe(true);
+  expect(f.calls.filter(call => call.endpoint.endsWith('/pulls/17'))).toHaveLength(1);
+  expect(f.state().requests[0].publication?.status).toBe('superseded');
+
+  f.setState(state);
+  Object.assign(f.issues.get(8)!, { body: null });
+  expect(retirePublications(settings, 8)).toBe(true);
+  expect(f.state().requests[0].publication?.status).toBe('superseded');
+  expect(f.issues.get(8)!.body).toBeNull();
 });
 
 it('uses trusted actor identity for unfinished commands and permits finished or superseded history', () => {

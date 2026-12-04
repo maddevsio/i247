@@ -51,8 +51,8 @@ i247 task-new --state auto --role coordinator --session actual-thread-id \
 `--input-file` contains the four sections in the [task template](../.github/ISSUE_TEMPLATE/task.md),
 in order, without front matter, header tables or HTML comments. All sections need content.
 Acceptance criteria are unchecked checklist items with sequential, unique `**AC-NN**`
-codes starting at `AC-01`. The last criterion requires `make check` and CI `check`
-to be green on the head SHA, with independent review.
+codes starting at `AC-01`. The final criterion names the configured local gate
+(`make check` or `make quick`), green CI `check` on the head SHA, and independent review.
 
 Optional `--parent '#N'`, `--depends '#N,#M'` and `--blocks '#N'` set native sub-issue
 and dependency relations. References must resolve to issues in the configured
@@ -87,13 +87,10 @@ The label can be `ready`, `waiting` or `backlog` (with `--state backlog`). JSON 
 run also includes `body` and `native` intent. Creation starts with a safe waiting
 or backlog label. Native metadata writes and their readback precede admission
 and receipt completion. After an uncertain failure, inspect GitHub before retrying.
-The creation POST includes a started command receipt in the managed metadata block.
-Until GitHub returns its issue number, the receipt uses issue `0`; readers accept
-that temporary binding only for an unfinished creation in the same repository.
-After the POST returns, creation binds the returned issue URL and number, records
-finish time and exit `0`, and verifies the completion PATCH by readback. If the
-POST or completion is uncertain, inspect the created issue; the command never
-repeats the POST automatically. Requirement edits preserve these receipt bytes.
+The installation records the creation attempt before the Issue POST and binds the
+returned number after confirmation. On retry that binding selects the existing
+Issue. A lost response with no confirmed number requires operator inspection.
+[Issue event recovery](issue-protocol-comments.md#recovery-facts)
 
 ## Editing task requirements
 
@@ -110,19 +107,15 @@ i247 task-edit --role coordinator --session actual-thread-id \
 Creation and editing use the same four-section input format. Native metadata
 switches can be edited independently; omitted values are preserved, while `—`
 clears a relationship. Never-assigned tasks can be edited before assignment.
-The command preserves existing receipt values, assignments, cycle, results and
-decisions, and retains the execution section bytes. It adds a command receipt
-before editing requirements and records its end and exit 0 after edit readback.
-An uncertain write leaves the saved receipt available for explicit retry with
-the original input; retries retain its start time. New transitions use the
-source metadata version, so restoring earlier requirements starts a fresh
-receipt instead of reusing an earlier completed edit. The receipt includes the
-original shell-quoted recovery command. The requirements snapshot stays unchanged,
-so `task-status` reports previous-requirements evidence until supported reconciliation.
+The installation retains the active assignment, command receipts and published
+evidence. An uncertain edit leaves the receipt available for explicit retry
+with the original input. The accepted requirements digest stays unchanged
+until reconciliation. Read `task-status` to see whether the current description
+matches it. [Issue event recovery](issue-protocol-comments.md#recovery-facts)
 
 Dry run prints the resulting body without writing. Remove `--dry-run` to edit;
-`--format json` includes the complete body and dry-run flag. Missing or malformed
-managed metadata and invalid input produce a one-line refusal and exit 2.
+`--format json` includes the complete body and dry-run flag. Invalid input
+produces a one-line refusal and exit 2.
 The command checks the configured body writer, re-reads before the PATCH, and
 verifies readback. These checks cannot make GitHub writes transactional; no write
 is retried automatically. Inspect the issue after an uncertain failure before retrying.
@@ -153,7 +146,7 @@ the launcher. Quote values for your calling shell. Use `--summary 'text'` and
 commands. Single-line title validation still applies. For multiline content use
 the existing input files or whole-request `--input file.json|file.md|-`. JSON and
 front matter plus Markdown use the same production request schema; see
-[request encodings](../README.md).
+[request encodings](#cli-migration-and-request-encodings).
 
 ## In-flight command receipts
 

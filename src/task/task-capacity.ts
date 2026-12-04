@@ -2,16 +2,13 @@ import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
-import { repositoryAlias } from '../github/repository-alias.js';
-import { readLegacyTaskRecords } from './task-observation.js';
-import { readStoredBodyState } from '../publication/github-body.js';
-import { issueRecordGeneration, storedIssueRecordState } from '../publication/github-issue-records.js';
+import { issueProtocolState } from '../publication/github-issue-records.js';
+import { unknownOwnership } from './task-state.js';
 
 const issueSchema = z.object({
   number: z.number(),
   html_url: z.url(),
   body: z.string().nullable(),
-  comments: z.unknown().optional(),
   labels: z.array(z.object({ name: z.string() })),
   pull_request: z.unknown().optional(),
 });
@@ -27,32 +24,18 @@ export function freeImplementerSlots(config: FactoryConfig, assignments: (null |
 export function requireImplementerSlot(config: FactoryConfig, settings: ReadinessConfig) {
   if (config.tasks.maxActive === undefined) return;
   const issues = githubPages(`repos/${settings.repository}/issues?state=open`, issueSchema);
-  const tasks = new Map(issues.filter(issue => issue.pull_request === undefined && !issue.labels.some(label => label.name === 'finding'))
-    .map(issue => [issue.number, slotAssignment(issue, settings)]));
-  for (const assignment of tasks.values()) {
+  const tasks = issues.filter(issue => issue.pull_request === undefined && !issue.labels.some(label => label.name === 'finding'));
+  const assignments = tasks.map(issue => {
+    const assignment = issueProtocolState(settings, issue)?.assignment;
+    if (unknownOwnership(issue.labels.map(label => label.name), settings.issueStateLabels?.['in-progress'].name, assignment?.active)) {
+      throw new VerbRefusal(`Implementer capacity unknown: Issue #${issue.number} is marked in progress without verified ownership`);
+    }
     if (assignment?.active && !Object.hasOwn(config.roles, assignment.role)) {
       throw new VerbRefusal(`Active assignment has unknown role: ${assignment.role}`);
     }
-  }
-  if (freeImplementerSlots(config, [...tasks.values()]) === 0) {
+    return assignment;
+  });
+  if (freeImplementerSlots(config, assignments) === 0) {
     throw new VerbRefusal(`Implementer slots full (tasks.maxActive=${config.tasks.maxActive}); leave the task READY until a slot opens`);
   }
-}
-
-function slotAssignment(issue: z.infer<typeof issueSchema>, settings: ReadinessConfig) {
-  const body = issue.body ?? '';
-  const generation = issueRecordGeneration(body);
-  const state = generation ? storedIssueRecordState(settings, issue.html_url, generation) : readStoredBodyState(body, issue.html_url);
-  if (state) {
-    if (state.schemaVersion > 1) throw new VerbRefusal(`Issue #${issue.number} has metadata written by a newer factory`);
-    return state.assignment;
-  }
-  // Only an observed numeric zero proves there is no legacy comment history to inspect.
-  if (issue.comments === 0) return undefined;
-  const assignments = readLegacyTaskRecords(settings, issue.number).map(entry => entry.record).filter(record => record.kind === 'assignment');
-  const assignment = assignments[0];
-  if (assignments.length > 1 || (assignment && repositoryAlias(assignment.issue) !== repositoryAlias(issue.html_url))) {
-    throw new VerbRefusal(`Legacy ownership is ambiguous for issue #${issue.number}`);
-  }
-  return assignment && { role: assignment.role, active: true };
 }

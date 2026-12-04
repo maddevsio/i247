@@ -9,6 +9,7 @@ import { boardRow } from './board-row.js';
 import type { FactoryConfig } from '../config/config.js';
 import { localInventory } from '../findings/local-service.js';
 import { rankedPriorities } from '../config/task-priority.js';
+import { withIssueInstallation } from '../publication/installation-issue-state.js';
 
 /** One shared stage count over the already classified board rows; every renderer and sensor consumes this result. */
 export function boardStageCounts(tasks: { stage?: string }[], stages: string[]) {
@@ -17,9 +18,13 @@ export function boardStageCounts(tasks: { stage?: string }[], stages: string[]) 
 
 /** One bounded issue list and PR list plus one detail per linked PR; CI is scoped to each candidate identity. No writes. */
 export function projectBoard(config: FactoryConfig, projectId: string, now = Date.now()) {
+  return withIssueInstallation(config, () => observeProjectBoard(config, projectId, now));
+}
+
+function observeProjectBoard(config: FactoryConfig, projectId: string, now: number) {
   const project = (config.id === projectId) ? config : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
-  const settings = { ...project.githubReadiness, invocationConfigPath: selectedConfigSource(config, 'invocation'), policy: project.policy, stalled: project.tasks.stall, workflow: readWorkflow(config, project) };
+  const settings = { ...project.githubReadiness, installation: config, invocationConfigPath: selectedConfigSource(config, 'invocation'), policy: project.policy, stalled: project.tasks.stall, workflow: readWorkflow(config, project) };
   const { issues, pulls, ciByHead, catalog } = observeBoard(project);
   taskFieldsDriver(project).validatePriorityCatalog(project.priorities, catalog);
   const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'finding')).sort((a, b) => a.number - b.number).map(issue => {

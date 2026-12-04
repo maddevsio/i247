@@ -1,7 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { add, edit, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { queueFacts, add, edit, queueState, run } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
-import { readBodyState } from '../../src/publication/github-body.js';
 
 
 import * as contextOwner from '../../src/delivery/delivery-queue-context.js';
@@ -22,22 +21,18 @@ it.each(['head', 'decision', 'closed', 'draft', 'base-ref'])('rechecks the other
     if (change === 'draft') third.draft = true;
     if (change === 'base-ref') third.base.ref = 'other';
   };
-  await withQueueRoot(async () => {
-    const result = await run();
-    expect(result.delivered).toBeGreaterThanOrEqual(1);
-    const state = (number: number) => readBodyState(queueState.issues.get(number)!.body, queueState.issues.get(number)!.html_url)!;
-    expect(state(1).deliveryVerification!.batch).toBeDefined();
-    expect(state(2).deliveryVerification?.batch).toBeUndefined();
-    if (change !== 'base-ref') expect(queueState.merged).not.toContain(3);
-  });
+  const result = await run();
+  expect(result.delivered).toBeGreaterThanOrEqual(1);
+  const state = (number: number) => queueFacts(number)!;
+  expect(state(1).deliveryVerification!.batch).toBeDefined();
+  expect(state(2).deliveryVerification?.batch).toBeUndefined();
+  if (change !== 'base-ref') expect(queueState.merged).not.toContain(3);
 });
 
 it('stops after a delivered tree mismatch without merging the rest', async () => {
   const transport = batchTransport(); add(1); add(2); add(3); transport.mismatch();
-  await withQueueRoot(async () => {
-    expect(await run()).toMatchObject({ delivered: 1, skipped: 2 });
-    expect(queueState.merged).toEqual([1]);
-  });
+  expect(await run()).toMatchObject({ delivered: 1, skipped: 2 });
+  expect(queueState.merged).toEqual([1]);
 });
 
 it('refuses a changed delivered tree when advancing the batch base', async () => {

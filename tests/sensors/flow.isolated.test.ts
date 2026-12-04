@@ -14,6 +14,7 @@ import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { mockSharedSensorWorker } from '../fixtures/schedule-fixture.js';
 import { applyOperational } from '../../src/config/operational-values.js';
+import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
 
 function setup() {
   const alternative = tracked.readTrackedConfig('tests/fixtures/workflow-no-acceptor.yaml');
@@ -49,12 +50,21 @@ it('names recently readied unassigned sub-issues and excludes ineligible rows', 
   expect(board.tasks.find(task => task.issue === 634)!.dependencies).toEqual({ complete: true, items: [] });
   expect(flowFacts(config, board)).toMatchObject({ readyWaiting: 2, readyIssues: [633, 634], freeSlots: 3 });
   expect(renderSense(await sense(config, 'example', 'flow'))).toContain('2 ready unassigned (#633 #634) · 3 implementer slots free · Check write conflicts before assignment. · act-now=yes');
+
+  const unresolved = issue(640);
+  config.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'in-progress', color: 'ededed' } };
+  unresolved.labels.push({ name: 'in-progress' });
+  boardState.issues.push(unresolved);
+  const held = boards.projectBoard(config, 'example');
+  expect(held.tasks.find(task => task.issue === 640)).toMatchObject({ owner: 'Unknown', actionable: false });
+  expect(flowFacts(config, held)).toMatchObject({ readyWaiting: 0, readyIssues: [], freeSlots: null });
 });
 
 it('delivers ready issue IDs to the coordinator on the existing threshold schedule', async () => {
   mockSharedSensorWorker();
   const config = setup(), directory = temporaryDirectory('flow-');
   config.root = directory.path;
+  boardState.storage = issueInstallation(config);
   config.scheduling = schedulingSchema.parse({ command: ['t3'], threads: { coordinator: 'thread-c' }, schedules: {
     flow: { backend: 'i247', owner: 'coordinator', timing: { kind: 'interval', intervalSeconds: 10 },
       audience: ['coordinator'], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } },
@@ -137,6 +147,7 @@ it('reports only deliver-owned markers as delivering, leaving standalone CI acti
   const config = setup(), directory = temporaryDirectory('flow-delivery-');
   const project = config;
   project.root = directory.path;
+  boardState.storage = issueInstallation(project);
   const state = join(directory.path, project.delivery.queue.stateDirectory);
   mkdirSync(state, { recursive: true });
   const decided = owned(1, 2);

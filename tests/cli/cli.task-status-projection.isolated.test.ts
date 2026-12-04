@@ -1,32 +1,20 @@
-import { scopedConfigFile } from '../fixtures/fixture.js';
-import { assignment, body, comment, install, now, observations, progress, requirements, root, settings, status } from '../fixtures/task-status-fixture.js';
+import { assignment, body, comment, install, now, observations, progress, root, settings, status, configPath, setFacts } from '../fixtures/task-status-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 import { commandReceipt, finishCommand } from '../../src/cli/command-receipt.js';
-import { replaceBodyState } from '../../src/publication/github-body.js';
 import * as taskOutput from '../../src/task/render-task-status.js';
 import * as projection from '../../src/task/task-status.js';
 import { dependencyHeader as header } from '../fixtures/dependency-fixture.js';
 import * as githubFixtures from '../fixtures/github-fixture.js';
 
-const fixtureFile = scopedConfigFile();
 
 
-  it('rejects malformed marked records, forged snapshots and kind mismatches while ignoring unrelated/untrusted prose', () => {
-    observations.records.push({ ...comment(2, progress()), body: 'ordinary comment, not a record' }, comment(3, progress(), 'untrusted'));
-    expect(status().progress).toBeNull();
-    const base = comment(4, progress());
-    for (const content of [base.body+'\n<!-- project-24-7:assignment:v1 -->', '<!-- project-24-7:assignment:v1 -->', base.body.replace('```json', '```text')]) {
-      observations.records = [comment(1, assignment), { ...base, body: content }];
-      expect(status).toThrow('Malformed canonical');
-    }
-    observations.records = [comment(1, { ...assignment, requirements: { ...requirements, hash: '0'.repeat(64) } })];
-    expect(status).toThrow('Invalid requirements');
-    observations.records = [{ ...base, body: base.body.replace(':worker-progress:', ':assignment:') }];
-    expect(status).toThrow('marker/kind mismatch');
-    observations.records = [comment(2, { ...progress(), slices: [...progress().slices, progress().slices[0]] })];
-    expect(status).toThrow('Duplicate progress');
+  it('ignores malformed or forged legacy comments and validates the native Issue identity', () => {
+    const base = comment(4, progress(), 'untrusted');
+    observations.records = [comment(1, assignment), { ...base, body: base.body + '\n<!-- project-24-7:assignment:v1 -->' }];
+    expect(status()).toMatchObject({ owner: 'Unassigned', progress: null });
+    expect(vi.mocked(execFileSync).mock.calls.some(call => call[1]?.some(arg => arg.includes('/comments')))).toBe(false);
     vi.mocked(execFileSync).mockReturnValue('{}');
     expect(status).toThrow();
     install();
@@ -37,7 +25,7 @@ const fixtureFile = scopedConfigFile();
 
 
   it('renders task CLI formats and rejects cross-command selectors', async () => {
-    const args = ['--config', fixtureFile.path, '--issue', '8', '--format', 'json', 'task-status'];
+    const args = ['--config', configPath(), '--issue', '8', '--format', 'json', 'task-status'];
     const writer = vi.fn<(value: string) => void>();
     await runCli(args, writer);
     expect(JSON.parse(writer.mock.calls[0][0])).not.toHaveProperty('children');
@@ -58,8 +46,8 @@ it('renders the reviewer regression: valid 3565-character managed result without
   expect(reason).toHaveLength(3565);
   state.progress = { sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, at: now,
     reason, next: 'Independent review', trigger: 'Reviewer reply', evidence: [root], slices: [] };
-  observations.currentBody = replaceBodyState(githubFixtures.canonicalText, state);
-  const args = ['--config', fixtureFile.path, '--issue', '8', 'task-status'];
+  setFacts(state, githubFixtures.canonicalText);
+  const args = ['--config', configPath(), '--issue', '8', 'task-status'];
   const output: string[] = [];
   for (const format of [[], ['--format', 'brief'], ['--format', 'markdown'], ['--format', 'json']]) await runCli([...args, ...format], value => output.push(value));
   for (const value of output.slice(0, 3)) {
@@ -80,8 +68,8 @@ it('keeps native dependencies known when task body text is absent', () => {
 
 it('projects English and Russian dependency states in status JSON and text', () => {
   for (const label of ['Depends on', 'Зависит от']) {
-    const config = { ...settings(), taskSections: header('', label).split('\n').filter(line => line.startsWith('## ')).map(line => line.slice(3)) };
     const f = githubFixtures.githubFixture();
+    const config = { ...settings(), installation: f.config, taskSections: header('', label).split('\n').filter(line => line.startsWith('## ')).map(line => line.slice(3)) };
     f.issues.get(8)!.body = header('#11, #12', label);
     f.issues.get(11)!.state = 'closed';
     f.native.issues.get(8)!.blockedBy.nodes = [f.native.issues.get(11)!, f.native.issues.get(12)!];
@@ -121,6 +109,6 @@ it('projects command starts and completion in task-status JSON and text', () => 
 it('projects ownership with the persisted old repository URL after cutover', () => {
   const state = githubFixtures.canonicalState();
   state.issue = state.issue.replace('/i247/', '/project-24-7/');
-  observations.currentBody = replaceBodyState(githubFixtures.canonicalText, state);
+  setFacts(state, githubFixtures.canonicalText);
   expect(status().owner).toBe(state.assignment!.owner);
 });

@@ -23,7 +23,7 @@ export function queueContext(config: FactoryConfig, projectId: string, actor: Ac
     ? project
     : { ...project, delivery: { ...project.delivery, batch: { ...project.delivery.batch, max: execution.batchMax } } };
   const limit = throttleQueueLimit(config, projectId, max === undefined ? Infinity : positive.parse(max));
-  const settings = { ...effective.githubReadiness, invocationConfigPath: selectedConfigSource(config, 'invocation'), tasks: effective.tasks, priorities: effective.priorities, root: effective.root, policy: effective.policy } as ProjectReadiness & { delivery: NonNullable<ProjectReadiness['delivery']> };
+  const settings = { ...effective.githubReadiness, installation: config, invocationConfigPath: selectedConfigSource(config, 'invocation'), tasks: effective.tasks, priorities: effective.priorities, root: effective.root, policy: effective.policy } as ProjectReadiness & { delivery: NonNullable<ProjectReadiness['delivery']> };
   const root = `repos/${settings.repository}`;
   const issues = selectedIssues ? selectedIssues.map(number => observeSelectedIssue(root, number)) : githubPages(`${root}/issues?state=open`, issueSchema);
   const native = new Map(taskFieldsDriver(effective).observePriorityPolicies(effective).map(issue => [issue.number, issue]));

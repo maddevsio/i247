@@ -62,6 +62,8 @@ export const coreStateSchema = z.strictObject({
   stop: z.strictObject({ active: z.boolean(), source: text }).nullable(),
   pending: z.array(z.strictObject({ id: text, source: text, obligation: text })).max(persistedLimits.pendingObligationLimit),
   handovers: safeRecordInput.pipe(z.record(text, handoverRecordSchema.extend({ source: text }))),
+  issueFacts: safeRecordInput.pipe(z.record(z.url(), z.json())).optional(),
+  issueCreations: safeRecordInput.pipe(z.record(text, z.strictObject({ issue: z.int().positive().nullable() }))).optional(),
   migration: z.array(z.strictObject({ source: text, digest: text, importedAt: z.iso.datetime(), bindings: keyedText.optional() })).max(persistedLimits.migrationHistoryLimit),
   resolutions: safeRecordInput.pipe(z.record(text, z.strictObject({ id: text, source: text, obligation: text, disposition: z.enum(['observed-resolved', 'handed-off']), evidence: text, at: z.iso.datetime() }))).refine(records => Object.keys(records).length <= persistedLimits.resolutionReceiptLimit, 'Resolution receipt bound exceeded').optional(),
   restoration: z.strictObject({ source: text, files: z.array(ownedPath).max(persistedLimits.snapshotFileLimit) }).optional(),

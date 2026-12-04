@@ -1,8 +1,9 @@
 import { setNativePriority } from '../fixtures/native-fixture.js';
 import { editing, template } from '../fixtures/task-edit-fixture.js';
 import * as files from 'node:fs';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import * as commandLifecycle from '../../src/cli/command-receipt.js';
+import * as githubGraphql from '../../src/github/github-graphql.js';
 import { githubBodySchema } from '../fixtures/input/github-request.js';
 
 
@@ -11,13 +12,13 @@ it('keeps state transitions distinct and retries an interrupted backlog request 
   const supervisorArgs = s.args.map((a, i) => i === s.args.indexOf('--role') + 1 ? 'supervisor' : a);
   const run = (state: string) => s.run(['--state', state], supervisorArgs);
   await run('auto');
-  let writes = 0;
   s.f.hook((endpoint, patch) => {
-    if (patch && endpoint.endsWith('/issues/8') && ++writes === 2) throw new Error('State PATCH interrupted');
+    if (patch && endpoint.endsWith('/issues/8')) throw new Error('State PATCH interrupted');
   });
   expect(() => run('backlog')).toThrow('State PATCH interrupted');
   const started = s.f.state().requests.at(-1)!;
-  expect(started.command!.recovery).toContain("--state 'backlog'");
+  expect(started.command!.finishedAt).toBeNull();
+  expect(() => run('auto')).toThrow('repeat the original edit');
   s.f.hook();
   await run('backlog');
   expect(s.f.state().requests.at(-1)!.id).toBe(started.id);
@@ -28,17 +29,16 @@ it('keeps state transitions distinct and retries an interrupted backlog request 
 });
 
 
-it('does not reuse a legacy auto receipt for an explicit backlog edit', async () => {
+it('refuses a backlog edit while a different task-edit receipt is unresolved', () => {
   const s = editing();
   const state = s.f.state();
   state.requests.push(commandLifecycle.commandReceipt({ role: 'coordinator', sessionId: 'root' },
     { verb: 'task-edit', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Repeat original auto edit' },
     { requirements: template }, '2026-11-11T14:00:00.000Z'));
   s.f.setState(state);
-  await s.run(['--state', 'backlog']);
-  expect(s.f.state().requests).toHaveLength(2);
-  expect(s.f.state().requests[0].command!.finishedAt).toBeNull();
-  expect(s.f.state().requests[1].command!.exit).toBe(0);
+  expect(() => s.run(['--state', 'backlog'])).toThrow('Task edit is unconfirmed');
+  expect(s.f.state().requests).toEqual(state.requests);
+  expect(s.f.calls.some(call => call.patch)).toBe(false);
 });
 
 
@@ -110,18 +110,22 @@ it('replaces native Priority, retains unrelated labels and recovers a priority-o
   const before = task.body;
   expect(() => s.run(['--priority', 'urgent'], args)).toThrow('PRIORITY must be');
   expect(s.f.calls).toHaveLength(0);
-  let writes = 0;
-  s.f.hook((_endpoint, patch) => { if (patch && ++writes === 2) throw new Error('Priority patch interrupted'); });
-  expect(() => s.run(['--priority', 'medium', '--format', 'json'], args)).toThrow('Priority patch interrupted');
-  s.f.hook();
+  const execute = githubGraphql.githubGraphqlRequest;
+  const interrupt = vi.spyOn(githubGraphql, 'githubGraphqlRequest').mockImplementation((query, ...rest) => {
+    const result = execute(query, ...rest);
+    if (query.includes('mutation') && query.includes('setIssueFieldValue')) throw new Error('Priority publication interrupted');
+    return result;
+  });
+  expect(() => s.run(['--priority', 'medium', '--format', 'json'], args)).toThrow('Priority publication interrupted');
+  interrupt.mockRestore();
   await s.run(['--priority', 'medium', '--format', 'json'], args);
   expect(task.labels.map(label => label.name).sort()).toEqual(['custom', 'ready']);
-  expect(githubBodySchema.parse(JSON.parse(s.output[0])).body).not.toBe(before);
+  expect(githubBodySchema.parse(JSON.parse(s.output[0])).body).toBe(before);
   const count = s.f.state().requests.length;
   await s.run(['--priority', 'medium'], args);
   expect(s.f.state().requests).toHaveLength(count);
   await s.run(['--priority', 'low'], args);
-  expect(task.labels).toEqual([{ name: 'custom' }, { name: 'ready' }]);
+  expect(task.labels).toEqual([{ name: 'ready' }, { name: 'custom' }]);
 });
 
 
