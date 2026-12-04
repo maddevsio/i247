@@ -75,10 +75,15 @@ it('reads back a standalone decision comment without a command observation', () 
 });
 
 
-it('retires receipts for another PR while reusing the current candidate observation', () => {
+function prepareDecisionTransport() {
   run('task-impl', { pr: 17, summary: 'Done' });
   assign();
-  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  return vi.mocked(child.execFileSync).getMockImplementation()!;
+}
+
+
+it('retires receipts for another PR while reusing the current candidate observation', () => {
+  const transport = prepareDecisionTransport();
   const otherPull = { ...verbState.f.pull, number: 18 };
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (!String(args?.[1]).endsWith('/pulls/18')) return transport(command, args, options);
@@ -105,9 +110,7 @@ it('retires receipts for another PR while reusing the current candidate observat
 
 
 it('finishes a persisted decision start with exit 2 when publication refuses', () => {
-  run('task-impl', { pr: 17, summary: 'Done' });
-  assign();
-  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  const transport = prepareDecisionTransport();
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
     if (args?.[1]?.endsWith('/issues/17/comments') && args.includes('POST')) {
       throw new ownerVerbRefusal.VerbRefusal('Decision comment refused');
