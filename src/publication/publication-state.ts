@@ -9,6 +9,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { readBodyState, replaceBodyState, type BodyState } from './github-body.js';
 import { github, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
 
+type RequirementsSource = string | (() => string | null);
 type PublicationPull = { head: { sha: string }; state: string; merged: boolean };
 
 const issueBodySchema = z.object({ body: z.string().nullable() });
@@ -26,15 +27,15 @@ export function admitPublicationWriter(settings: ReadinessConfig, actor: Actor) 
 /** Retire stale candidates through one path; saved decisions retain their original evidence. */
 export function supersedePublications(settings: Pick<ReadinessConfig, 'repository' | 'taskSections'>, state: BodyState | null,
   observePull = (number: number): PublicationPull | null => publicationPullSchema.parse(github(`repos/${settings.repository}/pulls/${number}`)),
-  body?: string,
+  body?: RequirementsSource,
 ) {
   if (!state) return;
-  let requirementsHash: string | undefined;
+  let requirementsHash: string | null | undefined;
   const pulls = new Map<number, PublicationPull>();
   for (const receipt of state.requests) {
     const publication = receipt.publication;
     if (!publication || retiredOrCompleted(publication, receipt.command)) continue;
-    requirementsHash ??= liveRequirementsHash(state, body, settings.taskSections);
+    if (requirementsHash === undefined) requirementsHash = liveRequirementsHash(state, body, settings.taskSections);
     if (state.requirements.hash !== requirementsHash || state.assignment?.workCycle !== publication.workCycle) {
       publication.status = 'superseded';
       continue;
@@ -50,7 +51,8 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
   }
 }
 
-function liveRequirementsHash(state: BodyState, body: string | undefined, sections?: string[]) {
+function liveRequirementsHash(state: BodyState, body: RequirementsSource | undefined, sections?: string[]) {
+  if (typeof body === 'function') return body();
   return body === undefined ? state.requirements.hash : requirements(body, sections).hash;
 }
 
