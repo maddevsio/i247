@@ -2,7 +2,7 @@
 
 Follow the [live-runtime decision](adr/active/verified-live-runtime.md).
 Each explicit `harness-install`
-or `harness-update --ref origin/main` resolves a commit, clones it into a unique
+or `make update-from-source CONFIG=… RUNTIME=… REF=…` resolves a commit, clones it into a unique
 release directory, installs its locked dependencies, runs `npm run conformance`
 against the candidate's built executable, then runs read-only smoke
 commands before atomically renaming the `current` symlink. Releases have their
@@ -26,6 +26,9 @@ harnessSmoke:
 Each config path is relative to the containing YAML. Use explicit existing issue
 and PR numbers for each project being served. Missing fields or a missing
 manifest refuse the update with exit 2; supply all four fields before retrying.
+During a staged YAML migration, supply a retained configuration readable by both
+revisions for the update comparison. Validate the converted YAML separately
+before adopting it and retain the previous file for rollback.
 The candidate must understand the selected configuration schema. Smoke reads the
 candidate's own command catalog and runs briefing, task-status, pr-status,
 capacity and board. A revision without board prints `board: not provided by this
@@ -83,15 +86,12 @@ The new updater discovers each revision's catalog independently, accepting eithe
 participate in the same smoke comparison; existing releases are never rewritten.
 The pre-cutover updater only understands the flat catalog and cannot install the
 new layout. For this one-time migration, first update the clean primary checkout
-to the merged `origin/main`, then invoke its **new primary CLI**, rather than the
-old runtime launcher. For this installation the exact invocation is:
+to the merged `origin/main` and run the source update target from that checkout:
 
 ```sh
 cd /path/to/project-24-7
-/path/to/project-24-7/bin/i247 harness-update \
-  --config /path/to/project-24-7/i247.yaml \
-  --runtime /home/example/.local/share/project-24-7/runtime \
-  --ref origin/main
+make update-from-source CONFIG=/path/to/project-24-7/i247.yaml \
+  RUNTIME=/home/example/.local/share/project-24-7/runtime REF=origin/main
 ```
 
 This is an operator migration step after merge, not a development verification
@@ -103,7 +103,7 @@ with isolated filesystem fixtures and controlled process boundaries.
 The old verified updater puts `--project` in the candidate's smoke commands.
 The new candidate refuses that option. For this one-time upgrade after merge,
 update the clean primary checkout to the merged `origin/main` and run its
-`bin/i247 harness-update` using the same paths and arguments as the cutover
+`make update-from-source` using the same paths and arguments as the cutover
 command above. The updated CLI derives the candidate's identity from the explicit
 config and supplies the retired selector only to the retained release when its
 catalog advertises it. Resume verified-runtime updates after activation.
@@ -112,9 +112,10 @@ catalog advertises it. Resume verified-runtime updates after activation.
 
 Live coordinators must use a verified runtime, never a development checkout.
 Run `i247 harness-install --config /absolute/factory.yaml --ref origin/main` once;
-subsequent explicit updates use `harness-update` with the same arguments. These
-commands default to `~/.local/share/i247/runtime`; override
-`HARNESS_RUNTIME` for another location. Invoke live commands with
+subsequent explicit updates use `make update-from-source CONFIG=… RUNTIME=… REF=…`
+from the project source checkout. Set `RUNTIME` to the installed runtime root.
+Initial installation defaults to `~/.local/share/i247/runtime` unless
+`HARNESS_RUNTIME` selects another location. Invoke live commands with
 `<runtime>/bin/i247 --config /absolute/factory.yaml ...`.
 See [runtime updates](harness-runtime.md).
 
@@ -136,7 +137,7 @@ installation data.
    `task-status` and PR readback to inventory active assignments, PRs, head SHAs
    and pending external actions. Keep the original backup sealed.
 3. From the intended source checkout, run
-   `i247 harness-update --runtime "$runtime" --config "$config" --ref "$new_sha"`.
+   `make update-from-source RUNTIME="$runtime" CONFIG="$config" REF="$new_sha"`.
    Check the selected launcher's `--version` against the full SHA. Check
    `state check` and compare assignments, candidates, decisions and pending
    actions to the inventory before reopening admission.

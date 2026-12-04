@@ -574,7 +574,7 @@
     "writes": 0
   },
   {
-    "verb": "harness-update",
+    "verb": "update-from-source",
     "fixture": "tests/runtime/harness-runtime.isolated.test.ts",
     "scenario": "runtime update wrapper delegates smoke CLI",
     "REST": 0,

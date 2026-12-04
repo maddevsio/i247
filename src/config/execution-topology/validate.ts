@@ -1,7 +1,7 @@
 import { executionTopologySchema, type ExecutionTopologyConfig } from './schema.js';
 
 /** Placement belongs to the configured role ID, independently of permissions and runtime instances. */
-export type ExecutionRole = Readonly<ExecutionTopologyConfig['actors'][string]>;
+export type ExecutionRole = Readonly<NonNullable<ExecutionTopologyConfig['actors']>[string]>;
 type Graph = Readonly<Omit<ExecutionTopologyConfig, 'actors'> & {
   actors: Readonly<Record<string, ExecutionRole>>;
 }>;

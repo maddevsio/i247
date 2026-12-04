@@ -55,9 +55,9 @@ install: build
 update-from-source: export CONFIG := $(value CONFIG)
 update-from-source: export RUNTIME := $(value RUNTIME)
 update-from-source: export REF := $(value REF)
-update-from-source:
+update-from-source: node_modules/.package-lock.json
 	@test -n "$$CONFIG" && test -n "$$RUNTIME" && test -n "$$REF" || { printf '%s\n' 'Set CONFIG, RUNTIME and REF for update-from-source.' >&2; exit 2; }
-	@bin/i247 harness-update --config "$$CONFIG" --runtime "$$RUNTIME" --ref "$$REF"
+	@node --import tsx --input-type=module -e 'import { updateRuntime } from "./src/runtime/harness-runtime.ts"; const { CONFIG, RUNTIME, REF } = process.env; updateRuntime("update-from-source", RUNTIME, CONFIG, REF)'
 
 .PHONY: placement
 placement:

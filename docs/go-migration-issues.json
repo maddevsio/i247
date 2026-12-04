@@ -241,26 +241,21 @@
       ],
       "verbs": [
         "harness-install",
-        "harness-update",
         "harness-rollback",
+        "update",
+        "rollback",
         "verify"
       ],
       "ownedPaths": [
         "internal/runtime/",
         "tests/fixtures/conformance/scenarios/harness-install/",
-        "tests/fixtures/conformance/scenarios/harness-update/",
         "tests/fixtures/conformance/scenarios/harness-rollback/",
+        "tests/fixtures/conformance/scenarios/update/",
+        "tests/fixtures/conformance/scenarios/rollback/",
         "tests/fixtures/conformance/scenarios/verify/"
       ],
       "conformance": {
         "harness-install": {
-          "existing": [
-            "refusal: unknown payload field",
-            "success: verified activation"
-          ],
-          "required": "Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures."
-        },
-        "harness-update": {
           "existing": [
             "refusal: unknown payload field",
             "success: verified activation"
@@ -273,6 +268,20 @@
             "success: verified activation"
           ],
           "required": "Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures."
+        },
+        "update": {
+          "existing": [
+            "refusal: unavailable local artifact",
+            "success: verified local artifact"
+          ],
+          "required": "Digest, package identity, pinned source checkout through the same client activation, configuration, and failed activation preserving the current release."
+        },
+        "rollback": {
+          "existing": [
+            "refusal: no retained previous release",
+            "success: restore retained release offline"
+          ],
+          "required": "Verify pointer recovery and retained client identity."
         },
         "verify": {
           "existing": [
@@ -289,7 +298,7 @@
         "priority": "high",
         "type": "Task",
         "parent": "#536",
-        "text": "## Problem / goal\n\nPort harness-install, harness-update, harness-rollback, verify after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/runtime/, tests/fixtures/conformance/scenarios/harness-install/, tests/fixtures/conformance/scenarios/harness-update/, tests/fixtures/conformance/scenarios/harness-rollback/, tests/fixtures/conformance/scenarios/verify/.\n- Implement packages runtime; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- harness-install: retain refusal: unknown payload field; success: verified activation. Add: Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures.\n- harness-update: retain refusal: unknown payload field; success: verified activation. Add: Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures.\n- harness-rollback: retain refusal: unknown payload field; success: verified activation. Add: Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures.\n- verify: retain refusal: unknown payload field; success: exact clean revision. Add: Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
+        "text": "## Problem / goal\n\nPort harness-install, harness-rollback, update, rollback, verify after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/runtime/, tests/fixtures/conformance/scenarios/harness-install/, tests/fixtures/conformance/scenarios/harness-rollback/, tests/fixtures/conformance/scenarios/update/, tests/fixtures/conformance/scenarios/rollback/, tests/fixtures/conformance/scenarios/verify/.\n- Implement packages runtime; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- harness-install: retain refusal: unknown payload field; success: verified activation. Add: Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures.\n- update: retain refusal: unavailable local artifact; success: verified local artifact. Add: digest, package identity, pinned source checkout through client activation, configuration, and failed activation preserving the active release.\n- rollback: retain refusal: no retained previous release; success: restore retained release offline.\n- make update-from-source: retain project locked install, conformance, read-only smoke and rollback verification.\n- harness-rollback: retain refusal: unknown payload field; success: verified activation. Add: Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures.\n- verify: retain refusal: unknown payload field; success: exact clean revision. Add: Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
       }
     },
     {

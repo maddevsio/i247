@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { configSchema } from './config.js';
+import { durationReferencePaths } from './config-durations.js';
 
 type Field = {
   type?: string | string[]; description?: string; default?: unknown; operational?: boolean;
@@ -24,6 +25,10 @@ export function configReference(schema: z.ZodType = configSchema): Row[] {
     for (const variant of field.anyOf ?? field.oneOf ?? []) visit(variant, key, value, required);
   }
   visit(z.toJSONSchema(schema, { io: 'input' }) as Field, '', undefined, true);
+  for (const { legacy, readable } of durationReferencePaths()) {
+    if (rows.has(legacy)) rows.set(readable, { key: readable, type: 'string', default: '—', operational: 'no',
+      description: `YAML duration with ms, s, m, h or d. Replaces ${legacy}; use one spelling.` });
+  }
   return [...rows.values()].sort((left, right) => left.key.localeCompare(right.key));
 }
 

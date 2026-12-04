@@ -65,6 +65,11 @@ Cycle edge cuts (each row covers all observed SCC-internal outgoing edges from t
 | throttle → board, capacity, ci, cli, config, github, pr, runtime | throttle consumes config values/clock/accounting ports |
 | tools → config, github | local/runtime helpers behind process ports |
 
+Project source installation is exercised through `make update-from-source`.
+Keep its locked install, conformance, read-only smoke and rollback checks in the
+project runtime route. The public `update` and `rollback` fixtures exercise
+client installation. See the [runtime contract](harness-runtime.md).
+
 ## Dependency levels, slices and ownership
 `wave = 0` for foundation; otherwise `1 + max(wave of depends)`. Issue edges are delivery prerequisites; package imports may use only their lower-level prerequisite closure. Infrastructure has no independently switched CLI. Each row is one sub-issue; multiple small platform packages intentionally have one writer.
 
@@ -75,7 +80,7 @@ Cycle edge cuts (each row covers all observed SCC-internal outgoing edges from t
 | native | 2 | platform | native | github-inventory |
 | publication | 2 | platform | publication | shared services only |
 | ci | 3 | native | ci | ci-status, ci-dispatch |
-| runtime | 2 | platform | runtime | harness-install, harness-update, harness-rollback, verify |
+| runtime | 2 | platform | runtime | harness-install, harness-rollback, update, rollback, verify |
 | capacity | 2 | platform | capacity | capacity, capacity-reset |
 | local | 2 | platform | local | adr, conflict-hotspots |
 | task | 4 | ci, publication, runtime | task | task-new, task-edit, task-ready, task-triage, task-assign, task-release, task-start, task-status, task-update, task-impl, task-decision, task-reconcile, task-cleanup, review, decide, handover, finding |
@@ -101,7 +106,7 @@ Ownership uses literal file paths and recursive directory prefixes (trailing sla
 | `internal/native/`, `tests/fixtures/conformance/scenarios/github-inventory/` | native |
 | `internal/publication/` | publication |
 | `internal/ci/`, `tests/fixtures/conformance/scenarios/ci-status/`, `tests/fixtures/conformance/scenarios/ci-dispatch/` | ci |
-| `internal/runtime/`, `tests/fixtures/conformance/scenarios/harness-install/`, `tests/fixtures/conformance/scenarios/harness-update/`, `tests/fixtures/conformance/scenarios/harness-rollback/`, `tests/fixtures/conformance/scenarios/verify/` | runtime |
+| `internal/runtime/`, `tests/fixtures/conformance/scenarios/harness-install/`, `tests/fixtures/conformance/scenarios/harness-rollback/`, `tests/fixtures/conformance/scenarios/update/`, `tests/fixtures/conformance/scenarios/rollback/`, `tests/fixtures/conformance/scenarios/verify/` | runtime |
 | `internal/capacity/`, `tests/fixtures/conformance/scenarios/capacity/`, `tests/fixtures/conformance/scenarios/capacity-reset/` | capacity |
 | `internal/local/`, `tests/fixtures/conformance/scenarios/adr/`, `tests/fixtures/conformance/scenarios/conflict-hotspots/` | local |
 | `internal/task/`, `tests/fixtures/conformance/scenarios/task-new/`, `tests/fixtures/conformance/scenarios/task-edit/`, `tests/fixtures/conformance/scenarios/task-ready/`, `tests/fixtures/conformance/scenarios/task-triage/`, `tests/fixtures/conformance/scenarios/task-assign/`, `tests/fixtures/conformance/scenarios/task-release/`, `tests/fixtures/conformance/scenarios/task-start/`, `tests/fixtures/conformance/scenarios/task-status/`, `tests/fixtures/conformance/scenarios/task-update/`, `tests/fixtures/conformance/scenarios/task-impl/`, `tests/fixtures/conformance/scenarios/task-decision/`, `tests/fixtures/conformance/scenarios/task-reconcile/`, `tests/fixtures/conformance/scenarios/task-cleanup/`, `tests/fixtures/conformance/scenarios/review/`, `tests/fixtures/conformance/scenarios/decide/`, `tests/fixtures/conformance/scenarios/handover/`, `tests/fixtures/conformance/scenarios/finding/` | task |
@@ -170,7 +175,8 @@ Before any switch, retain existing scenarios unchanged, add these named behavior
 | ci-status (ci) | refusal: unknown payload field; success: exact run green | Wrong SHA/run/attempt/parents, missing artifacts, stale base, wait timeout and failed/cancelled runs. |
 | ci-dispatch (ci) | refusal: unknown payload field; retry: uncertain workflow request is observed before retry; success: persist and request current head | Tuple-bound merge-result dispatch, wrong ref, duplicate observation and explicit retry after unknown effect. |
 | harness-install (runtime) | refusal: unknown payload field; success: verified activation | Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures. |
-| harness-update (runtime) | refusal: unknown payload field; success: verified activation | Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures. |
+| update (runtime) | refusal: unavailable local artifact; success: verified local artifact | Digest, package identity, pinned source checkout through the same client activation, configuration, and failed activation preserving the current release. |
+| rollback (runtime) | refusal: no retained previous release; success: restore retained release offline | Verify pointer recovery and retained client identity. |
 | harness-rollback (runtime) | refusal: unknown payload field; success: verified activation | Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures. |
 | verify (runtime) | refusal: unknown payload field; success: exact clean revision | Wrong checkout/revision, failed smoke/build, lock contention, stale activation and packaged-runtime path; no real network/build in fixtures. |
 | capacity (capacity) | refusal: unknown payload field; success: recorded advisory quota | All configured providers, unknown/stale quota, routing and text/HTML output. |
