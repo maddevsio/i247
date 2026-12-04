@@ -1,11 +1,19 @@
-# Issue publication limits
+# Project configuration
+
+Use `i247 config reference` for the supported settings and
+`i247 config show` to inspect effective operational values. Start with the
+[bootstrap example](../i247.bootstrap.yaml) or a [complete project example](../examples/config/README.md).
+For setup, follow [onboarding](onboarding.md). For desired values and actual
+installation state, see [operational configuration](operational-config.md).
+
+## Issue publication limits
 
 GitHub Issue comments contain visible event text and its final JSON marker. The
 CLI checks both together against the 65,536-byte GitHub limit. Issue descriptions
 carry the authored requirements. The managed installation keeps the actionable
 task facts and incomplete receipts, with its own local storage limits.
 
-# Operating policy (first slice, #174)
+## Operating policy
 
 `policy:` accepts the keys below at factory level and under each project. Resolution
 is built-in defaults, then factory values, then that project's explicitly supplied
@@ -26,7 +34,7 @@ reserve. Provider and account identity come from the observation source. Success
 each read applies its selected reuse/freshness limits. Native failure fallback
 uses the selected history age and never treats last-known quota as available.
 Queue-specific polling remains governed by existing `delivery.queue` settings.
-Input policy never relaxes GitHub's serialized-body boundary or metadata budget.
+Input policy respects GitHub's byte limit and the installation's storage bounds.
 
 The clean-primary writer guard asks GitHub for the checkout repository's default
 branch (`gh repo view --json defaultBranchRef`) and requires the local default
@@ -42,7 +50,7 @@ Use `i247 config reference` for schema keys, types, defaults and operational fla
 [commented example](../i247.bootstrap.yaml) for installation structure. The [operating-policy ADR](adr/active/operating-policy-and-protocol.md)
 records the invariant boundary and deferred migration areas under #174.
 
-# Task priorities
+## Task priorities
 
 See [priority ranking and switches](task-verbs.md) for the current behavior and
 the [schema](../src/config/config.ts) for accepted configuration.

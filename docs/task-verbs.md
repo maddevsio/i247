@@ -307,8 +307,14 @@ project root), `gitTimeoutMs`, `commitAuthorName` and `commitAuthorEmail`.
 Their defaults are [generated from code](configuration.md#generated-schema-defaults). Keep the state directory across restarts and do not
 commit its files. Git credentials and the working tree stay outside the plans.
 
-Under the `merge-result` strategy the queue leaves the branch unchanged
-and obtains CI on the exact current merge result.
+With `merge-result` freshness, the queue leaves the PR branch unchanged
+and obtains CI for the current merge result. `delivery.strategy: serial`
+tests one decided PR at a time. `batch` builds an ordered merge chain, up to
+`delivery.batch.max`, and tests that candidate once. Before each merge the
+queue rechecks the member heads, decisions and live base. It verifies the actual
+tree against the corresponding tested prefix before advancing. Each delivered
+member records the batch candidate, CI run and position. Follow the queue's
+next action if the batch no longer matches or CI fails.
 
 The [i247 check workflow](../.github/workflows/check.yml#L15) declares the
 `candidate_batch` dispatch input for the ordered PR list. Its run name also uses
@@ -401,7 +407,7 @@ use list position. Rank ties retain configuration order, before dependency/age
 ordering. Board, coordinator briefing and delivery queue share this ranking.
 Task order follows the project's `priorities`.
 
-The [generated built-in priorities](onboarding.md#3-write-and-validate-project-configuration)
+The [generated built-in priorities](onboarding.md#5-create-the-first-approved-task)
 record ranks and privilege switches. Installation choices are shown in
 `i247.bootstrap.yaml`. Use critical for a broken critical path of the product
 or factory cycle, not urgent features. Customize rank and switches in project
