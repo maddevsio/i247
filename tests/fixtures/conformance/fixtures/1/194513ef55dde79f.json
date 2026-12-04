@@ -1,0 +1,20 @@
+{
+  "args": [
+    "api",
+    "repos/maddevsio/project-24-7/issues/8"
+  ],
+  "input": "",
+  "stdout": {
+    "number": 8,
+    "body": "<!-- project-24-7:issue-records:v1 7ff76f95660eddd9c59307640589a7bed17afd6306ed8e3effa4c6297b55604b -->\n## Problem / goal\n\nOriginal requirements.\n\n## In scope\n\nSafe editing.\n\n## Out of scope\n\nMigration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — make check and CI check green on the head SHA; independent review.\n",
+    "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+    "title": "Task 8",
+    "updated_at": "2026-11-10T20:00:00Z",
+    "state": "open",
+    "labels": [
+      {
+        "name": "ready"
+      }
+    ]
+  }
+}

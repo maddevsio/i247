@@ -28,6 +28,11 @@ import { managedSection, requirementsText, unmanagedIssueText } from '../cli/mar
 import * as editStates from './task-edit-state.js';
 import { taskHeadings } from '../config/task-headings.js';
 import { taskMetadataText } from '../model/task-metadata-text.js';
+import { issueProtocolState, issueRecordAnchor, issueRecordGeneration } from '../publication/github-issue-records.js';
+import { observedRequirements } from '../publication/github-requirements.js';
+import { writeIssue } from '../publication/github-body-write.js';
+import { finishGithubCommand } from '../publication/github-command.js';
+import { assertBodyBudget, githubBodyByteLimit } from '../github/body-budget.js';
 
 /** Edit requirements and admission labels; retain managed evidence bound to its original hash. */
 export const runTaskEdit: template.TaskCommand = (values, positionals, write) => {
@@ -92,7 +97,7 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const original = readIssue();
   const previousState = editStates.requireEditState(project.policy, original.labels, values.state);
   const input = editText(values, () => requirementsText(original.body, settings.taskSections)).replaceAll('\r\n', '\n').trim();
-  const state = bodyState.readBodyState(original.body, original.html_url, settings.taskSections);
+  const state = issueProtocolState(settings, original);
   supersedePublications(settings, state, undefined, original.body);
   bodyState.refusePendingPublication(state, undefined, actor);
   const source = original.body;
@@ -108,8 +113,13 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const label = editStates.admissionLabel(project.policy, requestedState, ready);
   if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto') authorize(context.config, actor, 'task.backlog');
   const labels = [...original.labels.map(l => l.name).filter(name => ![project.policy.taskReadyLabel, project.policy.taskWaitingLabel, project.policy.taskBacklogLabel].some(configured => taskLabelEqual(name, configured))), label];
-  const body = sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
-  return { ...context, endpoint, readIssue, original, state, source: state ? source : body, requirements, labels, body, intent, nativeChanges, previousState };
+  const generation = issueRecordGeneration(source);
+  const body = generation ? `${issueRecordAnchor(generation)}\n${requirements}`
+    : sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
+  const recovery = generation ? 'Retry task-edit with the original task requirements and field selectors' : context.recovery;
+  const storedSource = state ? source : body;
+  const existingRequirements = observedRequirements(storedSource, settings.taskSections)?.snapshot;
+  return { ...context, endpoint, readIssue, original, state, source: storedSource, existingRequirements, requirements, labels, body, intent, nativeChanges, previousState, generation, recovery };
 }
 
 function editText(values: ReturnType<typeof editInputs>['values'], fallback: () => string): string {
@@ -143,13 +153,15 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   const protection = historyProtection(settings, state);
   const details = { verb: 'task-edit', issue: number, pr: null, head: null, alias: roleAlias(edit.config, actor.role), recovery };
   const semantic = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), native: nativeTasks.taskNativeKey(intent) }, now);
-  const legacyId = Object.values(nativeTasks.taskNativeKey(intent)).every(value => value === undefined) ? commandLifecycle.commandReceipt(actor, details, { requirements }, now).id : undefined;
+  const legacyId = previousEditId(actor, details, requirements, intent, now);
   const proposed = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), native: nativeTasks.taskNativeKey(intent), state: requestedState, version: state.version }, now);
   proposed.operation = JSON.stringify({ edit: semantic.digest, ...(requestedState === 'backlog' ? { state: requestedState } : {}) });
   const normalizedLabels = (names: string[]) => JSON.stringify(names.map(name => name.toLowerCase()).sort());
-  const unchanged = nativeChanges.length === 0 && requirementsText(source, settings.taskSections) === requirements.trim() && normalizedLabels(original.labels.map(l => l.name)) === normalizedLabels(labels);
+  const unchanged = nativeChanges.length === 0 && edit.existingRequirements === requirements.trim()
+    && normalizedLabels(original.labels.map(l => l.name)) === normalizedLabels(labels);
   const receipt = state.requests.findLast(entry => (entry.operation === proposed.operation || ([semantic.id, legacyId].includes(entry.id) && requestedState === 'auto'))
     && (entry.command!.finishedAt === null || unchanged)) ?? proposed;
+  if (edit.generation) return prepareCommentEdit(edit, state, receipt, receipt === proposed, normalizedLabels);
   if (receipt === proposed) {
     state.requests.push(receipt);
     state.version++;
@@ -167,7 +179,28 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   return { ...edit, state, body, protection, receipt, normalizedLabels };
 }
 
+function previousEditId(actor: Parameters<typeof commandLifecycle.commandReceipt>[0], details: Parameters<typeof commandLifecycle.commandReceipt>[1], requirements: string, intent: ReturnType<typeof observeEdit>['intent'], now: string) {
+  if (Object.values(nativeTasks.taskNativeKey(intent)).every(value => value === undefined)) {
+    return commandLifecycle.commandReceipt(actor, details, { requirements }, now).id;
+  }
+  return undefined;
+}
+
+function prepareCommentEdit(edit: ReturnType<typeof observeEdit>, state: NonNullable<ReturnType<typeof issueProtocolState>>, receipt: ReturnType<typeof commandLifecycle.commandReceipt>, created: boolean, normalizedLabels: (labels: string[]) => string) {
+  const { original, body, settings, endpoint, labels } = edit;
+  assertBodyBudget(body, githubBodyByteLimit);
+  if (edit.project.tasks.driver === 'labels') for (const name of labels) ensureLabel(settings.repository, name);
+  if (created) {
+    state.requests.push(receipt);
+    state.version++;
+    state.updatedAt = receipt.command!.startedAt;
+    writeIssue(endpoint, original, state, settings);
+  }
+  return { ...edit, state, body, protection: historyProtection(settings, state), receipt, normalizedLabels };
+}
+
 function completeEdit(edit: ReturnType<typeof prepareEdit>) {
+  if (edit.generation) return completeCommentEdit(edit);
   const { readIssue, endpoint, source, state, settings, protection, original, normalizedLabels, receipt } = edit;
   let { body } = edit;
   const latest = readIssue();
@@ -189,6 +222,21 @@ function completeEdit(edit: ReturnType<typeof prepareEdit>) {
     github(endpoint, { body, labels });
     if (readIssue().body !== body) throw new VerbRefusal('Task edit completion readback mismatch; inspect before retry');
   }
+  return { ...edit, body, labels };
+}
+
+function completeCommentEdit(edit: ReturnType<typeof prepareEdit>) {
+  const { readIssue, endpoint, original, settings, body, normalizedLabels, receipt } = edit;
+  const publication = nativeTasks.publishTaskNative(edit.project, edit.number, edit.intent, receipt.id, edit.actor.sessionId);
+  const latest = readIssue();
+  if (latest.body !== original.body) throw new VerbRefusal('Issue changed during native edit; inspect before retry');
+  const labels = nativeTasks.taskAdmissionLabels(edit.project, edit.number, latest.labels, edit.requestedState, publication.native);
+  github(endpoint, { body, labels });
+  const after = readIssue();
+  if (after.body !== body || normalizedLabels(after.labels.map(label => label.name)) !== normalizedLabels(labels)) {
+    throw new VerbRefusal('Task edit readback mismatch; inspect before retry');
+  }
+  finishGithubCommand(settings, receipt.id);
   return { ...edit, body, labels };
 }
 

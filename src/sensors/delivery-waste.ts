@@ -3,7 +3,8 @@ import { abbreviateCommitSha } from '../model/git-identity.js';
 import { millisecondsPerDay } from '../model/time-units.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { readBodyState, type BodyState } from '../publication/github-body.js';
+import type { BodyState } from '../publication/github-body.js';
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import { githubPages } from '../pr/pr-observation.js';
 import { ciCollection } from '../ci/ci-collection.js';
 import { ciRunsSchema, type CiRun } from '../ci/ci-evidence.js';
@@ -28,7 +29,7 @@ export function deliveryWaste(config: FactoryConfig) {
   const root = `repos/${source.repository}`;
   const issues = githubPages(`${root}/issues?state=all&since=${since}`, issueSchema);
   const states = issues.filter(issue => !issue.pull_request).flatMap(issue => {
-    const state = readBodyState(issue.body ?? '', issue.html_url);
+    const state = issueProtocolState(project.githubReadiness!, issue);
     const receipt = deliveryReceipt(state);
     return state && receipt ? [{ state, receipt }] : [];
   });

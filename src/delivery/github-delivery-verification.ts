@@ -1,6 +1,7 @@
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
-import { readBodyState, type BodyState } from '../publication/github-body.js';
+import { type BodyState } from '../publication/github-body.js';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import { writeDeliveryState } from './github-delivery-record.js';
 import { verifyDeliveryFreshness } from './delivery-freshness.js';
@@ -27,7 +28,7 @@ export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head
 /** Detection after the irreversible merge is not a base-SHA compare-and-swap guard. */
 export function verifyDeliveryMerge(settings: ReadinessConfig, pr: number, pull: DeliveryPull): DeliveryVerification {
   const body = issueBody(settings);
-  const saved = readBodyState(body, `https://github.com/${settings.repository}/issues/${settings.issue}`)?.deliveryVerification;
+  const saved = issueProtocolState(settings, { body, html_url: `https://github.com/${settings.repository}/issues/${settings.issue}` })?.deliveryVerification;
   const current = saved?.pr === pr && saved.head === pull.head.sha ? saved : null;
   const commit = pull.mergeCommit ?? null;
   const cached = cachedEvidence(current, commit);

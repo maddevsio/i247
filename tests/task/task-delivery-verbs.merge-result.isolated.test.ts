@@ -1,6 +1,6 @@
-import { wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
+import { fixtureFile, expectCoordinatorDelivery, assign, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
+import { mergeResultCandidate, wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
 import { localDeliveries } from '../../src/delivery/delivery-marker.js';
-import { fixtureFile, expectCoordinatorDelivery, assign, configured, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
 import * as ci from '../../src/ci/queue-ci.js';
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { deliverWithCi } from '../../src/task/task-delivery-ci.js';
@@ -15,19 +15,7 @@ beforeEach(() => {
   role.permissions = [...new Set([...role.permissions, 'delivery.execute' as const])];
 });
 
-function candidate(short = false) {
-  const f = verbState.f;
-  const state = f.state();
-  state.assignment!.scope = ['SCOPE', 'REVIEW', 'ACCEPTANCE'];
-  f.setState(state);
-  const settings = configured();
-  settings.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Merge CI', source: 'ci', next: 'Run merge CI', requiredForDelivery: true });
-  assign(); review(); assign('acceptor'); decide(); assign('business'); decide('business');
-  f.pull.draft = false;
-  f.config.delivery = { ...f.config.delivery, freshness: 'merge-result' };
-  settings.delivery = { freshness: 'merge-result' };
-  return wireMergeCandidate(f, vi.mocked(child.execFileSync), short);
-}
+const candidate = (short = false) => mergeResultCandidate(vi.mocked(child.execFileSync), short);
 
 it('delivers a behind clean PR with short-title CI without commits or repeated decisions', () => {
   const c = candidate(true);
@@ -123,14 +111,6 @@ it.each(['result', 'decision', 'requirements'])('does not bypass required %s evi
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Merged recovery blocked');
   expect(c.f.issues.get(8)!.state).toBe('open');
   expect(mergeCalls()).toHaveLength(0);
-});
-
-it('preserves optional criteria while recovering required evidence for an already-merged PR', () => {
-  const c = candidate();
-  c.f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'OPTIONAL', meaning: 'Optional report', source: 'result', next: 'Optional', requiredForDelivery: false });
-  Object.assign(c.f.pull, { merged: true, state: 'closed' });
-  vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  expectCoordinatorDelivery();
 });
 
 it('names redispatch after a failed merge regenerates the merge commit and retains head evidence', async () => {

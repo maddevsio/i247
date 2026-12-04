@@ -4,7 +4,7 @@ import { authorize, type Actor } from '../config/authorization.js';
 import { withOwnershipThrottle } from '../throttle/throttle-assignment.js';
 import type { FactoryConfig } from '../config/config.js';
 import { decisionPermission, decisionsFor } from '../publication/decisions.js';
-import { type BodyState } from '../publication/github-body.js';
+import { decisionScopesOverlap, type BodyState } from '../publication/github-body.js';
 import { requireDecisionAssignment } from './github-decision-assignment.js';
 import type { Update } from './github-update-input.js';
 import { type ReadinessConfig } from '../pr/pr-observation.js';
@@ -114,7 +114,8 @@ function assignDecision(config: FactoryConfig, input: Extract<Update, { action: 
 
   authorize(config, { role: input.targetRole, sessionId: input.targetSession }, decisionPermission(settings, input.purpose));
 
-  if (state.decisionAssignments.some(a => a.id === input.targetId || (a.active && a.scope.some(s => input.scope.includes(s)) && a.role === input.targetRole))) throw new VerbRefusal('Decision scope already assigned; no duplicate assignment; next: Read task-status and ask the coordinator to reconcile ownership before retrying');
+  const target = { role: input.targetRole, scope: input.scope };
+  if (state.decisionAssignments.some(a => a.id === input.targetId || (a.active && decisionScopesOverlap(a, target)))) throw new VerbRefusal('Decision scope already assigned; no duplicate assignment; next: Read task-status and ask the coordinator to reconcile ownership before retrying');
 
   requireDecisionAssignment(settings, state, input.purpose);
 

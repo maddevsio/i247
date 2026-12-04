@@ -1,4 +1,4 @@
-import { requirements } from './github-requirements.js';
+import { observedRequirements, requirements } from './github-requirements.js';
 import { historyProtection, type HistorySettings, type ObservedHistoryPull } from '../runtime/history-protection.js';
 import { withIssueWriter } from './issue-writer.js';
 import type { Actor } from '../config/authorization.js';
@@ -8,6 +8,8 @@ import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { readBodyState, replaceBodyState, type BodyState } from './github-body.js';
 import { github, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
+import { issueProtocolState, issueRecordGeneration, publishIssueRecord } from './github-issue-records.js';
+import { transitionRecord } from './github-comment-record.js';
 
 type RequirementsSource = string | (() => string | null);
 type PublicationPull = { head: { sha: string }; state: string; merged: boolean };
@@ -19,7 +21,7 @@ const publicationPullSchema = z.object({ head: z.object({ sha: z.string() }), st
 
 export function admitPublicationWriter(settings: ReadinessConfig, actor: Actor) {
   const issue = issueBodySchema.parse(github(`repos/${settings.repository}/issues/${settings.issue}`));
-  const state = readBodyState(issue.body ?? '', `https://github.com/${settings.repository}/issues/${settings.issue}`);
+  const state = issueProtocolState(settings, { ...issue, html_url: `https://github.com/${settings.repository}/issues/${settings.issue}` });
   supersedePublications(settings, state, undefined, issue.body ?? '');
   refuseUnfinishedCommand(state, actor);
 }
@@ -53,7 +55,9 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
 
 function liveRequirementsHash(state: BodyState, body: RequirementsSource | undefined, sections?: string[]) {
   if (typeof body === 'function') return body();
-  return body === undefined ? state.requirements.hash : requirements(body, sections).hash;
+  if (body === undefined) return state.requirements.hash;
+  if (issueRecordGeneration(body)) return observedRequirements(body, sections)?.hash ?? null;
+  return requirements(body, sections).hash;
 }
 
 /** A body writer retires observed receipts durably, preserving all other metadata. */
@@ -77,12 +81,27 @@ export function retirePublications(settings: ReadinessConfig, number: number, re
   const schema = issueBodySchema;
   const before = observedBody === undefined ? schema.parse(github(endpoint)) : { body: observedBody };
   if (before.body === null) return false;
+  const generation = issueRecordGeneration(before.body);
+  if (generation) return retireCommentPublications(settings, number, before.body, generation);
   const body = retiredPublicationBody(settings, before.body, `https://github.com/${settings.repository}/issues/${number}`, observedPull);
   if (body === before.body) return false;
   verifyBodyWriter(settings);
   if (schema.parse(github(endpoint)).body !== before.body) throw new VerbRefusal('Issue changed before retirement; retry the command');
   github(endpoint, { body });
   if (schema.parse(github(endpoint)).body !== body) throw new VerbRefusal('Retirement readback mismatch; retry the command');
+  return true;
+}
+
+function retireCommentPublications(settings: ReadinessConfig, number: number, body: string, generation: string) {
+  const issue = { body, html_url: `https://github.com/${settings.repository}/issues/${number}` };
+  const before = issueProtocolState(settings, issue)!;
+  const after = structuredClone(before);
+  supersedePublications(settings, after, undefined, body);
+  after.updatedAt = new Date().toISOString();
+  const record = transitionRecord(before, after, generation);
+  if (!record) return false;
+  verifyBodyWriter(settings);
+  publishIssueRecord(settings, record);
   return true;
 }
 

@@ -1,3 +1,4 @@
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import { githubReadTimeoutMs, githubRichResponseByteLimit } from '../github/transport-limits.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
@@ -5,7 +6,7 @@ import { integrationFields } from './pr-integration.js';
 import { deliveryStages } from '../config/workflow.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { assertBodyBudget, githubBodyByteLimit } from '../github/body-budget.js';
-import { readBodyState, type BodyState } from '../publication/github-body.js';
+import { type BodyState } from '../publication/github-body.js';
 import { requirementsText } from '../cli/markdown-source.js';
 import { createHash } from 'node:crypto';
 import { githubExec as execFileSync } from '../github/github-process.js';
@@ -99,7 +100,7 @@ export function observePr(config: ReadinessConfig, number: number, observedIssue
   const reviews = githubPages(`${base}/pulls/${number}/reviews`, reviewSchema);
   const issue = observedIssue ?? observedIssueSchema.parse(github(`${base}/issues/${config.issue}`));
   const body = issue.body ?? '';
-  let metadata: BodyState | null = readBodyState(body, issue.html_url, config.taskSections);
+  let metadata: BodyState | null = issueProtocolState(config, issue);
   if (metadata && createHash('sha256').update(requirementsText(body, config.taskSections)).digest('hex') !== metadata.requirements.hash) metadata = null;
   return { pull, behind: baseBehind(config, pull), checks: checks.check_runs.sort((a, b) => a.id - b.id), reviews: reviews.sort((a, b) => a.id - b.id),
     issueBodyHash: createHash('sha256').update(body).digest('hex'), metadata };

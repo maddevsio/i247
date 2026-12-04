@@ -31,7 +31,7 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   const closed = issueClosed(forge.issue()) ? forge.issue() : readAfterWrite(forge.close, forge.issue, issueClosed);
   if (closed.state !== 'closed') throw new Error('Issue closure readback failed; retry deliver');
   progress.commandPhase('delivery-record');
-  forge.record(after.head.sha, closed.body);
+  forge.record(after.head.sha, closed.body, after.mergeCommit);
   const refreshError = forge.labels(after.base.ref);
   progress.commandPhase('branch-cleanup');
   const branchCleanup = cleanupBranch(forge, after.head);

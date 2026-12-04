@@ -1,7 +1,7 @@
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import { firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
 import { prIntegration } from './pr-integration.js';
 import { z } from 'zod';
-import { readBodyState } from '../publication/github-body.js';
 import { github } from './pr-observation.js';
 import { githubExec } from '../github/github-process.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
@@ -68,7 +68,7 @@ export function syncIssueStateLabel(settings: ReadinessConfig) {
   if (!label) return;
   const endpoint = `repos/${settings.repository}/issues/${settings.issue}`;
   const issue = issueStateLabelSchema.parse(github(endpoint));
-  const active = issue.state === 'open' && readBodyState(issue.body, `https://github.com/${settings.repository}/issues/${settings.issue}`)?.assignment?.active === true;
+  const active = issue.state === 'open' && issueProtocolState(settings, { ...issue, html_url: `https://github.com/${settings.repository}/issues/${settings.issue}` })?.assignment?.active === true;
   const names = issue.labels.map(item => item.name);
   const labels = names.filter(name => name !== label.name);
   if (active) labels.push(label.name);
