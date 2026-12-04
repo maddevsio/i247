@@ -16,6 +16,7 @@ type Issue = { body: string | null; html_url: string };
 type RecordSettings = Pick<ReadinessConfig, 'repository' | 'bodyWriter' | 'taskSections'>;
 type RecordValue = NonNullable<ReturnType<typeof parseCommentRecord>>;
 type Comment = z.infer<typeof commentSchema>;
+type Storage = { id: number; sealed: boolean };
 const issueObservations = new WeakMap<Issue, BodyState>();
 
 export function issueRecordAnchor(generation: string) {
@@ -64,16 +65,37 @@ function trustedComments(settings: RecordSettings, issue: string) {
 
 function readIssueRecords(settings: RecordSettings, issue: string, generation: string) {
   let state: BodyState | null = null;
+  let storage: Storage = { id: 0, sealed: false };
   const accepted = new Map<string, Comment>();
   for (const comment of trustedComments(settings, issue)) {
     const record = parseCommentRecord(comment.body);
     if (!record || record.generation !== generation) continue;
     if (repositoryAlias(record.issue) !== repositoryAlias(issue)) throw new VerbRefusal('Canonical issue record names another issue');
     if (accepted.has(comment.body)) continue;
-    const next: BodyState | null = record.kind === 'checkpoint' ? initialRecordState(state, record, issue) : state && applyCommentRecord(state, record);
+    if (record.kind === 'storage') {
+      if (state && changesStorage(record, storage)) {
+        storage = { id: comment.id, sealed: record.sealed };
+        accepted.set(comment.body, comment);
+      }
+      continue;
+    }
+    const next: BodyState | null = record.kind === 'checkpoint' ? initialRecordState(state, record, issue)
+      : !storage.sealed && state && applyCommentRecord(state, record) || null;
     if (next) { state = next; accepted.set(comment.body, comment); }
   }
-  return { state, accepted };
+  return { state, storage, accepted };
+}
+
+function changesStorage(record: Extract<RecordValue, { kind: 'storage' }>, storage: Storage) {
+  return record.previous === storage.id && record.sealed !== storage.sealed;
+}
+
+/** Freeze a generation before rollback. Replay includes every accepted change before the seal. */
+export function setIssueRecordSeal(settings: RecordSettings, issue: string, generation: string, sealed: boolean) {
+  const current = readIssueRecords(settings, issue, generation);
+  if (current.storage.sealed === sealed) return { ...current, changed: false };
+  const record: RecordValue = { kind: 'storage', issue, generation, previous: current.storage.id, sealed };
+  return { ...publishIssueRecord(settings, record), changed: true };
 }
 
 function initialRecordState(prior: BodyState | null, record: Extract<RecordValue, { kind: 'checkpoint' }>, issue: string) {
@@ -88,9 +110,7 @@ export function publishIssueRecord(settings: RecordSettings, record: RecordValue
   assertBodyBudget(body, githubBodyByteLimit);
   const previous = readIssueRecords(settings, issue, generation);
   if (previous.accepted.has(body)) return previous;
-  if (record.kind === 'change' && (!previous.state || !applyCommentRecord(previous.state, record))) {
-    throw new VerbRefusal('Issue records changed before submission; inspect and explicitly retry');
-  }
+  requireRecordAdmission(record, previous);
   const posted = commentSchema.parse(JSON.parse(githubExec('gh', ['api', endpoint, '--method', 'POST', '--input', '-'], {
     encoding: 'utf8', timeout: githubReadTimeoutMs, maxBuffer: githubRichResponseByteLimit, input: JSON.stringify({ body }),
   })));
@@ -99,4 +119,14 @@ export function publishIssueRecord(settings: RecordSettings, record: RecordValue
     throw new VerbRefusal('Canonical write failed or uncertain: Issue comment readback mismatch; inspect and explicitly retry');
   }
   return readback;
+}
+
+function requireRecordAdmission(record: RecordValue, previous: ReturnType<typeof readIssueRecords>) {
+  const { state, storage } = previous;
+  if (record.kind === 'change' && storage.sealed) {
+    throw new VerbRefusal('Canonical write failed or uncertain: Issue records are sealed for BODY rollback; retry after the storage switch');
+  }
+  const admissible = record.kind === 'storage' ? state && changesStorage(record, storage)
+    : record.kind === 'checkpoint' || state && applyCommentRecord(state, record);
+  if (!admissible) throw new VerbRefusal('Issue records changed before submission; inspect and explicitly retry');
 }

@@ -92,6 +92,20 @@ export function labelsFixture() {
   return { config, project, path, repository, issues, labels, calls, add, gh, source, controls, configure, command };
 }
 
+export function observeIssueComments(f: ReturnType<typeof labelsFixture>, number: number) {
+  const endpoint = `repos/${f.repository}/issues/${number}/comments`;
+  const comments: { id: number; body: unknown; html_url: string; user: { login: string } }[] = [];
+  f.controls.before = (request, method, input) => {
+    if (request.startsWith(endpoint + '?')) return JSON.stringify(comments);
+    if (request !== endpoint || method !== 'POST') return;
+    const id = comments.length + 1;
+    const comment = { id, body: input.body, html_url: f.issues.get(number)!.html_url + `#issuecomment-${id}`, user: { login: f.project.githubReadiness!.bodyWriter } };
+    comments.push(comment);
+    return JSON.stringify(comment);
+  };
+  return comments;
+}
+
 function collectionResponse(endpoint: string, method: string, args: readonly string[], input: { name?: string; labels?: string[]; body?: string; title?: string }, issues: Map<number, Issue>, labels: Set<string>, add: (number: number, names?: string[]) => Issue) {
   if (endpoint.includes('/comments?')) return '[]';
   if (endpoint.includes('/labels?')) return labelPages(args, labels);

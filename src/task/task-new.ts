@@ -20,6 +20,8 @@ import { adoptLabelsPublication, ensureLabel } from '../task-fields/labels-write
 import { requirementsText } from '../cli/markdown-source.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
 import type { BodyState } from '../publication/github-body.js';
+import { issueRecordGeneration, storedIssueRecordState } from '../publication/github-issue-records.js';
+import type { ReadinessConfig } from '../pr/pr-observation.js';
 
 const maximumTitleLength = 256;
 const firstPrintableAscii = 32;
@@ -43,9 +45,9 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   }, { title, body, requestedState, native: nativeTasks.taskNativeKey(intent) }, now);
   const state = newTaskState(`https://github.com/${repository}/issues/0`, body, now);
   state.requests.push(command);
-  payload.body = replaceBodyState(body, state, readiness.metadataBudgetBytes);
-  const found = findCreation(repository, title, command.digest);
+  const found = findCreation(readiness, title, command.digest);
   if (!found) {
+    payload.body = replaceBodyState(body, state, readiness.metadataBudgetBytes);
     checkTaskBodyHeadroom(payload.body, state, readiness.metadataBudgetBytes, readiness.taskSections);
     ensureCreationLabels(project, repository, label);
   }
@@ -63,14 +65,16 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
   write(values.format === 'json' ? `${JSON.stringify({ issue: result.number, url: result.html_url, label: publishedLabel, repository, next: 'Read task-status for the created issue before assigning work.' })}\n` : renderTaskNew(receipt));
 };
 
-function findCreation(repository: string, title: string, digest: string) {
+function findCreation(settings: Pick<ReadinessConfig, 'repository' | 'bodyWriter' | 'taskSections'>, title: string, digest: string) {
   // gh applies the filter to each native page before writing to the subprocess pipe.
   const filter = `.[] | select(.title == ${JSON.stringify(title)}) | {number, title, body, html_url}`;
-  const rows = execFileSync('gh', ['api', '--paginate', '--jq', filter, `repos/${repository}/issues?state=open&per_page=100`], { encoding: 'utf8' });
+  const rows = execFileSync('gh', ['api', '--paginate', '--jq', filter, `repos/${settings.repository}/issues?state=open&per_page=100`], { encoding: 'utf8' });
   const issues = rows.split('\n').filter(line => line.trim()).map(line => JSON.parse(line) as CreatedIssue & { title: string; body: string });
   for (const issue of issues) {
     if (issue.title !== title) continue;
-    const receipt = readStoredBodyState(issue.body, issue.html_url)?.requests.find(entry => entry.digest === digest && entry.command?.verb === 'task-new');
+    const generation = issueRecordGeneration(issue.body);
+    const state = generation ? storedIssueRecordState(settings, issue.html_url, generation) : readStoredBodyState(issue.body, issue.html_url);
+    const receipt = state?.requests.find(entry => entry.digest === digest && entry.command?.verb === 'task-new');
     if (receipt) return { issue, receipt };
   }
   return undefined;

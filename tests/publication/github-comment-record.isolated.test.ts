@@ -35,6 +35,17 @@ it('rejects a second competing owner and a write bound to a reconciled requireme
   expect(applyCommentRecord(mismatched, assign('first'))).toBeNull();
 });
 
+it('replays independent reviewer scopes and rejects two active assignments for the same role and scope', () => {
+  const before = commentState(canonicalState());
+  const assign = (id: string, role: string, scope: string[]) => changeFrom(before, after => {
+    after.decisionAssignments.push({ ...before.assignment!, id, role, scope });
+  });
+  const first = applyCommentRecord(before, assign('first', 'reviewer', ['SCOPE']))!;
+  expect(applyCommentRecord(first, assign('competing', 'reviewer', ['SCOPE', 'OTHER']))).toBeNull();
+  expect(applyCommentRecord(first, assign('independent', 'reviewer', ['OTHER']))?.decisionAssignments).toHaveLength(2);
+  expect(applyCommentRecord(first, assign('other-role', 'acceptor', ['SCOPE']))?.decisionAssignments).toHaveLength(2);
+});
+
 it('decodes only complete record markers and rejects invalid field operations', () => {
   const before = commentState(canonicalState());
   const change = changeFrom(before, after => { after.binding = null; });

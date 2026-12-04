@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { sha256DigestSchema } from '../model/sha256-digest.js';
-import { bodyStateSchema, type BodyState } from './github-body.js';
+import { bodyStateSchema, decisionScopesOverlap, type BodyState } from './github-body.js';
 import { digest } from './github-requirements.js';
 
 const fingerprint = sha256DigestSchema.nullable();
@@ -15,7 +15,8 @@ const operation = z.strictObject({ ...fields, kind: z.literal('change'), at: z.i
   requirements: sha256DigestSchema, assignment: fingerprint,
   changes: z.array(changeSchema).min(1) });
 const checkpoint = z.strictObject({ ...fields, kind: z.literal('checkpoint'), state: bodyStateSchema });
-const recordSchema = z.discriminatedUnion('kind', [checkpoint, operation]);
+const storage = z.strictObject({ ...fields, kind: z.literal('storage'), previous: z.int().nonnegative(), sealed: z.boolean() });
+const recordSchema = z.discriminatedUnion('kind', [checkpoint, operation, storage]);
 type RecordValue = z.infer<typeof recordSchema>;
 type Change = z.infer<typeof changeSchema>;
 const keyedFields = ['requests', 'decisions', 'decisionAssignments'] as const;
@@ -103,5 +104,11 @@ export function applyCommentRecord(state: BodyState, record: Extract<RecordValue
   next.version++;
   next.updatedAt = record.at;
   const validated = bodyStateSchema.safeParse(next);
-  return validated.success ? validated.data : null;
+  if (!validated.success || conflictingDecisionScopes(validated.data)) return null;
+  return validated.data;
+}
+
+function conflictingDecisionScopes(state: BodyState) {
+  const active = state.decisionAssignments.filter(assignment => assignment.active);
+  return active.some((assignment, index) => active.slice(index + 1).some(other => decisionScopesOverlap(assignment, other)));
 }

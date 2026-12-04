@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
+import { labelsFixture, observeIssueComments } from '../fixtures/task-fields/labels-fixture.js';
 import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
 import { adoptLabelsPublication } from '../../src/task-fields/labels-write.js';
 import { readBodyState } from '../../src/publication/github-body.js';
@@ -15,15 +15,7 @@ function planFixture() {
 }
 
 function commentTransport(f: ReturnType<typeof planFixture>) {
-  const comments: { id: number; body: unknown; html_url: string; user: { login: string } }[] = [];
-  f.controls.before = (endpoint, method, input) => {
-    if (endpoint.includes('/issues/1/comments?')) return JSON.stringify(comments);
-    if (!endpoint.endsWith('/issues/1/comments') || method !== 'POST') return;
-    const id = comments.length + 1;
-    const comment = { id, body: input.body, html_url: f.issues.get(1)!.html_url + `#issuecomment-${id}`, user: { login: f.project.githubReadiness!.bodyWriter } };
-    comments.push(comment);
-    return JSON.stringify(comment);
-  };
+  const comments = observeIssueComments(f, 1);
   migrateIssueRecords(f.config, actors.coordinator, 1, 'comments');
   return comments;
 }

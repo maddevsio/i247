@@ -72,6 +72,12 @@ export const bodyStateSchema = z.looseObject({ schemaVersion: z.int().positive()
 });
 export type BodyState = z.infer<typeof bodyStateSchema>;
 
+type DecisionScope = Pick<BodyState['decisionAssignments'][number], 'role' | 'scope'>;
+
+export function decisionScopesOverlap(first: DecisionScope, second: DecisionScope) {
+  return first.role === second.role && first.scope.some(scope => second.scope.includes(scope));
+}
+
 /** Old operations remain history; only the active work cycle can require recovery. */
 export function pendingPublications(state: BodyState | null) {
   const assignment = state?.assignment;

@@ -18,8 +18,13 @@ the digest they were recorded against.
 
 `task-records --rollback` restores legacy storage for one issue. It needs the accepted
 requirements text to match the current description and the restored body to fit
-GitHub’s limit. Pending receipts and retained candidate evidence are carried
-across. Old comment generations remain in the discussion.
+GitHub’s limit. Rollback seals the comment generation and restores the state
+through that seal, including comments accepted while rollback was preparing.
+If the BODY update is interrupted, retry rollback. To resume comment writes
+while the issue still uses comments, run `task-records` without `--rollback`.
+Pending receipts and retained candidate evidence are carried across. Old comment
+generations remain in the discussion. Repeating `task-new` can recover a completed
+creation receipt from either format.
 
 ## Record format
 
@@ -31,7 +36,7 @@ command receipts remain available in diagnostics. Rendered messages report
 assignment, release, reconciliation, submission, review and delivery.
 
 Every record requires `issue` (URL), `generation` (SHA-256 hex digest) and
-`kind` (`checkpoint` or `change`). A checkpoint requires the validated
+`kind` (`checkpoint`, `change` or `storage`). A checkpoint requires the validated
 issue state, including assignment, candidate evidence and receipts. A change
 requires `at` (ISO timestamp), `requirements` (accepted SHA-256), `assignment`
 (digest of the primary assignment or null) and a nonempty `changes` array.
@@ -40,6 +45,10 @@ SHA-256 or null for absence), with optional `key` (record ID) and `value`
 (JSON). Omission of `value` removes the field or keyed entry. State versions
 advance on accepted changes. An independent change can be applied after another
 change when its requirements, ownership and changed fields still match.
+Review assignments for one role must have disjoint active scopes. A storage
+record requires `previous` (the last accepted storage comment ID, or zero)
+and `sealed` (boolean). Replay accepts ordinary changes while the generation
+is open and accepts only the matching storage transition while it is sealed.
 
 The requirements record stores `algorithm` (`sha256`), `hash` (hex) and an
 optional `editId`. An edit ID is retained when exactly one GitHub edit matches
