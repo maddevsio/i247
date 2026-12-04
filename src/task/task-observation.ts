@@ -88,4 +88,4 @@ function legacyRecords(comments: z.infer<typeof commentSchema>[], writer: string
   records.sort((a, b) => a.id - b.id);
   return records;
 }
-export type TaskObservation = Omit<ReturnType<typeof observeTask>, 'images'> & { taskSections?: string[]; images?: ReturnType<typeof imageAttachments> };
+export type TaskObservation = Omit<ReturnType<typeof observeTask>, 'images'> & { taskSections?: string[]; readRequirementsHash?: () => string | null; images?: ReturnType<typeof imageAttachments> };
