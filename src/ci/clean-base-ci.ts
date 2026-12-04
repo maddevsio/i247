@@ -7,11 +7,13 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 
 type CiSnapshot = ReturnType<typeof ciSnapshot>;
 
-/** Only one merge of the live base is eligible. Compare raw paths, modes and blob IDs. */
+const proofGit = (root: string) => (...args: string[]) => execFileSync('git', ['--no-replace-objects', ...args], {
+  cwd: root, timeout: 30000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+});
+
+/** Only one merge of the observed base is eligible. Compare raw paths, modes and blob IDs. */
 export function proveCleanBaseMerge(root: string, head: string, base: string) {
-  const git = (...args: string[]) => execFileSync('git', ['--no-replace-objects', ...args], {
-    cwd: root, timeout: 30000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const git = proofGit(root);
   try {
     const [source, parent, extra] = git('show', '-s', '--format=%P', head).trim().split(' ');
     if (extra !== undefined || parent !== base) return null;
@@ -32,16 +34,35 @@ export function proveCleanBaseMerge(root: string, head: string, base: string) {
 
 /** The opt-in carries workflow evidence only. Decisions still apply to the new head. */
 export function cleanBaseCi(settings: ReadinessConfig, facts: PrObservation, current: CiSnapshot | null) {
-  if (!settings.delivery.carryCiAcrossCleanBaseMerge || !settings.root || current?.status !== 'no-run' || facts.pull.merged
+  if (!settings.delivery.carryCiAcrossCleanBaseMerge || !settings.root || current?.status !== 'no-run'
     || settings.delivery.freshness !== 'head-contains-base' || !currentDecisions(settings, facts)) return null;
   const head = facts.pull.head.sha;
-  const base = liveBaseComparison(settings, head);
-  if (base.behind || facts.pull.base?.ref !== base.ref) return null;
-  const proof = proveCleanBaseMerge(settings.root, head, base.sha);
+  const base = facts.pull.merged ? mergedBase(settings.root, facts.pull) : openBase(settings, facts.pull);
+  if (!base) return null;
+  const proof = proveCleanBaseMerge(settings.root, head, base);
   if (!proof) return null;
   const source = ciSnapshot(settings, { sha: proof.sourceHead, mode: 'head' });
   if (source.status !== 'success' || source.tested_sha !== proof.sourceHead || !source.run) return null;
-  return { ...source, candidate_sha: head, base_sha: base.sha, cleanBase: proof, reason: 'clean_base_merge_ci' };
+  return { ...source, candidate_sha: head, base_sha: base, cleanBase: proof, reason: 'clean_base_merge_ci' };
+}
+
+function openBase(settings: ReadinessConfig, pull: PrObservation['pull']) {
+  const base = liveBaseComparison(settings, pull.head.sha);
+  return !base.behind && pull.base?.ref === base.ref ? base.sha : null;
+}
+
+/** For a completed merge the immutable first parent is the pre-merge base. */
+function mergedBase(root: string, pull: PrObservation['pull']) {
+  if (!pull.merge_commit_sha) return null;
+  const git = proofGit(root);
+  try {
+    const [base, head, extra] = git('show', '-s', '--format=%P', pull.merge_commit_sha).trim().split(' ');
+    if (head !== pull.head.sha || extra !== undefined) return null;
+    const actualTree = commitShaSchema.parse(git('rev-parse', `${pull.merge_commit_sha}^{tree}`).trim());
+    return actualTree === git('rev-parse', `${head}^{tree}`).trim() ? commitShaSchema.parse(base) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function requireCarriedCi(settings: ReadinessConfig, pr: number, head: string, carry: NonNullable<CiSnapshot['cleanBase']>) {

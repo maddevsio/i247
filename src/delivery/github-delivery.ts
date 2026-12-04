@@ -1,3 +1,4 @@
+import { ciSnapshot } from '../ci/ci.js';
 import { cleanBaseCi, requireCarriedCi } from '../ci/clean-base-ci.js';
 import { deliveryPullResponse } from './delivery-pull-schema.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
@@ -63,12 +64,23 @@ function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
 function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations) {
   const snapshot = observeReadyDelivery(settings, pr, observations);
   Object.assign(observations, { candidate: snapshot.facts, writerVerified: true });
-  const ci = cleanBaseCi(settings, snapshot.facts, snapshot.ci) ?? snapshot.ci;
+  const current = snapshot.facts.pull.merged && snapshot.ci?.cleanBase
+    ? ciSnapshot(settings, { sha: snapshot.head.sha, mode: 'head' }) : snapshot.ci;
+  const carried = cleanBaseCi(settings, snapshot.facts, current);
+  const ci = carried ?? current;
   if (ci) observations.ci.set(snapshot.facts.pull.head.sha, ci);
   const before = { ...snapshot.facts.pull, base: { ref: snapshot.facts.pull.base!.ref! }, head: snapshot.head };
   if (before.merged && settings.delivery.freshness !== 'head-contains-base') {
     requireMergedEvidence(settings, snapshot.facts);
     return before;
+  }
+  if (before.merged && carried) {
+    const facts = snapshot.facts;
+    const historical = { ...facts, pull: { ...facts.pull, base: { ...before.base, sha: carried.base_sha } } };
+    const blockers = prStatus(settings, historical, carried).blockers;
+    if (blockers.length) throw new VerbRefusal(`Merged recovery blocked: ${blockers.map(row => row.criterion + ': ' + row.next).join('; ')}`);
+    observations.candidate = historical;
+    return { ...before, mergeCommit: before.merge_commit_sha };
   }
   let checked = prCheck(settings, pr, before.head.sha, observations);
   if (checked.criteriaReady && checked.published && checked.changed) checked = confirmPrCheck(settings, pr, checked);
