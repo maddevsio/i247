@@ -17,8 +17,9 @@ import {
 } from './delivery-config.js';
 import { policiesSchema } from './policy-config.js';
 import { resolveExecutionTopology, validateConfigReferences } from './config-validation.js';
-import { executionTopologySchema } from './execution-topology/schema.js';
+import { executionTopologySchema, rolePlacement } from './execution-topology/schema.js';
 import { metadataBudgetSchema } from './metadata-budget.js';
+import { normalizeConfigDurations } from './config-durations.js';
 import { z } from 'zod';
 import { throttleSchema } from './throttle-schema.js';
 
@@ -213,6 +214,8 @@ export const configSchema = z.strictObject({
   profiles: z.record(identifier, z.strictObject({ provider: text.describe("Configured provider identifier."), model: text.describe("Exact configured model identifier."), effort: z.string().trim().min(1).optional().describe("Optional explicit reasoning effort."), options: z.record(z.string(), z.unknown()).optional().describe("Provider options passed through unchanged.") }))
     .refine(nonempty, 'At least one profile is required').describe("Provider/model/effort definitions, keyed by profile ID."),
   roles: z.record(identifier, z.strictObject({
+    placement: rolePlacement.placement.optional(),
+    parent: rolePlacement.parent,
     profile: identifier.describe("Configured profile ID."),
     language: language.optional(),
     agentLanguage: language.optional(),
@@ -229,7 +232,13 @@ export const configSchema = z.strictObject({
   topology: executionTopologySchema,
 }).transform(config => {
   if (Object.hasOwn(config.roles, 'root')) configProblem('roles.root', 'Role root was renamed; use supervisor', 'The supervisor role name', 'supervisor');
-  return { ...config, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
+  const roles = Object.fromEntries(Object.entries(config.roles).map(([id, role]) => {
+    const runtimeRole = { ...role };
+    delete runtimeRole.placement;
+    delete runtimeRole.parent;
+    return [id, runtimeRole];
+  }));
+  return { ...config, roles, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
   topology: resolveExecutionTopology(config.roles, config.topology),
   githubReadiness: config.githubReadiness ? { ...config.githubReadiness, localCheck: config.ci.localCheck,
     delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch,
@@ -244,7 +253,7 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   if (input && typeof input === 'object' && Object.hasOwn(input, 'handover')) {
     configProblem('handover', 'Remove the obsolete top-level handover key from the configuration file', 'Local installation state under state.directory', {});
   }
-  const parsed = configSchema.safeParse(input);
+  const parsed = configSchema.safeParse(normalizeConfigDurations(input));
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, input);
   const config = parsed.data;
   validateConfigReferences(config, baseDirectory);

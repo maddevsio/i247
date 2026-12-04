@@ -79,7 +79,7 @@ the [schema](../src/config/config.ts) for accepted configuration.
 
 ## Stalled task advice
 
-`tasks.stall` remains the sole stall configuration key. Its existing `afterHours`,
+`tasks.stall` remains the sole stall configuration key. Its `after`,
 `ownReturns` and `externalReturns` thresholds activate the signal. Optional
 `advice` augments that signal; `enabled: false` suppresses recommendations while
 leaving base status and detection usable. With no custom rules, the signal gives
@@ -88,7 +88,7 @@ one concise action for own returns, external returns or age, in that order.
 ```yaml
 tasks:
   stall:
-    afterHours: 1
+    after: 1h
     ownReturns: 3
     externalReturns: 3
     advice:
@@ -419,3 +419,23 @@ To notify SUP of changes to the unapproved READY list, enable
 `ready-intake` as the sole sensor in a supervisor schedule with
 `contents.condition: changed`. The snapshot is a sorted list of issue numbers
 so repeated observations of the same list stay quiet.
+
+## Role placement and duration migration
+
+Place `placement: standalone` or `placement: delegate` under each role.
+Delegates require `parent` naming a configured role. Keep
+`topology.entrypoint` as the cold-start selector. Existing files with
+`topology.actors` still load. Move the actor fields together and remove
+`topology.actors` when converting a file.
+
+Use unit-bearing values such as `policy.ciWaitInitial: 15s`,
+`tasks.stall.after: 1h` and `verification.quick.timeout: 20m`. Supported
+suffixes are `ms`, `s`, `m`, `h` and `d`. Previous numeric fields still
+load in their original units. Supply one spelling per field. Schedule timing
+continues to use `intervalSeconds`.
+
+Validate the proposed YAML on a copy with `i247 config check --config PATH`.
+Retain the previous YAML for rollback to an older runtime. The loader preserves
+the source file. Permanent chat addresses are resolved from installation state.
+Workflow stages describe the role route. Assignment, ownership and exact-revision
+delivery checks protect shared resources at the command boundaries.

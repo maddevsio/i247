@@ -11,7 +11,7 @@ Use the [bootstrap](../../i247.bootstrap.yaml) for a new installation and the [c
 
 | Intent | Configuration |
 | --- | --- |
-| Permanent supervisor and coordinator | `topology.actors.<role>.placement: standalone`. `topology.entrypoint` selects the cold-start role. State bindings record the actual chats. |
+| Permanent supervisor and coordinator | `roles.<role>.placement: standalone`. `topology.entrypoint` selects the cold-start role. State bindings record the actual chats. |
 | Issue-scoped implementer, reviewer and optional acceptor | `placement: delegate` and `parent: coordinator` under each actor. Role permissions authorize the existing verbs. |
 | READY assignment and stage transitions | `workflow.entry` identifies the coordinator and describes admission. `initial` selects the first stage after assignment. `stages.*.transitions` name the next stage and its `when` condition. |
 | Independent review and CI | The candidate opens both paths. Review requires `TASK-IMPL`; delivery requires the review and CI results. The batch example also requires `TASK-ACCEPT`. |

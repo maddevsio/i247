@@ -24,6 +24,7 @@ profiles:
     effort: high
 roles:
   supervisor:
+    placement: standalone
     human: ask
     alias: super
     language: ru
@@ -40,6 +41,7 @@ roles:
       - task.backlog
       - supervision.read
   coordinator:
+    placement: standalone
     context:
       - path: docs/coordinator-entry.md
         why: Read the coordinator startup and assignment route.
@@ -61,6 +63,8 @@ roles:
       - task.triage
       - capacity.snapshot
   implementer:
+    placement: delegate
+    parent: coordinator
     context:
       - path: docs/worker-protocol.md
         why: Read the task handoff and evidence rules.
@@ -75,6 +79,8 @@ roles:
       - verification.run
       - work.submit
   reviewer:
+    placement: delegate
+    parent: coordinator
     context:
       - path: docs/worker-protocol.md
         why: Read the task handoff and evidence rules.
@@ -86,6 +92,8 @@ roles:
       - github.decision
       - review.record
   acceptor:
+    placement: delegate
+    parent: coordinator
     context:
       - path: docs/worker-protocol.md
         why: Read the task handoff and evidence rules.
@@ -97,28 +105,14 @@ roles:
       - github.decision
       - acceptance.record
 topology:
-  actors:
-    supervisor:
-      placement: standalone
-    coordinator:
-      placement: standalone
-    implementer:
-      placement: delegate
-      parent: coordinator
-    reviewer:
-      placement: delegate
-      parent: coordinator
-    acceptor:
-      placement: delegate
-      parent: coordinator
   entrypoint: supervisor
 policy:
-  ciWaitInitialMs: 30000 # 30 seconds
-  ciWaitMaxMs: 30000 # 30 seconds
-  ciWaitTimeoutMs: 1800000 # 30 minutes
-  capacityReuseMs: 60000
-  capacityFreshMs: 300000
-  capacityHistoryMs: 3600000
+  ciWaitInitial: 30s # 30 seconds
+  ciWaitMax: 30s # 30 seconds
+  ciWaitTimeout: 30m # 30 minutes
+  capacityReuse: 1m
+  capacityFresh: 5m
+  capacityHistory: 1h
   taskReadyLabel: ready
   taskWaitingLabel: waiting
   taskBacklogLabel: backlog
@@ -128,7 +122,7 @@ id: batch-with-acceptance
 ci:
   runners: 1
   precedence: always
-  staleQueuedMinutes: 60
+  staleQueued: 1h
   localCheck: full
 delivery:
   strategy: batch
@@ -137,9 +131,9 @@ delivery:
     max: 3
   queue:
     stateDirectory: .state/delivery-queue
-    gitTimeoutMs: 30000
-    ciPollIntervalMs: 60000
-    ciWaitTimeoutMs: 1800000 # 30 minutes
+    gitTimeout: 30s
+    ciPollInterval: 1m
+    ciWaitTimeout: 30m # 30 minutes
     commitAuthorName: Example factory
     commitAuthorEmail: factory@example.invalid
 root: ../..
@@ -149,7 +143,7 @@ tasks:
   stall:
     ownReturns: 3
     externalReturns: 3
-    afterHours: 1 # 1 hour
+    after: 1h # 1 hour
     advice:
       enabled: true
       rules:
@@ -208,7 +202,7 @@ capacity:
       codex:
         spendCredits: false
         windows:
-          - windowMinutes: 10080 # 7 days
+          - window: 7d # 7 days
             thresholds:
               - id: low
                 belowPercent: 20
@@ -220,7 +214,7 @@ capacity:
                 strategy: stop
       opencode:
         windows:
-          - windowMinutes: 300 # 5 hours
+          - window: 5h # 5 hours
             thresholds:
               - id: low
                 belowPercent: 10
@@ -230,7 +224,7 @@ capacity:
                 belowPercent: 1
                 recoverPercent: 8
                 strategy: stop
-          - windowMinutes: 10080 # 7 days
+          - window: 7d # 7 days
             thresholds:
               - id: low
                 belowPercent: 10
@@ -243,7 +237,7 @@ capacity:
       claude:
         spendCredits: false
         windows:
-          - windowMinutes: 300 # 5 hours
+          - window: 5h # 5 hours
             thresholds:
               - id: low
                 belowPercent: 20
@@ -287,7 +281,7 @@ supervisor: {}
 verification:
   quality:
     target: check
-    timeoutMs: 1200000 # 20 minutes
+    timeout: 20m # 20 minutes
 githubReadiness:
   repository: example-org/batch-with-acceptance
   bodyWriter: example-bot
@@ -366,7 +360,7 @@ githubReadiness:
         requiredForDelivery: true
   testFixture: false
   metadataBudgetBytes: 60000
-  progressLimitMs: 1800000
+  progressLimit: 30m
   trustedApprovers:
     - example-maintainer
 workflow:
@@ -463,24 +457,24 @@ decisions: docs/adr
 
 sensors:
   thread-observation:
-    timeoutMs: 30000 # 30 seconds
+    timeout: 30s # 30 seconds
     audience: [supervisor, coordinator]
     threadObservation:
       workerRoles: [implementer]
-      freshnessMs: 900000 # 15 minutes
+      freshness: 15m # 15 minutes
       queueWarningAt: 5
   capacity:
-    timeoutMs: 30000
+    timeout: 30s
     audience: [supervisor]
   host-load:
-    timeoutMs: 30000
+    timeout: 30s
     audience: [supervisor]
   delivery-waste:
-    timeoutMs: 30000
+    timeout: 30s
     audience: [supervisor, coordinator]
   flow:
-    timeoutMs: 30000
-    waitingMinutes: 20
+    timeout: 30s
+    waiting: 20m
     audience: [coordinator]
 scheduling:
   command: [t3]
