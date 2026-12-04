@@ -5,7 +5,7 @@ import { actors, previousSha } from '../fixtures/fixture.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { checkpointRecord, renderCommentRecord, transitionRecord } from '../../src/publication/github-comment-record.js';
 import { migrateIssueRecords } from '../../src/publication/github-issue-record-migration.js';
-import { issueProtocolState, issueRecordGeneration, publishIssueRecord } from '../../src/publication/github-issue-records.js';
+import { issueProtocolState, issueRecordAnchor, issueRecordGeneration, publishIssueRecord } from '../../src/publication/github-issue-records.js';
 import { writeIssue } from '../../src/publication/github-body-write.js';
 import type { BodyState } from '../../src/publication/github-body.js';
 import { retirePublications } from '../../src/publication/publication-state.js';
@@ -138,6 +138,23 @@ it('retires a pending publication when the PR head changes without patching the 
   f.github.pull.head.sha = previousSha;
   expect(retirePublications(f.settings, 8)).toBe(true);
   expect(issueProtocolState(f.settings, f.issue)?.requests[0].publication?.status).toBe('superseded');
+  expect(f.issue.body).toBe(description);
+});
+
+it('retires a pending comment-backed publication when its requirements disappear', () => {
+  const f = fixture(pendingPublicationState('pending-result'));
+  expect(retirePublications(f.settings, 8)).toBe(false);
+  expect(f.state().requests[0].publication?.status).toBe('pending');
+  f.issue.body = issueRecordAnchor(issueRecordGeneration(f.issue.body)!) + '\n';
+  const description = f.issue.body;
+  const firstCall = f.github.calls.length;
+
+  expect(retirePublications(f.settings, 8)).toBe(true);
+  expect(f.state()).toMatchObject({
+    assignment: { id: 'owned-work', active: true },
+    requests: [{ id: 'pending-result', publication: { status: 'superseded' } }],
+  });
+  expect(f.github.calls.slice(firstCall).some(call => call.endpoint.endsWith('/pulls/17'))).toBe(false);
   expect(f.issue.body).toBe(description);
 });
 
