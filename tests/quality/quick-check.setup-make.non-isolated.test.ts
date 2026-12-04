@@ -17,7 +17,7 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     const bin = join(temp.path, 'bin');
     mkdirSync(bin);
     installNpmFixture(bin);
-    writeFileSync(join(bin, 'node'), `#!/bin/sh\nif [ "$1" = --version ]; then echo v22.13.0; exit 0; fi\nif [ "$1" = --experimental-strip-types ] && [ "$2" != src/ci/ci-runner-main.ts ]; then exec '${join(bin, 'runtime-node')}' "$@"; fi\necho harness-output\n`, { mode: 0o755 });
+    writeFileSync(join(bin, 'node'), `#!/bin/sh\nif [ "$1" = --version ]; then echo v22.13.0; exit 0; fi\nif [ "$1" = --experimental-strip-types ] && [ "$2" != src/ci/ci-runner-main.ts ]; then exec '${join(bin, 'runtime-node')}' "$@"; fi\nif [ "$1" = --import ]; then printf '%s\\n' "$CONFIG" "$RUNTIME" "$REF" "$@"; exit 0; fi\necho harness-output\n`, { mode: 0o755 });
     for (const [tool, banner] of [['git', 'git version 2.36.0'], ['gh', 'gh version 2.45.0']]) {
       writeFileSync(join(bin, tool!), `#!/bin/sh\necho '${banner}'\n`, { mode: 0o755 });
     }
@@ -32,6 +32,11 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     expect(cold.stderr).toContain('waiting on npm ci');
     expect(run(['build', 'typecheck']).stderr).toContain('setup: total');
     expect(readFileSync(join(temp.path, 'installs'), 'utf8')).toBe('ci\n');
+    const source = run(['update-from-source', 'CONFIG=previous config.yaml', 'RUNTIME=runtime copy', 'REF=pinned-sha']);
+    expect(source.status, source.stderr).toBe(0);
+    expect(source.stdout).toContain('previous config.yaml\nruntime copy\npinned-sha\n--import\ntsx\n');
+    expect(source.stdout).toContain('updateRuntime("update-from-source"');
+    expect(run(['update-from-source', 'CONFIG=', 'RUNTIME=runtime copy', 'REF=pinned-sha']).status).toBe(2);
     const marker = join(temp.path, 'node_modules/.package-lock.json');
     for (const file of ['package-lock.json', 'package.json']) {
       for (const input of ['package.json', 'package-lock.json']) utimesSync(join(temp.path, input), 1, 1);
