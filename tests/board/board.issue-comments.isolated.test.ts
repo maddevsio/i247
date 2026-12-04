@@ -5,6 +5,7 @@ import { checkpointRecord, renderCommentRecord } from '../../src/publication/git
 import { issueRecordAnchor } from '../../src/publication/github-issue-records.js';
 import { flowFacts } from '../../src/sensors/flow.js';
 import { projectTaskStatus } from '../../src/task/task-status.js';
+import { english } from '../../src/config/task-headings.js';
 
 it('uses the comment-backed assignment and exact candidate in task status, board and flow', () => {
   const generation = 'a'.repeat(64);
@@ -21,4 +22,9 @@ it('uses the comment-backed assignment and exact candidate in task status, board
   expect(board.tasks[0]).toMatchObject({ owner: task.owner, assignment: task.assignment, source: 'managed-comments',
     pr: { number: task.candidatePr, head: task.candidate } });
   expect(flowFacts(boardState.config, board, now).freeSlots).toBe(0);
+  boardState.config.githubReadiness!.taskSections = english.sections;
+  row.body = issueRecordAnchor(generation) + '\n## Problem / goal\n\nThe description is missing required sections.';
+  expect(projectBoard(boardState.config, 'example', now).tasks[0]).toMatchObject({
+    owner: task.owner, source: 'managed-comments', facts: { requirementsCurrent: false },
+  });
 });
