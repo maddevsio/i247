@@ -31,6 +31,12 @@ The examples use `/srv/projects/notetaker/i247.yaml`, `/srv/projects/notetaker` 
 
 ## 2. Prepare the target repository
 
+Run `i247 hello` from the target checkout for the read-only onboarding procedure.
+Start with the repository's instructions, workflows and required checks. Verify
+discoverable settings before raising a question with the owner. Reuse existing
+local gates, labels and delivery rules where their meanings match. If the project
+uses a label differently, propose a namespaced i247 label and keep the original.
+
 In GitHub, confirm the target's default branch and write access:
 
 ```sh
@@ -39,8 +45,8 @@ gh label list --repo maddevsio/notetaker
 gh workflow list --repo maddevsio/notetaker
 ```
 
-Use `main` in this guide only if it is the actual default. Through a reviewed
-target-repository PR, add or reconcile:
+Use `main` in this guide only if it is the actual default. Check which of these
+pieces are already in place when preparing the bootstrap proposal:
 
 - The factory [task issue template](../.github/ISSUE_TEMPLATE/task.md), retaining
   its four sections and sequential acceptance criteria. `task-new` inputs omit
@@ -50,9 +56,8 @@ target-repository PR, add or reconcile:
   where GitHub supports them. Create missing workflow labels in GitHub.
 - `docs/product.md` explaining the intended users, outcomes and boundaries, and
   `docs/architecture.md` explaining the implementation and quality commands.
-- A real `make check` target and configured required CI jobs that enforce the
-  project's own quality contract. The factory repository's thresholds are
-  documented in [its quality guide](code-quality.md).
+- A local quality gate, such as an existing `make check` target, and required CI
+  jobs that enforce the project's quality contract.
 - Review existing `AGENTS.md`, `CLAUDE.md` and scoped agent instructions before
   launch. Ask the owner to reconcile conflicts with assigned writes such as
   pushes, evidence publication and guarded merges.
@@ -71,13 +76,25 @@ selection, required candidate inputs, timeouts and retention. Verify a runner is
 available to the target; configured labels alone do not establish availability.
 Exact-head CI uses configured required checks; optional jobs do not block them.
 
-In GitHub branch protection/rulesets, require PRs and the actual `check` status on
-the default branch; verify the rule applies and the runner can execute the job.
-Merge the bootstrap PR through the repository's existing authorized process.
+Compare the workflow with the required status checks in the default branch's
+protection or rulesets. If policy requires a single aggregate such as `ci-ok`,
+trace its `needs` and conditions. Check that it still runs after upstream
+failure, allows intended skips and fails when a required check fails. Configure
+the verified aggregate as the sole required job in that case. If exact-candidate
+dispatch is missing, propose a small patch that preserves existing triggers and
+jobs, and keep CI evidence pending until a run verifies the contract.
+
+If a local preflight refuses, record the actual error, reproduce it and try the
+smallest reversible fix. If required evidence or permission is unavailable, say
+what is missing. If the workflow cannot satisfy an observed branch rule, name
+the rule and workflow behavior, describe what can still proceed and propose a
+compatible route. Ask the owner only about a material choice or unresolved
+policy conflict.
 
 ## 3. Write and validate project configuration
 
-From the unrelated target checkout, keep its own README and generate its root config:
+From the target checkout, keep its README and inspect any existing `i247.yaml`.
+If a config is needed, generate a draft in a local working copy:
 
 ```sh
 cd /srv/projects/notetaker
@@ -86,9 +103,11 @@ i247 config check
 i247 briefing --role supervisor
 ```
 
-Review `i247.yaml` before starting. Init detects the repository, publishing login,
-workflow and job names, uses the existing README as entry context, and removes
-factory-specific role context. It creates one installation, with the default
+Review `i247.yaml` before starting. Init suggests the repository, publishing
+login, workflow and job names, uses the existing README as entry context, and
+removes factory-specific role context. Verify the suggestions against what you
+observed, especially the detected job list and the candidate dispatch contract.
+The draft defines one installation, with the default
 implementation → CI and independent review → delivery workflow. Review can
 start while CI runs. Delivery requires approval of the current head and green
 merge-result CI for the current base. Configure additional stages and project
@@ -137,6 +156,10 @@ Briefing lists entry, directory, then named documents without inlining contents.
 
 Check the printed root, language, context and route. Briefing validates config;
 it does not prove credentials, workflow availability, capacity or ownership.
+After verifying the setup, report success directly if no changes are needed.
+Otherwise show the owner the diff or a file-by-file preview and explain each
+change. Open the bootstrap PR only after the owner confirms that proposal, and
+follow the target repository's existing review and merge process.
 Run the configured local gate (`make quick` for `ci.localCheck: quick`,
 otherwise `make check`) in the project root before pushing. CI runs `make check`
 on the exact SHA. Report the local result for that SHA. On CI failure, inspect

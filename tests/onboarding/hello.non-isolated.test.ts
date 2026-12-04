@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { expect, it } from 'vitest';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { commandCatalog } from '../../src/cli/command-catalog.js';
 import { runCli } from '../../src/cli/cli.js';
@@ -41,9 +41,10 @@ it('guides setup for missing, invalid and valid configurations without writes', 
       await runCli(['hello', '--config', path, '--format', 'json'], text => { result += text; });
       const plan = helloPlan.parse(JSON.parse(result));
       expect(plan.next).toContain(next);
-      expect(plan.steps.join(' ')).toMatch(/build and test.*CI.*profiles.*OWNER.*bootstrap PR/s);
-      expect(plan.steps.join(' ')).toContain('contextSourcePath');
-      expect(plan.steps.join(' ')).toMatch(/AGENTS\.md.*CLAUDE\.md.*conflicts.*guarded merges/);
+      const guidance = plan.steps.join('\n');
+      expect(guidance).toContain('contextSourcePath');
+      expect(guidance).toMatch(/default branch.*AGENTS\.md.*CLAUDE\.md.*build and test.*rulesets.*guarded merges/);
+      expect(guidance).toMatch(/task labels.*native task fields\/types.*available provider profiles.*Reuse verified settings/);
     }
   } finally { fixture.remove(); }
 });
@@ -56,6 +57,13 @@ it('offers init when the current directory and its parents have no config', asyn
     process.chdir(directory.path);
     let output = '';
     await runCli(['hello', '--format', 'json'], text => { output += text; });
-    expect(JSON.parse(output) as unknown).toHaveProperty('next', 'i247 init');
+    const plan = helloPlan.parse(JSON.parse(output));
+    expect(plan.next).toBe('i247 init');
+    const guidance = plan.steps.join('\n');
+    expect(guidance).toMatch(/required aggregate.*fails on a required failure.*workflow dispatch inputs.*exact-candidate identity.*i247 init as a draft/s);
+    expect(guidance).toMatch(/reproduce the refusal.*smallest reversible fix.*missing evidence or permission.*confirmed policy or workflow incompatibility/s);
+    expect(guidance).toMatch(/actual refusal or missing contract.*what still works.*smallest supported remedy.*only for a material choice or policy conflict/);
+    expect(guidance).toMatch(/works without changes.*skip the PR.*show the OWNER the diff.*only after the OWNER confirms/);
+    expect(readdirSync(directory.path)).toEqual([]);
   } finally { process.chdir(cwd); directory.remove(); }
 });
