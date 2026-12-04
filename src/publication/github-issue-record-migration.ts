@@ -9,7 +9,7 @@ import { github, readinessForIssue, verifyBodyWriter, type ReadinessConfig } fro
 import { issueResponse } from '../task/github-update-input.js';
 import { readBodyState, replaceBodyState } from './github-body.js';
 import { checkpointRecord, commentState } from './github-comment-record.js';
-import { issueProtocolState, issueRecordAnchor, issueRecordGeneration, publishIssueRecord, setIssueRecordSeal } from './github-issue-records.js';
+import { issueProtocolState, issueRecordAnchor, issueRecordGeneration, publishIssueCheckpoint, setIssueRecordSeal } from './github-issue-records.js';
 import { digest, requirements } from './github-requirements.js';
 import { withIssueWriter } from './issue-writer.js';
 
@@ -64,7 +64,7 @@ function commentBody(settings: ReadinessConfig, state: NonNullable<ReturnType<ty
   // A pending task-new stores issue 0 before GitHub allocates the real issue number.
   if (state.issue.endsWith('/0')) state.issue = before.html_url;
   const record = checkpointRecord(state, generation);
-  publishIssueRecord(settings, record);
+  publishIssueCheckpoint(settings, record);
   return `${issueRecordAnchor(generation)}\n${source}`;
 }
 

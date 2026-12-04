@@ -17,17 +17,15 @@ function hasPublishedReadiness(pull: z.infer<typeof schema>['repository']['pullR
   const { repository } = settings;
   return pull.closingIssuesReferences.nodes.some(issue => {
     if (issue.url.toLowerCase() !== `https://github.com/${repository.toLowerCase()}/issues/${issue.number}`) return false;
-    try {
-      const generation = issueRecordGeneration(issue.body);
-      const state = generation
-        ? storedIssueRecordState(settings, issue.url, generation)
-        : readStoredBodyState(issue.body, issue.url);
-      return state?.requests.some(receipt => receipt.publication?.pr === pull.number && receipt.publication.status === 'published') ?? false;
-    } catch {
-      // Missing or invalid issue metadata cannot authorize label writes.
-      return false;
-    }
+    const generation = issueRecordGeneration(issue.body);
+    const state = generation ? storedIssueRecordState(settings, issue.url, generation) : legacyReadiness(issue);
+    return state?.requests.some(receipt => receipt.publication?.pr === pull.number && receipt.publication.status === 'published') ?? false;
   });
+}
+
+function legacyReadiness(issue: { body: string; url: string }) {
+  try { return readStoredBodyState(issue.body, issue.url); }
+  catch { return null; }
 }
 
 /** One bounded bulk query and at most one aliased mutation; no readiness or body publication. */

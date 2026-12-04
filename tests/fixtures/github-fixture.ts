@@ -155,15 +155,30 @@ function fixtureResponse(context: FixtureTransport, args: readonly string[], opt
     pull.labels = readGithubInput(options, githubLabelsInputSchema).labels.map(name => ({ name }));
     return JSON.stringify(pull.labels);
   }
-  const match = /\/issues\/(\d+)/.exec(endpoint);
+  const match = /\/issues\/(?:comments\/)?(\d+)/.exec(endpoint);
   if (match) return issueResponse(context, Number(match[1]), endpoint, args, options, patch);
   if (patch) { pull.body = readGithubInput(options, githubBodySchema).body; controls.afterWrite?.(endpoint); }
   return JSON.stringify(pull);
 }
 
+function patchIssueComment({ comments, controls }: FixtureTransport, endpoint: string, options: ExecOptions) {
+  const id = Number(endpoint.split('/').at(-1));
+  const body = readGithubInput(options, githubBodySchema).body;
+  const marker = body.split('\n').at(-1);
+  const entry = [...comments.values()].flat().find(value => {
+    const comment = value as { id: number; body: string };
+    return comment.id === id && comment.body.split('\n').at(-1) === marker;
+  }) as { body: string } | undefined;
+  if (!entry) throw new Error('Unknown issue comment in fixture');
+  entry.body = body;
+  controls.afterWrite?.(endpoint);
+  return JSON.stringify(entry);
+}
+
 function issueResponse(context: FixtureTransport, number: number, endpoint: string, args: readonly string[], options: ExecOptions, patch: boolean) {
   const { issues, controls } = context;
 
+  if (endpoint.includes('/issues/comments/')) return patchIssueComment(context, endpoint, options);
   if (endpoint.includes('/comments')) return issueComments(context, number, args, options);
   const entry = issues.get(number)!;
   if (args!.includes('PUT') && endpoint.endsWith('/labels')) entry.labels = readGithubInput(options, githubLabelsInputSchema).labels.map(name => ({ name }));

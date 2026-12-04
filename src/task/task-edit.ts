@@ -29,6 +29,7 @@ import * as editStates from './task-edit-state.js';
 import { taskHeadings } from '../config/task-headings.js';
 import { taskMetadataText } from '../model/task-metadata-text.js';
 import { issueProtocolState, issueRecordAnchor, issueRecordGeneration } from '../publication/github-issue-records.js';
+import { observedRequirements } from '../publication/github-requirements.js';
 import { writeIssue } from '../publication/github-body-write.js';
 import { finishGithubCommand } from '../publication/github-command.js';
 import { assertBodyBudget, githubBodyByteLimit } from '../github/body-budget.js';
@@ -116,7 +117,9 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const body = generation ? `${issueRecordAnchor(generation)}\n${requirements}`
     : sections.map(section => source.slice(section.start, section.end)).join('\n\n') + '\n\n' + requirements;
   const recovery = generation ? 'Retry task-edit with the original task requirements and field selectors' : context.recovery;
-  return { ...context, endpoint, readIssue, original, state, source: state ? source : body, requirements, labels, body, intent, nativeChanges, previousState, generation, recovery };
+  const storedSource = state ? source : body;
+  const existingRequirements = observedRequirements(storedSource, settings.taskSections)?.snapshot;
+  return { ...context, endpoint, readIssue, original, state, source: storedSource, existingRequirements, requirements, labels, body, intent, nativeChanges, previousState, generation, recovery };
 }
 
 function editText(values: ReturnType<typeof editInputs>['values'], fallback: () => string): string {
@@ -154,7 +157,8 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   const proposed = commandLifecycle.commandReceipt(actor, details, { requirements, ...(priority === undefined ? {} : { priority }), native: nativeTasks.taskNativeKey(intent), state: requestedState, version: state.version }, now);
   proposed.operation = JSON.stringify({ edit: semantic.digest, ...(requestedState === 'backlog' ? { state: requestedState } : {}) });
   const normalizedLabels = (names: string[]) => JSON.stringify(names.map(name => name.toLowerCase()).sort());
-  const unchanged = nativeChanges.length === 0 && requirementsText(source, settings.taskSections) === requirements.trim() && normalizedLabels(original.labels.map(l => l.name)) === normalizedLabels(labels);
+  const unchanged = nativeChanges.length === 0 && edit.existingRequirements === requirements.trim()
+    && normalizedLabels(original.labels.map(l => l.name)) === normalizedLabels(labels);
   const receipt = state.requests.findLast(entry => (entry.operation === proposed.operation || ([semantic.id, legacyId].includes(entry.id) && requestedState === 'auto'))
     && (entry.command!.finishedAt === null || unchanged)) ?? proposed;
   if (edit.generation) return prepareCommentEdit(edit, state, receipt, receipt === proposed, normalizedLabels);

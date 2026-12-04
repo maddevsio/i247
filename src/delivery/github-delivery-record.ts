@@ -1,4 +1,4 @@
-import { issueProtocolState, issueRecordGeneration } from '../publication/github-issue-records.js';
+import { issueProtocolState, issueRecordGeneration, recoverIssueNotices } from '../publication/github-issue-records.js';
 import { writeIssue } from '../publication/github-body-write.js';
 import { issueReadiness } from '../pr/issue-readiness.js';
 import type { prStatus } from '../pr/pr-readiness.js';
@@ -19,7 +19,10 @@ export function writeDeliveryState(settings: ReadinessConfig, beforeBody: string
     const state = issueProtocolState(settings, issue);
     if (!state) throw new VerbRefusal('Delivery evidence requires managed issue metadata; reconcile before retry');
     const at = new Date().toISOString();
-    if (!update(state, at)) return;
+    if (!update(state, at)) {
+      recoverIssueNotices(settings, issue);
+      return;
+    }
     state.version++;
     state.updatedAt = at;
     if (issueRecordGeneration(beforeBody)) {

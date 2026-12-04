@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
+import { GithubRateLimit } from '../github/github-process.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 import { issueRecordGeneration } from './github-issue-records.js';
 import type { BodyState } from './github-body.js';
@@ -14,7 +15,13 @@ const response = z.object({ repository: z.object({ issue: z.object({
 export function recordRequirementRevision(settings: ReadinessConfig, body: string, state: BodyState) {
   if (!issueRecordGeneration(body)) return;
   const [owner, name] = settings.repository.split('/');
-  const parsed = response.safeParse(githubGraphqlRequest(query(settings.issue), { owner, name }));
+  let result: unknown;
+  try { result = githubGraphqlRequest(query(settings.issue), { owner, name }); }
+  catch (error) {
+    if (error instanceof GithubRateLimit) throw error;
+    return;
+  }
+  const parsed = response.safeParse(result);
   if (!parsed.success) return;
   const current = parsed.data.repository.issue;
   const matching = current.userContentEdits.nodes.filter(revision => revision.editedAt === current.lastEditedAt);

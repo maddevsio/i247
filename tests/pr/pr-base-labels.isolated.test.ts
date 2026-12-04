@@ -71,6 +71,14 @@ it('looks up the linked issue comment receipt before invalidating a base-bound l
   refresh();
   expect(requests[1].query).toContain('add20:addLabelsToLabelable');
 });
+it('refuses to report a label refresh when a converted sibling checkpoint is missing', () => {
+  const { data, execute, refresh, requests } = fixture(1);
+  data.repository.pullRequests.nodes[0].closingIssuesReferences.nodes[0].body = issueRecordAnchor('b'.repeat(64));
+  const transport = execute.getMockImplementation()!;
+  execute.mockImplementation((command, args, options) => args?.[1].includes('/comments?') ? '[]' : transport(command, args, options));
+  expect(refresh).toThrow('Canonical issue record checkpoint unavailable');
+  expect(requests).toHaveLength(1);
+});
 it('skips drift-free writes and disabled configuration', () => {
   const { data, requests, refresh, config } = fixture(1);
   data.repository.pullRequests.nodes[0].labels.nodes = [{ id: 'update', name: 'state:needs-update' }];

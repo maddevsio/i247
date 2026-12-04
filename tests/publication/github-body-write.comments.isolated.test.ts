@@ -3,14 +3,15 @@ import { expect, it, vi } from 'vitest';
 import { checkpointRequest, githubFixture, pendingPublicationState } from '../fixtures/github-fixture.js';
 import { actors, previousSha } from '../fixtures/fixture.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
-import { checkpointRecord, renderCommentRecord } from '../../src/publication/github-comment-record.js';
+import { checkpointRecord, renderCommentRecord, transitionRecord } from '../../src/publication/github-comment-record.js';
 import { migrateIssueRecords } from '../../src/publication/github-issue-record-migration.js';
-import { issueProtocolState, issueRecordGeneration } from '../../src/publication/github-issue-records.js';
+import { issueProtocolState, issueRecordGeneration, publishIssueRecord } from '../../src/publication/github-issue-records.js';
 import { writeIssue } from '../../src/publication/github-body-write.js';
 import type { BodyState } from '../../src/publication/github-body.js';
 import { retirePublications } from '../../src/publication/publication-state.js';
 import { requireImplementerSlot } from '../../src/task/task-capacity.js';
 import { updateGithubTask } from '../../src/task/github-update.js';
+import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as githubTransport from '../../src/github/github-process.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -55,7 +56,7 @@ it('avoids a no-op POST and refuses a pending write after an explicit storage ch
 });
 
 it('reads a newer comment checkpoint and refuses to rewrite it', () => {
-  const f = fixture();
+  const f = fixture(pendingPublicationState('future-pending'));
   const state = f.state();
   state.schemaVersion++;
   const generation = issueRecordGeneration(f.issue.body)!;
@@ -63,7 +64,72 @@ it('reads a newer comment checkpoint and refuses to rewrite it', () => {
   const [comment] = f.github.comments.get(8)! as { id: number; body: string }[];
   f.github.comments.set(8, [{ ...comment, body: record }]);
   expect(() => writeIssue(f.endpoint, f.issue, state, f.settings)).toThrow('metadata written by a newer factory');
+  f.github.pull.head.sha = previousSha;
+  expect(() => retirePublications(f.settings, 8)).toThrow('metadata written by a newer factory');
+  expect(f.state().requests[0].publication?.status).toBe('pending');
   expect(f.github.comments.get(8)).toHaveLength(1);
+});
+
+it('rejects a review POST after release and admits a replacement after the response is lost', () => {
+  const f = fixture();
+  const settings = f.github.config.githubReadiness!;
+  settings.taskDefaults!.outcomes.push({ id: 'REVIEW', source: 'review', meaning: 'Review', next: 'Review', requiredForDelivery: true });
+  const input = { issue: 8, projectId: 'example' };
+  const run = (command: string, role: keyof typeof actors, fields = {}) => runTaskVerb(f.github.config, actors[role], { ...input, command, ...fields });
+  run('task-impl', 'implementer', { pr: 17, summary: 'Ready for inspection' });
+  run('task-assign', 'coordinator', { targetRole: 'reviewer', targetSession: actors.reviewer.sessionId });
+  const old = f.state().decisionAssignments[0];
+  beforeWrite(f.endpoint + '/comments', 'POST', () => {
+    run('task-release', 'coordinator', { targetRole: 'reviewer' });
+    f.github.afterWrite(() => { throw new Error('Review POST response lost'); });
+  });
+  expect(() => run('review', 'reviewer', { pr: 17, verdict: 'approve', notes: 'Verified the candidate.' })).toThrow('Canonical write failed or uncertain');
+  f.github.afterWrite();
+  expect(f.state()).toMatchObject({ decisions: [], decisionAssignments: [{ id: old.id, active: false }] });
+  expect(f.state().requests.some(request => request.publication?.status === 'pending')).toBe(false);
+  run('task-assign', 'coordinator', { targetRole: 'reviewer', targetSession: 'replacement-reviewer' });
+  expect(f.state().decisionAssignments.at(-1)).toMatchObject({ sessionId: 'replacement-reviewer', active: true });
+});
+
+it('keeps a rejected release invisible when another assignment change wins before the POST', () => {
+  const f = fixture();
+  const before = f.state();
+  const after = structuredClone(before);
+  after.assignment!.owner = 'concurrent-owner';
+  const generation = issueRecordGeneration(f.issue.body)!;
+  beforeWrite(f.endpoint + '/comments', 'POST', () => {
+    publishIssueRecord(f.settings, transitionRecord(before, after, generation)!);
+  });
+  const release = { command: 'task-release', issue: 8, projectId: 'example', targetRole: 'implementer' };
+  expect(() => runTaskVerb(f.github.config, actors.coordinator, release)).toThrow('Issue comment readback mismatch');
+  expect(f.state().assignment).toMatchObject({ active: true, owner: 'concurrent-owner' });
+  const comments = f.github.comments.get(8)! as { body: string }[];
+  expect(comments.every(comment => comment.body.startsWith('<!--'))).toBe(true);
+});
+
+it.each(['lost POST', 'wrong PATCH id', 'wrong PATCH body'])('reveals one accepted notice when retrying after %s', failure => {
+  const f = fixture();
+  const before = f.state();
+  const after = structuredClone(before);
+  after.assignment!.active = false;
+  const generation = issueRecordGeneration(f.issue.body)!;
+  const transition = transitionRecord(before, after, generation)!;
+  const release = () => publishIssueRecord(f.settings, transition, 'Assignment released');
+  const transport = githubTransport.githubExec;
+  const write = vi.spyOn(githubTransport, 'githubExec').mockImplementation((command, args, options) => {
+    const result = transport(command, args, options);
+    if (failure === 'lost POST' && args[1] === f.endpoint + '/comments' && args.includes('POST')) throw new Error('Lost response');
+    if (!args[1].includes('/issues/comments/')) return result;
+    const confirmed = JSON.parse(String(result)) as { id: number; body: string };
+    return JSON.stringify(failure === 'wrong PATCH body' ? { ...confirmed, body: 'Unexpected response' } : { ...confirmed, id: 100 });
+  });
+  try { expect(release).toThrow(failure === 'lost POST' ? 'Lost response' : 'Issue notice readback mismatch'); }
+  finally { write.mockRestore(); }
+  expect(f.state().assignment?.active).toBe(false);
+  release();
+  const comments = f.github.comments.get(8)! as { body: string }[];
+  expect(comments).toHaveLength(2);
+  expect(comments[1].body.split('\n')[0]).toBe('Assignment released');
 });
 
 it('retires a pending publication when the PR head changes without patching the description', () => {

@@ -1,4 +1,4 @@
-import { issueProtocolState, issueRecordGeneration } from './github-issue-records.js';
+import { issueProtocolState, issueRecordGeneration, recoverIssueNotices } from './github-issue-records.js';
 import { requirementReference } from './github-issue-record-message.js';
 import { recordRequirementRevision } from './github-requirement-revision.js';
 import { requireImplementerSlot } from '../task/task-capacity.js';
@@ -110,6 +110,7 @@ function resumeMutation(input: Update | Decision, state: BodyState, previous: Bo
     throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile${invocationConfigFlag(context.config)} --role <owner-role> --session <assigned-thread> --issue ${input.issue}`);
   }
   if (previous.digest !== hash) throw new Error('Request ID already has a different actor or payload');
+  recoverIssueNotices(settings, before);
   if (input.action === 'assign-decision') requireDecisionAssignment(settings, state, input.purpose);
   const tool = ['record', 'revoke', 'link-comment'].includes(input.action) ? 'github.decision' : 'github.update';
   const upgrade = previous.operation === undefined;

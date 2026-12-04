@@ -8,7 +8,7 @@ import { repositoryAlias } from '../github/repository-alias.js';
 import { taskHeadings } from '../config/task-headings.js';
 import { taskFieldsDriver, type TaskFieldsDriver, type TaskFieldsIssue } from '../task-fields/task-fields-driver.js';
 import { resolvedDecision, decisionsFor } from '../publication/decisions.js';
-import { requirements } from '../publication/github-requirements.js';
+import { observedRequirements } from '../publication/github-requirements.js';
 import { github, readinessForIssue, type PrObservation } from '../pr/pr-observation.js';
 import { z } from 'zod';
 import { publicationOwner, pendingPublications } from '../publication/github-body.js';
@@ -120,7 +120,7 @@ function executionEvidence(facts: TaskObservation, assigned: TaskRecord, assignm
     && item.record.workCycle === assignment.workCycle && item.id > assigned.id);
   const reconciled = related.findLast(item => item.record.kind === 'requirements-reconcile');
   const expected = reconciled?.record.kind === 'requirements-reconcile' ? reconciled.record.requirements : assignment.requirements;
-  const observed = facts.readRequirementsHash ? facts.readRequirementsHash() : requirements(facts.issue.body ?? '', facts.taskSections).hash;
+  const observed = facts.readRequirementsHash ? facts.readRequirementsHash() : observedRequirements(facts.issue.body ?? '', facts.taskSections)?.hash ?? null;
   const binding = related.findLast(item => item.record.kind === 'binding-receipt');
   const reported = related.findLast(item => item.record.kind === 'worker-progress');
   const requirementSource = reconciled ?? assigned;

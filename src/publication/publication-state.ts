@@ -1,4 +1,4 @@
-import { requirements } from './github-requirements.js';
+import { observedRequirements } from './github-requirements.js';
 import { historyProtection, type HistorySettings, type ObservedHistoryPull } from '../runtime/history-protection.js';
 import { withIssueWriter } from './issue-writer.js';
 import type { Actor } from '../config/authorization.js';
@@ -55,7 +55,7 @@ export function supersedePublications(settings: Pick<ReadinessConfig, 'repositor
 
 function liveRequirementsHash(state: BodyState, body: RequirementsSource | undefined, sections?: string[]) {
   if (typeof body === 'function') return body();
-  return body === undefined ? state.requirements.hash : requirements(body, sections).hash;
+  return body === undefined ? state.requirements.hash : observedRequirements(body, sections)?.hash ?? null;
 }
 
 /** A body writer retires observed receipts durably, preserving all other metadata. */

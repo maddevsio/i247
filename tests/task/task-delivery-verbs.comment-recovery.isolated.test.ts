@@ -3,8 +3,13 @@ import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { migrateIssueRecords } from '../../src/publication/github-issue-record-migration.js';
-import { issueProtocolState } from '../../src/publication/github-issue-records.js';
+import { issueProtocolState, issueRecordAnchor } from '../../src/publication/github-issue-records.js';
+import { GithubTransient } from '../../src/github/github-process.js';
+import * as graphql from '../../src/github/github-graphql.js';
+import { checkpointRecord, renderCommentRecord } from '../../src/publication/github-comment-record.js';
+import { readBodyState } from '../../src/publication/github-body.js';
 import { mergeResultCandidate } from '../fixtures/delivery/merge-result.js';
+import { bulkLabels, labelSettings } from '../fixtures/pr-label-fixture.js';
 
 const nearBodyLimit = 65_000;
 const candidate = () => mergeResultCandidate(vi.mocked(child.execFileSync));
@@ -43,6 +48,8 @@ it('recovers a lost delivery receipt, repairs labels and promotes a dependent on
   c.f.afterWrite();
   expect(deliver()).toMatchObject({ merged: true, closed: true, refreshError: null, promoted: [11] });
   expect(issueProtocolState(settings, issue)?.delivery).toMatchObject({ pr: 17, sha: c.head, mergeCommit: c.actual });
+  const comments = c.f.comments.get(8)! as { body: string }[];
+  expect(comments.filter(comment => comment.body.startsWith('Delivered:'))).toHaveLength(1);
   expect(issue.labels).toEqual([{ name: 'external' }]);
   expect(dependent.labels).toEqual([{ name: 'ready' }]);
   expect(mergeCalls()).toHaveLength(0);
@@ -71,4 +78,35 @@ it('converts and rolls back a near-cap issue with exact-head review and a pendin
   }
   expect(Buffer.byteLength(issue.body)).toBeGreaterThanOrEqual(nearBodyLimit);
   expect(Buffer.byteLength(issue.body)).toBeLessThan(65_536);
+});
+
+it('warns about a sibling comment outage and repairs its readiness label on delivery retry', () => {
+  const c = candidate();
+  Object.assign(c.f.pull, { merged: true, state: 'closed', merge_commit_sha: c.actual });
+  c.f.issues.get(8)!.state = 'closed';
+  c.f.config.githubReadiness!.stateLabels = labelSettings().stateLabels;
+  const dataSet = bulkLabels(1);
+  const sibling = dataSet.repository.pullRequests.nodes[0];
+  const issue = sibling.closingIssuesReferences.nodes[0];
+  const generation = 'a'.repeat(64);
+  const body = renderCommentRecord(checkpointRecord(readBodyState(issue.body, issue.url)!, generation), '');
+  issue.body = issueRecordAnchor(generation);
+  c.f.comments.set(issue.number, [{ id: 1, body, html_url: issue.url + '#issuecomment-1', user: { login: 'blitz-1306' } }]);
+  const original = graphql.githubGraphqlRequest;
+  vi.spyOn(graphql, 'githubGraphqlRequest').mockImplementation((query, ...args) => {
+    if (query.includes('label(name:$label)')) return dataSet;
+    if (!query.includes('add20:addLabelsToLabelable')) return original(query, ...args);
+    sibling.labels.nodes = [{ id: 'update', name: 'state:needs-update' }, { id: 'bug', name: 'bug' }];
+    return {};
+  });
+  c.f.hook(endpoint => {
+    if (endpoint.includes(`/issues/${issue.number}/comments?`)) throw new GithubTransient('Sibling comments unavailable; retry deliver');
+  });
+  const deliver = () => run('deliver', { pr: 17 }, data.actors.coordinator);
+  expect(deliver()).toMatchObject({ merged: true, closed: true, refreshError: { target: 'prs', message: 'Sibling comments unavailable; retry deliver' } });
+  expect(sibling.labels.nodes[0].name).toBe('state:ready-to-deliver');
+  c.f.hook();
+  expect(deliver()).toMatchObject({ refreshError: null });
+  expect(sibling.labels.nodes.map(label => label.name)).toEqual(['state:needs-update', 'bug']);
+  expect(mergeCalls()).toHaveLength(0);
 });

@@ -13,10 +13,16 @@ const changeSchema = z.strictObject({
 const fields = { issue: z.url(), generation: sha256DigestSchema };
 const operation = z.strictObject({ ...fields, kind: z.literal('change'), at: z.iso.datetime(),
   requirements: sha256DigestSchema, assignment: fingerprint,
-  changes: z.array(changeSchema).min(1) });
+  changes: z.array(changeSchema).min(1), notice: z.string().min(1).optional() });
 const checkpoint = z.strictObject({ ...fields, kind: z.literal('checkpoint'), state: bodyStateSchema });
 const storage = z.strictObject({ ...fields, kind: z.literal('storage'), previous: z.int().nonnegative(), sealed: z.boolean() });
-const recordSchema = z.discriminatedUnion('kind', [checkpoint, operation, storage]);
+const checkpointPartSize = 32_000;
+const minimumCheckpointParts = 2;
+const checkpointPartLimit = 4;
+const part = z.strictObject({ ...fields, kind: z.literal('checkpoint-part'), hash: sha256DigestSchema,
+  index: z.int().nonnegative().lt(checkpointPartLimit), total: z.int().min(minimumCheckpointParts).max(checkpointPartLimit),
+  data: z.string().min(1).max(checkpointPartSize) });
+const recordSchema = z.discriminatedUnion('kind', [checkpoint, operation, storage, part]);
 type RecordValue = z.infer<typeof recordSchema>;
 type Change = z.infer<typeof changeSchema>;
 const keyedFields = ['requests', 'decisions', 'decisionAssignments'] as const;
@@ -52,8 +58,27 @@ export function commentState(state: BodyState): BodyState {
   return result;
 }
 
-export function checkpointRecord(state: BodyState, generation: string): RecordValue {
+export function checkpointRecord(state: BodyState, generation: string): z.infer<typeof checkpoint> {
   return { issue: state.issue, generation, kind: 'checkpoint', state: commentState(state) };
+}
+
+export function checkpointParts(record: z.infer<typeof checkpoint>, body: string) {
+  const total = Math.ceil(body.length / checkpointPartSize);
+  const hash = digest(body);
+  return Array.from({ length: total }, (_, index): z.infer<typeof part> => ({
+    issue: record.issue, generation: record.generation, kind: 'checkpoint-part', hash, index, total,
+    data: body.slice(index * checkpointPartSize, (index + 1) * checkpointPartSize),
+  }));
+}
+
+export function combineCheckpointParts(parts: string[], { hash, issue, generation }: z.infer<typeof part>) {
+  const body = parts.join('');
+  if (digest(body) !== hash) throw new Error('Canonical checkpoint parts do not match their digest');
+  const record = parseCommentRecord(body);
+  if (record?.kind !== 'checkpoint' || record.generation !== generation || record.issue !== issue) {
+    throw new Error('Canonical checkpoint parts do not match their issue and generation');
+  }
+  return record;
 }
 
 export function transitionRecord(before: BodyState, after: BodyState, generation: string): RecordValue | null {
@@ -104,11 +129,28 @@ export function applyCommentRecord(state: BodyState, record: Extract<RecordValue
   next.version++;
   next.updatedAt = record.at;
   const validated = bodyStateSchema.safeParse(next);
-  if (!validated.success || conflictingDecisionScopes(validated.data)) return null;
+  if (!validated.success || conflictingDecisionScopes(validated.data) || !ownedDecisionChanges(state, validated.data)) return null;
   return validated.data;
 }
 
 function conflictingDecisionScopes(state: BodyState) {
   const active = state.decisionAssignments.filter(assignment => assignment.active);
   return active.some((assignment, index) => active.slice(index + 1).some(other => decisionScopesOverlap(assignment, other)));
+}
+
+function ownedDecisionChanges(before: BodyState, after: BodyState) {
+  const existing = new Set(before.decisions.map(decision => decision.id));
+  const pending = new Set(after.requests.filter(receipt => receipt.publication?.status === 'pending').map(receipt => receipt.id));
+  return after.decisions.every(decision => {
+    const publishing = pending.has(decision.id) || pending.has(`comment-${decision.id}`);
+    if (existing.has(decision.id) && !publishing) return true;
+    const assignment = before.decisionAssignments.find(item => item.id === decision.assignmentId);
+    if (!ownsDecision(assignment, decision)) return false;
+    return ownsDecision(after.decisionAssignments.find(item => item.id === decision.assignmentId), decision);
+  });
+}
+
+function ownsDecision(assignment: BodyState['decisionAssignments'][number] | undefined, decision: BodyState['decisions'][number]) {
+  return assignment?.active === true && assignment.role === decision.role && assignment.sessionId === decision.sessionId
+    && assignment.workCycle === decision.workCycle && decision.scope.every(scope => assignment.scope.includes(scope));
 }

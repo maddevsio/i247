@@ -176,7 +176,7 @@ it('keeps a result tied to its accepted digest when an edit lands during the fir
 it('resumes a failed PR confirmation without announcing the same candidate a second time', () => {
   migrate();
   fixture.afterWrite(endpoint => {
-    if (!endpoint.endsWith('/issues/8/comments') || !comments().at(-1)?.body.startsWith('Ready for review:')) return;
+    if (!endpoint.includes('/issues/comments/') || !comments().at(-1)?.body.startsWith('Ready for review:')) return;
     fixture.hook(next => {
       if (!next.endsWith('/pulls/17')) return;
       fixture.hook();
@@ -262,7 +262,7 @@ it('refuses missing, conflicting, and mismatched trusted checkpoints without acc
   expect(observed).toThrow('checkpoint unavailable');
   fixture.comments.set(8, [checkpoint, { ...checkpoint, id: 2 }]);
   expect(observed().assignment?.id).toBe('owned-work');
-  const conflicting = checkpointRecord(canonicalState(), generation);
+  const conflicting = checkpointRecord({ ...canonicalState(), version: 5 }, generation);
   comments().push({ ...checkpoint, id: 3, body: renderCommentRecord(conflicting, 'Different checkpoint') });
   expect(observed).toThrow('Conflicting canonical issue record checkpoint');
   const wrongIssue = checkpointRecord(canonicalState(12), generation);

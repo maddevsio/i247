@@ -36,15 +36,23 @@ The reader traverses complete GitHub comment pages in ascending comment ID,
 ignores other authors and skips duplicate accepted records. Operation keys and
 command receipts remain available in diagnostics. Rendered messages report
 assignment, release, reconciliation, submission, review and delivery.
+The writer first posts a hidden change and verifies replay accepted it. It then
+edits that same comment to display the notice. A rejected record stays hidden.
+Retrying an accepted operation can finish a notice whose update was interrupted.
 
 Every record requires `issue` (URL), `generation` (SHA-256 hex digest) and
-`kind` (`checkpoint`, `change` or `storage`). A checkpoint requires the validated
-issue state, including assignment, candidate evidence and receipts. A change
+`kind` (`checkpoint`, `checkpoint-part`, `change` or `storage`). A checkpoint requires the validated
+issue state, including assignment, candidate evidence and receipts. Oversized
+checkpoints use parts with an integer `index` starting at zero, an integer
+`total` from two to four, the SHA-256 `hash` of the serialized checkpoint, and
+up to 32,000 ASCII characters of `data` per part. The reader assembles and
+validates the full checkpoint before conversion switches the issue anchor. A change
 requires `at` (ISO timestamp), `requirements` (accepted SHA-256), `assignment`
 (digest of the primary assignment or null) and a nonempty `changes` array.
 Each change requires `field` (state field name) and `previous` (expected
 SHA-256 or null for absence), with optional `key` (record ID) and `value`
-(JSON). Omission of `value` removes the field or keyed entry. State versions
+(JSON). Omission of `value` removes the field or keyed entry. The optional
+`notice` string holds the text to reveal after readback. State versions
 advance on accepted changes. An independent change can be applied after another
 change when its requirements, ownership and changed fields still match.
 Review assignments for one role must have disjoint active scopes. A storage
