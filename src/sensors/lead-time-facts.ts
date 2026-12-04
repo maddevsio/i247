@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
+import { commitShaSchema } from '../model/commit-sha.js';
 
 const factsSchema = z.record(z.string(), z.object({
   mergedAt: z.string().nullable().optional(),
+  mergeCommit: z.object({ oid: commitShaSchema }).nullable().optional(),
   statusCheckRollup: z.object({ contexts: z.object({ nodes: z.array(z.object({
     name: z.string().optional(), conclusion: z.string().nullable().optional(), completedAt: z.string().nullable().optional(),
   })) }) }).nullable().optional(),
@@ -15,7 +17,7 @@ export function leadTimeFacts(repository: string, deliveries: { pr: number; sha:
   if (!deliveries.length) return {};
   const [owner, name] = repository.split('/');
   const fields = deliveries.map((delivery, index) => `
-    pr${index}: pullRequest(number: ${delivery.pr}) { mergedAt }
+    pr${index}: pullRequest(number: ${delivery.pr}) { mergedAt mergeCommit { oid } }
     ci${index}: object(expression: ${JSON.stringify(delivery.sha)}) {
       ... on Commit { statusCheckRollup { contexts(first: 100) {
         nodes { ... on CheckRun { name conclusion completedAt } }

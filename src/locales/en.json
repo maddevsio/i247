@@ -25,6 +25,10 @@
       "delivery": "Deliveries",
       "attempts": "CI attempts per delivery",
       "reruns": "Base-change reruns",
+      "timing": {
+        "decidedToMerged": "decided→merged", "decidedToStart": "decided→start", "greenToMerged": "green→merged",
+        "batch": "batch", "median": "median", "max": "max", "notApplicable": "not applicable"
+      },
       "messages": "CRD messages",
       "inbound": "Inbound",
       "noIntent": "Unrecognized intent",

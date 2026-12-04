@@ -22,23 +22,27 @@ import { confirmPrCheck, prCheck, prStatus } from '../pr/pr-status.js';
 
 import type { DeliveryForge } from './delivery-forge.js';
 import { issueRecordGeneration } from '../publication/github-issue-records.js';
+import { deliveryTiming } from './delivery-timing.js';
 
 /** GitHub operations retain their independent observation/write/readback boundaries. */
 const deliveryIssueSchema = z.object({ state: z.string(), body: z.string() });
 
 export function githubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations = { ci: new Map(), briefs: new Map() }): DeliveryForge {
   const root = `repos/${settings.repository}`;
+  const timing = deliveryTiming(settings, pr, observations);
   return {
-    readiness: () => prepareGithubDelivery(settings, pr, observations),
+    readiness: () => prepareGithubDelivery(settings, pr, observations, timing.observe),
     freshness: head => {
-      mergeVerification.prepareDeliveryMerge(settings, pr, head, observations.batchFreshness);
+      const candidate = mergeVerification.prepareDeliveryMerge(settings, pr, head, observations.batchFreshness);
       observations.beforeBatchMerge?.();
       const carry = observations.ci.get(head)?.cleanBase;
       if (carry) requireCarriedCi(settings, pr, head, carry);
+      timing.start(head, candidate);
     },
     merge: head => mergeGithubDelivery(settings, pr, head),
     pull: () => observeDeliveryPull(settings, pr),
     verification: pull => mergeVerification.verifyDeliveryMerge(settings, pr, pull),
+    confirmed: (pull, verification) => timing.confirm(pull.mergeCommit, verification),
     cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository, undefined, pr); return deleteDeliveredBranch(settings.repository, head); },
     issue: () => deliveryIssueSchema.parse(github(`${root}/issues/${settings.issue}`)),
     close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
@@ -63,7 +67,7 @@ function observeDeliveryPull(settings: ReadinessConfig, pr: number) {
   return { ...pull, mergeCommit: pull.merge_commit_sha };
 }
 
-function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations) {
+function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observations: PublicationObservations, observeTiming: (head: string) => void) {
   const snapshot = observeReadyDelivery(settings, pr, observations);
   Object.assign(observations, { candidate: snapshot.facts, writerVerified: true });
   const current = snapshot.facts.pull.merged && snapshot.ci?.cleanBase
@@ -71,6 +75,7 @@ function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observatio
   const carried = cleanBaseCi(settings, snapshot.facts, current);
   const ci = carried ?? current;
   if (ci) observations.ci.set(snapshot.facts.pull.head.sha, ci);
+  observeTiming(snapshot.head.sha);
   const before = { ...snapshot.facts.pull, base: { ref: snapshot.facts.pull.base!.ref! }, head: snapshot.head };
   if (before.merged && settings.delivery.freshness !== 'head-contains-base') {
     requireMergedEvidence(settings, snapshot.facts);
@@ -85,6 +90,7 @@ function prepareGithubDelivery(settings: ReadinessConfig, pr: number, observatio
     return { ...before, mergeCommit: before.merge_commit_sha };
   }
   let checked = prCheck(settings, pr, before.head.sha, observations);
+  observeTiming(before.head.sha);
   if (checked.criteriaReady && checked.published && checked.changed) checked = confirmPrCheck(settings, pr, checked);
   writePrStateLabel(settings, pr, checked.stateLabel);
   if (!checked.ready) throw new VerbRefusal(`Delivery blocked: ${checked.blockers.map(b => b.criterion + ': ' + b.next).join('; ')}`);

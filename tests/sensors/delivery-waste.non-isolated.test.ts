@@ -9,11 +9,19 @@ import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { replaceBodyState } from '../../src/publication/github-body.js';
+import { deliveryLogPath } from '../../src/delivery/delivery-step-log.js';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+
+const merge = 'd'.repeat(40);
+const mergedAt = '2026-11-16T10:00:00Z';
+const attempt = '3f10edc0-9333-42c4-8ad8-38c774679824';
 
 function fixture() {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-16T12:00:00Z'));
   const config = configuration(), state = receipts.canonicalState();
-  const head = 'a'.repeat(40), mergedAt = '2026-11-16T10:00:00Z';
+  const head = 'a'.repeat(40);
   state.delivery = { pr: 17, sha: head, at: mergedAt };
   state.decisions = [{ id: 'review', pr: 17, assignmentId: 'rev', purpose: 'review', role: 'reviewer', sessionId: 'review', sha: head,
     requirementsHash: state.requirements.hash, workCycle: 1, scope: ['TASK-REVIEW'], verdict: 'passed', evidence: [receipts.taskUrl()], reason: 'Approved', at: '2026-11-16T09:00:00Z', revokedAt: null }];
@@ -21,13 +29,13 @@ function fixture() {
   const runs = [1, 2, 3].map(id => ({ ...run, id, display_title: `PR #17 · merge ${'d'.repeat(7)} · head ${head.slice(0, 7)} · base ${(id === 3 ? 'c' : 'b').repeat(7)} · Checks`, created_at: `2026-11-16T0${id}:00:00Z` }));
   runs[1].created_at = runs[0].created_at;
   vi.spyOn(observation, 'githubPages').mockImplementation(() => [
-    { id: 8, html_url: receipts.taskUrl(), body: replaceBodyState(receipts.canonicalText, state) },
-    { id: 9, html_url: receipts.taskUrl(9), body: null }, { id: 10, html_url: receipts.taskUrl(10), body: null, pull_request: {} }]);
+    { number: 8, html_url: receipts.taskUrl(), body: replaceBodyState(receipts.canonicalText, state) },
+    { number: 9, html_url: receipts.taskUrl(9), body: null }, { number: 10, html_url: receipts.taskUrl(10), body: null, pull_request: {} }]);
   const read = vi.spyOn(api, 'ciApi').mockImplementation(path => {
     if (path.includes('/runs?')) return { total_count: runs.length, workflow_runs: runs };
     throw new Error(`Unexpected sensor request: ${path}`);
   });
-  const facts = vi.spyOn(graphql, 'githubGraphqlRequest').mockReturnValue({ repository: { pr0: { mergedAt } } });
+  const facts = vi.spyOn(graphql, 'githubGraphqlRequest').mockReturnValue({ repository: { pr0: { mergedAt, mergeCommit: { oid: merge } } } });
   return { config, state, runs, read, facts };
 }
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
@@ -44,12 +52,20 @@ it('computes runs/delivery, observed base changes and decided-to-merged lag with
 
 it('counts shared batch runs once and reports retained delivered batch positions', () => {
   const { config, state, runs } = fixture();
-  state.deliveryVerification = { pr: 17, head: state.delivery!.sha, expectedBase: null, testedMerge: null, mergeCommit: null, actualParent: null, status: 'unknown', warning: null, at: state.delivery!.at,
+  state.deliveryVerification = { pr: 17, head: state.delivery!.sha, expectedBase: 'b'.repeat(40), testedMerge: 'c'.repeat(40), mergeCommit: merge, actualParent: 'b'.repeat(40), status: 'matched', warning: null, at: state.delivery!.at,
     batch: { candidate: runs[0].head_sha, run: runs[0].html_url, position: 2 } };
   runs[0].head_branch = `i247/batch/${runs[0].head_sha}`;
   runs[0].display_title = 'batch';
   runs[0].run_attempt = 2;
   expect(deliveryWaste(config)).toMatchObject({ candidateRuns: 4, medianBatchSize: 2, maxBatchSize: 2 });
+  state.deliveryVerification.status = 'mismatch';
+  expect(deliveryWaste(config)).toMatchObject({ batchScope: 'unknown', medianBatchSize: null });
+  state.deliveryVerification.status = 'matched';
+  state.deliveryVerification.mergeCommit = 'e'.repeat(40);
+  expect(deliveryWaste(config)).toMatchObject({ batchScope: 'unknown' });
+  state.deliveryVerification.mergeCommit = merge;
+  delete state.deliveryVerification.batch;
+  expect(deliveryWaste(config)).toMatchObject({ batchScope: 'unknown' });
 });
 
 it('leaves missing delivery and decision observations unknown', () => {
@@ -100,48 +116,63 @@ it('refuses to infer complete metrics from incomplete run collections and unmatc
   expect(deliveryWaste(config)).toMatchObject({ candidateRuns: 1 });
 });
 
-it('computes decided-to-start and green-to-merged gaps and alerts over configured thresholds', async () => {
+function timingSteps() {
+  const identity = { pr: 17, issue: 8, sha: 'a'.repeat(40), scope: 'single', attempt };
+  const base = 'b'.repeat(40);
+  return [
+    { ...identity, step: 'start', at: '2026-11-16T09:10:00Z' },
+    { ...identity, step: 'candidate-green', base, tested: identity.sha, at: '2026-11-16T09:50:00Z', run: 42, runAttempt: 1 },
+    { ...identity, step: 'merged', base, mergeCommit: merge, ciApplicable: true, at: '2026-11-16T10:00:01Z' },
+  ];
+}
+
+function writeSteps(config: ReturnType<typeof configuration>, steps: unknown[]) {
+  const path = deliveryLogPath(config);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, steps.map(step => JSON.stringify(step)).join('\n') + '\n');
+}
+
+it('uses the confirmed attempt, ignores stale candidates and alerts over configured thresholds', async () => {
   const { config } = fixture();
-  const fs = await import('node:fs');
-  const { temporaryDirectory } = await import('../fixtures/temp-directory.js');
   const temp = temporaryDirectory('delivery-waste-');
   try {
     config.root = temp.path;
-    fs.mkdirSync(`${temp.path}/.state/logs`, { recursive: true });
-    fs.writeFileSync(`${temp.path}/.state/logs/delivery.jsonl`, [
-      JSON.stringify({ at: '2026-11-16T09:10:00Z', pr: 17, issue: 17, sha: 'a'.repeat(40), step: 'start' }),
-      JSON.stringify({ at: '2026-11-16T09:50:00Z', pr: 17, issue: 17, sha: 'a'.repeat(40), step: 'candidate-green' }),
-    ].join('\n') + '\n');
+    const [start, green, confirmed] = timingSteps();
+    const retry = 'f3c32892-9aea-4187-b261-b61e569d1d08';
+    writeSteps(config, [{ ...green, base: 'e'.repeat(40), at: start.at }, start, green, confirmed,
+      { ...confirmed, issue: 18 }, { ...confirmed, pr: 18 }, { ...confirmed, sha: 'e'.repeat(40) },
+      { ...green, attempt: retry }, { ...confirmed, attempt: retry, mergeCommit: 'e'.repeat(40) },
+      { ...green, attempt: undefined, at: mergedAt },
+    ]);
     config.sensors = { 'delivery-waste': sensorConfigSchema.parse({ windowDays: 1, thresholds: [
       { path: 'maxDecidedToStartMs', above: 599999 }, { path: 'maxCandidateGreenToMergedMs', above: 599999 }] }) };
     const result = await sense(config, 'example', 'delivery-waste');
     expect(result.sensors[0]).toMatchObject({ actNow: true, data: { medianDecidedToStartMs: 600000, maxDecidedToStartMs: 600000,
-      medianCandidateGreenToMergedMs: 600000, maxCandidateGreenToMergedMs: 600000 } });
-    expect(renderSense(result)).toContain('decided→start median 10m, max 10m; green→merged median 10m, max 10m');
+      medianCandidateGreenToMergedMs: 600000, maxCandidateGreenToMergedMs: 600000, decidedToStartSamples: 1, candidateGreenToMergedSamples: 1, batchScope: 'not-applicable' } });
+    expect(renderSense(result)).toContain('decided→start median 10m (1/1), max 10m; green→merged median 10m (1/1), max 10m; batch not applicable');
   } finally { temp.remove(); }
 });
 
-it('attributes shared batch green evidence to every delivered member in the sensor', async () => {
+it('reports partial timing and scope coverage when historical receipts had no confirmed attempt', () => {
   const { config, state, facts } = fixture();
-  const fs = await import('node:fs');
-  const { temporaryDirectory } = await import('../fixtures/temp-directory.js');
-  const temp = temporaryDirectory('delivery-waste-batch-');
+  const temp = temporaryDirectory('delivery-waste-history-');
   try {
     const head2 = 'e'.repeat(40), mergedAt2 = '2026-11-16T10:05:00Z';
     const second = receipts.canonicalState(18);
     second.delivery = { pr: 18, sha: head2, at: mergedAt2 };
+    second.deliveryVerification = { pr: 18, head: head2, status: 'unknown', at: mergedAt2,
+      expectedBase: null, testedMerge: null, mergeCommit: null, actualParent: null, warning: null };
     second.decisions = [{ ...state.decisions[0], pr: 18, sha: head2, at: '2026-11-16T09:30:00Z' }];
     vi.spyOn(observation, 'githubPages').mockReturnValue([
-      { id: 8, html_url: receipts.taskUrl(), body: replaceBodyState(receipts.canonicalText, state) },
-      { id: 9, html_url: receipts.taskUrl(18), body: replaceBodyState(receipts.canonicalText, second) },
+      { number: 8, html_url: receipts.taskUrl(), body: replaceBodyState(receipts.canonicalText, state) },
+      { number: 18, html_url: receipts.taskUrl(18), body: replaceBodyState(receipts.canonicalText, second) },
     ]);
-    facts.mockReturnValue({ repository: { pr0: { mergedAt: '2026-11-16T10:00:00Z' }, pr1: { mergedAt: mergedAt2 } } });
+    facts.mockReturnValue({ repository: { pr0: { mergedAt, mergeCommit: { oid: merge } }, pr1: { mergedAt: mergedAt2 } } });
     config.root = temp.path;
-    fs.mkdirSync(`${temp.path}/.state/logs`, { recursive: true });
-    fs.writeFileSync(`${temp.path}/.state/logs/delivery.jsonl`, [
-      { at: '2026-11-16T09:50:00Z', pr: 17, issue: 17, sha: state.delivery!.sha, step: 'candidate-green', run: 42 },
-      { at: '2026-11-16T09:50:00Z', pr: 18, issue: 18, sha: head2, step: 'candidate-green', run: 42 },
-    ].map(value => JSON.stringify(value)).join('\n') + '\n');
-    expect(deliveryWaste(config)).toMatchObject({ deliveredPrs: 2, medianCandidateGreenToMergedMs: 750000, maxCandidateGreenToMergedMs: 900000 });
+    const [start, green, confirmed] = timingSteps();
+    writeSteps(config, [start, green, { ...confirmed, ciApplicable: false },
+      { at: green.at, pr: 18, issue: 18, sha: head2, step: 'candidate-green', run: 42 }]);
+    expect(deliveryWaste(config)).toMatchObject({ deliveredPrs: 2, decidedToMergedSamples: 2, decidedToStartSamples: 1,
+      medianCandidateGreenToMergedMs: null, candidateGreenToMergedSamples: 0, batchScope: 'unknown', knownBatchScopeDeliveries: 1 });
   } finally { temp.remove(); }
 });

@@ -104,7 +104,7 @@ it('records a dropped step without claiming a merge', async () => {
   add(1); queueState.pulls.get(1)!.draft = true;
   await withQueueRoot(async () => {
     expect(await run()).toMatchObject({ entries: [{ status: 'skipped', next: asymmetric.any(String) }] });
-    expect(loggedSteps()).toEqual(['start', 'dropped']);
+    expect(loggedSteps()).toEqual(['dropped']);
   });
 });
 

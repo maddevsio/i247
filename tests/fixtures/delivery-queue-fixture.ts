@@ -129,6 +129,14 @@ export function interceptQueueGit(read: (args: readonly string[]) => string | un
     (command === 'git' && args ? read(args) : undefined) ?? execute(command, args, options));
 }
 
+export function observeQueueCommand(observe: (args: ExecArgs) => void) {
+  const execute = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    observe(args);
+    return execute(command, args, options);
+  });
+}
+
 function gitResponse(args: ExecArgs) {
 
   if (['check-ref-format', 'fetch'].includes(String(args?.[0]))) return '';
@@ -155,7 +163,8 @@ function gitWriteResponse(args: ExecArgs) {
 
 function mergeResponse(args: readonly string[]) {
 
-  const number = Number(args[2]);  queueState.merged.push(number);  queueState.pulls.get(number)!.merged = true;
+  const number = Number(args[2]);  queueState.merged.push(number);
+  Object.assign(queueState.pulls.get(number)!, { merged: true, merge_commit_sha: number.toString(16).padStart(40, 'e') });
   if (queueState.advanceBase) { queueState.liveBase = 'e'.repeat(39) + String(number); for (const pull of queueState.pulls.values()) if (!pull.merged) queueState.behind.add(pull.number); }
   if (queueState.failure === 'merge') throw new Error('uncertain');
   return '';
