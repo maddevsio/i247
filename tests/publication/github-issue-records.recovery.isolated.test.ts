@@ -39,6 +39,42 @@ it.each([false, true])('uses the requirements digest when optional history fails
   } finally { lookup.mockRestore(); }
 });
 
+it.each(['both', 'previous', 'accepted', 'neither'] as const)('maps Edited navigation to the named revision when history matches %s', matches => {
+  const f = githubFixture();
+  const issue = f.issues.get(8)!;
+  const previous = { id: 'fixture-previous-edit', editedAt: '2026-11-10T20:00:00Z', deletedAt: null };
+  const accepted = { id: 'fixture-current-edit', editedAt: '2026-11-10T20:30:00Z', deletedAt: null };
+  const state = canonicalState();
+  state.requirements.editId = previous.id;
+  f.setState(state);
+  issue.body += '\nPrecise behavior added by the author.';
+  const hasPrevious = matches === 'both' || matches === 'previous';
+  const hasAccepted = matches === 'both' || matches === 'accepted';
+  // GitHub returns the newest edit first. The card maps the IDs independently of this order.
+  const nodes = [accepted, previous].filter(edit => edit.id === accepted.id ? hasAccepted : hasPrevious);
+  f.issueEdits({ lastEditedAt: accepted.editedAt, userContentEdits: { nodes } });
+  updateGithubTask(f.config, actors.implementer, { projectId: 'example', issue: 8, expectedVersion: f.state().version,
+    requestId: 'reconcile-known-native-edits', action: 'reconcile' });
+  const comments = f.comments.get(8) as { body: string }[];
+  expect(comments).toHaveLength(1);
+  const { body } = comments[0];
+  const visible = body.split('\n\n')[0];
+  expect(visible.includes('open **Edited**')).toBe(matches !== 'neither');
+  expect(visible.includes('previous revision at `' + previous.editedAt + '`')).toBe(hasPrevious);
+  expect(visible.includes('accepted revision at `' + accepted.editedAt + '`')).toBe(hasAccepted);
+  expect(visible.includes(previous.editedAt)).toBe(hasPrevious);
+  expect(visible.includes(accepted.editedAt)).toBe(hasAccepted);
+  const event = parseIssueEvent(body);
+  expect(event).toMatchObject({ event: 'reconciled', data: {
+    from: { editId: previous.id, sha256: state.requirements.hash }, to: { sha256: requirements(issue.body).hash },
+  } });
+  expect(event?.data).toHaveProperty('to');
+  if (hasAccepted) expect(event?.data).toHaveProperty('to.editId', accepted.id);
+  else expect(event?.data).not.toHaveProperty('to.editId');
+  const evidencePath = process.env.I247_RECONCILE_SAMPLE;
+  if (evidencePath) writeFileSync(evidencePath + '-' + matches + '.json', JSON.stringify({ number: 8, body, event }, null, 2) + '\n');
+});
+
 it('reads the current assignment after opening the same installation again', () => {
   const f = githubFixture();
   f.issues.get(8)!.body += '\nRevised requirement.';

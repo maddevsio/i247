@@ -8,7 +8,7 @@ import { supersedePublications } from './publication-state.js';
 import { saveIssueFacts } from './installation-issue-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-export function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig, observations?: PublicationObservations) {
+export function writeIssue(endpoint: string, before: IssueResponse, state: BodyState, settings: ReadinessConfig, observations?: PublicationObservations, resultBody?: string) {
   const pull = observations?.candidate?.pull;
   supersedePublications(settings, state, pull ? number => number === pull.number ? pull : observePull(settings, number) : undefined, before.body);
   const protection = historyProtection(settings, state, pull);
@@ -17,7 +17,7 @@ export function writeIssue(endpoint: string, before: IssueResponse, state: BodyS
   if (preflight.body !== before.body || preflight.number !== before.number || preflight.html_url !== before.html_url) {
     throw new VerbRefusal('Issue changed before write: issue body; reconcile and explicitly retry');
   }
-  saveIssueFacts(bodyStateSchema.parse(state), state.version - 1, settings.installation);
+  saveIssueFacts(bodyStateSchema.parse(state), state.version - 1, settings.installation, resultBody);
   if (observations) observations.issue = preflight;
   return preflight;
 }

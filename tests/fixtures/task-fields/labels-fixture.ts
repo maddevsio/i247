@@ -90,7 +90,7 @@ export function labelsFixture() {
     project.priorities = priorities;
     writeFileSync(path, JSON.stringify(config));
   };
-  return { config, project, path, repository, issues, labels, calls, add, gh, source, controls, configure, command, inInstallation: installation.run, read: installation.read };
+  return { config, project, path, repository, issues, labels, calls, add, gh, source, controls, configure, command, inInstallation: installation.run, read: installation.read, seed: installation.seed };
 }
 
 export function observeIssueComments(f: ReturnType<typeof labelsFixture>, number: number) {

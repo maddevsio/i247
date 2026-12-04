@@ -33,8 +33,9 @@ comment.
 A requirements revision has the full `sha256` digest and an optional `editId`.
 A decision reference has `commentId` and an optional `editId`, or `reviewId`
 for a native review. Revision notes link the source and show the edit time when
-GitHub retains it. GitHub can redact or evict edit history. The digest still
-checks equality, and previous text may be unavailable. [GitHub edit history](https://docs.github.com/en/communities/moderating-comments-and-conversations/tracking-changes-in-a-comment)
+GitHub retains it. Reconciliation names the previous and accepted edits using
+their individual IDs. If either time is unavailable, the card still shows the
+digest for that revision. [GitHub edit history](https://docs.github.com/en/communities/moderating-comments-and-conversations/tracking-changes-in-a-comment)
 
 A changes request or decision blocker links a short verified reason to its PR
 decision when available. Longer notes stay in the decision and the card links
@@ -55,6 +56,14 @@ CI, merge and closure. The factory retains a command digest, authenticated
 actor and the phase needed to finish publication. A pending result retains its
 report until the PR publication is confirmed. A completed review links to the
 PR discussion for its full notes.
+
+| Retained facts | Use |
+| --- | --- |
+| Released assignments | Resolve the actor of older receipts, exclude reused assignment IDs and release a predecessor's checkout after a confirmed successor assignment. |
+| Previous requirements revision | Render or retry the reconciliation from the previous digest and edit ID. GitHub supplies any available edit time and current requirements text. |
+| Labels-backed task relations | Reconstruct parent and dependency relationships by issue identity. Read open or closed state directly from GitHub. |
+| Request receipts | Check the original actor and request digest, recover the affected candidate and resume the pending operation. |
+| Current result | Bind ordered evidence and criterion verdicts to the assignment, requirements and exact head. A digest distinguishes real progress from a repeat after published prose is dropped. A distinct criterion summary stays available when the PR has no copy. |
 
 A task creation attempt records its identity before sending the Issue POST.
 When a response binds the returned Issue number to that attempt, retry can

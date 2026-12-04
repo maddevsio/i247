@@ -3,9 +3,8 @@ import { github } from '../pr/pr-observation.js';
 import { nativeOperationState, nativeOperationValue } from '../native/native-write.js';
 import { nativeTarget, type NativeOperation, type NativePlan } from '../native/native-plan.js';
 import { assertNativeIdentity } from '../native/native-read.js';
-import { nativeReference } from '../native/native-schema.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { labelsIssueSchema, labelsReadIssue, labelsRelations } from './labels-read.js';
+import { labelsIssueSchema, labelsReadIssue, labelsRelationIdentity, labelsRelations } from './labels-read.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { saveIssueFacts } from '../publication/installation-issue-state.js';
 
@@ -72,7 +71,7 @@ function apply(plan: NativePlan, operation: NativeOperation, storage?: Storage) 
     const peer = labelsReadIssue(peerTarget.repository, peerTarget.number, storage);
     assertNativeIdentity(plan.repository, peer.number, peer);
     if (peer.id !== peerId) throw new VerbRefusal('Labels relation target identity mismatch');
-    const relation = nativeReference.parse(peer);
+    const relation = labelsRelationIdentity.parse(peer);
     updateRelation(relations, operation, peerId, relation);
     state.taskFields = relations;
     const version = state.version++;
@@ -83,7 +82,7 @@ function apply(plan: NativePlan, operation: NativeOperation, storage?: Storage) 
   githubExec('gh', ['api', endpoint, '--method', 'PATCH', '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) });
 }
 
-function updateRelation(relations: ReturnType<typeof labelsRelations>, operation: NativeOperation, id: string, peer: ReturnType<typeof nativeReference.parse>) {
+function updateRelation(relations: ReturnType<typeof labelsRelations>, operation: NativeOperation, id: string, peer: ReturnType<typeof labelsRelationIdentity.parse>) {
   const target = operation.to ? peer : null;
   if (operation.kind === 'parent') {
     relations.parent = target;

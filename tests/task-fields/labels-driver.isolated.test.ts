@@ -2,7 +2,6 @@ import { expect, it } from 'vitest';
 import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
 import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
 import { nativePlanFixture } from '../fixtures/native-fixture.js';
-import { readBodyState, replaceBodyState } from '../fixtures/github-update/legacy-issue-body.js';
 
 it('uses configured label type names and priority rank without native option mappings', () => {
   const f = labelsFixture();
@@ -37,6 +36,9 @@ it('plans, publishes and retries labels, parents and dependencies through the ex
   expect(observed.parent?.number).toBe(2);
   expect(observed.blocking.nodes.map(row => row.number)).toEqual([3]);
   expect(fields.requireDependencies(observed).items[0].satisfied).toBe(true);
+  const issueBody = f.issues.get(1)!;
+  const identity = { number: peer.number, id: peer.id, url: peer.url };
+  expect(f.read(issueBody.html_url, issueBody.body)?.taskFields).toEqual({ parent: identity, blockedBy: [identity] });
   expect(fields.readIssue(f.repository, 2).subIssues.nodes[0].number).toBe(1);
   const writes = () => f.calls.filter(call => call.method !== 'GET').length;
   const count = writes();
@@ -76,9 +78,9 @@ it('observes delivery priority across inventory pages with only the target and i
   f.add(101, ['priority:critical']);
   f.add(102, ['priority:critical']).state = 'closed';
   f.add(103, ['priority:critical']).pull_request = {};
-  const state = readBodyState(target.body, target.html_url)!;
-  state.taskFields = { blockedBy: [{ id: dependency.node_id, number: dependency.number, url: dependency.html_url, state: 'CLOSED' }] };
-  target.body = replaceBodyState(target.body, state);
+  const state = f.read(target.html_url, target.body)!;
+  state.taskFields = { blockedBy: [{ id: dependency.node_id, number: dependency.number, url: dependency.html_url }] };
+  f.seed(state, target.body);
   const issues = `repos/${f.repository}/issues`;
   const page1 = `${issues}?state=all&per_page=100&page=1`;
   const page2 = `${issues}?state=all&per_page=100&page=2`;

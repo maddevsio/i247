@@ -28,11 +28,15 @@ export const requirementsSchema = z.looseObject({ algorithm: z.literal('sha256')
   .refine(value => value.snapshot === undefined || snapshotHash(value.snapshot) === value.hash, 'Invalid requirements snapshot hash');
 export const sliceSchema = z.looseObject({ issue: githubNumberSchema, phase: z.enum(['not-started', 'implementing', 'blocked', 'reported-complete']),
   reason: text, next: text, trigger: text });
-const resultSchema = z.looseObject({ id: text, verdict: z.enum(['passed', 'failed', 'pending', 'blocked', 'unknown']), summary: text,
+const storedResultSchema = z.looseObject({ id: text, verdict: z.enum(['passed', 'failed', 'pending', 'blocked', 'unknown']), summary: text.optional(),
   evidence: evidenceLinks }).refine(result => result.verdict !== 'passed' || result.evidence.length > 0, 'Passed result requires evidence');
+const resultSchema = storedResultSchema.safeExtend({ summary: text });
 export const progressSchema = z.strictObject({ notes: z.string().optional(), acEvidence: acEvidence.optional(), sha, reason: text, next: text, trigger: text, evidence: evidenceLinks,
-  requirementsHash: sha256DigestSchema.optional(), role: text.optional(), sessionId: text.optional(), assignmentId: text.optional(), operationId: text.optional(), workCycle: z.int().positive().optional(), outcomes: z.array(resultSchema).max(publicationLimits.outcomeLimit).optional(),
+  requirementsHash: sha256DigestSchema.optional(), substantiveHash: sha256DigestSchema.optional(), role: text.optional(), sessionId: text.optional(), assignmentId: text.optional(), operationId: text.optional(), workCycle: z.int().positive().optional(), outcomes: z.array(resultSchema).max(publicationLimits.outcomeLimit).optional(),
   slices: z.array(sliceSchema).max(publicationLimits.progressSliceLimit).refine(values => new Set(values.map(v => v.issue)).size === values.length, 'Duplicate progress slice'), at: z.iso.datetime() });
+const storedProgressSchema = progressSchema.loose().extend({
+  outcomes: z.array(storedResultSchema).max(publicationLimits.outcomeLimit).optional(),
+});
 const assignmentSchema = z.looseObject({ id: text, owner: text, role: text, sessionId: text, workCycle: z.int().positive(),
   scope: assignmentScope, reference, at: z.iso.datetime(), active: z.boolean() });
 export const checkpointFactsSchema = z.strictObject({ input: text, output: text, resources: checkpointResources,
@@ -50,15 +54,15 @@ export const triageSchema = z.looseObject({ requestId: z.string(), assignmentId:
 export const bodyStateSchema = z.looseObject({ schemaVersion: z.int().positive(), version: z.int().positive(), issue: reference, updatedAt: z.iso.datetime(),
   requirements: requirementsSchema, assignment: assignmentSchema.nullable(), decisionAssignments: z.array(assignmentSchema).max(historyLimits.activeDecisionAssignmentLimit),
   assignmentHistory: z.array(z.looseObject({ assignment: assignmentSchema,
-    binding: z.looseObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(),
-    progress: progressSchema.loose().nullable(), execution: executionSchema.nullable().optional(), checkoutReleasedAt: z.iso.datetime().optional(), disposition: z.enum(['stopped', 'completed']), reason: text, reference, at: z.iso.datetime() })).max(historyLimits.assignmentHistoryLimit).optional(),
-  binding: z.looseObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(), progress: progressSchema.loose().nullable(),
+    binding: z.looseObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable().optional(),
+    progress: storedProgressSchema.nullable().optional(), execution: executionSchema.nullable().optional(), checkoutReleasedAt: z.iso.datetime().optional(), disposition: z.enum(['stopped', 'completed']), reason: text, reference, at: z.iso.datetime() })).max(historyLimits.assignmentHistoryLimit).optional(),
+  binding: z.looseObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(), progress: storedProgressSchema.nullable(),
   execution: executionSchema.nullable().optional(), triage: triageSchema.optional(),
   deliveryVerification: z.looseObject({ pr: githubNumberSchema, head: sha, expectedBase: sha.nullable(), testedMerge: sha.nullable(),
     testedTree: sha.nullable().optional(), actualTree: sha.nullable().optional(), mergeCommit: sha.nullable(), actualParent: sha.nullable(), status: z.enum(['pending', 'matched', 'mismatch', 'unknown']), warning: text.nullable(), at: z.iso.datetime() }).optional(),
   delivery: z.looseObject({ pr: githubNumberSchema, sha, at: z.iso.datetime() }).optional(),
   executionHistory: z.array(executionSchema).max(historyLimits.executionHistoryLimit).optional(),
-  decisions: z.array(decisionSchema).max(historyLimits.decisionHistoryLimit), requirementsHistory: z.array(z.looseObject({ requirements: requirementsSchema, reference, at: z.iso.datetime() })).max(historyLimits.requirementsHistoryLimit),
+  decisions: z.array(decisionSchema).max(historyLimits.decisionHistoryLimit), requirementsHistory: z.array(z.looseObject({ requirements: requirementsSchema })).max(historyLimits.requirementsHistoryLimit),
   legacy: z.looseObject({ disposition: z.literal('historical-provenance-only'), references: z.array(reference).max(historyLimits.legacyReferenceLimit) }),
   requests: z.array(z.looseObject({ id: text, digest: sha256DigestSchema, tool: z.enum(['github.update', 'github.decision']).optional(), mutation: z.strictObject({ action: text, purpose: text.optional(), targetId: text.optional(), assignmentId: text.optional() }).optional(), command: z.looseObject({ verb: text, issue: z.int().nonnegative(), pr: githubNumberSchema.nullable().optional(), head: sha.nullable().optional(), alias: text, role: text, sessionId: text.optional(), assignmentId: text.optional(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), exit: z.int().nullable(), recovery: text.optional() }).optional(), publication: z.looseObject({ pr: githubNumberSchema, sha, workCycle: z.int().positive(), status: z.enum(['pending', 'published', 'superseded']), error: text.nullable() }).nullable() })).max(historyLimits.requestHistoryLimit),
 });

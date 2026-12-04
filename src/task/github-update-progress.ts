@@ -61,14 +61,16 @@ function resultUpdate(actor: Actor, input: Extract<Update, { action: 'progress' 
 
   const previous = state.progress;
 
-  const substantive = (value: typeof input.progress) => digest({ sha: value.sha, evidence: value.evidence, outcomes: value.outcomes, slices: value.slices });
+  const substantive = (value: Pick<NonNullable<BodyState['progress']>, 'sha' | 'evidence' | 'outcomes' | 'slices'>) =>
+    digest({ sha: value.sha, evidence: value.evidence, outcomes: value.outcomes, slices: value.slices });
 
-  if (!previous || substantive(previous) !== substantive(input.progress)) {
+  const substantiveHash = substantive(input.progress);
+  if (!previous || (previous.substantiveHash ?? substantive(previous)) !== substantiveHash) {
     state.execution ??= { assignmentId: assignment.id, workCycle: assignment.workCycle, input: null, output: null, resources: null, checkpointDue: null, wait: null, next: null, startedAt: null, progressedAt: null, progress: null };
     state.execution.progressedAt = now;
   }
 
-  state.progress = { ...previous, ...input.progress,
+  state.progress = { ...previous, ...input.progress, substantiveHash,
     outcomes: input.progress.outcomes?.map(outcome => ({ ...previous?.outcomes?.find(old => old.id === outcome.id), ...outcome })),
     slices: input.progress.slices.map(slice => ({ ...previous?.slices.find(old => old.issue === slice.issue), ...slice })), at: now, role: actor.role, sessionId: actor.sessionId, assignmentId: assignment.id, workCycle: assignment.workCycle, operationId: input.requestId, requirementsHash: state.requirements.hash };
 }

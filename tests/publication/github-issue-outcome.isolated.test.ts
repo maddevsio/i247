@@ -43,6 +43,7 @@ function ownershipSamples({ capture, settings, fixture }: ReturnType<typeof tran
   reconciliation.requirements = { algorithm: 'sha256', hash: '387e0427c4629b043ba478102ea0bd457e447bf2d0b2830c580cf5489c9f4dac' };
   reconciliation.requirementsHistory.push({ requirements: { algorithm: 'sha256', hash: old }, reference: reconciliation.issue, at: bodyTime });
   const reconciled = capture(1017, () => publishCommandOutcome(settings(1017), reconciliation, 'reconcile', { action: 'reconcile' }));
+  expect(reconciled.body).not.toContain('**Edited**');
   expect(released.event).toMatchObject({ data: { assignmentEventId: assigned.event?.id } });
   return [assigned, released, reconciled];
 }
@@ -78,7 +79,7 @@ it('captures the first visible POST and raw marker for all eight outcomes in iso
     'assigned', 'released', 'reconciled', 'ready_for_review', 'changes_requested', 'approved', 'blocked', 'delivered',
   ]);
   expect(samples[4].body).toContain('[The first-task example fails validation.](https://github.com/maddevsio/i247/pull/1015#issuecomment-7421159079) imp-1004 owns the follow-up.');
-  expect(samples[6].body).toContain('[The fixture lacks a passing validation run.](https://github.com/example/fixture/pull/17#issuecomment-100) worker owns the follow-up.');
+  expect(samples[6].body).toContain('[The fixture lacks a passing validation run.](https://github.com/example/fixture/pull/17#issuecomment-100) imp-fixture-8 owns the follow-up.');
   const evidencePath = process.env.I247_EVENT_SAMPLES;
   if (evidencePath) writeFileSync(evidencePath, JSON.stringify(samples, null, 2) + '\n');
 });
@@ -98,6 +99,7 @@ function captureDelivery({ capture, settings }: ReturnType<typeof transport>) {
 function captureBlocker({ capture, settings }: ReturnType<typeof transport>, notes: string) {
   const state = canonicalState(8);
   state.issue = 'https://github.com/example/fixture/issues/8';
+  state.assignment!.owner = 'imp-fixture-8';
   state.decisionAssignments.push({ ...state.assignment!, id: 'blocked-review', owner: 'rev-fixture' });
   state.decisions.push({ ...state.assignment!, id: 'blocker', purpose: 'review', assignmentId: 'blocked-review',
     pr: 17, sha: candidate, requirementsHash: accepted, verdict: 'blocked', revokedAt: null,

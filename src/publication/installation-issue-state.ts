@@ -5,6 +5,7 @@ import { coreStore } from '../config/state/core-store.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { compactCommands } from '../cli/command-storage.js';
+import { bodyProse } from '../pr/pr-body-facts.js';
 import { bodyStateSchema, type BodyState } from './github-body.js';
 import { observedRequirements } from './github-requirements.js';
 
@@ -14,7 +15,7 @@ const decisionOnPull = 'Decision evidence on the pull request';
 const json = z.json();
 const fieldsSchema = z.record(z.string(), json);
 const decisionsSchema = z.array(z.looseObject({ reason: z.string().optional() }));
-const progressSchema = z.looseObject({ reason: z.string().optional(), outcomes: z.array(z.looseObject({ summary: z.string().optional() })).optional() });
+const progressSchema = z.looseObject({ reason: z.string().optional() });
 const versionSchema = z.object({ version: z.int().positive() });
 
 export function withIssueInstallation<T>(config: FactoryConfig | undefined, operation: () => T): T {
@@ -52,12 +53,11 @@ export function readIssueFacts(issue: { html_url: string; body: string | null },
 
 function progressFields(stored: unknown) {
   if (stored === null) return null;
-  const progress = progressSchema.parse(stored);
-  return { reason: resultOnPull, ...progress, outcomes: progress.outcomes?.map(entry => ({ summary: resultOnPull, ...entry })) };
+  return { reason: resultOnPull, ...progressSchema.parse(stored) };
 }
 
 /** Commit only the current task facts. Requirements prose is observed directly from GitHub. */
-export function saveIssueFacts(facts: BodyState, expectedVersion: number, fallback?: FactoryConfig) {
+export function saveIssueFacts(facts: BodyState, expectedVersion: number, fallback?: FactoryConfig, resultBody?: string) {
   const config = installation.getStore() ?? fallback;
   const issue = issueKey(facts.issue, config);
   issueStore(config).update((state, save) => {
@@ -65,7 +65,7 @@ export function saveIssueFacts(facts: BodyState, expectedVersion: number, fallba
     const current = state.issueFacts?.[issue];
     const version = current ? versionSchema.parse(current).version : 0;
     if (version !== expectedVersion) throw new VerbRefusal('Issue facts changed before persistence; inspect and explicitly retry');
-    const next = currentFacts(facts);
+    const next = currentFacts(facts, resultBody);
     (state.issueFacts ??= {})[issue] = json.parse(JSON.parse(JSON.stringify(next)));
     save(state);
   });
@@ -75,24 +75,26 @@ function withoutProse({ algorithm, hash, editId }: BodyState['requirements']) {
   return { algorithm, hash, editId };
 }
 
-function currentFacts(facts: BodyState) {
+function currentFacts(facts: BodyState, resultBody?: string) {
   const compact = structuredClone(facts);
   compactCommands(compact);
   const { version, updatedAt, requirements, assignment, binding, execution, assignmentHistory,
     decisionAssignments, decisions, progress, requests, requirementsHistory, deliveryVerification, delivery, triage, taskFields } = compact;
   return { version, updatedAt, requirements: withoutProse(requirements), assignment, binding, execution,
-    assignmentHistory: assignmentHistory?.map(entry => ({ ...entry, progress: null, execution: undefined })),
-    decisionAssignments, decisions: decisions.map(entry => decisionFacts(entry, requests)), progress: resultFacts(progress, requests), requests,
-    requirementsHistory: requirementsHistory.slice(-1).map(entry => ({ ...entry, requirements: withoutProse(entry.requirements) })),
+    assignmentHistory: assignmentHistory?.map(({ assignment, checkoutReleasedAt, disposition, reason, reference, at }) => ({ assignment, checkoutReleasedAt, disposition, reason, reference, at })),
+    decisionAssignments, decisions: decisions.map(entry => decisionFacts(entry, requests)), progress: resultFacts(progress, requests, resultBody), requests,
+    requirementsHistory: requirementsHistory.slice(-1).map(entry => ({ requirements: withoutProse(entry.requirements) })),
     deliveryVerification, delivery, triage, taskFields };
 }
 
-function resultFacts(progress: BodyState['progress'], requests: BodyState['requests']) {
+function resultFacts(progress: BodyState['progress'], requests: BodyState['requests'], resultBody?: string) {
   if (!progress) return null;
   const receipt = requests.find(item => item.id === progress.operationId);
   if (receipt?.publication?.status !== 'published' || receipt.command?.exit !== 0) return progress;
-  const { reason, outcomes, ...identity } = progress;
-  return { ...identity, notes: undefined, reason: undefined, outcomes: outcomes?.map(item => item.summary === reason ? { ...item, summary: undefined } : item) };
+  const published = bodyProse(resultBody ?? '');
+  const prose = [published.summary, published.notes, ...published.notes.split(/\r?\n\s*\r?\n/)].map(value => value.trim());
+  const outcomes = progress.outcomes?.map(item => item.summary && prose.includes(item.summary.trim()) ? { ...item, summary: undefined } : item);
+  return { ...progress, notes: undefined, reason: undefined, outcomes };
 }
 
 function decisionFacts(decision: BodyState['decisions'][number], requests: BodyState['requests']) {

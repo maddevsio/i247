@@ -15,18 +15,21 @@ export function finishGithubCommand(settings: ReadinessConfig, requestId: string
   const state = issueProtocolState(settings, before)!;
   const receipt = state.requests.find(entry => entry.id === requestId)!;
   if (!receipt.command || receipt.command.finishedAt !== null) return state.version;
+  let resultBody: string | undefined;
   if (exit === 0 && receipt.mutation) {
     if (receipt.publication && ['progress', 'record'].includes(receipt.mutation.action)) {
       const accepted = observedRequirements(before.body, settings.taskSections)?.hash === state.requirements.hash;
-      if (!accepted || observePull(settings, receipt.publication.pr).head.sha !== receipt.publication.sha) {
+      const pull = accepted ? observePull(settings, receipt.publication.pr) : undefined;
+      if (pull?.head.sha !== receipt.publication.sha) {
         throw new VerbRefusal('Publication pending: requirements or exact PR head changed before the Issue outcome was confirmed');
       }
+      if (state.progress?.operationId === requestId) resultBody = pull.body ?? '';
     }
     publishCommandOutcome(settings, state, requestId, receipt.mutation, decisionNotes);
   }
   finishCommand(receipt, new Date().toISOString(), exit);
   state.version++;
   state.updatedAt = receipt.command.finishedAt!;
-  writeIssue(endpoint, before, state, settings, observations);
+  writeIssue(endpoint, before, state, settings, observations, resultBody);
   return state.version;
 }

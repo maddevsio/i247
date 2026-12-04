@@ -25,10 +25,19 @@ function revision({ hash, editId }: BodyState['requirements']) {
   return { sha256: hash, ...(editId ? { editId } : {}) };
 }
 
-function editGuidance(settings: Settings, ...ids: (string | undefined)[]) {
-  const dates = [...requirementEditTimes(settings, ids).values()];
-  if (!dates.length) return '';
-  return ` In the issue header, open **Edited** and select ${dates.map(date => '`' + date + '`').join(' or ')}.`;
+function assignmentEditGuidance(settings: Settings, id?: string) {
+  const date = id && requirementEditTimes(settings, [id]).get(id);
+  return date ? ` In the issue header, open **Edited** and select \`${date}\`.` : '';
+}
+
+function reconcileEditGuidance(settings: Settings, from?: string, to?: string) {
+  const times = requirementEditTimes(settings, [from, to]);
+  const previous = from && times.get(from);
+  const accepted = to && times.get(to);
+  if (!previous && !accepted) return '';
+  const prior = previous ? ` Select the previous revision at \`${previous}\`.` : '';
+  const current = accepted ? ` Select the accepted revision at \`${accepted}\`.` : '';
+  return ` In the issue header, open **Edited**.${prior}${current}`;
 }
 
 function assignmentOutcome(settings: Settings, state: BodyState, assignmentId?: string): RenderedEvent | null {
@@ -36,7 +45,7 @@ function assignmentOutcome(settings: Settings, state: BodyState, assignmentId?: 
   if (!assignment?.active || assignment.id !== assignmentId) return null;
   const accepted = revision(state.requirements);
   return { event: { v: 1, event: 'assigned', id: eventId(state.issue, 'assigned', assignmentId), data: { owner: assignment.owner, revision: accepted } },
-    markdown: `Assigned to ${inline(assignment.owner)}. Accepted ${issueLink(settings)} requirements at \`${short(accepted.sha256)}\`.${editGuidance(settings, accepted.editId)}` };
+    markdown: `Assigned to ${inline(assignment.owner)}. Accepted ${issueLink(settings)} requirements at \`${short(accepted.sha256)}\`.${assignmentEditGuidance(settings, accepted.editId)}` };
 }
 
 function releaseOutcome(settings: Settings, state: BodyState, requestId: string, assignmentId?: string): RenderedEvent | null {
@@ -54,7 +63,7 @@ function reconcileOutcome(settings: Settings, state: BodyState, requestId: strin
     && item.revokedAt === null && state.requests.some(request => request.id === item.id && request.publication?.status === 'published'));
   const suffix = staleReview ? '\n\nThe previous review applies to the old revision.' : '';
   return { event: { v: 1, event: 'reconciled', id: eventId(state.issue, 'reconciled', requestId), data: { from, to } },
-    markdown: `Accepted updated ${issueLink(settings)} requirements: \`${short(from.sha256)}\` → \`${short(to.sha256)}\`.${editGuidance(settings, from.editId, to.editId)}${suffix}` };
+    markdown: `Accepted updated ${issueLink(settings)} requirements: \`${short(from.sha256)}\` → \`${short(to.sha256)}\`.${reconcileEditGuidance(settings, from.editId, to.editId)}${suffix}` };
 }
 
 function submissionOutcome(settings: Settings, state: BodyState, requestId: string): RenderedEvent | null {
