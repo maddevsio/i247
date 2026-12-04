@@ -79,6 +79,16 @@ and GitHub process boundaries.
 Existing legacy storage is reused in place; new installations use i247. See
 [rename compatibility](adr/active/i247-compatible-rename.md) for runtime, cache and lock fallback.
 
+## Source checkout launcher
+
+`make install` installs a launcher that uses the source checkout. It compares
+the compiled build's revision and source hash before running `dist`.
+Dependencies are accepted only when the install receipt matches the lockfile
+hash. Concurrent installs and builds serialize, then recheck the receipt or
+build stamp before doing work. Keep the primary checkout clean and develop in
+linked worktrees. If the launcher reports an abandoned lock, inspect its owner
+before retrying. [Build freshness decision](adr/active/compiled-launcher-with-revision-bound-build-freshness.md)
+
 ## Migrating across the domain-directory cutover (#302)
 
 The new updater discovers each revision's catalog independently, accepting either

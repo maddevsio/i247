@@ -39,3 +39,12 @@ and does not wait for the network. Final counts also appear in the job summary. 
 with their state and Vitest duration in milliseconds. SIGINT/SIGTERM and Vitest's
 interrupted/failed completion retain the running-file list; a hard kill cannot
 execute a final handler, so the last heartbeat remains the available evidence.
+
+## CI timing sensor
+
+`i247 sense --sensor ci-times` reports timing for the latest successful full
+candidate and main checks. It uses the identity-bound report and
+`test-progress.json` from the verified run attempt. Selective candidates and
+short main passes are skipped. Missing artifacts leave timing unknown. The
+brief shows seconds and the three slowest stages and test files. JSON retains
+millisecond fields and separate `candidate` and `main` profiles.
