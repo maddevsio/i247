@@ -17,17 +17,15 @@ const requestMs = 100;
 const workflow = readFileSync(new URL('../../.github/workflows/check.yml', import.meta.url)).toString('base64');
 
 function issueInventory(open: number, total: number) {
-  for (let number = 1; number <= open; number++) add(number, ['type:Task', ...(number % 2 ? [] : ['priority:high'])]);
+  for (let number = 1; number <= open; number++) add(number, ['type:Task', ...(number % 2 ? [] : ['priority:high'])], undefined, number === 1);
   const dependency = 1000;
-  add(dependency, ['type:Task']);
+  add(dependency, ['type:Task'], undefined, false);
   const closed = queueState.issues.get(dependency)!;
   closed.state = 'closed';
   queueState.pulls.delete(dependency);
-  for (let number = 1; number <= open; number++) {
-    edit(number, state => {
-      state.taskFields = { blockedBy: [{ id: 'issue-' + dependency, number: dependency, url: closed.html_url, state: 'CLOSED' }] };
-    });
-  }
+  edit(1, state => {
+    state.taskFields = { blockedBy: [{ id: 'issue-' + dependency, number: dependency, url: closed.html_url, state: 'CLOSED' }] };
+  });
   const issues = [...queueState.issues.values()].map(issue => Object.assign(issue, { node_id: 'issue-' + issue.number }));
   const peers = Array.from({ length: total - issues.length }, (_, index) => {
     const number = open + index + 1;

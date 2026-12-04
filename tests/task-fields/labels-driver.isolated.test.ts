@@ -72,12 +72,12 @@ it('observes delivery priority blockers and dependency waits from labels metadat
 it('observes delivery priority across inventory pages with only the target and its dependency read in full', () => {
   const f = labelsFixture();
   const target = f.add(1, ['type:Task']);
-  const dependency = f.add(2);
+  const dependency = f.add(2, undefined, false);
   dependency.state = 'closed';
-  for (let number = 3; number <= 100; number++) f.add(number);
-  f.add(101, ['priority:critical']);
-  f.add(102, ['priority:critical']).state = 'closed';
-  f.add(103, ['priority:critical']).pull_request = {};
+  for (let number = 3; number <= 100; number++) f.add(number, undefined, false);
+  f.add(101, ['priority:critical'], false);
+  f.add(102, ['priority:critical'], false).state = 'closed';
+  f.add(103, ['priority:critical'], false).pull_request = {};
   const state = f.read(target.html_url, target.body)!;
   state.taskFields = { blockedBy: [{ id: dependency.node_id, number: dependency.number, url: dependency.html_url }] };
   f.seed(state, target.body);

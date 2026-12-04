@@ -21,7 +21,7 @@ export const root = 'repos/maddevsio/i247';
 let installation: ReturnType<typeof issueInstallation>;
 const issueComments = new Map<number, { id: number; html_url: string; body: string; user: { login: string } }[]>();
 
-export function add(number: number, labels: string[] = [], at = bodyTime) {
+export function add(number: number, labels: string[] = [], at = bodyTime, managed = true) {
   const state = canonicalState(number);
   const outcomes = queueState.config.githubReadiness!.taskDefaults!.outcomes;
   state.assignment!.scope = outcomes.map(row => row.id);
@@ -34,7 +34,7 @@ export function add(number: number, labels: string[] = [], at = bodyTime) {
   }
   state.requests = ['result', 'reviewer', 'acceptor'].map(id => ({ id, digest: 'a'.repeat(64), publication: { pr: number, sha: candidateSha, workCycle: 1, status: 'published', error: null } }));
   queueState.issues.set(number, { number, body: canonicalText, html_url: taskUrl(number), state: 'open', labels: labels.map(name => ({ name })) });
-  installation.seed(state, canonicalText);
+  if (managed) installation.seed(state, canonicalText);
   queueState.native.add(number);
   queueState.branches.add(`feature-${number}`);
   queueState.pulls.set(number, { number, head: { sha: candidateSha, ref: `feature-${number}`, repo: { full_name: 'maddevsio/i247' } }, base: { sha: 'b'.repeat(40), ref: 'main' }, state: 'open', draft: false, mergeable: true, merged: false, merge_commit_sha: null, html_url: `https://github.com/maddevsio/i247/pull/${number}`, body: '', user: { login: 'author' } });
