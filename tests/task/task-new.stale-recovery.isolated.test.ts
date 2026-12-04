@@ -24,6 +24,13 @@ function partialCreation() {
   return { ...f, created, edit, issueCollection, issuePosts, run };
 }
 
+function expectReadOnlyRetryRefusal(f: ReturnType<typeof partialCreation>, reason: string | RegExp) {
+  const before = f.calls.length;
+  expect(f.run).toThrow(reason);
+  expect(f.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
+  expect(f.issuePosts()).toHaveLength(1);
+}
+
 it.each([['auto', 'ready'], ['backlog', 'backlog']])('finishes the creation receipt after task-edit leaves the child in %s', (requested, label) => {
   const f = partialCreation();
   f.labels.add('backlog');
@@ -75,10 +82,7 @@ it('preserves the receipts when task-edit was interrupted before confirmation', 
   };
   expect(() => f.edit()).toThrow('Interrupted edit');
   f.controls.before = undefined;
-  const before = f.calls.length;
-  expect(f.run).toThrow('Issue #90 has an unconfirmed task-edit');
-  expect(f.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
-  expect(f.issuePosts()).toHaveLength(1);
+  expectReadOnlyRetryRefusal(f, 'Issue #90 has an unconfirmed task-edit');
 });
 
 it.each(['closed', 'admission', 'body during recovery', 'labels during recovery', 'closed during recovery'])('refuses recovery when %s changed, without writing', change => {
@@ -96,18 +100,23 @@ it.each(['closed', 'admission', 'body during recovery', 'labels during recovery'
     if (change === 'closed during recovery' && reads === 2) child.state = 'closed';
     return undefined;
   };
-  const before = f.calls.length;
-  expect(f.run).toThrow(/Issue #90 (closed|admission changed|changed before receipt recovery)/);
-  expect(f.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
-  expect(f.issuePosts()).toHaveLength(1);
+  expectReadOnlyRetryRefusal(f, /Issue #90 (closed|admission changed|changed before receipt recovery)/);
   expect(f.read(child.html_url, child.body)!.requests[0].command?.finishedAt).toBeNull();
 });
 
-it('refuses to re-create a bound issue that was closed before publication completed', () => {
+it.each(['closed', 'missing receipt'])('refuses to re-create a bound issue when %s', condition => {
   const f = partialCreation();
-  f.created().state = 'closed';
-  const closedBody = f.created().body;
-  expect(f.run).toThrow('Issue #90 changed before creation receipt completion');
-  expect(f.created().body).toBe(closedBody);
-  expect(f.issuePosts()).toHaveLength(1);
+  const child = f.created();
+  const description = child.body;
+  if (condition === 'closed') child.state = 'closed';
+  else {
+    const state = f.read(child.html_url, description)!;
+    state.requests = [];
+    f.seed(state, description);
+  }
+  const reason = condition === 'closed'
+    ? 'Issue #90 changed before creation receipt completion'
+    : 'Issue #90 has no matching creation receipt';
+  expectReadOnlyRetryRefusal(f, reason);
+  expect(child.body).toBe(description);
 });

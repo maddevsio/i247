@@ -29,6 +29,7 @@ import type { PublicationObservations } from '../pr/pr-status.js';
 import { retirePublications, supersedePublications } from './publication-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { storedCommand } from '../cli/command-storage.js';
+import { decisionPermission } from './decisions.js';
 
 export function runMutation<T extends Update | Decision>(config: FactoryConfig, actor: Actor, raw: unknown,
   tool: 'github.update' | 'github.decision', schema: z.ZodType<T | z.infer<typeof retryInput>>,
@@ -36,8 +37,7 @@ export function runMutation<T extends Update | Decision>(config: FactoryConfig, 
   authorize(config, actor, tool);
   const input = schema.parse(raw);
   if (input.action === 'retry') return withIssueInstallation(config, () => retryMutation(config, actor, input, tool, observations, complete));
-  if (input.action === 'assign' || input.action === 'assign-decision' || input.action === 'rework') authorize(config, actor, 'task.assign');
-  if (input.action === 'release') authorize(config, actor, 'task.release');
+  authorizeOwnershipMutation(config, actor, input.action);
   const execute = () => withIssueInstallation(config, () => mutate(config, actor, input, (state, settings, now) => operation(input as T, state, settings, now), clock, observations, complete));
   if (input.action === 'assign' && config.tasks.maxActive !== undefined && config.githubReadiness) {
     return withIssueWriter(config.githubReadiness.repository, 0, execute);
@@ -52,7 +52,7 @@ function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, o
   const previous = current?.requests.find(r => r.id === input.requestId);
   if (previous) {
     if (previous.digest !== hash) throw new VerbRefusal('Request ID already has a different actor or payload');
-    return resumeMutation(current!, previous, context, observations, complete);
+    return resumeMutation(current!, previous, context, actor, observations, complete);
   }
   if ((current?.version ?? 0) !== input.expectedVersion) throw new Error('Stale issue facts version; reconcile before explicit retry');
   if (input.action === 'assign') requireAssignmentAdmission(context);
@@ -112,11 +112,29 @@ function retryMutation(config: FactoryConfig, actor: Actor, input: z.infer<typeo
   if (!previous?.command || previous.tool !== tool || previous.command.role !== actor.role || storedCommand(context.current!, previous).sessionId !== actor.sessionId) {
     throw new VerbRefusal('No retry receipt for this operation and trusted actor');
   }
-  return resumeMutation(context.current!, previous, context, observations, complete);
+  return resumeMutation(context.current!, previous, context, actor, observations, complete);
 }
 
-function resumeMutation(state: BodyState, previous: BodyState['requests'][number], context: MutationContext, observations: PublicationObservations | undefined, complete: boolean) {
-  const { settings, endpoint } = context;
+function authorizeOwnershipMutation(config: FactoryConfig, actor: Actor, action: string) {
+  if (['assign', 'assign-decision', 'rework'].includes(action)) authorize(config, actor, 'task.assign');
+  if (action === 'release') authorize(config, actor, 'task.release');
+}
+
+function authorizeRetainedMutation(config: FactoryConfig, settings: ReadinessConfig, actor: Actor, mutation: BodyState['requests'][number]['mutation']) {
+  if (!mutation) throw new VerbRefusal('No authorized operation retained for this retry');
+  const { action, purpose } = mutation;
+  authorizeOwnershipMutation(config, actor, action);
+  if (['start', 'checkpoint', 'progress', 'reconcile'].includes(action)) authorize(config, actor, 'work.submit');
+  if (action === 'triage') authorize(config, actor, 'task.triage');
+  if (['record', 'link-comment', 'revoke'].includes(action)) {
+    if (!purpose) throw new VerbRefusal('No authorized decision purpose retained for this retry');
+    authorize(config, actor, decisionPermission(settings, purpose));
+  }
+}
+
+function resumeMutation(state: BodyState, previous: BodyState['requests'][number], context: MutationContext, actor: Actor, observations: PublicationObservations | undefined, complete: boolean) {
+  const { settings, endpoint, config } = context;
+  authorizeRetainedMutation(config, settings, actor, previous.mutation);
   if (previous.publication?.status === 'superseded') {
     retirePublications(settings, settings.issue);
     throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile${invocationConfigFlag(context.config)} --role <owner-role> --session <assigned-thread> --issue ${settings.issue}`);

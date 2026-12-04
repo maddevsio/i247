@@ -70,6 +70,9 @@ function completeCreation(creation: ReturnType<typeof prepareCreation>, issue: C
   const endpoint = `repos/${repository}/issues/${issue.number}`;
   const preflight = readCreation(endpoint);
   const before = issueProtocolState(settings, { ...issue, body: preflight.body });
+  if (before && !before.requests.some(receipt => receipt.id === command.id && receipt.command?.verb === 'task-new')) {
+    throw new VerbRefusal(`Issue #${issue.number} has no matching creation receipt; inspect before retrying task-new`);
+  }
   const recovered = before && recoverCreation(project, before, command.id, { endpoint, number: issue.number, preflight, label });
   if (recovered) return recovered;
   const intended = requirements(body, settings.taskSections);

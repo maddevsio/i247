@@ -1,16 +1,14 @@
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { FactoryConfig } from '../config/config.js';
-import type { TaskFieldsDriver } from './task-fields-driver.js';
+import type { TaskFieldsDriver, TaskFieldsSelection } from './task-fields-driver.js';
 import { labelsFieldId, labelsInventory, labelsPriority, labelsReadIssue, labelsReadIssueWithInventory } from './labels-read.js';
 import { labelsPublishBatch } from './labels-write.js';
 import { nativeGraph, resolveNativeReference } from '../native/native-graph.js';
 import { nativeReference } from '../native/native-schema.js';
 import { rankedPriorities } from '../config/task-priority.js';
 
-type Selection = { tasks?: FactoryConfig['tasks']; priorities?: FactoryConfig['priorities']; githubReadiness?: FactoryConfig['githubReadiness']; repository?: string; bodyWriter?: string; taskSections?: string[] };
-
-/** Adapt labels/body relations to the existing driver representation and durable plans. */
-export function labelsDriver(base: TaskFieldsDriver, selection: Selection): TaskFieldsDriver {
+/** Adapt labels and managed relations to the existing driver representation and durable plans. */
+export function labelsDriver(base: TaskFieldsDriver, selection: TaskFieldsSelection): TaskFieldsDriver {
   const priorities = selection.priorities ?? ['critical', 'high', 'medium', 'low'];
   const types = selection.tasks?.types ?? ['Task', 'Feature', 'Bug', 'Epic'];
   const priorityOptions: TaskFieldsDriver['priorityOptions'] = values => Object.fromEntries(values.map(value => {
@@ -24,8 +22,7 @@ export function labelsDriver(base: TaskFieldsDriver, selection: Selection): Task
     if (!found) throw new VerbRefusal(`Labels priority ${option} has no configured policy`);
     return found;
   };
-  const storage = selection.githubReadiness ?? (selection.repository && selection.bodyWriter
-    ? { repository: selection.repository, bodyWriter: selection.bodyWriter, taskSections: selection.taskSections } : undefined);
+  const storage = 'state' in selection ? { ...selection.githubReadiness, installation: selection } : selection;
   const readIssue: TaskFieldsDriver['readIssue'] = (repository, issue) => labelsReadIssue(repository, issue, storage);
   const resolve: TaskFieldsDriver['resolveReference'] = reference => resolveNativeReference(reference, readIssue);
   const blocker = <Issue extends { number: number }>(values: FactoryConfig['priorities'], option: string | null, issues: Issue[], openPriority: (issue: Issue) => string | null) => {
@@ -51,7 +48,7 @@ export function labelsDriver(base: TaskFieldsDriver, selection: Selection): Task
       });
     },
     observeDeliveryAdmission: (project, number) => {
-      const { issue, inventory } = labelsReadIssueWithInventory(project.githubReadiness!.repository, number, project.githubReadiness);
+      const { issue, inventory } = labelsReadIssueWithInventory(project.githubReadiness!.repository, number, { ...project.githubReadiness, installation: project });
       if (issue.state === 'CLOSED') return null;
       base.requireDependencies(issue);
       const priorities = inventory.map(source => ({ number: source.number, state: source.state, priority: labelsPriority(source) }));

@@ -49,12 +49,12 @@ export function labelsFixture() {
   const labels = new Set<string>();
   const controls: { before?: (endpoint: string, method: string, input: Record<string, unknown>) => string | undefined } = {};
   const calls: { endpoint: string; method: string; input: Record<string, unknown> }[] = [];
-  const add = (number: number, names = ['type:Task', 'priority:high', 'ready']) => {
+  const add = (number: number, names = ['type:Task', 'priority:high', 'ready'], managed = true) => {
     const url = `https://github.com/${repository}/issues/${number}`;
     const state = newTaskState(url, source, '2026-11-16T08:00:00Z');
     const issue: Issue = { number, node_id: `issue-${number}`, title: `Task ${number}`, html_url: url, state: 'open', body: source, labels: names.map(name => ({ name })), updated_at: state.updatedAt };
     issues.set(number, issue);
-    if (number !== 90 || !names.includes('waiting')) installation.seed(state, source);
+    if (managed) installation.seed(state, source);
     return issue;
   };
   const gh = vi.mocked(execFileSync).mockReset().mockImplementation((command, args, options) => {
@@ -71,7 +71,7 @@ export function labelsFixture() {
       if (/issueType|issueField|organization\(/.test(query)) throw new Error('Native fields requested by labels driver');
       return JSON.stringify({ data: boardGraphql([...issues.values()], [], query) });
     }
-    const collection = collectionResponse(endpoint, method, args!, input, issues, labels, add);
+    const collection = collectionResponse(endpoint, method, args!, input, issues, labels, (number, names) => add(number, names, false));
     if (collection !== undefined) return collection;
     const number = Number(/\/issues\/(\d+)/.exec(endpoint)?.[1]);
     const issue = issues.get(number);

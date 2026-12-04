@@ -118,7 +118,9 @@ it('reports unsupported headings and recovers the existing candidate after the P
 
   f.pull.body = original;
   expect(submit()).toMatchObject({ requestId: receipt.id, result: { status: 'published', head: data.candidateSha } });
-  expect(f.state().progress).toEqual(state.progress);
+  const { reason, outcomes, ...candidate } = state.progress!;
+  expect(f.state().progress).toMatchObject({ ...candidate, outcomes: outcomes?.map(({ id, verdict, evidence }) => ({ id, verdict, evidence })) });
+  expect(f.pull.body).toContain(reason);
   expect(f.state().requests).toHaveLength(state.requests.length);
   expect(f.state().requests.find(r => r.id === receipt.id)?.publication).toMatchObject({ status: 'published', sha: data.candidateSha, error: null });
   expect(prWrites()).toHaveLength(1);

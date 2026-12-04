@@ -1,13 +1,16 @@
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
+import { writeFileSync } from 'node:fs';
+import { coreStore } from '../../src/config/state/core-store.js';
 import * as graph from '../../src/github/github-graphql.js';
 import * as child from 'node:child_process';
-import { afterAll, beforeEach, expect, vi } from 'vitest';
+import { afterAll, beforeEach, expect, onTestFinished, vi } from 'vitest';
 import * as githubProcess from '../../src/github/github-process.js';
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import { dependencyHeader } from './dependency-fixture.js';
 import * as fixtureData from './fixture.js';
 import { canonicalState, githubFixture } from './github-fixture.js';
 import { githubBodySchema, readGithubInput } from './input/github-request.js';
+import * as issueState from '../../src/publication/installation-issue-state.js';
 const { actors, candidateSha, fixtureConfigFile, previousSha } = fixtureData;
 export const verbState = {} as { f: ReturnType<typeof githubFixture>; comments: { html_url: string; body: string; user: { login: string } }[]; uncertain: string; readback: boolean; branchExists: boolean };
 
@@ -24,6 +27,16 @@ export function run(command: string, fields = {}, actor = actors.implementer) {
 export const assign = (role = 'reviewer', session = role) => run('task-assign', { targetRole: role, targetSession: session }, actors.coordinator);
 
 export const review = (verdict = 'approve') => run('review', { pr: 17, verdict, notes: 'Independent evidence' }, actors.reviewer);
+
+export function afterIssueFactsSaved(observe: (state: Parameters<typeof issueState.saveIssueFacts>[0]) => void) {
+  const save = issueState.saveIssueFacts;
+  const spy = vi.spyOn(issueState, 'saveIssueFacts').mockImplementation((...args) => {
+    save(...args);
+    observe(args[0]);
+  });
+  onTestFinished(() => spy.mockRestore());
+  return spy;
+}
 
 export const mergeCalls = () => vi.mocked(child.execFileSync).mock.calls.filter(c => c[1]?.[0] === 'pr');
 
@@ -42,6 +55,12 @@ beforeEach(() => {
     { id: 'REVIEW', meaning: 'Independent review', source: 'review', next: 'Review candidate', requiredForDelivery: false },
     { id: 'ACCEPTANCE', meaning: 'Independent acceptance', source: 'decision', next: 'Accept candidate', requiredForDelivery: false },
   );
+  const configured = coreStore(readTrackedConfig(fixtureFile.path)).read()!;
+  coreStore(verbState.f.config).update((state, save) => {
+    state!.bindings = configured.bindings;
+    save(state!);
+  });
+  writeFileSync(fixtureFile.path, JSON.stringify(verbState.f.config));
   verbState.comments = []; verbState.uncertain = ''; verbState.readback = true; verbState.branchExists = true;
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {

@@ -21,24 +21,11 @@
     "json"
   ],
   "files": {
-    "$fixture": "2e77675b84a3921a"
+    "$fixture": "67e4494460cdf78e"
   },
   "transport": [
     {
-      "$fixture": "7e8489d99a44e616"
-    },
-    {
-      "args": [
-        "api",
-        "--paginate",
-        "--jq",
-        ".[] | select(.title == \"New task\") | {number, title, body, html_url}",
-        "repos/maddevsio/project-24-7/issues?state=open&per_page=100"
-      ],
-      "input": "",
-      "stdout": "",
-      "exit": 0,
-      "stderr": ""
+      "$fixture": "91f5e1c1672068d9"
     },
     {
       "args": [
@@ -49,33 +36,46 @@
         "--input",
         "-"
       ],
-      "input": "{\"title\":\"New task\",\"body\":\"<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 1,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/0\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T07:18:35.150Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"b77c148f83f32de8755764706d4638c31dc000e84c17e4ee2389df2537b79225\\\",\\n    \\\"snapshot\\\": \\\"## Problem / goal\\\\n\\\\nCreate bounded tasks.\\\\n\\\\n## In scope\\\\n\\\\n- Validation.\\\\n\\\\n## Out of scope\\\\n\\\\n- Migration.\\\\n\\\\n## Acceptance criteria\\\\n\\\\n- [ ] **AC-01** — Validates input.\\\\n- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.\\\"\\n  },\\n  \\\"assignment\\\": null,\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": null,\\n  \\\"progress\\\": null,\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"command-c7b8af5cfb4f429440b4ed57e1e9372894fda5971d3f5d423442eab2fbfa1e30\\\",\\n      \\\"digest\\\": \\\"c7b8af5cfb4f429440b4ed57e1e9372894fda5971d3f5d423442eab2fbfa1e30\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-new\\\",\\n        \\\"issue\\\": 0,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"coordinator\\\",\\n        \\\"role\\\": \\\"coordinator\\\",\\n        \\\"sessionId\\\": \\\"actual-thread\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T07:18:35.150Z\\\",\\n        \\\"finishedAt\\\": null,\\n        \\\"exit\\\": null,\\n        \\\"recovery\\\": \\\"Inspect GitHub for the created issue before explicitly repeating the original task-new request (--input-file file-12.json)\\\"\\n      },\\n      \\\"publication\\\": null\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Problem / goal\\n\\nCreate bounded tasks.\\n\\n## In scope\\n\\n- Validation.\\n\\n## Out of scope\\n\\n- Migration.\\n\\n## Acceptance criteria\\n\\n- [ ] **AC-01** — Validates input.\\n- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.\",\"labels\":[\"waiting\"]}",
+      "input": "{\"title\":\"New task\",\"body\":\"## Problem / goal\\n\\nCreate bounded tasks.\\n\\n## In scope\\n\\n- Validation.\\n\\n## Out of scope\\n\\n- Migration.\\n\\n## Acceptance criteria\\n\\n- [ ] **AC-01** — Validates input.\\n- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.\",\"labels\":[\"waiting\"]}",
       "stdout": {
-        "$fixture": "410324d355caa5bf"
-      },
-      "exit": 0,
-      "stderr": ""
+        "number": 90,
+        "html_url": "https://github.com/maddevsio/project-24-7/issues/90",
+        "body": "## Problem / goal\n\nCreate bounded tasks.\n\n## In scope\n\n- Validation.\n\n## Out of scope\n\n- Migration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — Validates input.\n- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review."
+      }
     },
     {
-      "$fixture": "d62cd6f1aa9ccf69"
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/90"
+      ],
+      "input": "",
+      "stdout": {
+        "body": "## Problem / goal\n\nCreate bounded tasks.\n\n## In scope\n\n- Validation.\n\n## Out of scope\n\n- Migration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — Validates input.\n- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.",
+        "labels": [
+          {
+            "name": "waiting"
+          }
+        ],
+        "state": "open"
+      }
     },
     {
-      "$fixture": "05a4fffbe0766b7b"
+      "$fixture": "5fce59ffd25291b7"
     },
     {
-      "$fixture": "7e8489d99a44e616"
+      "$fixture": "91f5e1c1672068d9"
     },
     {
-      "$fixture": "7e8489d99a44e616"
+      "$fixture": "91f5e1c1672068d9"
     },
     {
-      "$fixture": "05a4fffbe0766b7b"
+      "$fixture": "5fce59ffd25291b7"
     },
     {
-      "$fixture": "05a4fffbe0766b7b"
+      "$fixture": "5fce59ffd25291b7"
     },
     {
-      "$fixture": "05a4fffbe0766b7b"
+      "$fixture": "5fce59ffd25291b7"
     },
     {
       "args": [
@@ -94,15 +94,13 @@
             "clientMutationId": null
           }
         }
-      },
-      "exit": 0,
-      "stderr": ""
+      }
     },
     {
-      "$fixture": "13aff63a7a4b035f"
+      "$fixture": "587f1e86d1f4d26c"
     },
     {
-      "$fixture": "13aff63a7a4b035f"
+      "$fixture": "587f1e86d1f4d26c"
     },
     {
       "args": [
@@ -121,24 +119,35 @@
             "clientMutationId": null
           }
         }
-      },
-      "exit": 0,
-      "stderr": ""
+      }
     },
     {
-      "$fixture": "66e3e548b29e69ef"
+      "$fixture": "d63059ecc854c22d"
     },
     {
-      "$fixture": "66e3e548b29e69ef"
+      "$fixture": "d63059ecc854c22d"
     },
     {
-      "$fixture": "66e3e548b29e69ef"
+      "$fixture": "d63059ecc854c22d"
     },
     {
-      "$fixture": "66e3e548b29e69ef"
+      "$fixture": "d63059ecc854c22d"
     },
     {
-      "$fixture": "d62cd6f1aa9ccf69"
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/90"
+      ],
+      "input": "",
+      "stdout": {
+        "body": "## Problem / goal\n\nCreate bounded tasks.\n\n## In scope\n\n- Validation.\n\n## Out of scope\n\n- Migration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — Validates input.\n- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.",
+        "labels": [
+          {
+            "name": "waiting"
+          }
+        ],
+        "state": "open"
+      }
     },
     {
       "args": [
@@ -149,28 +158,13 @@
         "--input",
         "-"
       ],
-      "input": "{\"body\":\"<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 2,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/90\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T07:18:37.744Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"b77c148f83f32de8755764706d4638c31dc000e84c17e4ee2389df2537b79225\\\",\\n    \\\"snapshot\\\": \\\"## Problem / goal\\\\n\\\\nCreate bounded tasks.\\\\n\\\\n## In scope\\\\n\\\\n- Validation.\\\\n\\\\n## Out of scope\\\\n\\\\n- Migration.\\\\n\\\\n## Acceptance criteria\\\\n\\\\n- [ ] **AC-01** — Validates input.\\\\n- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.\\\"\\n  },\\n  \\\"assignment\\\": null,\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": null,\\n  \\\"progress\\\": null,\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"command-c7b8af5cfb4f429440b4ed57e1e9372894fda5971d3f5d423442eab2fbfa1e30\\\",\\n      \\\"digest\\\": \\\"c7b8af5cfb4f429440b4ed57e1e9372894fda5971d3f5d423442eab2fbfa1e30\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-new\\\",\\n        \\\"issue\\\": 90,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"coordinator\\\",\\n        \\\"role\\\": \\\"coordinator\\\",\\n        \\\"sessionId\\\": \\\"actual-thread\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T07:18:35.150Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T07:18:37.744Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": null\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Problem / goal\\n\\nCreate bounded tasks.\\n\\n## In scope\\n\\n- Validation.\\n\\n## Out of scope\\n\\n- Migration.\\n\\n## Acceptance criteria\\n\\n- [ ] **AC-01** — Validates input.\\n- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.\",\"labels\":[\"ready\"]}",
-      "stdout": "",
+      "input": "{\"labels\":[\"ready\"]}",
+      "stdout": {},
       "exit": 1,
       "stderr": "gh: publication unavailable"
     },
     {
-      "$fixture": "7e8489d99a44e616"
-    },
-    {
-      "args": [
-        "api",
-        "--paginate",
-        "--jq",
-        ".[] | select(.title == \"New task\") | {number, title, body, html_url}",
-        "repos/maddevsio/project-24-7/issues?state=open&per_page=100"
-      ],
-      "input": "",
-      "stdout": {
-        "$fixture": "2fc38056ef9099ac"
-      },
-      "exit": 0,
-      "stderr": ""
+      "$fixture": "91f5e1c1672068d9"
     },
     {
       "args": [
@@ -179,25 +173,158 @@
       ],
       "input": "",
       "stdout": {
-        "$fixture": "2fc38056ef9099ac"
-      },
-      "exit": 0,
-      "stderr": ""
+        "body": "## Problem / goal\n\nCreate bounded tasks.\n\n## In scope\n\n- Validation.\n\n## Out of scope\n\n- Migration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — Validates input.\n- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.",
+        "labels": [
+          {
+            "name": "ready"
+          }
+        ],
+        "state": "open"
+      }
+    },
+    {
+      "$fixture": "91f5e1c1672068d9"
+    },
+    {
+      "$fixture": "d63059ecc854c22d"
+    },
+    {
+      "$fixture": "d63059ecc854c22d"
+    },
+    {
+      "$fixture": "d63059ecc854c22d"
+    },
+    {
+      "$fixture": "d63059ecc854c22d"
+    },
+    {
+      "$fixture": "d63059ecc854c22d"
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/90"
+      ],
+      "input": "",
+      "stdout": {
+        "body": "## Problem / goal\n\nCreate bounded tasks.\n\n## In scope\n\n- Validation.\n\n## Out of scope\n\n- Migration.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — Validates input.\n- [ ] **AC-02** — make check and CI check are green on the head SHA; independent review.",
+        "labels": [
+          {
+            "name": "ready"
+          }
+        ],
+        "state": "open"
+      }
     }
   ],
   "expected": {
-    "exit": 0
+    "exit": 0,
+    "output": {
+      "issue": 90,
+      "label": "ready"
+    }
   },
   "processes": {
     "git": [
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
       {
         "args": [
           "rev-parse",
           "HEAD"
         ],
         "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
       }
     ]
+  },
+  "modes": {
+    ".i247": 448
   },
   "attempts": [
     {
@@ -205,7 +332,11 @@
       "stderr": "publication unavailable"
     },
     {
-      "exit": 0
+      "exit": 0,
+      "output": {
+        "issue": 90,
+        "label": "ready"
+      }
     }
   ]
 }

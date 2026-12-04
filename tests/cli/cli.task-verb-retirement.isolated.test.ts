@@ -10,6 +10,11 @@ import * as ownerTaskStatus from '../../src/task/task-status.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
+function interruptCommentPublication() {
+  verbState.f.hook((endpoint, patch) => {
+    if (patch && endpoint.endsWith('/pulls/17') && verbState.f.state().requests.some(r => r.id.startsWith('comment-'))) throw new Error('Evidence write uncertain');
+  });
+}
 
 it('assigns replacement ordinals within a cycle, keeps retries stable and projects distinct thread identities', () => {
   const first = assign();
@@ -25,11 +30,9 @@ it('assigns replacement ordinals within a cycle, keeps retries stable and projec
 
 it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is %s without losing the decision', async disposition => {
   configured(); assign();
-  verbState.f.afterWrite(endpoint => {
-    if (endpoint.endsWith('/issues/8') && verbState.f.state().requests.some(r => r.id.startsWith('comment-'))) throw new Error('Evidence write uncertain');
-  });
-  expect(() => review()).toThrow('Canonical write failed or uncertain');
-  verbState.f.afterWrite();
+  interruptCommentPublication();
+  expect(() => review()).toThrow('Publication pending');
+  verbState.f.hook();
   const recorded = verbState.f.state().decisions[0];
   const pending = verbState.f.state().requests.find(r => r.id.startsWith('comment-'))!;
   expect(pending.publication!.status).toBe('pending');
@@ -37,7 +40,7 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
   if (disposition === 'moved') verbState.f.pull.head.sha = data.previousSha;
   if (disposition === 'closed') verbState.f.pull.state = 'closed';
   if (disposition === 'merged') verbState.f.pull.merged = true;
-  const settings = readinessForIssue(verbState.f.config.githubReadiness!, 8);
+  const settings = readinessForIssue({ ...verbState.f.config.githubReadiness!, installation: verbState.f.config }, 8);
   const task = ownerTaskStatus.projectTaskStatus(settings, 8);
   expect(task.publication).toEqual(expect.arrayContaining([expect.objectContaining({ requestId: pending.id, status: 'superseded' })]));
   expect(prStatus(settings, observePr(settings, 17)).publication).toContain('superseded');
@@ -71,13 +74,11 @@ it.each(['moved', 'closed', 'merged'])('retires a pending comment when its PR is
 
 
 it.each(['review', 'decide'])('retires a stale pending %s after a historical requirements edit and unblocks reconciliation', command => {
-  const settings = configured(); assign();
+  const settings = { ...configured(), installation: verbState.f.config }; assign();
   const retry = () => run(command, { pr: 17, verdict: 'approve', notes: 'Independent evidence' }, data.actors.reviewer);
-  verbState.f.afterWrite(endpoint => {
-    if (endpoint.endsWith('/issues/8') && verbState.f.state().requests.some(r => r.id.startsWith('comment-'))) throw new Error('Evidence write uncertain');
-  });
+  interruptCommentPublication();
   expect(retry).toThrow(ownerVerbRefusal.VerbRefusal);
-  verbState.f.afterWrite();
+  verbState.f.hook();
   const recorded = verbState.f.state().decisions[0];
   const pending = verbState.f.state().requests.filter(r => r.publication?.status === 'pending').map(r => r.id);
   expect(pending.length).toBeGreaterThan(0);
