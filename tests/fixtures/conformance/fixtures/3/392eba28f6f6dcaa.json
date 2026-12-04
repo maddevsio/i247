@@ -1,0 +1,184 @@
+[
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "user",
+      "--include"
+    ],
+    "stdout": {
+      "login": "blitz-1306"
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    },
+    "exit": 1,
+    "stderr": "gh: publication unavailable"
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "user",
+      "--include"
+    ],
+    "stdout": {
+      "login": "blitz-1306"
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  }
+]

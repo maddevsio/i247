@@ -1,20 +1,19 @@
 import { z } from 'zod';
 import { github, githubPages } from '../pr/pr-observation.js';
-import { readStoredBodyState } from '../publication/github-body.js';
-import { issueProtocolState, issueRecordGeneration } from '../publication/github-issue-records.js';
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import { nativeIssueSchema, nativeReference, type NativeIssue } from '../native/native-schema.js';
 import { assertNativeIdentity } from '../native/native-read.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 export const labelsIssueSchema = z.object({ node_id: z.string(), number: z.number(), html_url: z.string(), state: z.enum(['open', 'closed']), body: z.string().nullable(), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional() });
-const relationsSchema = z.object({ parent: nativeReference.nullable().default(null), blockedBy: z.array(nativeReference).default([]) });
+export const labelsRelationIdentity = nativeReference.omit({ state: true });
+const relationsSchema = z.object({ parent: labelsRelationIdentity.nullable().default(null), blockedBy: z.array(labelsRelationIdentity).default([]) });
 export const labelsFieldId = 'labels:priority';
 
 type Storage = Parameters<typeof issueProtocolState>[0];
 
 export function labelsRelations(body: string, url: string, storage?: Storage) {
-  const state = storage && issueRecordGeneration(body)
-    ? issueProtocolState(storage, { body, html_url: url }) : readStoredBodyState(body, url);
+  const state = issueProtocolState(storage ?? {}, { body, html_url: url });
   return relationsSchema.parse(state?.taskFields ?? {});
 }
 
@@ -32,7 +31,7 @@ export function labelsReadIssueWithInventory(repository: string, number: number,
   assertNativeIdentity(repository, number, { number: source.number, url: source.html_url });
   if (source.pull_request) throw new VerbRefusal('A pull request is not a labels task');
   const reference = (item: z.infer<typeof labelsIssueSchema>) => ({ id: item.node_id, number: item.number, url: item.html_url, state: item.state === 'open' ? 'OPEN' as const : 'CLOSED' as const });
-  const refresh = (ref: z.infer<typeof nativeReference>) => {
+  const refresh = (ref: z.infer<typeof labelsRelationIdentity>) => {
     assertNativeIdentity(repository, ref.number, ref);
     const peer = labelsIssueSchema.parse(github(`repos/${repository}/issues/${ref.number}`));
     assertNativeIdentity(repository, ref.number, { number: peer.number, url: peer.html_url });

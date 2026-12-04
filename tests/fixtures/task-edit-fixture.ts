@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import * as files from 'node:fs';
 import { expect, onTestFinished, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
-import * as bodyState from '../../src/publication/github-body.js';
+import { coreStore } from '../../src/config/state/core-store.js';
+import * as bodyState from './github-update/legacy-issue-body.js';
 import * as taskFixtures from './github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
 
@@ -43,9 +44,8 @@ export function localizedEditing(transport?: Parameters<typeof editing>[0]) {
 }
 
 export function interruptRequirementsPatch(s: ReturnType<typeof editing>, observe: () => void) {
-  let writes = 0;
   s.f.hook((endpoint, patch) => {
-    if (!(patch && endpoint.endsWith('/issues/8') && ++writes === 2)) {
+    if (!(patch && endpoint.endsWith('/issues/8'))) {
       return;
     }
 
@@ -55,6 +55,13 @@ export function interruptRequirementsPatch(s: ReturnType<typeof editing>, observ
   expect(() => s.run()).toThrow('Requirement PATCH interrupted');
   s.f.hook();
   return s.f.state().requests.at(-1)!;
+}
+
+export function clearIssueFacts(s: ReturnType<typeof editing>) {
+  coreStore(s.f.config).update((state, save) => {
+    delete state!.issueFacts![s.f.issues.get(8)!.html_url];
+    save(state!);
+  });
 }
 export function changeAtWrite(s: ReturnType<typeof editing>, at: number, change: () => void) {
   let writes = 0;

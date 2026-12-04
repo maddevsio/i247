@@ -1,9 +1,8 @@
-import { add, queueState, run } from '../fixtures/delivery-queue-fixture.js';
+import { queueFacts, add, queueState, run } from '../fixtures/delivery-queue-fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as child from 'node:child_process';
 import * as ci from '../../src/ci/ci.js';
 import * as api from '../../src/ci/ci-api.js';
-import { readBodyState } from '../../src/publication/github-body.js';
 
 function mergedCandidate() {
   add(1);
@@ -17,7 +16,7 @@ function mergedCandidate() {
   const warning = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   return { pull, observe, warning };
 }
-const state = () => readBodyState(queueState.issues.get(1)!.body, queueState.issues.get(1)!.html_url)!;
+const state = () => queueFacts(1)!;
 afterEach(() => vi.restoreAllMocks());
 
 it('finishes an already-merged PR whose issue is still open without requesting merge CI', async () => {

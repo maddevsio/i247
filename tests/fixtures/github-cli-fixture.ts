@@ -14,7 +14,8 @@ export function useGithubCliFixture() {
     onTestFinished(temp.remove);
     githubCliState.dir = temp.path;
     githubCliState.f = githubFixture('test-spy');
-    writeFileSync(join(temp.path, 'config.yaml'), stringify(configuration()));
+    const { root, state, context } = githubCliState.f.config;
+    writeFileSync(join(temp.path, 'config.yaml'), stringify({ ...configuration(), root, state, context }));
   });
 
   afterEach(() => {

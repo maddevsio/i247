@@ -1,0 +1,586 @@
+[
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--include"
+    ],
+    "stdout": {
+      "labels": [],
+      "number": 17,
+      "body": "## Summary\n\ndouble \" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\nПривет\n\nCloses #8\n\n## Evidence\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\n\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [ ] Independent review passed\n- [ ] Product acceptance passed\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+      "base": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "main"
+      },
+      "draft": true,
+      "state": "open",
+      "merged": false,
+      "mergeable": true,
+      "mergeable_state": "clean",
+      "merge_commit_sha": null,
+      "head": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "feature/task",
+        "repo": {
+          "full_name": "maddevsio/project-24-7"
+        }
+      },
+      "user": {
+        "login": "author"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100&filter=latest",
+      "--include"
+    ],
+    "stdout": {
+      "total_count": 1,
+      "check_runs": [
+        {
+          "id": 1,
+          "name": "check",
+          "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "status": "completed",
+          "conclusion": "success",
+          "html_url": "https://github.com/maddevsio/project-24-7/actions/runs/1",
+          "app": {
+            "slug": "github-actions"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17/reviews?per_page=100&page=1",
+      "--include"
+    ],
+    "stdout": []
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7",
+      "--include"
+    ],
+    "stdout": {
+      "default_branch": "main"
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/branches/main",
+      "--include"
+    ],
+    "stdout": {
+      "commit": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "--include"
+    ],
+    "stdout": {
+      "behind_by": 0
+    }
+  },
+  {
+    "args": [
+      "api",
+      "user",
+      "--include"
+    ],
+    "stdout": {
+      "login": "blitz-1306"
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--method",
+      "PATCH",
+      "--input",
+      "-",
+      "--include"
+    ],
+    "input": "{\"body\":\"## Summary\\n\\ndouble \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\\\nПривет\\n\\nCloses #8\\n\\n## Evidence\\n\\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\\n\\n\\n## Notes\\n\\nNone.\\n\\n## Final acceptance\\n\\n- [ ] Full CI green on exact head\\n- [x] Independent review passed ([#8](https://github.com/maddevsio/project-24-7/issues/8), [#17](https://github.com/maddevsio/project-24-7/pull/17))\\n- [ ] Product acceptance passed\\n\"}",
+    "stdout": {
+      "labels": [],
+      "number": 17,
+      "body": "## Summary\n\ndouble \" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\nПривет\n\nCloses #8\n\n## Evidence\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\n\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [x] Independent review passed ([#8](https://github.com/maddevsio/project-24-7/issues/8), [#17](https://github.com/maddevsio/project-24-7/pull/17))\n- [ ] Product acceptance passed\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+      "base": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "main"
+      },
+      "draft": true,
+      "state": "open",
+      "merged": false,
+      "mergeable": true,
+      "mergeable_state": "clean",
+      "merge_commit_sha": null,
+      "head": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "feature/task",
+        "repo": {
+          "full_name": "maddevsio/project-24-7"
+        }
+      },
+      "user": {
+        "login": "author"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--include"
+    ],
+    "stdout": {
+      "labels": [],
+      "number": 17,
+      "body": "## Summary\n\ndouble \" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\nПривет\n\nCloses #8\n\n## Evidence\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\n\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [x] Independent review passed ([#8](https://github.com/maddevsio/project-24-7/issues/8), [#17](https://github.com/maddevsio/project-24-7/pull/17))\n- [ ] Product acceptance passed\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+      "base": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "main"
+      },
+      "draft": true,
+      "state": "open",
+      "merged": false,
+      "mergeable": true,
+      "mergeable_state": "clean",
+      "merge_commit_sha": null,
+      "head": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "feature/task",
+        "repo": {
+          "full_name": "maddevsio/project-24-7"
+        }
+      },
+      "user": {
+        "login": "author"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--include"
+    ],
+    "stdout": {
+      "labels": [],
+      "number": 17,
+      "body": "## Summary\n\ndouble \" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\nПривет\n\nCloses #8\n\n## Evidence\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\n\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [x] Independent review passed ([#8](https://github.com/maddevsio/project-24-7/issues/8), [#17](https://github.com/maddevsio/project-24-7/pull/17))\n- [ ] Product acceptance passed\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+      "base": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "main"
+      },
+      "draft": true,
+      "state": "open",
+      "merged": false,
+      "mergeable": true,
+      "mergeable_state": "clean",
+      "merge_commit_sha": null,
+      "head": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "feature/task",
+        "repo": {
+          "full_name": "maddevsio/project-24-7"
+        }
+      },
+      "user": {
+        "login": "author"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/17/comments?per_page=100&page=1",
+      "--include"
+    ],
+    "stdout": []
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/17/comments",
+      "--method",
+      "POST",
+      "--input",
+      "-",
+      "--include"
+    ],
+    "input": "{\"body\":\"Review: APPROVE @ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\n\\n## Checked\\ndouble \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\\\nПривет\\n\\n<!-- verb-a11bb5ae126dec83e1362e55ce79379b128f149694de511aff13d11ceaf3c686-e7f6c011776e -->\"}",
+    "stdout": {
+      "id": 5008,
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17#issuecomment-5008",
+      "body": "Review: APPROVE @ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\n## Checked\ndouble \" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\nПривет\n\n<!-- verb-a11bb5ae126dec83e1362e55ce79379b128f149694de511aff13d11ceaf3c686-e7f6c011776e -->",
+      "user": {
+        "login": "blitz-1306"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/17/comments?per_page=100&page=1",
+      "--include"
+    ],
+    "stdout": [
+      {
+        "id": 5008,
+        "html_url": "https://github.com/maddevsio/project-24-7/pull/17#issuecomment-5008",
+        "body": "Review: APPROVE @ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\n## Checked\ndouble \" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\nПривет\n\n<!-- verb-a11bb5ae126dec83e1362e55ce79379b128f149694de511aff13d11ceaf3c686-e7f6c011776e -->",
+        "user": {
+          "login": "blitz-1306"
+        }
+      }
+    ]
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--method",
+      "PATCH",
+      "--input",
+      "-",
+      "--include"
+    ],
+    "input": "{\"body\":\"## Summary\\n\\ndouble \\\" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\\\\nПривет\\n\\nCloses #8\\n\\n## Evidence\\n\\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\\n\\n\\n## Notes\\n\\nNone.\\n\\n## Final acceptance\\n\\n- [ ] Full CI green on exact head\\n- [x] Independent review passed ([#8](https://github.com/maddevsio/project-24-7/issues/8), [#17](https://github.com/maddevsio/project-24-7/pull/17), [#17 comment](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-5008))\\n- [ ] Product acceptance passed\\n\"}",
+    "stdout": {
+      "labels": [],
+      "number": 17,
+      "body": "## Summary\n\ndouble \" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\nПривет\n\nCloses #8\n\n## Evidence\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\n\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [x] Independent review passed ([#8](https://github.com/maddevsio/project-24-7/issues/8), [#17](https://github.com/maddevsio/project-24-7/pull/17), [#17 comment](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-5008))\n- [ ] Product acceptance passed\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+      "base": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "main"
+      },
+      "draft": true,
+      "state": "open",
+      "merged": false,
+      "mergeable": true,
+      "mergeable_state": "clean",
+      "merge_commit_sha": null,
+      "head": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "feature/task",
+        "repo": {
+          "full_name": "maddevsio/project-24-7"
+        }
+      },
+      "user": {
+        "login": "author"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--include"
+    ],
+    "stdout": {
+      "labels": [],
+      "number": 17,
+      "body": "## Summary\n\ndouble \" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\nПривет\n\nCloses #8\n\n## Evidence\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\n\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [x] Independent review passed ([#8](https://github.com/maddevsio/project-24-7/issues/8), [#17](https://github.com/maddevsio/project-24-7/pull/17), [#17 comment](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-5008))\n- [ ] Product acceptance passed\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+      "base": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "main"
+      },
+      "draft": true,
+      "state": "open",
+      "merged": false,
+      "mergeable": true,
+      "mergeable_state": "clean",
+      "merge_commit_sha": null,
+      "head": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "feature/task",
+        "repo": {
+          "full_name": "maddevsio/project-24-7"
+        }
+      },
+      "user": {
+        "login": "author"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls/17",
+      "--include"
+    ],
+    "stdout": {
+      "labels": [],
+      "number": 17,
+      "body": "## Summary\n\ndouble \" single ' $(touch INJECTED) `touch INJECTED` $(shell touch INJECTED) \\\nПривет\n\nCloses #8\n\n## Evidence\n\nCandidate: [aaaaaaa](https://github.com/maddevsio/project-24-7/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)\n\n\n## Notes\n\nNone.\n\n## Final acceptance\n\n- [ ] Full CI green on exact head\n- [x] Independent review passed ([#8](https://github.com/maddevsio/project-24-7/issues/8), [#17](https://github.com/maddevsio/project-24-7/pull/17), [#17 comment](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-5008))\n- [ ] Product acceptance passed\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+      "base": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "main"
+      },
+      "draft": true,
+      "state": "open",
+      "merged": false,
+      "mergeable": true,
+      "mergeable_state": "clean",
+      "merge_commit_sha": null,
+      "head": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ref": "feature/task",
+        "repo": {
+          "full_name": "maddevsio/project-24-7"
+        }
+      },
+      "user": {
+        "login": "author"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8/comments?per_page=100&page=1",
+      "--include"
+    ],
+    "stdout": []
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8/comments",
+      "--method",
+      "POST",
+      "--input",
+      "-",
+      "--include"
+    ],
+    "input": "{\"body\":\"reviewer-8 approved [PR #17](https://github.com/maddevsio/project-24-7/pull/17) at `aaaaaaaaaaaa`. [Decision](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-5008).\\n\\n<!-- i247:event {\\\"v\\\":1,\\\"event\\\":\\\"approved\\\",\\\"id\\\":\\\"36022933dd9f23ae49b347a163e9fad2e90b106d55c808012ebc9640bb54ce14\\\",\\\"data\\\":{\\\"pr\\\":17,\\\"head\\\":\\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\\"decision\\\":{\\\"commentId\\\":5008}}} -->\"}",
+    "stdout": {
+      "id": 5008,
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8#issuecomment-5008",
+      "body": "reviewer-8 approved [PR #17](https://github.com/maddevsio/project-24-7/pull/17) at `aaaaaaaaaaaa`. [Decision](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-5008).\n\n<!-- i247:event {\"v\":1,\"event\":\"approved\",\"id\":\"36022933dd9f23ae49b347a163e9fad2e90b106d55c808012ebc9640bb54ce14\",\"data\":{\"pr\":17,\"head\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"decision\":{\"commentId\":5008}}} -->",
+      "user": {
+        "login": "blitz-1306"
+      }
+    }
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8/comments?per_page=100&page=1",
+      "--include"
+    ],
+    "stdout": [
+      {
+        "id": 5008,
+        "html_url": "https://github.com/maddevsio/project-24-7/issues/8#issuecomment-5008",
+        "body": "reviewer-8 approved [PR #17](https://github.com/maddevsio/project-24-7/pull/17) at `aaaaaaaaaaaa`. [Decision](https://github.com/maddevsio/project-24-7/pull/17#issuecomment-5008).\n\n<!-- i247:event {\"v\":1,\"event\":\"approved\",\"id\":\"36022933dd9f23ae49b347a163e9fad2e90b106d55c808012ebc9640bb54ce14\",\"data\":{\"pr\":17,\"head\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"decision\":{\"commentId\":5008}}} -->",
+        "user": {
+          "login": "blitz-1306"
+        }
+      }
+    ]
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8",
+      "--include"
+    ],
+    "stdout": {
+      "number": 8,
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n",
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "title": "Task 8",
+      "updated_at": "2026-11-10T20:00:00Z",
+      "state": "open",
+      "labels": [
+        {
+          "name": "ready"
+        }
+      ]
+    }
+  }
+]

@@ -115,14 +115,17 @@ it('reads mixed historical and managed issues through the CLI without extra GitH
   expect(boardState.calls).toEqual(['graphql', 'graphql', 'graphql']);
   const requests = vi.mocked(execFileSync).mock.calls.filter(([command]) => command === 'gh');
   expect(requests.map(([, args, options]) => githubRequest(args ?? [], String(options?.input ?? '')).mutation)).toEqual([false, false, false]);
-  expect(() => taskStatus({ ...taskFromIssue(issue(3, active)), taskSections: sections })).toThrow('Issue lacks configured task sections');
+  const invalidTask = boardState.storage.run(() => taskStatus({ ...taskFromIssue(issue(3, active), config.githubReadiness!), taskSections: sections }));
+  expect(invalidTask.reason).toBe('Issue lacks configured task sections.');
   historical.requests[0].publication!.status = 'pending';
   boardState.issues = [issue(2, historical, historicalBody)];
   const invalid = ownerBoard.projectBoard(config, 'example').tasks[0];
   expect(invalid.facts.requirementsCurrent).toBe(false);
   expect(invalid.facts.publication).toMatchObject([{ requestId: 'result', status: 'superseded' }]);
   boardState.issues = [issue(3, active, `## ${sections[0]}\n\nIncomplete`)];
-  expect(() => ownerBoard.projectBoard(config, 'example')).toThrow('Incomplete or ambiguous template requirements sections');
+  const incomplete = ownerBoard.projectBoard(config, 'example').tasks[0];
+  expect(incomplete.facts.requirementsCurrent).toBe(false);
+  expect(incomplete.facts.reason).toBe('Issue lacks configured task sections.');
 });
 
 it('reuses organization definitions from the same board observation', () => {

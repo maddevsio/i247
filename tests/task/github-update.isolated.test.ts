@@ -1,6 +1,8 @@
+import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
+import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installation.js';
+import { parseIssueEvent } from '../../src/publication/github-issue-event.js';
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import * as checkout from '../../src/task/task-checkout.js';
-import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { inspect } from 'node:util';
 import { expect, it, vi } from 'vitest';
 import * as ownerGithubUpdate from '../../src/task/github-update.js';
@@ -46,9 +48,11 @@ it('publishes exact scoped worker evidence, returns ready only after current tab
   expect(ownerGithubUpdateFixture.updateState.f.state()).toEqual(retained); expect(ownerGithubUpdateFixture.updateState.f.pull.body).toBe(body);
   expect(ownerGithubUpdateFixture.updateState.f.calls.some(c => c.endpoint.includes('/comments') && c.patch)).toBe(false);
   const observed = projectTaskStatus(ownerGithubUpdateFixture.settings(), 8);
-  expect(observed.source).toBe('managed-body');
+  expect(observed.source).toBe('installation');
   expect(observed.owner).toBe('worker');
-  expect(ownerGithubUpdateFixture.updateState.f.calls.some(c => c.endpoint.includes('/issues/8/comments'))).toBe(false);
+  const timeline = ownerGithubUpdateFixture.updateState.f.comments.get(8) as { body: string }[];
+  expect(timeline).toHaveLength(1);
+  expect(parseIssueEvent(timeline[0].body)).toMatchObject({ event: 'ready_for_review', data: { head: ownerGithubUpdateFixture.candidateSha } });
 });
 
 it('retains recorded result on forced publisher failure and converges from stored retry after a fresh role-bound process', () => {
@@ -156,9 +160,9 @@ it('reports a changed publication when native facts change during confirmation',
   const input = ownerGithubUpdateFixture.result(); input.progress.outcomes = [];
   ownerGithubUpdateFixture.update(input);
   const state = ownerGithubUpdateFixture.updateState.f.state(); state.requests.at(-1)!.publication!.status = 'pending'; ownerGithubUpdateFixture.updateState.f.setState(state);
-  ownerGithubUpdateFixture.updateState.f.afterWrite(endpoint => { if (endpoint.endsWith('/issues/8')) ownerGithubUpdateFixture.updateState.f.checks[0].conclusion = 'failure'; });
+  const save = afterIssueFactsSaved(() => { ownerGithubUpdateFixture.updateState.f.checks[0].conclusion = 'failure'; });
   expect(ownerGithubUpdateFixture.update({ projectId: 'example', issue: 8, requestId: input.requestId, action: 'retry' })).toMatchObject({ changed: false, ready: true });
-  ownerGithubUpdateFixture.updateState.f.afterWrite();
+  save.mockRestore();
   expect(prCheck(ownerGithubUpdateFixture.settings(), 17).ready).toBe(false);
   expect(ownerGithubUpdateFixture.updateState.f.pull.body).toContain('- [ ] Full CI green');
 });
@@ -195,19 +199,20 @@ it('rejects stale source SHA/cycle/requirements and identity spoofing before cur
   expect(stale.next).toBe(stale.rows[0].next);
   expect(ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.base('reconcile-current', 'reconcile')).status).toBe('recorded');
   expect(ownerGithubUpdateFixture.updateState.f.state().requirementsHistory).toHaveLength(1);
-  expect(() => ownerGithubUpdateFixture.update({ ...ownerGithubUpdateFixture.result(), expectedVersion: 0 })).toThrow('Stale BODY');
+  expect(() => ownerGithubUpdateFixture.update({ ...ownerGithubUpdateFixture.result(), expectedVersion: 0 })).toThrow('Stale issue facts version');
 });
 
-it('names the concurrent metadata version before a write and does not overwrite the competing writer', () => {
+it('names the concurrent issue facts version without overwriting the competing writer', () => {
+  const body = ownerGithubUpdateFixture.updateState.f.issues.get(8)!.body;
   let reads = 0;
   ownerGithubUpdateFixture.updateState.f.hook((endpoint, patch) => {
     if (!(endpoint.endsWith('/issues/8') && !patch && ++reads === 2)) {
       return;
     }
 
-    const state = ownerGithubUpdateFixture.updateState.f.state(); state.version++; ownerGithubUpdateFixture.updateState.f.setState(state);
+    const state = ownerGithubUpdateFixture.updateState.f.state(); state.version++; ownerGithubUpdateFixture.updateState.f.setState(state, body);
   });
-  expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow('Issue changed before write: issue metadata version');
+  expect(() => ownerGithubUpdateFixture.update(ownerGithubUpdateFixture.result())).toThrow('Issue facts changed before persistence');
   expect(ownerGithubUpdateFixture.updateState.f.state().progress).toBeNull();
 });
 

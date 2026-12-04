@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { githubFixture, bodyTime } from '../fixtures/github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from '../fixtures/fixture.js';
 import { taskCandidate } from '../../src/task/task-candidate.js';
@@ -41,7 +43,7 @@ beforeEach(() => {
     return transport(command, args, options);
   });
 });
-const settings = () => ({ ...f.config.githubReadiness!, root: '/target/notetaker' });
+const settings = () => ({ ...f.config.githubReadiness!, installation: f.config, root: '/target/notetaker' });
 const resolution = (purpose = 'review', scope = 'REVIEW', sha = candidateSha, baseSha: string | undefined = base) => resolvedDecision(settings(), f.state(), purpose, scope, sha, baseSha);
 it('carries review and acceptance into status and delivery only with new-head CI', () => {
   const config = readinessForIssue(settings(), 8);
@@ -106,14 +108,17 @@ function failGit() {
 it('shows current-head review and acceptance from the factory cwd even when carry-over Git fails', async () => {
   const configFile = await import('../../src/config/config-file.js');
   const { runGithubCommand } = await import('../../src/cli/github-cli.js');
-  const root = '/media/blitz/hdd/development/notetaker';
+  const temporary = temporaryDirectory('candidate-target-');
+  onTestFinished(temporary.remove);
+  const root = temporary.path;
   expect(root).not.toBe(process.cwd());
-  f.config = { ...f.config, id: 'notetaker', root };
-  vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
   const state = f.state();
+  f.config = { ...f.config, id: 'notetaker', root };
+  const installation = issueInstallation(f.config);
+  vi.spyOn(configFile, 'loadConfig').mockReturnValue(f.config);
   for (const decision of state.decisions) decision.sha = candidateSha;
   for (const request of state.requests.slice(0, 2)) request.publication!.sha = candidateSha;
-  f.setState(state);
+  installation.seed(state, f.issues.get(8)!.body);
   failGit();
   const output: string[] = [];
   await runGithubCommand('task-status', { config: 'factory.yaml', project: 'notetaker', issue: '8' }, ['task-status'], text => output.push(text));

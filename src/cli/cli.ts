@@ -6,6 +6,7 @@ import * as help from './cli-help.js';
 import { schemaDocument } from './command-schema.js';
 import { cliInput } from './cli-input.js';
 import { withThrottleCommand } from '../throttle/throttle-command.js';
+import { withIssueInstallation } from '../publication/installation-issue-state.js';
 import * as cliProgress from './cli-progress.js';
 
 /** CLI commands use the same schemas, identity binding and domain authorization. */
@@ -18,7 +19,7 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   }
   if (context.values.schema) { context.write(prettyJson(schemaDocument(context.command, context.values)) + '\n'); return; }
   return withConfigSnapshot(() => {
-    selectInstallation(context);
-    return cliProgress.withCliProgress(context, () => withThrottleCommand(context, () => runContext(context)));
+    const selected = selectInstallation(context);
+    return withIssueInstallation(selected, () => cliProgress.withCliProgress(context, () => withThrottleCommand(context, () => runContext(context))));
   });
 }

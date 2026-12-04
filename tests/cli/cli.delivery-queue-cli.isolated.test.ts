@@ -18,7 +18,6 @@ const configurationReceiptSchema = z.object({ configuration: observedConfigurati
 it('routes CLI text and JSON and refuses extraneous selectors', async () => {
   const temp = temporaryDirectory('queue-');
   try {
-    queueState.config.root = temp.path;
     queueState.config.context = {};
     for (const role of Object.values(queueState.config.roles)) role.context = [];
     const path = temp.path + '/config.yaml'; writeFileSync(path, stringify(queueState.config));

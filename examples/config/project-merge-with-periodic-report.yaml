@@ -335,7 +335,6 @@ githubReadiness:
         next: Assigned reviewer records own scoped decision
         requiredForDelivery: true
   testFixture: false
-  metadataBudgetBytes: 60000
   progressLimit: 30m
 workflow:
   entry:

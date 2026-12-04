@@ -11,12 +11,11 @@ import { issueResponse } from '../task/github-update-input.js';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import { syncIssueStateLabel, writePrStateLabel } from '../pr/pr-state-label.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
-import { confirmPrCheck, prCheck, prStatus, readbackFacts } from '../pr/pr-status.js';
+import { confirmPrCheck, prCheck, readbackFacts } from '../pr/pr-status.js';
 import { unmanagedSectionRefusal } from '../pr/pr-check-state.js';
 import { UnmanagedPrSections } from '../pr/pr-readiness-markdown.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-const receiptActionSchema = z.object({ action: z.string() });
 const livePullHeadSchema = z.object({ head: z.object({ sha: commitShaSchema }) });
 
 /** Only fixed diagnostic facts escape; process messages can contain request bodies or credentials. */
@@ -65,7 +64,7 @@ function finishPublication(settings: ReadinessConfig, endpoint: string, requestI
     }
     receipt.publication!.status = 'published'; receipt.publication!.error = null;
     state.version++; state.updatedAt = new Date().toISOString();
-    writeIssue(endpoint, observed, state, settings, observations, prStatus(settings, { ...published[readbackFacts]!, metadata: state }, published.nativeCi));
+    writeIssue(endpoint, observed, state, settings, observations);
     const confirmed = confirmPrCheck(settings, receipt.publication!.pr, published, state);
     if (observations) observations.candidate = confirmed[readbackFacts];
     writePrStateLabel(settings, receipt.publication!.pr, confirmed.stateLabel);
@@ -82,8 +81,7 @@ export function finishMutation(settings: ReadinessConfig, endpoint: string, requ
   if (settings.issueStateLabels) {
     const observed = readback ?? issueResponse.parse(github(endpoint));
     const receipt = issueProtocolState(settings, observed)!.requests.find(r => r.id === requestId)!;
-    const operation = receiptActionSchema.parse(JSON.parse(receipt.operation!));
-    if (['assign', 'release'].includes(operation.action)) syncIssueStateLabel(settings);
+    if (receipt.mutation && ['assign', 'release'].includes(receipt.mutation.action)) syncIssueStateLabel(settings);
   }
   if (!complete) return result;
   const version = finishGithubCommand(settings, requestId, 0, observations);

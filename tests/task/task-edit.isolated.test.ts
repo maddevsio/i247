@@ -1,12 +1,12 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
-import { editing as editFixture, execution, template, localizedEditing } from '../fixtures/task-edit-fixture.js';
+import { clearIssueFacts, editing as editFixture, execution, template, localizedEditing } from '../fixtures/task-edit-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import { execFileSync } from 'node:child_process';
 import * as files from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as commandLifecycle from '../../src/cli/command-receipt.js';
-import * as bodyState from '../../src/publication/github-body.js';
+import * as bodyState from '../fixtures/github-update/legacy-issue-body.js';
 import { GithubRateLimit } from '../../src/github/github-process.js';
 import { managedSection } from '../../src/cli/markdown-source.js';
 import { projectTaskStatus } from '../../src/task/task-status.js';
@@ -23,19 +23,23 @@ it('preserves existing receipts and evidence while recording task-edit across re
   state.requests.push(commandLifecycle.commandReceipt({ role: 'coordinator', sessionId: 'creation-thread' }, { verb: 'task-new', issue: 8, pr: null, head: null, alias: 'coordinator', recovery: 'Inspect the original creation request' }, { title: 'Task' }, state.updatedAt));
   state.progress = { sha: 'a'.repeat(40), reason: 'Previous result', next: 'Review', trigger: 'Ready', evidence: [], slices: [], at: state.updatedAt };
   state.decisions = [{ id: 'review', pr: 17, assignmentId: 'reviewer', purpose: 'review', role: 'reviewer', sessionId: 'independent', sha: 'a'.repeat(40), requirementsHash: state.requirements.hash, workCycle: 1, scope: ['SCOPE'], verdict: 'passed', evidence: [state.issue], reason: 'Old approval', at: state.updatedAt, revokedAt: null }];
-  s.f.issues.get(8)!.body = bodyState.replaceBodyState(s.f.issues.get(8)!.body, state);
+  s.f.setState(state);
   expect(() => s.run()).toThrow('wait for coordinator task-new');
   expect(s.f.calls.some(c => c.patch)).toBe(false);
   commandLifecycle.finishCommand(state.requests[0], state.updatedAt, 0);
-  s.f.issues.get(8)!.body = bodyState.replaceBodyState(s.f.issues.get(8)!.body, state);
+  s.f.setState(state);
+  const originalReceipt = s.f.state().requests[0];
   await assertBudget('edit assigned requirements', () => s.run(['--format', 'json']));
   const body = githubBodySchema.parse(JSON.parse(s.output[0])).body;
-  const completed = bodyState.readBodyState(body, state.issue)!;
+  const completed = s.f.state();
   const edit = completed.requests.at(-1)!;
   expect(edit.command).toMatchObject({ verb: 'task-edit', issue: 8, role: 'coordinator', sessionId: 'root', exit: 0, finishedAt: asymmetric.any(String) });
   expect(edit.command!.recovery).toBeUndefined();
   expect(body).toBe(`${execution}\n\n${body.slice(managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.start, managedSection(body, bodyState.metadataStart, bodyState.metadataEnd)!.end)}\n\n${template}`);
-  expect({ ...completed, version: state.version, updatedAt: state.updatedAt, requests: completed.requests.slice(0, -1) }).toEqual(state);
+  expect(completed).toMatchObject({ assignment: state.assignment, progress: state.progress, decisions: state.decisions });
+  expect(completed.requests[0]).toEqual(originalReceipt);
+  expect(completed.requirements.hash).toBe(state.requirements.hash);
+  expect(completed.requirements.snapshot).toBeUndefined();
   expect(projectTaskStatus(s.f.config.githubReadiness!, 8)).toMatchObject({ requirementsCurrent: false });
   await s.run();
   expect(s.f.issues.get(8)!.body).toBe(body);
@@ -81,7 +85,9 @@ it('rejects malformed selectors, identities and headers before any write', async
 it('refuses corrupt, duplicate and overlapping managed sections', () => {
   const s = editing();
   const original = s.f.issues.get(8)!.body;
-  for (const body of [original.replace(bodyState.metadataEnd, ''), original + '\n' + bodyState.metadataStart, original.replace('"schemaVersion": 1', '"schemaVersion": 9'), original.replace(execution, '').replace(bodyState.metadataEnd, execution + '\n' + bodyState.metadataEnd)]) {
+  const overlap = original.replace(execution, execution.replace('<!-- project-24-7:execution:end -->', ''))
+    .replace(bodyState.metadataEnd, bodyState.metadataEnd + '\n<!-- project-24-7:execution:end -->');
+  for (const body of [original.replace(bodyState.metadataEnd, ''), original + '\n' + bodyState.metadataStart, overlap]) {
     s.f.issues.get(8)!.body = body;
     expect(() => s.run()).toThrow();
   }
@@ -105,7 +111,7 @@ it('stops on transport failure, concurrent modification, failed readback and wro
   expect(() => s.run()).toThrow('changed before edit');
   s.f.hook();
   s.f.afterWrite(() => { s.f.issues.get(8)!.body += '\nExternal change'; });
-  expect(() => s.run()).toThrow('start readback mismatch');
+  expect(() => s.run()).toThrow('Task edit readback mismatch');
   expect(s.f.calls.filter(call => call.patch)).toHaveLength(1);
   s.f.config.githubReadiness!.bodyWriter = 'another-writer';
   files.writeFileSync(s.path, JSON.stringify(s.f.config));
@@ -190,24 +196,20 @@ it('validates and applies short inline task requirements without a prose file', 
   expect(s.f.issues.get(8)!.body).toContain(template);
 });
 
-it('refuses an oversized quoted recovery command before GitHub calls and accepts the same requirements from a file', async () => {
+it('accepts long inline requirements without retaining a copy in the task-edit receipt', async () => {
   const s = editing();
   const body = template.replace('New requirements.', "it's quoted ".repeat(310));
   const inline = s.args.toSpliced(s.args.indexOf('--input-file'), 2, '--text', body);
   const original = s.f.issues.get(8)!.body;
-  for (const flags of [['--dry-run'], []]) {
-    expect(() => s.run(flags, inline)).toThrow('Task edit recovery command exceeds the metadata limit. Use --input-file for long requirements.');
-  }
-  expect(s.f.calls).toEqual([]);
-  expect(s.f.issues.get(8)!.body).toBe(original);
-
-  files.writeFileSync(s.input, body);
-  await s.run(['--dry-run', '--format', 'json']);
+  await s.run(['--dry-run', '--format', 'json'], inline);
   expect(githubBodySchema.parse(JSON.parse(s.output[0])).body).toContain(body);
+  expect(s.f.issues.get(8)!.body).toBe(original);
   expect(s.f.calls.some(call => call.patch)).toBe(false);
-  await s.run();
+  await s.run([], inline);
   expect(s.f.issues.get(8)!.body).toContain(body);
-  expect(s.f.state().requests.at(-1)!.command).toMatchObject({ verb: 'task-edit', exit: 0 });
+  const receipt = s.f.state().requests.at(-1)!;
+  expect(receipt.command).toMatchObject({ verb: 'task-edit', exit: 0 });
+  expect(JSON.stringify(receipt)).not.toContain("it's quoted");
 });
 
 it('binds task editing and backlog admission to capabilities after all roles are renamed', async () => {
@@ -252,17 +254,20 @@ it('requires explicit state and backlog capability for a renamed editor before a
 
 it('adopts existing issues using configured Russian headings', async () => {
   const s = localizedEditing('module-mock');
+  clearIssueFacts(s);
   const { headings } = s;
   const russian = ['Problem / goal', 'In scope', 'Out of scope', 'Acceptance criteria'].reduce((text, name, index) => text.replace(`## ${name}`, `## ${headings[index]}`), template);
-  s.f.issues.get(8)!.body = `## History\nOld context\n\n${russian}\n## Discussion\nOther text`;
+  const original = `## History\nOld context\n\n${russian}\n## Discussion\nOther text`;
+  s.f.issues.get(8)!.body = original;
   await s.run([], s.args.filter((_, index) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(index)));
   const state = s.f.state();
   expect(state.requirements.snapshot).toBe(russian.trim());
-  expect(s.f.issues.get(8)!.body).not.toContain('Old context');
+  expect(s.f.issues.get(8)!.body).toBe(original);
 });
 
 it('adopts an unmanaged issue with a supplied template when headings are configured', async () => {
   const s = localizedEditing('module-mock');
+  clearIssueFacts(s);
   const { headings } = s;
   s.f.issues.get(8)!.body = 'Existing external issue, without factory headings.';
   const withoutInput = s.args.filter((_, index) => ![s.args.indexOf('--input-file'), s.args.indexOf('--input-file') + 1].includes(index));

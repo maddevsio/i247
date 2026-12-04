@@ -1,5 +1,6 @@
 import { mockMetadata } from '../fixtures/runtime/thread-metadata.js';
 import { expect, it, vi } from 'vitest';
+import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
 import { boardState, issue, owned } from '../fixtures/board-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { mockSharedSensorWorker } from '../fixtures/schedule-fixture.js';
@@ -21,7 +22,7 @@ function setup() {
   const config = boardState.config;
   config.root = directory.path + '/project';
   mkdirSync(config.root);
-  config.state.directory = directory.path + '/managed';
+  boardState.storage = issueInstallation(config);
   config.sensors = { capacity: sensorConfigSchema.parse({}), board: sensorConfigSchema.parse({}) };
   const declaration = { backend: 'i247', owner: 'coordinator', timing: { kind: 'interval', intervalSeconds: 10 },
     audience: ['supervisor', 'coordinator'], contents: { kind: 'sensors', sensors: ['capacity', 'board'], condition: 'changed' } };

@@ -1,5 +1,4 @@
-import { MissingConfiguredTaskSections } from '../cli/markdown-source.js';
-import { observedRequirements, requirements } from '../publication/github-requirements.js';
+import { observedRequirements } from '../publication/github-requirements.js';
 import { decisionAssignees } from '../task/task-decision-assignees.js';
 import * as aliases from '../github/repository-alias.js';
 import { createHash } from 'node:crypto';
@@ -66,8 +65,7 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const contract = readinessForIssue(settings, issue.number);
   const body = issue.body ?? '';
   const observed = taskObservation.taskFromIssue(issue, contract);
-  const readRequirementsHash = () => observed.source === 'managed-comments'
-    ? observedRequirements(body, contract.taskSections)?.hash ?? null : legacyRequirementsHash(body, contract.taskSections);
+  const readRequirementsHash = () => observedRequirements(body, contract.taskSections)?.hash ?? null;
   const observation = { ...observed, readRequirementsHash };
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;
   supersedePublications(contract, observation.metadata, observePull, readRequirementsHash);
@@ -81,14 +79,6 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const ci = pull ? rowCi(contract, pull, ciByHead) : undefined;
   const retainedReview = reviewFromRetainedCi(contract, task, pull, readiness, ci);
   return { task, candidates, pull, integration, readiness, contract, ci, retainedReview };
-}
-
-function legacyRequirementsHash(body: string, sections?: string[]) {
-  try { return requirements(body, sections).hash; }
-  catch (error) {
-    if (error instanceof MissingConfiguredTaskSections) return null;
-    throw error;
-  }
 }
 
 function reviewFromRetainedCi(contract: ReturnType<typeof readinessForIssue>, task: Task, pull: ReturnType<typeof readPull> | null, readiness: ReturnType<typeof rowReadiness>, ci: ReturnType<typeof observeCi> | undefined) {
