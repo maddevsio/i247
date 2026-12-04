@@ -91,6 +91,20 @@ it('uses a descriptive decision link when there is no short standalone note', ()
   expect(sample.body).not.toContain('Rerun the check');
 });
 
+it('keeps an unmatched assignment, unproven revision, and absent decision off the timeline', () => {
+  const { settings, fixture } = transport();
+  const state = canonicalState();
+  const contract = settings(8);
+  const before = fixture.calls.length;
+  publishCommandOutcome(contract, state, 'other-assignment', { action: 'assign', targetId: 'other-assignment' });
+  publishCommandOutcome(contract, state, 'accepted', { action: 'reconcile' });
+  state.requirementsHistory.push({ requirements: state.requirements, reference: state.issue, at: bodyTime });
+  publishCommandOutcome(contract, state, 'same-digest', { action: 'reconcile' });
+  publishCommandOutcome(contract, state, 'missing-decision', { action: 'record' });
+  expect(fixture.comments.has(8)).toBe(false);
+  expect(fixture.calls).toHaveLength(before);
+});
+
 function captureDelivery({ capture, settings }: ReturnType<typeof transport>) {
   const state = canonicalState(1001);
   return capture(1001, () => publishDeliveryOutcome(settings(1001), state, 1013,

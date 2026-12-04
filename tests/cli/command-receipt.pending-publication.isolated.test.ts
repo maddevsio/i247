@@ -53,6 +53,24 @@ it.each(['preflight', 'after commit'])('refuses uncertain retirement at %s and p
   if (failure === 'after commit') expect(retire()).toBe(false);
 });
 
+it('retires stale receipts from other PRs and treats a removed Issue description as unknown', () => {
+  const f = githubFixture();
+  const settings = readinessForIssue(f.config.githubReadiness!, 8);
+  const state = pendingPublicationState('old');
+  f.setState(state);
+  f.pull.state = 'closed';
+  const observation = { ...f.pull, number: 18, state: 'open' };
+  expect(retirePublications(settings, 8, false, undefined, observation)).toBe(true);
+  expect(f.calls.filter(call => call.endpoint.endsWith('/pulls/17'))).toHaveLength(1);
+  expect(f.state().requests[0].publication?.status).toBe('superseded');
+
+  f.setState(state);
+  Object.assign(f.issues.get(8)!, { body: null });
+  expect(retirePublications(settings, 8)).toBe(true);
+  expect(f.state().requests[0].publication?.status).toBe('superseded');
+  expect(f.issues.get(8)!.body).toBeNull();
+});
+
 it('uses trusted actor identity for unfinished commands and permits finished or superseded history', () => {
   refuseUnfinishedCommand(null, actors.implementer);
   const state = canonicalState();

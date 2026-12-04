@@ -70,11 +70,12 @@ function completeCreation(creation: ReturnType<typeof prepareCreation>, issue: C
   const endpoint = `repos/${repository}/issues/${issue.number}`;
   const preflight = readCreation(endpoint);
   const before = issueProtocolState(settings, { ...issue, body: preflight.body });
-  if (before && !before.requests.some(receipt => receipt.id === command.id && receipt.command?.verb === 'task-new')) {
-    throw new VerbRefusal(`Issue #${issue.number} has no matching creation receipt; inspect before retrying task-new`);
+  if (before) {
+    const started = before.requests.find(receipt => receipt.id === command.id && receipt.command?.verb === 'task-new')?.command;
+    if (!started) throw new VerbRefusal(`Issue #${issue.number} has no matching creation receipt; inspect before retrying task-new`);
+    const recovered = recoverCreation(project, before, command.id, started, { endpoint, number: issue.number, preflight, label });
+    if (recovered) return recovered;
   }
-  const recovered = before && recoverCreation(project, before, command.id, { endpoint, number: issue.number, preflight, label });
-  if (recovered) return recovered;
   const intended = requirements(body, settings.taskSections);
   if (preflight.state === 'closed' || observedRequirements(preflight.body, settings.taskSections)?.hash !== intended.hash) {
     throw new VerbRefusal(`Issue #${issue.number} changed before creation receipt completion; inspect before retrying task-new`);
@@ -96,11 +97,9 @@ function completeCreation(creation: ReturnType<typeof prepareCreation>, issue: C
   return label;
 }
 
-function recoverCreation(project: FactoryConfig, state: NonNullable<ReturnType<typeof issueProtocolState>>, requestId: string, observation: {
+function recoverCreation(project: FactoryConfig, state: NonNullable<ReturnType<typeof issueProtocolState>>, requestId: string, started: NonNullable<ReturnType<typeof commandReceipt>['command']>, observation: {
   endpoint: string; number: number; preflight: CreationSnapshot; label: string;
 }) {
-  const started = state.requests.find(entry => entry.id === requestId)?.command;
-  if (!started) return undefined;
   const edit = state.requests.findLast(entry => entry.command?.verb === 'task-edit' && entry.command.startedAt >= started.startedAt)?.command;
   if (edit?.finishedAt === null) throw new VerbRefusal(`Issue #${observation.number} has an unconfirmed task-edit; finish that command before retrying task-new`);
   if (edit?.exit !== 0) return started.finishedAt ? observation.label : undefined;

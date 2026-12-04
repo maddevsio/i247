@@ -109,7 +109,7 @@ export function checkpointState(config: ReturnType<typeof configuration>, state:
 type FixtureControls = {
   hook?: (endpoint: string, patch: boolean) => void;
   afterWrite?: (endpoint: string) => void;
-  issueEdits?: { lastEditedAt: string | null; userContentEdits: { nodes: { id: string; editedAt: string; deletedAt: string | null }[] } | null };
+  issueEdits?: { number?: number; lastEditedAt: string | null; userContentEdits: { nodes: { id: string; editedAt: string; deletedAt: string | null }[] } | null };
 };
 type FixtureTransport = Pick<ReturnType<typeof githubFixture>, 'issues' | 'native' | 'pull' | 'checks' | 'reviews' | 'calls' | 'comments'> & { controls: FixtureControls };
 type ExecOptions = Parameters<typeof execFileSync>[2];

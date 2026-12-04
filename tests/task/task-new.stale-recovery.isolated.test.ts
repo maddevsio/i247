@@ -31,6 +31,19 @@ function expectReadOnlyRetryRefusal(f: ReturnType<typeof partialCreation>, reaso
   expect(f.issuePosts()).toHaveLength(1);
 }
 
+it('requires the created issue identity from the POST before binding any retry', () => {
+  const f = labelsFixture();
+  f.labels.add('ready');
+  const endpoint = `repos/${f.repository}/issues`;
+  f.controls.before = (path, method) => path === endpoint && method === 'POST'
+    ? JSON.stringify({ number: 90, html_url: 'https://github.com/another/repository/issues/90' }) : undefined;
+  const run = () => f.command('task-new', { role: 'supervisor', session: 'creator-thread', title: 'Creation fixture', state: 'auto', priority: 'low', text: f.source });
+  expect(run).toThrow('GitHub returned an unverified issue identity');
+  expect(run).toThrow('Issue create outcome unknown');
+  expect(f.calls.filter(call => call.endpoint === endpoint && call.method === 'POST')).toHaveLength(1);
+  expect(f.issues.has(90)).toBe(false);
+});
+
 it.each([['auto', 'ready'], ['backlog', 'backlog']])('finishes the creation receipt after task-edit leaves the child in %s', (requested, label) => {
   const f = partialCreation();
   f.labels.add('backlog');

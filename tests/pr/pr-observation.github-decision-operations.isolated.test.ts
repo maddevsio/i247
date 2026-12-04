@@ -5,6 +5,7 @@ import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installati
 import * as ownerPrObservation from '../../src/pr/pr-observation.js';
 import * as ownerPrStatus from '../../src/pr/pr-status.js';
 import { projectTaskStatus } from '../../src/task/task-status.js';
+import { parseIssueEvent } from '../../src/publication/github-issue-event.js';
 
 
 it('records own scoped decision, shares it with task/PR views, revokes without duplication and rejects actor/owner/scope errors', () => {
@@ -73,6 +74,20 @@ it.each(['record', 'link-comment', 'revoke'] as const)('retains the %s retry tar
   expect(saved.id).toBe(decisionId);
   expect(saved.evidence.includes(reference)).toBe(action === 'link-comment');
   expect(saved.revokedAt !== null).toBe(action === 'revoke');
+});
+
+it('links an accepted native review to the exact candidate', () => {
+  const fixture = ownerGithubUpdateFixture;
+  const { f } = fixture.updateState;
+  fixture.settings().outcomes[0].source = 'decision';
+  fixture.assign();
+  const url = f.pull.html_url + '#pullrequestreview-19';
+  f.reviews.push({ id: 19, commit_id: fixture.candidateSha, state: 'APPROVED', user: { login: 'acceptor' }, html_url: url });
+  fixture.decide({ ...fixture.decision(), evidence: [url] });
+  const comments = f.comments.get(8) as { body: string }[];
+  expect(comments).toHaveLength(1);
+  expect(comments[0].body).toContain(`[Decision](${url})`);
+  expect(parseIssueEvent(comments[0].body)).toMatchObject({ event: 'approved', data: { pr: 17, head: fixture.candidateSha, decision: { reviewId: 19 } } });
 });
 
 it('marks an old decision unknown when upgrading its receipt after requirements change', () => {

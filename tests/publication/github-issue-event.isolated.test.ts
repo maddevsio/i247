@@ -40,16 +40,22 @@ it.each(events)('posts $event as visible Markdown and plain JSON on the first wr
   expect(parseIssueEvent(body)).toEqual(event);
 });
 
-it('recovers a lost POST response by finding the same trusted event and leaves one card', () => {
+it.each(['lost response', 'changed readback'])('reuses a trusted event after a %s without adding another card', failure => {
   const { fixture, settings, comments } = transport();
-  const event = events[3];
-  const submit = () => publishIssueEvent(settings, event, 'PR #17 is ready for review.');
-  fixture.afterWrite(endpoint => { if (endpoint.endsWith('/comments')) throw new Error('Lost response'); });
-  expect(submit).toThrow('Lost response');
+  const event = events[7];
+  const submit = () => publishIssueEvent(settings, event, 'PR #17 delivered.');
+  fixture.afterWrite(endpoint => {
+    if (!endpoint.endsWith('/comments')) return;
+    if (failure === 'lost response') throw new Error('Lost response');
+    const current = comments()[0];
+    fixture.comments.set(8, [{ ...current, body: current.body.replace('PR #17 delivered.', 'PR #17 delivered and verified.') }]);
+  });
+  expect(submit).toThrow(failure === 'lost response' ? 'Lost response' : 'Issue event readback mismatch');
   fixture.afterWrite();
   expect(submit()).toBe(comments()[0].html_url);
   expect(comments()).toHaveLength(1);
-  expect(parseIssueEvent(comments()[0].body)?.id).toBe(event.id);
+  expect(parseIssueEvent(comments()[0].body)).toEqual(event);
+  if (failure === 'changed readback') expect(comments()[0].body).toContain('PR #17 delivered and verified.');
 });
 
 it('refuses empty or conflicting notices and does not adopt another author’s card', () => {
@@ -61,4 +67,16 @@ it('refuses empty or conflicting notices and does not adopt another author’s c
   expect(publishIssueEvent(settings, event, 'PR #17 delivered.')).not.toBe(comments()[0].html_url);
   expect(() => publishIssueEvent(settings, { ...base, event: 'delivered', data: { pr: 19 } }, 'PR #19 delivered.')).toThrow('Conflicting Issue event');
   expect(comments()).toHaveLength(2);
+});
+
+it('preserves historical comments and refuses an unterminated marker from the configured writer', () => {
+  const { fixture, settings, comments } = transport();
+  const historical = 'Prior work and evidence';
+  const malformed = 'Accepted decision\n\n<!-- i247:event {"v":1}';
+  const original = [historical, malformed].map((body, index) => ({ id: index + 1, body,
+    html_url: `${fixture.issues.get(8)!.html_url}#issuecomment-${index + 1}`, user: { login: settings.bodyWriter } }));
+  fixture.comments.set(8, original);
+  expect(parseIssueEvent(historical)).toBeNull();
+  expect(() => publishIssueEvent(settings, events[7], 'PR #17 delivered.')).toThrow('Malformed i247 Issue event marker');
+  expect(comments()).toEqual(original);
 });

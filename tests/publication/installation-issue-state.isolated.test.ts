@@ -2,9 +2,11 @@ import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { parseIssueEvent } from '../../src/publication/github-issue-event.js';
+import { issueCreation, readIssueFacts, saveIssueCreation, saveIssueFacts } from '../../src/publication/installation-issue-state.js';
 import { updateGithubTask } from '../../src/task/github-update.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';
 import { githubFixture } from '../fixtures/github-fixture.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
@@ -59,4 +61,31 @@ it('retains the report for interrupted publication and drops prose confirmed on 
   expect(comments).toHaveLength(1);
   const evidencePath = process.env.I247_ISSUE_FACT_SAMPLES;
   if (evidencePath) writeFileSync(evidencePath, JSON.stringify({ interrupted, completed, confirmedPrBody: f.pull.body }, null, 2) + '\n');
+});
+
+it('rejects foreign issue identities and refuses publication through an uninitialized installation', () => {
+  const f = githubFixture();
+  const issue = f.issues.get(8)!;
+  const facts = f.state();
+  const other = { ...issue, html_url: 'https://github.com/another/project/issues/8' };
+  expect(() => readIssueFacts(other, undefined, f.config)).toThrow('Issue identity does not belong');
+  const temporary = temporaryDirectory('missing-issue-installation-');
+  try {
+    const config = { ...f.config, state: { ...f.config.state, directory: temporary.path } };
+    expect(() => saveIssueFacts(facts, facts.version, config)).toThrow('Initialize or recover the configured issue state installation');
+    expect(() => saveIssueCreation(config, 'uninitialized-attempt', null)).toThrow('Initialize or recover the configured issue state installation');
+    expect(coreStore(config).read()).toBeUndefined();
+    expect(readIssueFacts(issue, undefined, f.config)).toEqual(facts);
+  } finally { temporary.remove(); }
+});
+
+it('refuses to reuse a reserved creation or rebind its verified issue number', () => {
+  const { config } = githubFixture();
+  const requestId = 'original-create';
+  expect(() => issueCreation({ ...config, githubReadiness: undefined }, requestId)).toThrow('Issue state requires the configured installation');
+  saveIssueCreation(config, requestId, null);
+  expect(() => saveIssueCreation(config, requestId, null)).toThrow('Issue creation already attempted');
+  saveIssueCreation(config, requestId, 12);
+  expect(() => saveIssueCreation(config, requestId, 13)).toThrow('Issue creation already attempted');
+  expect(issueCreation(config, requestId)).toMatchObject({ issue: 12 });
 });

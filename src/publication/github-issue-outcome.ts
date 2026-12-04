@@ -104,19 +104,18 @@ function reviewOutcome(settings: Settings, state: BodyState, requestId: string, 
     markdown: `${inline(owner)} ${label} ${pullLink(settings, pr)} at \`${short(head)}\`. ${decisionLink(decision.verdict, reference, notes)}${next}` };
 }
 
-export function publishCommandOutcome(settings: Settings, state: BodyState, requestId: string, operation: { action?: string; targetId?: string; assignmentId?: string }, decisionNotes?: string) {
+export function publishCommandOutcome(settings: Settings, state: BodyState, requestId: string, operation: { action: string; targetId?: string; assignmentId?: string }, decisionNotes?: string) {
   const outcome = commandOutcome(settings, state, requestId, operation, decisionNotes);
   if (outcome) publishIssueEvent(settings, outcome.event, outcome.markdown);
 }
 
-function commandOutcome(settings: Settings, state: BodyState, requestId: string, operation: { action?: string; targetId?: string; assignmentId?: string }, decisionNotes?: string) {
+function commandOutcome(settings: Settings, state: BodyState, requestId: string, operation: { action: string; targetId?: string; assignmentId?: string }, decisionNotes?: string) {
   switch (operation.action) {
     case 'assign': return assignmentOutcome(settings, state, operation.targetId);
     case 'release': return releaseOutcome(settings, state, requestId, operation.assignmentId);
     case 'reconcile': return reconcileOutcome(settings, state, requestId);
     case 'progress': return submissionOutcome(settings, state, requestId);
     case 'record': return reviewOutcome(settings, state, requestId, decisionNotes);
-    case undefined:
     default: return null;
   }
 }

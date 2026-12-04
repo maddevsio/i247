@@ -17,6 +17,9 @@ it('rejects unknown projects and absent assignments without manufacturing identi
   expect(() => review()).toThrow('owned');
   expect(() => assign()).toThrow('Active primary');
   expect(() => run('task-release', { targetRole: 'implementer' }, data.actors.coordinator)).toThrow('Exactly one');
+  verbState.f.clearFacts();
+  expect(() => run('task-cleanup')).toThrow('own task');
+  expect(() => run('task-release', { targetRole: 'implementer' }, data.actors.coordinator)).toThrow('Exactly one');
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow(ownerVerbRefusal.VerbRefusal);
 });
 

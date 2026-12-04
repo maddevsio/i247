@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
 import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
-import { requireLabelsPublication } from '../../src/task-fields/labels-write.js';
+import { labelsPublishBatch, requireLabelsPublication } from '../../src/task-fields/labels-write.js';
 import { nativePlanFixture } from '../fixtures/native-fixture.js';
 
 function planFixture() {
@@ -48,4 +48,29 @@ it('refuses invalid metadata, foreign targets, changed peers and concurrent edit
   const before = { ...issue, labels: [...issue.labels] };
   const after = { ...issue, body: issue.body + '\nConcurrent edit', labels: [...issue.labels, { name: 'concurrent' }] };
   expect(() => requireLabelsPublication(before, after, before.body, 1)).toThrow('Issue #1 changed during labels publication (body and unrelated labels)');
+});
+
+it('does not repeat a label applied after the first inventory read', () => {
+  const f = planFixture();
+  const operations = f.fields.plan(f.current, { priority: 'low' }, f.catalog);
+  const before = f.calls.length;
+  let reads = 0;
+  f.controls.before = (endpoint, method) => {
+    if (endpoint.endsWith('/issues/1') && method === 'GET' && ++reads === 2) {
+      const issue = f.issues.get(1)!;
+      issue.labels = [...issue.labels.filter(label => !label.name.startsWith('priority:')), { name: 'priority:low' }];
+    }
+    return undefined;
+  };
+  f.inInstallation(() => f.fields.publishBatch({ ...f.plan, operations }));
+  expect(f.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
+});
+
+it('refuses a relationship write without a task record or an Issue description', () => {
+  const f = planFixture();
+  const operations = f.fields.plan(f.current, { parent: f.peer }, f.catalog);
+  Object.assign(f.issues.get(1)!, { body: null });
+  const before = f.calls.length;
+  expect(() => labelsPublishBatch({ ...f.plan, operations })).toThrow('Labels relations require managed task metadata');
+  expect(f.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
 });
