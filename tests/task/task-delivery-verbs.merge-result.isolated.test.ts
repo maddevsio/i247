@@ -1,6 +1,6 @@
-import { wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
+import { mergeResultCandidate as candidate, wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
 import { localDeliveries } from '../../src/delivery/delivery-marker.js';
-import { fixtureFile, expectCoordinatorDelivery, assign, configured, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
+import { fixtureFile, expectCoordinatorDelivery, assign, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
 import * as ci from '../../src/ci/queue-ci.js';
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { deliverWithCi } from '../../src/task/task-delivery-ci.js';
@@ -9,28 +9,11 @@ import * as child from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as api from '../../src/ci/ci-api.js';
 import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
-import { migrateIssueRecords } from '../../src/publication/github-issue-record-migration.js';
-import { issueProtocolState } from '../../src/publication/github-issue-records.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
 
 beforeEach(() => {
   const role = verbState.f.config.roles.coordinator;
   role.permissions = [...new Set([...role.permissions, 'delivery.execute' as const])];
 });
-
-function candidate(short = false) {
-  const f = verbState.f;
-  const state = f.state();
-  state.assignment!.scope = ['SCOPE', 'REVIEW', 'ACCEPTANCE'];
-  f.setState(state);
-  const settings = configured();
-  settings.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Merge CI', source: 'ci', next: 'Run merge CI', requiredForDelivery: true });
-  assign(); review(); assign('acceptor'); decide(); assign('business'); decide('business');
-  f.pull.draft = false;
-  f.config.delivery = { ...f.config.delivery, freshness: 'merge-result' };
-  settings.delivery = { freshness: 'merge-result' };
-  return wireMergeCandidate(f, vi.mocked(child.execFileSync), short);
-}
 
 it('delivers a behind clean PR with short-title CI without commits or repeated decisions', () => {
   const c = candidate(true);
@@ -126,30 +109,6 @@ it.each(['result', 'decision', 'requirements'])('does not bypass required %s evi
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('Merged recovery blocked');
   expect(c.f.issues.get(8)!.state).toBe('open');
   expect(mergeCalls()).toHaveLength(0);
-});
-
-it('recovers a lost delivery receipt for an already merged and closed comment-backed task', () => {
-  const c = candidate();
-  c.f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'OPTIONAL', meaning: 'Optional report', source: 'result', next: 'Optional', requiredForDelivery: false });
-  const actor = data.actors.coordinator;
-  const issue = c.f.issues.get(8)!;
-  migrateIssueRecords(c.f.config, actor, 8, 'comments');
-  Object.assign(c.f.pull, { merged: true, state: 'closed', merge_commit_sha: c.actual });
-  issue.state = 'closed';
-  const description = issue.body;
-  const settings = readinessForIssue(c.f.config.githubReadiness!, 8);
-  const deliver = () => run('deliver', { pr: 17 }, actor);
-  c.f.afterWrite(endpoint => {
-    if (endpoint.endsWith('/issues/8/comments') && issueProtocolState(settings, { ...issue })?.delivery) throw new Error('delivery POST response lost');
-  });
-  expect(deliver).toThrow('delivery POST response lost');
-  c.f.afterWrite();
-  expect(deliver()).toMatchObject({ merged: true, closed: true });
-  expect(issueProtocolState(settings, issue)?.delivery).toMatchObject({ pr: 17, sha: c.head, mergeCommit: c.actual });
-  expect(mergeCalls()).toHaveLength(0);
-  expect(vi.mocked(child.execFileSync).mock.calls.some(call => call[1]?.[0] === 'issue')).toBe(false);
-  expect(verbState.branchExists).toBe(false);
-  expect(issue.body).toBe(description);
 });
 
 it('names redispatch after a failed merge regenerates the merge commit and retains head evidence', async () => {

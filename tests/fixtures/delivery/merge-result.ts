@@ -1,7 +1,8 @@
+import * as child from 'node:child_process';
 import type { execFileSync } from 'node:child_process';
 import { expect, vi, type MockedFunction } from 'vitest';
 import { mergeCheckSteps } from '../ci-evidence.js';
-import { data, type verbState } from '../task-verb-fixture.js';
+import { assign, configured, data, decide, review, verbState } from '../task-verb-fixture.js';
 import * as api from '../../../src/ci/ci-api.js';
 import * as commits from '../github-commit-response.js';
 import { mergeResultTitle } from '../../../src/ci/ci-merge-result.js';
@@ -37,4 +38,20 @@ export function wireMergeCandidate(f: typeof verbState.f, execute: MockedFunctio
     return transport(...args);
   });
   return { f, observed, merge, actual, before: f.state(), head: f.pull.head.sha };
+}
+
+export function mergeResultCandidate(short = false) {
+  const f = verbState.f;
+  const role = f.config.roles.coordinator;
+  role.permissions = [...new Set([...role.permissions, 'delivery.execute' as const])];
+  const state = f.state();
+  state.assignment!.scope = ['SCOPE', 'REVIEW', 'ACCEPTANCE'];
+  f.setState(state);
+  const settings = configured();
+  settings.taskDefaults!.outcomes.push({ id: 'CI', meaning: 'Merge CI', source: 'ci', next: 'Run merge CI', requiredForDelivery: true });
+  assign(); review(); assign('acceptor'); decide(); assign('business'); decide('business');
+  f.pull.draft = false;
+  f.config.delivery = { ...f.config.delivery, freshness: 'merge-result' };
+  settings.delivery = { freshness: 'merge-result' };
+  return wireMergeCandidate(f, vi.mocked(child.execFileSync), short);
 }

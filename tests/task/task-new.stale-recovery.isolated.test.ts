@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
 import { readdirSync, renameSync } from 'node:fs';
-import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
+import { labelsFixture, observeIssueComments } from '../fixtures/task-fields/labels-fixture.js';
 import { readBodyState } from '../../src/publication/github-body.js';
 import { digest } from '../../src/publication/github-requirements.js';
 import { repositoryStorageKey } from '../../src/github/repository-alias.js';
 import { refuseUnfinishedCommand } from '../../src/cli/command-receipt.js';
+import { migrateIssueRecords } from '../../src/publication/github-issue-record-migration.js';
+import { issueProtocolState } from '../../src/publication/github-issue-records.js';
 
 function partialCreation() {
   const f = labelsFixture();
@@ -54,6 +56,33 @@ it.each([['auto', 'ready'], ['backlog', 'backlog']])('finishes the creation rece
     { endpoint: `${f.issueCollection}/90`, method: 'PATCH', input: { body: repaired.body } },
   ]);
   expect(f.run()).toMatchObject({ issue: 90 });
+  expect(f.issuePosts()).toHaveLength(1);
+});
+
+it.each(['comments', 'repaired comments', 'rolled-back BODY'])('recovers one issue with an unfinished creation receipt in %s', storage => {
+  const f = partialCreation();
+  const child = f.created();
+  const actor = { role: 'supervisor', sessionId: 'creator-thread' };
+  if (storage === 'repaired comments') f.edit();
+  const before = readBodyState(child.body, child.html_url)!;
+  const request = before.requests[0];
+  expect(before.issue).toBe(`https://github.com/${f.repository}/issues/0`);
+  observeIssueComments(f, 90);
+  expect(migrateIssueRecords(f.config, actor, 90, 'comments')).toMatchObject({ changed: true });
+  const observe = () => issueProtocolState(f.project.githubReadiness!, { ...child })!;
+  expect(observe()).toMatchObject({ issue: child.html_url, requests: before.requests });
+  if (storage === 'rolled-back BODY') {
+    expect(migrateIssueRecords(f.config, actor, 90, 'body')).toMatchObject({ changed: true });
+    expect(observe()).toMatchObject({ issue: child.html_url, requests: before.requests });
+  }
+  const description = child.body;
+  for (let attempt = 0; attempt < 2; attempt++) expect(f.run()).toMatchObject({ issue: 90, label: 'ready' });
+  const recovered = observe();
+  expect(recovered.issue).toBe(child.html_url);
+  expect(recovered.taskFields).toEqual(before.taskFields);
+  expect(recovered.requests[0]).toMatchObject({ id: request.id, command: { issue: 90, exit: 0 } });
+  if (storage !== 'rolled-back BODY') expect(child.body).toBe(description);
+  expect(child.labels).toEqual(expect.arrayContaining([{ name: 'ready' }, { name: 'external' }]));
   expect(f.issuePosts()).toHaveLength(1);
 });
 

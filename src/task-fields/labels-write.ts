@@ -115,11 +115,15 @@ export function adoptLabelsPublication(before: { body: string; labels: { name: s
   try { observed = readBodyState(after.body, state.issue); }
   catch { observed = null; } // Invalid observed metadata cannot match the serialized body below.
   const expected = { ...state, taskFields: observed?.taskFields };
+  requireLabelsPublication(before, after, replaceBodyState(before.body, expected), number);
+  state.taskFields = expected.taskFields;
+}
+
+export function requireLabelsPublication(before: { labels: { name: string }[] }, after: { body: string; labels: { name: string }[] }, expectedBody: string, number: number) {
   const unrelated = (labels: { name: string }[]) => labels.map(label => label.name).filter(name => !/^(type|priority):/.test(name)).sort();
   const changes = [
-    ...(replaceBodyState(before.body, expected) !== after.body ? ['body'] : []),
+    ...(expectedBody !== after.body ? ['body'] : []),
     ...(JSON.stringify(unrelated(before.labels)) !== JSON.stringify(unrelated(after.labels)) ? ['unrelated labels'] : []),
   ];
   if (changes.length) throw new VerbRefusal(`Issue #${number} changed during labels publication (${changes.join(' and ')}); inspect before retry`);
-  state.taskFields = expected.taskFields;
 }

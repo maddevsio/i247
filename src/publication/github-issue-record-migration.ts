@@ -48,7 +48,7 @@ function migrate(settings: ReadinessConfig, mode: Mode) {
     legacyBody(settings, structuredClone(state), accepted, source);
     state = setIssueRecordSeal(settings, url, generation, true).state!;
   }
-  const body = generation ? legacyBody(settings, state, accepted, source) : commentBody(settings, state, source, before.body);
+  const body = generation ? legacyBody(settings, state, accepted, source) : commentBody(settings, state, source, before);
   if (read().body !== before.body) throw new VerbRefusal('Issue changed during migration; inspect and retry');
   github(endpoint, { body });
   const after = read();
@@ -59,8 +59,10 @@ function migrate(settings: ReadinessConfig, mode: Mode) {
   return { issue: settings.issue, mode, changed: true };
 }
 
-function commentBody(settings: ReadinessConfig, state: NonNullable<ReturnType<typeof readBodyState>>, source: string, before: string) {
-  const generation = digest([before, state.version]);
+function commentBody(settings: ReadinessConfig, state: NonNullable<ReturnType<typeof readBodyState>>, source: string, before: { body: string; html_url: string }) {
+  const generation = digest([before.body, state.version]);
+  // A pending task-new stores issue 0 before GitHub allocates the real issue number.
+  if (state.issue.endsWith('/0')) state.issue = before.html_url;
   const record = checkpointRecord(state, generation);
   publishIssueRecord(settings, record);
   return `${issueRecordAnchor(generation)}\n${source}`;

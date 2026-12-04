@@ -23,8 +23,10 @@ through that seal, including comments accepted while rollback was preparing.
 If the BODY update is interrupted, retry rollback. To resume comment writes
 while the issue still uses comments, run `task-records` without `--rollback`.
 Pending receipts and retained candidate evidence are carried across. Old comment
-generations remain in the discussion. Repeating `task-new` can recover a completed
-creation receipt from either format.
+generations remain in the discussion. If GitHub allocated the issue number before
+`task-new` finished, conversion binds the checkpoint to that issue and keeps the
+creation receipt pending. Repeating the original `task-new` in either format
+finishes the receipt on the same issue or returns the already completed result.
 
 ## Record format
 
