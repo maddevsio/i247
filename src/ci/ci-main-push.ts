@@ -127,7 +127,7 @@ function matchesDelivery(value: Verification | undefined, pr: number, commit: st
 
 export function runMainPush(env: NodeJS.ProcessEnv): boolean {
   const link = mainPushEvidence(env);
-  appendFileSync(env.GITHUB_OUTPUT!, `shortpass=${link !== null}\n`);
+  appendFileSync(env.GITHUB_OUTPUT!, `shortpass=${link !== null}\ncoverage_source=${link ?? ''}\n`);
   if (link) console.log(`Delivered tree verified: short-pass using ${link}`);
   if (link) appendFileSync(env.GITHUB_STEP_SUMMARY!, `## Delivered tree verified\n\nFull checks passed for this tree or its covering batch: [merge-result run](${link}).\n`);
   return true;

@@ -14,14 +14,19 @@ const stepSchema = z.looseObject({
 });
 const checkJobSchema = z.looseObject({
   'runs-on': z.string(), 'timeout-minutes': z.number(), env: z.record(z.string(), z.string()), steps: z.array(stepSchema),
+  outputs: z.record(z.string(), z.string()),
+});
+const coverageJobSchema = z.looseObject({
+  needs: z.string(), if: z.string(), 'runs-on': z.string(), 'timeout-minutes': z.number(), 'continue-on-error': z.boolean(),
+  permissions: z.record(z.string(), z.string()), steps: z.array(stepSchema),
 });
 const workflowSchema = z.object({
-  jobs: z.object({ check: checkJobSchema }).catchall(checkJobSchema),
+  jobs: z.strictObject({ check: checkJobSchema, 'coverage-report': coverageJobSchema }),
   on: z.looseObject({
     push: z.unknown(),
     workflow_dispatch: z.object({ inputs: z.record(z.string(), z.looseObject({ type: z.string() })) }),
   }),
-  permissions: z.object({ actions: z.string() }),
+  permissions: z.object({ actions: z.string(), contents: z.string() }),
   'run-name': z.string(),
   concurrency: z.object({ group: z.string(), 'cancel-in-progress': z.string() }),
 });
@@ -32,7 +37,6 @@ function workflowExpression(expression: string, ...parameters: string[]) {
 }
 
 it('keeps stable required job, explicit title inputs and one structured summary for full runs', () => {
-  expect(Object.keys(workflow.jobs)).toEqual(['check']);
   expect(workflow.jobs.check.name ?? 'check').toBe('check');
   expect(Object.keys(workflow.on)).toEqual(['push', 'workflow_dispatch']);
   expect(workflow.permissions.actions).toBe('read');
@@ -77,12 +81,25 @@ it('keeps stable required job, explicit title inputs and one structured summary 
 
 
 it('bounds the shared runner job and network setup, identity verification and artifact upload steps', () => {
-  for (const job of Object.values(workflow.jobs)) {
-    expect(job['timeout-minutes']).toBe(20);
-    for (const step of job.steps.filter(step => ['actions/checkout@v4', 'actions/setup-node@v4', 'actions/cache/restore@v4', 'actions/cache/save@v4', 'actions/upload-artifact@v4'].includes(String(step.uses)) || ['Install locked dependencies', 'Verify candidate identity'].includes(String(step.name)))) {
-      expect(step['timeout-minutes']).toBe(5);
-    }
+  const job = workflow.jobs.check;
+  expect(job['timeout-minutes']).toBe(20);
+  for (const step of job.steps.filter(step => ['actions/checkout@v4', 'actions/setup-node@v4', 'actions/cache/restore@v4', 'actions/cache/save@v4', 'actions/upload-artifact@v4'].includes(String(step.uses)) || ['Install locked dependencies', 'Verify candidate identity'].includes(String(step.name)))) {
+    expect(step['timeout-minutes']).toBe(5);
   }
+});
+
+it('limits coverage publication and its write permission to main pushes outside the required check', () => {
+  expect(workflow.permissions.contents).toBe('read');
+  expect(workflow.jobs.check.permissions).toBeUndefined();
+  expect(workflow.jobs.check.outputs['coverage-source']).toBe('${{ steps.delivered.outputs.coverage_source }}');
+  expect(workflow.jobs['coverage-report']).toMatchObject({
+    needs: 'check',
+    if: "${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}",
+    'runs-on': 'ubuntu-latest',
+    'timeout-minutes': 5,
+    'continue-on-error': true,
+    permissions: { actions: 'read', contents: 'write' },
+  });
 });
 
 it('retains the tuple title and selects the exact merge artifact before identity and installation', () => {
