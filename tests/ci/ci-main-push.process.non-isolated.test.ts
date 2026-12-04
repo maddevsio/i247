@@ -18,6 +18,7 @@ it('runs the workflow short-pass command before install/build and exposes proces
     const env = { PATH: `${directory}:${dirname(process.execPath)}`, GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'main',
       GITHUB_SHA: sha, GITHUB_REPOSITORY: 'owner/repo', GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary };
     const claim = `Verify candidate identity · PR #10 · merge ${sha} · head ${head} · base ${base} · Checks`;
+    const evidenceUrl = 'https://github.com/owner/repo/actions/runs/123/attempts/1';
     for (const testedTree of [tree, base, null]) {
       const responses = {
         'repos/owner/repo/actions/workflows/check.yml/runs?event=workflow_dispatch&status=success&per_page=100':
@@ -33,9 +34,10 @@ it('runs the workflow short-pass command before install/build and exposes proces
       const result = spawnSync('/bin/bash', ['-e', '-c', step.run], { cwd: directory, env, encoding: 'utf8', timeout: 10000 });
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr).not.toContain('ERR_MODULE_NOT_FOUND');
-      expect(readFileSync(output, 'utf8')).toBe(`shortpass=${testedTree === tree}\n`);
-      if (testedTree === tree) {
-        expect(result.stdout).toContain('Delivered tree verified: short-pass using https://github.com/owner/repo/actions/runs/123/attempts/1');
+      const reused = testedTree === tree;
+      expect(readFileSync(output, 'utf8')).toBe(`shortpass=${reused}\ncoverage_source=${reused ? evidenceUrl : ''}\n`);
+      if (reused) {
+        expect(result.stdout).toContain(`Delivered tree verified: short-pass using ${evidenceUrl}`);
         expect(readFileSync(summary, 'utf8')).toContain('[merge-result run]');
       } else expect(readFileSync(summary, 'utf8')).toBe('');
     }

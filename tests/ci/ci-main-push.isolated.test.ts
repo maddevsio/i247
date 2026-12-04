@@ -54,7 +54,7 @@ it('short-passes a verified batch candidate tree and logs its run', () => {
     vi.mocked(spawnSync).mockImplementation(execute as unknown as typeof spawnSync);
     const output = join(directory, 'output'), summary = join(directory, 'summary');
     runMainPush({ ...env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary });
-    expect(readFileSync(output, 'utf8')).toBe('shortpass=true\n');
+    expect(readFileSync(output, 'utf8')).toContain('shortpass=true\n');
     expect(log).toHaveBeenCalledWith('Delivered tree verified: short-pass using https://github.com/owner/repo/actions/runs/123/attempts/2');
     expect(execute.mock.calls.at(-1)?.[1]).toEqual(['api', `repos/owner/repo/commits/${merge}`]);
     expect(mainPushEvidence(env, fixture({ runs: { workflow_runs: [batch] }, jobs,
@@ -116,18 +116,18 @@ it('publishes the workflow decision and reused verification link', () => {
     const output = join(directory, 'output'), summary = join(directory, 'summary');
     vi.mocked(spawnSync).mockImplementation(fixture() as unknown as typeof spawnSync);
     expect(runMainPush({ ...env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary })).toBe(true);
-    expect(readFileSync(output, 'utf8')).toBe('shortpass=true\n');
+    expect(readFileSync(output, 'utf8')).toBe('shortpass=true\ncoverage_source=https://github.com/owner/repo/actions/runs/123/attempts/2\n');
     expect(readFileSync(summary, 'utf8')).toContain('[merge-result run](https://github.com/owner/repo/actions/runs/123/attempts/2)');
     runMainPush({ ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_OUTPUT: output });
     expect(readFileSync(output, 'utf8')).toContain('shortpass=false\n');
     vi.mocked(spawnSync).mockReturnValue({ status: null, stdout: '', error: new Error('ETIMEDOUT') } as ReturnType<typeof spawnSync>);
     expect(runMainPush({ ...env, GITHUB_OUTPUT: output })).toBe(true);
-    expect(readFileSync(output, 'utf8').trim().split('\n')).toEqual(['shortpass=true', 'shortpass=false', 'shortpass=false']);
+    expect(readFileSync(output, 'utf8').trim().split('\n').slice(2)).toEqual(['shortpass=false', 'coverage_source=', 'shortpass=false', 'coverage_source=']);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 it('keeps identity position and excludes all expensive steps on a short pass', () => {
   const workflow = readFileSync('.github/workflows/check.yml', 'utf8');
-  const steps = workflow.split(/^ {6}- /m).slice(1);
+  const steps = workflow.split(/^ {2}coverage-report:/m)[0]!.split(/^ {6}- /m).slice(1);
   expect(steps[3]).toContain('Verify candidate identity');
   expect(steps[4]).toContain('name: Validate candidate workflows');
   expect(steps[4]).toContain('"$tool/actionlint" -shellcheck= .github/workflows/*.yml');
@@ -179,7 +179,7 @@ it('bounds the empty-input intermediate batch search and publishes full-CI fallb
     const output = join(directory, 'output');
     expect(runMainPush({ ...env, EXPECTED_SHA: '', EXPECTED_MERGE: '', EXPECTED_BASE: '',
       CANDIDATE_REF: '', CANDIDATE_PR: '', CANDIDATE_SHORT_SHA: '', GITHUB_OUTPUT: output })).toBe(true);
-    expect(readFileSync(output, 'utf8')).toBe('shortpass=false\n');
+    expect(readFileSync(output, 'utf8')).toBe('shortpass=false\ncoverage_source=\n');
     expect(execute).toHaveBeenCalledTimes(8);
     expect(spawnSync).toHaveBeenCalledWith('gh', expect.any(Array), expect.objectContaining({
       timeout: asymmetric.any(Number), killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'],
