@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { storagePath } from '../../src/platform/storage-path.js';
 import * as aliases from '../../src/github/repository-alias.js';
 import { runtimeRoot } from '../../src/runtime/harness-runtime.js';
-import * as bodies from '../../src/publication/github-body.js';
+import * as bodies from '../fixtures/github-update/legacy-issue-body.js';
 import { canonicalState, canonicalText, taskUrl } from '../fixtures/github-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 

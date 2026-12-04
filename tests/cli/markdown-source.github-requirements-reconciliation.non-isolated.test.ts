@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { requirementsText } from '../../src/cli/markdown-source.js';
-import * as ownerGithubBody from '../../src/publication/github-body.js';
+import * as ownerGithubBody from '../fixtures/github-update/legacy-issue-body.js';
 
 
 

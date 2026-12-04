@@ -11,10 +11,12 @@ afterEach(() => cleanupFixtures.splice(0).forEach(cleanup => cleanup()));
 import * as ci from '../../src/ci/ci.js';
 import * as boardCi from '../../src/board/board-ci.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
-import { readBodyState, replaceBodyState, type BodyState } from '../../src/publication/github-body.js';
+import { type BodyState } from '../../src/publication/github-body.js';
+import { replaceBodyState } from './github-update/legacy-issue-body.js';
 import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
 import { applyWorkerUpdate } from '../../src/task/github-update-progress.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { issueInstallation } from './github-update/issue-installation.js';
 import { githubBodySchema, githubGraphqlInputSchema, githubIssuePatchSchema, githubLabelsInputSchema, readGithubInput } from './input/github-request.js';
 
 
@@ -38,10 +40,12 @@ export function githubFixture(transport: 'module-mock' | 'test-spy' = 'module-mo
   if (transport === 'test-spy') onTestFinished(temp.remove);
   else cleanupFixtures.push(temp.remove);
   config.root = temp.path; config.context = {};
+  const stateStore = issueInstallation(config);
   config.githubReadiness!.taskDefaults!.outcomes = [{ id: 'SCOPE', meaning: 'Bounded proof', source: 'result', next: 'Owner supplies proof', requiredForDelivery: true }];
   const issues = new Map<number, { number: number; body: string; html_url: string; title: string; updated_at: string; state: string; labels: { name: string }[] }>();
   const issue = (number: number, body: string) => ({ number, body, html_url: taskUrl(number), title: `Task ${number}`, updated_at: bodyTime, state: 'open', labels: [{ name: 'ready' }] });
   issues.set(8, issue(8, replaceBodyState(canonicalText, canonicalState())));
+  stateStore.seed(canonicalState(), canonicalText);
   for (const number of [11, 12, 13, 14, 15, 18]) issues.set(number, issue(number, canonicalText));
   const pull = { labels: [] as { name: string }[], number: 17, body: 'Human context before readiness.\n', html_url: 'https://github.com/maddevsio/i247/pull/17',
     base: { sha: candidateSha, ref: 'main' }, draft: true, state: 'open', merged: false, mergeable: true as boolean | null, mergeable_state: 'clean', merge_commit_sha: null as string | null, head: { sha: candidateSha, ref: 'feature/task', repo: { full_name: 'maddevsio/i247' } }, user: { login: 'author' } };
@@ -61,9 +65,12 @@ export function githubFixture(transport: 'module-mock' | 'test-spy' = 'module-mo
   const native = nativeGithubFixture(config.githubReadiness!.repository, number => issues.get(number)?.state);
   for (const number of issues.keys()) native.add(number);
   installFixtureTransport({ issues, native, pull, checks, reviews, calls, comments, controls }, transport);
-  return { config, issues, native, pull, checks, reviews, calls, comments, ciSpy, boardCiSpy,
-    state: (number = 8) => readBodyState(issues.get(number)!.body, taskUrl(number))!,
-    setState: (state: BodyState, body = canonicalText) => { issues.get(Number(state.issue.split('/').at(-1)))!.body = replaceBodyState(body, state); },
+  return { config, issues, native, pull, checks, reviews, calls, comments, ciSpy, boardCiSpy, run: stateStore.run,
+    state: (number = 8) => stateStore.read(taskUrl(number), issues.get(number)!.body)!,
+    setState: (state: BodyState, body = canonicalText) => {
+      issues.get(Number(state.issue.split('/').at(-1)))!.body = body;
+      stateStore.seed(state, body);
+    },
     hook: (value?: FixtureControls['hook']) => { controls.hook = value; }, afterWrite: (value?: FixtureControls['afterWrite']) => { controls.afterWrite = value; },
     issueEdits: (value: FixtureControls['issueEdits']) => { controls.issueEdits = value; } };
 }

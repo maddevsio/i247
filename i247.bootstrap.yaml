@@ -338,7 +338,6 @@ githubReadiness:
         # False makes an informational outcome; true gates delivery.
         requiredForDelivery: true
   testFixture: false
-  metadataBudgetBytes: 60000
   progressLimit: 30m
 workflow:
   entry:

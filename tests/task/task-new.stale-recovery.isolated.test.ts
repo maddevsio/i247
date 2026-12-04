@@ -1,12 +1,6 @@
 import { expect, it } from 'vitest';
-import { readdirSync, renameSync } from 'node:fs';
-import { labelsFixture, observeIssueComments } from '../fixtures/task-fields/labels-fixture.js';
-import { readBodyState } from '../../src/publication/github-body.js';
-import { digest } from '../../src/publication/github-requirements.js';
-import { repositoryStorageKey } from '../../src/github/repository-alias.js';
+import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
 import { refuseUnfinishedCommand } from '../../src/cli/command-receipt.js';
-import { migrateIssueRecords } from '../../src/publication/github-issue-record-migration.js';
-import { issueProtocolState } from '../../src/publication/github-issue-records.js';
 
 function partialCreation() {
   const f = labelsFixture();
@@ -37,7 +31,7 @@ it.each([['auto', 'ready'], ['backlog', 'backlog']])('finishes the creation rece
   const repaired = f.created();
   const note = '## External note\n\nPreserve this separate section.';
   repaired.body += `\n\n${note}`;
-  const body = readBodyState(repaired.body, repaired.html_url)!;
+  const body = f.read(repaired.html_url, repaired.body)!;
   expect(body.taskFields).toMatchObject({ parent: { number: 1 } });
   expect(body.requests.map(request => request.command?.exit)).toEqual([null, 0]);
   const coordinator = { role: 'coordinator', sessionId: 'assignment-thread' };
@@ -45,52 +39,37 @@ it.each([['auto', 'ready'], ['backlog', 'backlog']])('finishes the creation rece
   const before = f.calls.length;
 
   expect(f.run()).toMatchObject({ issue: 90, label });
-  const recovered = readBodyState(repaired.body, repaired.html_url)!;
+  const recovered = f.read(repaired.html_url, repaired.body)!;
   expect(recovered.taskFields).toEqual(body.taskFields);
   expect(recovered.requests[0].command?.finishedAt).not.toBeNull();
   expect(() => refuseUnfinishedCommand(recovered, coordinator)).not.toThrow();
   expect(repaired.body).toContain(note);
   expect(repaired.labels).toContainEqual({ name: 'external' });
   expect(repaired.labels).toContainEqual({ name: label });
-  expect(f.calls.slice(before).filter(call => call.method !== 'GET')).toEqual([
-    { endpoint: `${f.issueCollection}/90`, method: 'PATCH', input: { body: repaired.body } },
-  ]);
+  expect(f.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
   expect(f.run()).toMatchObject({ issue: 90 });
   expect(f.issuePosts()).toHaveLength(1);
 });
 
-it.each(['comments', 'repaired comments', 'rolled-back BODY'])('recovers one issue with an unfinished creation receipt in %s', storage => {
+it('recovers a bound creation by its local receipt without reading the Issue timeline', () => {
   const f = partialCreation();
   const child = f.created();
-  const actor = { role: 'supervisor', sessionId: 'creator-thread' };
-  if (storage === 'repaired comments') f.edit();
-  const before = readBodyState(child.body, child.html_url)!;
-  const request = before.requests[0];
-  expect(before.issue).toBe(`https://github.com/${f.repository}/issues/0`);
-  observeIssueComments(f, 90);
-  expect(migrateIssueRecords(f.config, actor, 90, 'comments')).toMatchObject({ changed: true });
-  const observe = () => issueProtocolState(f.project.githubReadiness!, { ...child })!;
-  expect(observe()).toMatchObject({ issue: child.html_url, requests: before.requests });
-  if (storage === 'rolled-back BODY') {
-    expect(migrateIssueRecords(f.config, actor, 90, 'body')).toMatchObject({ changed: true });
-    expect(observe()).toMatchObject({ issue: child.html_url, requests: before.requests });
-  }
   const description = child.body;
+  const receipt = f.read(child.html_url, child.body)!.requests[0];
+  expect(receipt.command).toMatchObject({ issue: 90, finishedAt: null });
   for (let attempt = 0; attempt < 2; attempt++) expect(f.run()).toMatchObject({ issue: 90, label: 'ready' });
-  const recovered = observe();
-  expect(recovered.issue).toBe(child.html_url);
-  expect(recovered.taskFields).toEqual(before.taskFields);
-  expect(recovered.requests[0]).toMatchObject({ id: request.id, command: { issue: 90, exit: 0 } });
-  if (storage !== 'rolled-back BODY') expect(child.body).toBe(description);
+  expect(f.read(child.html_url, child.body)!.requests[0]).toMatchObject({ id: receipt.id, command: { issue: 90, exit: 0 } });
+  expect(child.body).toBe(description);
   expect(child.labels).toEqual(expect.arrayContaining([{ name: 'ready' }, { name: 'external' }]));
   expect(f.issuePosts()).toHaveLength(1);
+  expect(f.calls.some(call => call.endpoint.endsWith('/comments'))).toBe(false);
 });
 
 it('preserves the receipts when task-edit was interrupted before confirmation', () => {
   const f = partialCreation();
   const child = f.created();
   f.controls.before = (endpoint, method) => {
-    const receipt = readBodyState(child.body, child.html_url)!.requests.at(-1)?.command;
+    const receipt = f.read(child.html_url, child.body)!.requests.at(-1)?.command;
     if (endpoint === `${f.issueCollection}/90` && method === 'PATCH' && receipt?.verb === 'task-edit') throw new Error('Interrupted edit');
     return undefined;
   };
@@ -112,41 +91,23 @@ it.each(['closed', 'admission', 'body during recovery', 'labels during recovery'
     reads++;
     if (change === 'closed' && reads === 1) child.state = 'closed';
     if (change === 'admission' && reads === 1) child.labels = child.labels.filter(label => label.name !== 'ready');
-    if (change === 'body during recovery' && reads === 3) child.body += '\nConcurrent note.';
-    if (change === 'labels during recovery' && reads === 3) child.labels.push({ name: 'concurrent-label' });
-    if (change === 'closed during recovery' && reads === 3) child.state = 'closed';
+    if (change === 'body during recovery' && reads === 2) child.body += '\nConcurrent note.';
+    if (change === 'labels during recovery' && reads === 2) child.labels.push({ name: 'concurrent-label' });
+    if (change === 'closed during recovery' && reads === 2) child.state = 'closed';
     return undefined;
   };
   const before = f.calls.length;
   expect(f.run).toThrow(/Issue #90 (closed|admission changed|changed before receipt recovery)/);
   expect(f.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
   expect(f.issuePosts()).toHaveLength(1);
-  expect(readBodyState(child.body, child.html_url)!.requests[0].command?.finishedAt).toBeNull();
+  expect(f.read(child.html_url, child.body)!.requests[0].command?.finishedAt).toBeNull();
 });
 
-it.each(['scoped', 'legacy'])('creates a new issue without reusing the closed issue’s %s plan', journal => {
+it('refuses to re-create a bound issue that was closed before publication completed', () => {
   const f = partialCreation();
   f.created().state = 'closed';
   const closedBody = f.created().body;
-  if (journal === 'legacy') {
-    const requestId = readBodyState(closedBody, f.created().html_url)!.requests[0].id;
-    const directory = `${f.config.root}/.state/native-metadata`;
-    const legacy = digest({ repository: repositoryStorageKey(f.repository), requestId });
-    renameSync(`${directory}/${readdirSync(directory)[0]}`, `${directory}/${legacy}.json`);
-  }
-  f.controls.before = (endpoint, method, input) => {
-    if (endpoint !== f.issueCollection || method !== 'POST') return undefined;
-    const issue = f.add(91, ['waiting']);
-    issue.body = String(input.body);
-    issue.title = String(input.title);
-    return JSON.stringify(issue);
-  };
-
-  expect(f.run()).toMatchObject({ issue: 91, label: 'ready' });
-  expect(f.run()).toMatchObject({ issue: 91, label: 'ready' });
-  const replacement = f.issues.get(91)!;
-  expect(replacement.labels).toContainEqual({ name: 'priority:low' });
-  expect(readBodyState(replacement.body, replacement.html_url)!.requests[0].command).toMatchObject({ issue: 91, exit: 0 });
+  expect(f.run).toThrow('Issue #90 changed before creation receipt completion');
   expect(f.created().body).toBe(closedBody);
-  expect(f.issuePosts()).toHaveLength(2);
+  expect(f.issuePosts()).toHaveLength(1);
 });

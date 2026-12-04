@@ -115,7 +115,8 @@ it('reads mixed historical and managed issues through the CLI without extra GitH
   expect(boardState.calls).toEqual(['graphql', 'graphql', 'graphql']);
   const requests = vi.mocked(execFileSync).mock.calls.filter(([command]) => command === 'gh');
   expect(requests.map(([, args, options]) => githubRequest(args ?? [], String(options?.input ?? '')).mutation)).toEqual([false, false, false]);
-  expect(() => taskStatus({ ...taskFromIssue(issue(3, active)), taskSections: sections })).toThrow('Issue lacks configured task sections');
+  const invalidTask = boardState.storage.run(() => taskStatus({ ...taskFromIssue(issue(3, active), config.githubReadiness!), taskSections: sections }));
+  expect(invalidTask.reason).toBe('Issue lacks configured task sections.');
   historical.requests[0].publication!.status = 'pending';
   boardState.issues = [issue(2, historical, historicalBody)];
   const invalid = ownerBoard.projectBoard(config, 'example').tasks[0];

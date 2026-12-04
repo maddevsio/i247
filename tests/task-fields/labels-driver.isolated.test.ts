@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
 import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
 import { nativePlanFixture } from '../fixtures/native-fixture.js';
-import { readBodyState, replaceBodyState } from '../../src/publication/github-body.js';
+import { readBodyState, replaceBodyState } from '../fixtures/github-update/legacy-issue-body.js';
 
 it('uses configured label type names and priority rank without native option mappings', () => {
   const f = labelsFixture();

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { add, queueState, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, queueState } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import * as batchOwner from '../../src/ci/ci-batch.js';
@@ -16,11 +16,9 @@ vi.mock('node:fs', async original => ({ ...await original<typeof fs>() }));
 
 async function preparedBatch(action: (context: ReturnType<typeof observeQueue>, batch: NonNullable<ReturnType<typeof prepareBatch>>, transport: ReturnType<typeof batchTransport>) => Promise<void>) {
   const transport = batchTransport(); add(1); add(2);
-  await withQueueRoot(async () => {
-    const context = observeQueue(queueState.config, 'example', actors.coordinator);
-    const batch = prepareBatch(context, selection.queueCandidates(context).candidates, vi.fn())!;
-    await action(context, batch, transport);
-  });
+  const context = observeQueue(queueState.config, 'example', actors.coordinator);
+  const batch = prepareBatch(context, selection.queueCandidates(context).candidates, vi.fn())!;
+  await action(context, batch, transport);
 }
 
 it.each(['success', 'unavailable'] as const)('reuses observed CI or retained intent with precedence disabled: %s', async status => {

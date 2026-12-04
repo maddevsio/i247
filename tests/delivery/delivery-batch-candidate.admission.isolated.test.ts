@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { add, edit, queueState, run, withQueueRoot } from '../fixtures/delivery-queue-fixture.js';
+import { add, edit, queueState, run } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -42,20 +42,18 @@ for (const stage of ['initial', 'late'] as const) it.each(cases)(`${stage} batch
     }
     return value;
   });
-  await withQueueRoot(async () => {
-    const waiting = run();
-    await vi.advanceTimersByTimeAsync(10);
-    const result = await waiting;
-    const rejected = scenario === 'failure' || scenario === 'stale-decision';
-    let expected;
-    if (stage === 'initial') expected = rejected ? [peer] : [bad, peer];
-    else if (rejected) expected = [1, peer];
-    else expected = [1, peer, bad];
-    expect(queueState.merged, JSON.stringify(result)).toEqual(expected);
-    expect(result.delivered).toBe(expected.length);
-    expect(result.entries.filter(entry => entry.status === 'skipped').map(entry => entry.pr)).toEqual(rejected ? [bad] : []);
-    if (scenario === 'failure') expect(result.entries.find(entry => entry.pr === bad)!.next).toContain('failed CI for current head and base');
-    const candidates = stage === 'initial' ? 1 : 2;
-    expect(transport.runs).toHaveLength(rejected ? candidates - 1 : candidates);
-  });
+  const delivery = run();
+  await vi.advanceTimersByTimeAsync(10);
+  const result = await delivery;
+  const rejected = scenario === 'failure' || scenario === 'stale-decision';
+  let expected;
+  if (stage === 'initial') expected = rejected ? [peer] : [bad, peer];
+  else if (rejected) expected = [1, peer];
+  else expected = [1, peer, bad];
+  expect(queueState.merged, JSON.stringify(result)).toEqual(expected);
+  expect(result.delivered).toBe(expected.length);
+  expect(result.entries.filter(entry => entry.status === 'skipped').map(entry => entry.pr)).toEqual(rejected ? [bad] : []);
+  if (scenario === 'failure') expect(result.entries.find(entry => entry.pr === bad)!.next).toContain('failed CI for current head and base');
+  const candidates = stage === 'initial' ? 1 : 2;
+  expect(transport.runs).toHaveLength(rejected ? candidates - 1 : candidates);
 });

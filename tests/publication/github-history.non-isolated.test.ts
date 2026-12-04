@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { boundHistory } from '../../src/publication/github-history.js';
 
-import { currentDecision, replaceBodyState, readBodyState, type BodyState } from '../../src/publication/github-body.js';
+import { currentDecision, type BodyState } from '../../src/publication/github-body.js';
+import { replaceBodyState, readBodyState } from '../fixtures/github-update/legacy-issue-body.js';
 
 import { canonicalState, canonicalText, bodyTime, taskUrl } from '../fixtures/github-fixture.js';
 

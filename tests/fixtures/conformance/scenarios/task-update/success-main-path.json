@@ -15,7 +15,7 @@
     "json"
   ],
   "files": {
-    "$fixture": "496e86056b9d774a"
+    "$fixture": "b74c18ea0a61bd55"
   },
   "transport": [
     {
@@ -29,60 +29,92 @@
       }
     },
     {
-      "$fixture": "d3271990c44326ac"
+      "$fixture": "3b8e8512e6ecf879"
     },
     {
-      "$fixture": "d3271990c44326ac"
-    },
-    {
-      "$fixture": "d3271990c44326ac"
+      "$fixture": "3b8e8512e6ecf879"
     },
     {
       "args": [
         "api",
-        "repos/maddevsio/project-24-7/issues/8",
+        "graphql",
+        "--include",
         "--method",
-        "PATCH",
+        "POST",
         "--input",
         "-"
       ],
-      "input": "{\"body\":\"<!-- project-24-7:execution:start -->\\n| Field | Current slice status |\\n| --- | --- |\\n| Readiness | ❔ unknown — no automatic ready/merge grant; product acceptance is separate |\\n| Owner | worker |\\n| Wait | Current owner result/decision pending |\\n| Next | Assigned owner supplies current scoped evidence |\\n| Publication | No pending publication operation |\\n| Source | 2026-11-13T06:43:29.864Z; historical GitHub report, not live T3 alarm state |\\n<!-- project-24-7:execution:end -->\\n\\n<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 2,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T06:43:29.864Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"snapshot\\\": \\\"## Outcome and problem\\\\n\\\\nA bounded, verifiable result.\\\\n\\\"\\n  },\\n  \\\"assignment\\\": {\\n    \\\"id\\\": \\\"owned-work\\\",\\n    \\\"owner\\\": \\\"worker\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"scope\\\": [\\n      \\\"SCOPE\\\"\\n    ],\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"at\\\": \\\"2026-11-10T20:00:00Z\\\",\\n    \\\"active\\\": true\\n  },\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": {\\n    \\\"threadId\\\": \\\"builder\\\",\\n    \\\"link\\\": \\\"t3-thread://v2/environment/worker\\\",\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n  },\\n  \\\"progress\\\": null,\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"inline-reconcile\\\",\\n      \\\"digest\\\": \\\"a20e0bf8a00933820834e735f0811a292fa8551eceacb265d69c52e3ac7908d1\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":1,\\\\\\\"requestId\\\\\\\":\\\\\\\"inline-reconcile\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"reconcile\\\\\\\"}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-update\\\",\\n        \\\"issue\\\": 8,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"worker\\\",\\n        \\\"role\\\": \\\"implementer\\\",\\n        \\\"assignmentId\\\": \\\"owned-work\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:43:29.864Z\\\",\\n        \\\"finishedAt\\\": null,\\n        \\\"exit\\\": null,\\n        \\\"recovery\\\": \\\"Repeat the original task-update command with requestId=inline-reconcile\\\"\\n      },\\n      \\\"publication\\\": null\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"}",
+      "input": "{\"query\":\"query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issue(number:8){number body lastEditedAt userContentEdits(first:100){nodes{id editedAt deletedAt}}}} rateLimit{cost remaining resetAt}}\",\"variables\":{\"owner\":\"maddevsio\",\"name\":\"project-24-7\"}}",
       "stdout": {
-        "$fixture": "d87cac443596054e"
+        "data": {
+          "repository": {
+            "issue": {
+              "lastEditedAt": null,
+              "userContentEdits": {
+                "nodes": []
+              }
+            }
+          },
+          "rateLimit": {
+            "cost": 1
+          }
+        }
       }
     },
     {
-      "$fixture": "b27e2fdea11ee05d"
+      "$fixture": "3b8e8512e6ecf879"
     },
     {
-      "$fixture": "b27e2fdea11ee05d"
-    },
-    {
-      "$fixture": "b27e2fdea11ee05d"
+      "$fixture": "3b8e8512e6ecf879"
     },
     {
       "args": [
         "api",
-        "repos/maddevsio/project-24-7/issues/8",
-        "--method",
-        "PATCH",
-        "--input",
-        "-"
-      ],
-      "input": "{\"body\":\"<!-- project-24-7:execution:start -->\\n| Field | Current slice status |\\n| --- | --- |\\n| Readiness | ❔ unknown — no automatic ready/merge grant; product acceptance is separate |\\n| Owner | worker |\\n| Wait | Current owner result/decision pending |\\n| Next | Assigned owner supplies current scoped evidence |\\n| Publication | No pending publication operation |\\n| Source | 2026-11-13T06:43:29.869Z; historical GitHub report, not live T3 alarm state |\\n<!-- project-24-7:execution:end -->\\n\\n<!-- project-24-7:metadata:start -->\\n<details><summary>Production metadata v1 (managed)</summary>\\n\\n```json\\n{\\n  \\\"schemaVersion\\\": 1,\\n  \\\"version\\\": 3,\\n  \\\"issue\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n  \\\"updatedAt\\\": \\\"2026-11-13T06:43:29.869Z\\\",\\n  \\\"requirements\\\": {\\n    \\\"algorithm\\\": \\\"sha256\\\",\\n    \\\"hash\\\": \\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\",\\n    \\\"snapshot\\\": \\\"## Outcome and problem\\\\n\\\\nA bounded, verifiable result.\\\\n\\\"\\n  },\\n  \\\"assignment\\\": {\\n    \\\"id\\\": \\\"owned-work\\\",\\n    \\\"owner\\\": \\\"worker\\\",\\n    \\\"role\\\": \\\"implementer\\\",\\n    \\\"sessionId\\\": \\\"builder\\\",\\n    \\\"workCycle\\\": 1,\\n    \\\"scope\\\": [\\n      \\\"SCOPE\\\"\\n    ],\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\",\\n    \\\"at\\\": \\\"2026-11-10T20:00:00Z\\\",\\n    \\\"active\\\": true\\n  },\\n  \\\"decisionAssignments\\\": [],\\n  \\\"binding\\\": {\\n    \\\"threadId\\\": \\\"builder\\\",\\n    \\\"link\\\": \\\"t3-thread://v2/environment/worker\\\",\\n    \\\"reference\\\": \\\"https://github.com/maddevsio/project-24-7/issues/8\\\"\\n  },\\n  \\\"progress\\\": null,\\n  \\\"decisions\\\": [],\\n  \\\"requirementsHistory\\\": [],\\n  \\\"legacy\\\": {\\n    \\\"disposition\\\": \\\"historical-provenance-only\\\",\\n    \\\"references\\\": []\\n  },\\n  \\\"requests\\\": [\\n    {\\n      \\\"id\\\": \\\"inline-reconcile\\\",\\n      \\\"digest\\\": \\\"a20e0bf8a00933820834e735f0811a292fa8551eceacb265d69c52e3ac7908d1\\\",\\n      \\\"tool\\\": \\\"github.update\\\",\\n      \\\"operation\\\": \\\"{\\\\\\\"projectId\\\\\\\":\\\\\\\"example\\\\\\\",\\\\\\\"issue\\\\\\\":8,\\\\\\\"expectedVersion\\\\\\\":1,\\\\\\\"requestId\\\\\\\":\\\\\\\"inline-reconcile\\\\\\\",\\\\\\\"action\\\\\\\":\\\\\\\"reconcile\\\\\\\"}\\\",\\n      \\\"command\\\": {\\n        \\\"verb\\\": \\\"task-update\\\",\\n        \\\"issue\\\": 8,\\n        \\\"pr\\\": null,\\n        \\\"head\\\": null,\\n        \\\"alias\\\": \\\"worker\\\",\\n        \\\"role\\\": \\\"implementer\\\",\\n        \\\"assignmentId\\\": \\\"owned-work\\\",\\n        \\\"startedAt\\\": \\\"2026-11-13T06:43:29.864Z\\\",\\n        \\\"finishedAt\\\": \\\"2026-11-13T06:43:29.869Z\\\",\\n        \\\"exit\\\": 0\\n      },\\n      \\\"publication\\\": null\\n    }\\n  ]\\n}\\n```\\n</details>\\n<!-- project-24-7:metadata:end -->\\n\\n## Outcome and problem\\n\\nA bounded, verifiable result.\\n\"}",
-      "stdout": {
-        "$fixture": "0db0623a160790b0"
-      }
-    },
-    {
-      "args": [
-        "api",
-        "repos/maddevsio/project-24-7/issues/8"
+        "repos/maddevsio/project-24-7/issues/8/comments?per_page=100&page=1",
+        "--include"
       ],
       "input": "",
+      "stdout": []
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8/comments",
+        "--method",
+        "POST",
+        "--input",
+        "-"
+      ],
+      "input": "{\"body\":\"Accepted updated [#8](https://github.com/maddevsio/project-24-7/issues/8) requirements: `93b356595917` → `b814c9c5f1ff`.\\n\\n<!-- i247:event {\\\"v\\\":1,\\\"event\\\":\\\"reconciled\\\",\\\"id\\\":\\\"f18c98fd5b3e858f40295bc0f71292c86e342afdae5dab2421f06fabf8efcb90\\\",\\\"data\\\":{\\\"from\\\":{\\\"sha256\\\":\\\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\\\"},\\\"to\\\":{\\\"sha256\\\":\\\"b814c9c5f1ff81b23eb822d72c7c263ed8290f9de41feb16afcd7fa299a779a8\\\"}}} -->\"}",
       "stdout": {
-        "$fixture": "0db0623a160790b0"
+        "id": 7008,
+        "body": "Accepted updated [#8](https://github.com/maddevsio/project-24-7/issues/8) requirements: `93b356595917` → `b814c9c5f1ff`.\n\n<!-- i247:event {\"v\":1,\"event\":\"reconciled\",\"id\":\"f18c98fd5b3e858f40295bc0f71292c86e342afdae5dab2421f06fabf8efcb90\",\"data\":{\"from\":{\"sha256\":\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\"},\"to\":{\"sha256\":\"b814c9c5f1ff81b23eb822d72c7c263ed8290f9de41feb16afcd7fa299a779a8\"}}} -->",
+        "html_url": "https://github.com/maddevsio/project-24-7/issues/8#issuecomment-7008",
+        "user": {
+          "login": "blitz-1306"
+        }
       }
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/issues/8/comments?per_page=100&page=1",
+        "--include"
+      ],
+      "input": "",
+      "stdout": [
+        {
+          "id": 7008,
+          "body": "Accepted updated [#8](https://github.com/maddevsio/project-24-7/issues/8) requirements: `93b356595917` → `b814c9c5f1ff`.\n\n<!-- i247:event {\"v\":1,\"event\":\"reconciled\",\"id\":\"f18c98fd5b3e858f40295bc0f71292c86e342afdae5dab2421f06fabf8efcb90\",\"data\":{\"from\":{\"sha256\":\"93b356595917f27d1ca8e364c88b127cfe78c2b603c2e081356bda1787092f0c\"},\"to\":{\"sha256\":\"b814c9c5f1ff81b23eb822d72c7c263ed8290f9de41feb16afcd7fa299a779a8\"}}} -->",
+          "html_url": "https://github.com/maddevsio/project-24-7/issues/8#issuecomment-7008",
+          "user": {
+            "login": "blitz-1306"
+          }
+        }
+      ]
+    },
+    {
+      "$fixture": "3b8e8512e6ecf879"
     }
   ],
   "expected": {
@@ -94,6 +126,28 @@
   },
   "processes": {
     "git": [
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
       {
         "args": [
           "rev-parse",
@@ -117,7 +171,32 @@
           "-z"
         ],
         "stdout": "worktree $ROOT/main\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/main\u0000\u0000worktree $ROOT\u0000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000branch refs/heads/feature/task\u0000\u0000"
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--quiet",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
       }
     ]
+  },
+  "modes": {
+    ".i247": 448
   }
 }

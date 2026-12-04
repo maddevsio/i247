@@ -4,8 +4,8 @@ import { githubNumberSchema } from '../model/github-number.js';
 import { imageAttachments } from './task-attachments.js';
 import { z } from 'zod';
 import { requirementsText } from '../cli/markdown-source.js';
-import { readBodyState, requirementsSchema, type BodyState } from '../publication/github-body.js';
-import { issueProtocolState, issueRecordGeneration } from '../publication/github-issue-records.js';
+import { requirementsSchema, type BodyState } from '../publication/github-body.js';
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import { github, githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
 
 const progressSliceLimit = 5;
@@ -32,63 +32,36 @@ export { requirementsText as issueRequirements };
 
 type SourceRecord = { record: z.infer<typeof recordSchema>; url: string; timestamp: string; id: number };
 
-function bodyRecords(state: BodyState): SourceRecord[] {
+function installationRecords(state: BodyState): SourceRecord[] {
   const assignment = state.assignment;
   if (!assignment?.active) return [];
   const relation = { schemaVersion: 1 as const, owner: assignment.owner, workCycle: assignment.workCycle, assignmentRequestId: assignment.id };
   const records: SourceRecord[] = [{ record: { schemaVersion: 1, kind: 'assignment', requestId: assignment.id,
     issue: state.issue, owner: assignment.owner, workCycle: assignment.workCycle, role: assignment.role, requirements: state.requirements },
     url: assignment.reference, timestamp: assignment.at, id: 0 },
-  { record: { ...relation, kind: 'requirements-reconcile', requestId: `body-${state.version}-requirements`, requirements: state.requirements },
+  { record: { ...relation, kind: 'requirements-reconcile', requestId: `installation-${state.version}-requirements`, requirements: state.requirements },
     url: state.issue, timestamp: state.updatedAt, id: 1 }];
-  if (state.binding) records.push({ record: { ...relation, kind: 'binding-receipt', requestId: `body-${state.version}-binding`, ...state.binding },
+  if (state.binding) records.push({ record: { ...relation, kind: 'binding-receipt', requestId: `installation-${state.version}-binding`, ...state.binding },
     url: state.binding.reference, timestamp: assignment.at, id: 2 });
-  if (state.progress) records.push({ record: { ...relation, kind: 'worker-progress', requestId: `body-${state.version}-progress`,
+  if (state.progress) records.push({ record: { ...relation, kind: 'worker-progress', requestId: `installation-${state.version}-progress`,
     revision: state.progress.sha, requirementsHash: state.progress.requirementsHash, reason: state.progress.reason, next: state.progress.next, trigger: state.progress.trigger,
     evidence: state.progress.evidence, slices: state.progress.slices }, url: state.issue, timestamp: state.progress.at, id: 3 });
   return records;
 }
 
-/** Project list observations without fetching legacy comment history. */
-export function taskFromIssue(issue: z.infer<typeof issueSchema>, config?: Pick<ReadinessConfig, 'repository' | 'bodyWriter' | 'taskSections'>) {
-  const comments = config && issueRecordGeneration(issue.body ?? '');
-  const metadata = comments ? issueProtocolState(config, issue) : readBodyState(issue.body ?? '', issue.html_url);
-  if (metadata) return { issue, records: bodyRecords(metadata), metadata, source: comments ? 'managed-comments' as const : 'managed-body' as const };
-  return { issue, records: [], metadata: null, source: 'legacy-comments-read-only' as const };
+/** Project a list view from the same actionable state as task-status. */
+export function taskFromIssue(issue: z.infer<typeof issueSchema>, config?: Pick<ReadinessConfig, 'repository' | 'bodyWriter' | 'taskSections' | 'installation'>) {
+  const metadata = issueProtocolState(config ?? {}, issue);
+  return { issue, records: metadata ? installationRecords(metadata) : [], metadata, source: metadata ? 'installation' as const : 'unmanaged' as const };
 }
 
-/** Read bounded, authored source records. Generated headers/labels are never assignment evidence. */
+/** Attachment reads never supply ownership or decision authority. */
 export function observeTask(config: ReadinessConfig, number: number, attachments = false) {
   const endpoint = `repos/${config.repository}/issues/${number}`;
   const issue = issueSchema.parse(github(endpoint, undefined, attachments));
   if (issue.number !== number) throw new Error('GitHub returned a different issue');
-  const commentStorage = issueRecordGeneration(issue.body ?? '');
-  const metadata = issueProtocolState(config, issue);
-  const comments = !metadata || attachments ? githubPages(`${endpoint}/comments`, commentSchema, attachments) : [];
-  const images = attachments ? imageAttachments(issue, comments) : [];
-  if (metadata) return { issue, records: bodyRecords(metadata), metadata, images, source: commentStorage ? 'managed-comments' as const : 'managed-body' as const };
-  return { issue, records: legacyRecords(comments, config.bodyWriter), metadata: null, images, source: 'legacy-comments-read-only' as const };
+  const images = attachments ? imageAttachments(issue, githubPages(`${endpoint}/comments`, commentSchema, true)) : [];
+  return { ...taskFromIssue(issue, config), images };
 }
 
-export function readLegacyTaskRecords(config: ReadinessConfig, number: number) {
-  const comments = githubPages(`repos/${config.repository}/issues/${number}/comments`, commentSchema);
-  return legacyRecords(comments, config.bodyWriter);
-}
-
-function legacyRecords(comments: z.infer<typeof commentSchema>[], writer: string) {
-  const records: SourceRecord[] = [];
-  for (const comment of comments) {
-    if (comment.user.login !== writer) continue;
-    const marker = /<!-- project-24-7:(assignment|requirements-reconcile|binding-receipt|worker-progress):v1 -->/g;
-    const matches = [...comment.body.matchAll(marker)];
-    if (matches.length === 0) continue;
-    const json = comment.body.match(/```json\n([\s\S]*?)\n```/);
-    if (matches.length !== 1 || !json) throw new Error(`Malformed canonical record ${comment.html_url}; unknown`);
-    const record = recordSchema.parse(JSON.parse(json[1]));
-    if (record.kind !== matches[0][1]) throw new Error(`Canonical marker/kind mismatch ${comment.html_url}`);
-    records.push({ record, url: comment.html_url, timestamp: comment.created_at, id: comment.id });
-  }
-  records.sort((a, b) => a.id - b.id);
-  return records;
-}
 export type TaskObservation = Omit<ReturnType<typeof observeTask>, 'images'> & { taskSections?: string[]; readRequirementsHash?: () => string | null; images?: ReturnType<typeof imageAttachments> };

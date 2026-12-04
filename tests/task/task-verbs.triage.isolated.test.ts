@@ -2,7 +2,7 @@ import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { run, verbState, data } from '../fixtures/task-verb-fixture.js';
-import { readBodyState } from '../../src/publication/github-body.js';
+import { readBodyState } from '../fixtures/github-update/legacy-issue-body.js';
 import { projectTaskStatus } from '../../src/task/task-status.js';
 import { renderTask } from '../../src/task/render-task-status.js';
 import * as fs from 'node:fs';

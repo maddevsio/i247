@@ -28,10 +28,10 @@ function authorizeVerb(config: FactoryConfig, actor: Actor, input: ActiveVerbInp
 
 function verbProject(config: FactoryConfig, actor: Actor, input: ActiveVerbInput) {
   const contract = (config.id === input.projectId) ? config.githubReadiness : undefined;
-  if (!contract) throw new Error('Project has no GitHub BODY contract');
+  if (!contract) throw new Error('Project has no GitHub readiness contract');
   const project = config;
   if (input.command === 'review' || input.command === 'decide') validateNotesLength(input.notes, project.policy.decisionNotesCharacters);
-  const settings = githubObservation.readinessForIssue({ ...contract, invocationConfigPath: selectedConfigSource(config, 'invocation'), workflow: readWorkflow(config, project), tasks: project.tasks, priorities: project.priorities, root: project.root, policy: project.policy, stalled: project.tasks.stall }, input.issue);
+  const settings = githubObservation.readinessForIssue({ ...contract, installation: config, invocationConfigPath: selectedConfigSource(config, 'invocation'), workflow: readWorkflow(config, project), tasks: project.tasks, priorities: project.priorities, root: project.root, policy: project.policy, stalled: project.tasks.stall }, input.issue);
   const policies = decisionPolicy.decisionsFor(settings);
   const purposes = Object.keys(policies).filter(p => policies[p].roles.includes(actor.role));
   const decisionPurpose = input.command === 'decide' ? input.purpose : undefined;

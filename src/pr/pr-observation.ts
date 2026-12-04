@@ -5,7 +5,7 @@ import { githubNumberSchema } from '../model/github-number.js';
 import { integrationFields } from './pr-integration.js';
 import { deliveryStages } from '../config/workflow.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { assertBodyBudget, githubBodyByteLimit } from '../github/body-budget.js';
+import { assertBodyBudget } from '../github/body-budget.js';
 import { type BodyState } from '../publication/github-body.js';
 import { requirementsText } from '../cli/markdown-source.js';
 import { createHash } from 'node:crypto';
@@ -19,7 +19,9 @@ export type { ReadinessConfig } from '../config/readiness.js';
 export function readinessForIssue(config: ProjectReadiness, issue: number): ReadinessConfig {
   if (!config.taskDefaults) throw new Error('Issue requires configured shared taskDefaults');
   const required = config.workflow ? deliveryStages(config.workflow).flatMap(stage => stage.declaredRequires ?? []) : [];
-  return { ...config, ...config.taskDefaults, outcomes: config.taskDefaults.outcomes.map(row => required.includes(row.id) ? { ...row, requiredForDelivery: true } : row), issue };
+  const settings = { ...config, ...config.taskDefaults, outcomes: config.taskDefaults.outcomes.map(row => required.includes(row.id) ? { ...row, requiredForDelivery: true } : row), issue };
+  if (config.installation) Object.defineProperty(settings, 'installation', { value: config.installation, enumerable: false });
+  return settings;
 }
 
 const sha = commitShaSchema;
@@ -42,7 +44,7 @@ const currentUserSchema = z.object({ login: z.string() });
 export function github(endpoint: string, body?: { body: string; labels?: string[] }, full = false): unknown {
   const args = ['api', endpoint];
   if (full) args.push('-H', 'Accept: application/vnd.github.full+json');
-  if (body) { assertBodyBudget(body.body, githubBodyByteLimit); args.push('--method', 'PATCH', '--input', '-'); }
+  if (body) { assertBodyBudget(body.body); args.push('--method', 'PATCH', '--input', '-'); }
   try {
     return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', timeout: githubReadTimeoutMs,
       maxBuffer: githubRichResponseByteLimit, input: body ? JSON.stringify(body) : undefined, stdio: ['pipe', 'pipe', 'pipe'] }));

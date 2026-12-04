@@ -18,7 +18,6 @@ import {
 import { policiesSchema } from './policy-config.js';
 import { resolveExecutionTopology, validateConfigReferences } from './config-validation.js';
 import { executionTopologySchema, rolePlacement } from './execution-topology/schema.js';
-import { metadataBudgetSchema } from './metadata-budget.js';
 import { normalizeConfigDurations } from './config-durations.js';
 import { z } from 'zod';
 import { throttleSchema } from './throttle-schema.js';
@@ -173,7 +172,6 @@ export const configSchema = z.strictObject({
       trustedApprovers: z.array(z.string().regex(/^[A-Za-z0-9-]+$/)).min(1).optional().describe("GitHub logins trusted to apply READY after the latest issue edit."),
       testFixture: z.boolean().default(false).describe("Isolated fixture permission boundary; never enable for live work."),
       repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).describe("GitHub owner/repository."),
-      metadataBudgetBytes: metadataBudgetSchema,
       progressLimitMs: z.int().positive().optional().describe("Age bound for reported progress in milliseconds."),
       prBody: z.strictObject({ summaryLimit: z.int().positive().max(configurationLimits.prProseLimit), notesLimit: z.int().positive().max(configurationLimits.prProseLimit) }).optional().describe("PR prose character limits (defaults: summary 600, notes 400)."),
       bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/).describe("GitHub login authorized to publish managed bodies."),
@@ -257,5 +255,6 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, input);
   const config = parsed.data;
   validateConfigReferences(config, baseDirectory);
+  if (config.githubReadiness) Object.defineProperty(config.githubReadiness, 'installation', { value: config });
   return config;
 }

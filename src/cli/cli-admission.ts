@@ -30,6 +30,6 @@ function admitPlacement(config: FactoryConfig, { command, values }: CliContext) 
 }
 
 function invalidateStoppedBoundary(config: FactoryConfig, command: string) {
-  const newWork = ['github-call', 'task-start', 'task-assign', 'deliver', 'deliver-queue', 'ci-dispatch', 'task-new', 'task-edit', 'task-records'].includes(command);
+  const newWork = ['github-call', 'task-start', 'task-assign', 'deliver', 'deliver-queue', 'ci-dispatch', 'task-new', 'task-edit'].includes(command);
   observeInvocation(config, `Actual CLI writer invocation: ${command}`, newWork);
 }

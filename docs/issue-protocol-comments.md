@@ -1,79 +1,104 @@
-# Issue protocol comments
+# GitHub Issue events
 
-Use the released CLI and an authorized task editor to convert one existing issue with
-`i247 task-records --role ROLE --session SESSION --issue N`.
-The command writes and verifies the comment checkpoint before replacing the legacy
-metadata and generated views with one hidden generation marker. It reads the issue
-back to verify which format is authoritative. An interrupted conversion can be
-retried with the same arguments.
+The first and only GitHub Issue comment for a confirmed event contains visible
+Markdown, a blank line and a final `i247:event` marker. The marker is plain
+UTF-8 JSON. It identifies the event and carries the references needed to check
+it. Ordinary commands leave the Issue description byte-for-byte unchanged.
+Creation, start, progress checkpoints and command bookkeeping add no Issue
+comment.
 
-An issue with the generation marker uses records from the configured publisher’s
-comments. Issues still using legacy BODY records remain readable. Preserve the
-hidden marker when editing a converted issue in GitHub. After conversion, task
-commands leave the description unchanged. Requirements edits can be made in
-GitHub or with `task-edit`. If the accepted digest changes, the assigned owner
-must run `task-reconcile` before starting or submitting a result. Status and
-delivery use the current requirements digest. Existing results and reviews retain
-the digest they were recorded against.
+```markdown
+[PR #123](https://github.com/example/repo/pull/123) is ready for review at `192391912345`.
 
-`task-records --rollback` restores legacy storage for one issue. It needs the accepted
-requirements text to match the current description and the restored body to fit
-GitHub’s limit. Rollback seals the comment generation and restores the state
-through that seal, including comments accepted while rollback was preparing.
-If the BODY update is interrupted, retry rollback. To resume comment writes
-while the issue still uses comments, run `task-records` without `--rollback`.
-Pending receipts and retained candidate evidence are carried across. Old comment
-generations remain in the discussion. If GitHub allocated the issue number before
-`task-new` finished, conversion binds the checkpoint to that issue and keeps the
-creation receipt pending. Repeating the original `task-new` in either format
-finishes the receipt on the same issue or returns the already completed result.
-
-## Record format
-
-The hidden `project-24-7:issue-record:v1` marker wraps UTF-8 JSON encoded as
-base64. The issue marker binds the generation, and records name the issue URL.
-The reader traverses complete GitHub comment pages in ascending comment ID,
-ignores other authors and skips duplicate accepted records. Operation keys and
-command receipts remain available in diagnostics. Rendered messages report
-assignment, release, reconciliation, submission, review and delivery.
-The writer first posts a hidden change and verifies replay accepted it. It then
-edits that same comment to display the notice. A rejected record stays hidden.
-Retrying an accepted operation can finish a notice whose update was interrupted.
-
-Every record requires `issue` (URL), `generation` (SHA-256 hex digest) and
-`kind` (`checkpoint`, `checkpoint-part`, `change` or `storage`). A checkpoint requires the validated
-issue state, including assignment, candidate evidence and receipts. Oversized
-checkpoints use parts with an integer `index` starting at zero, an integer
-`total` from two to four, the SHA-256 `hash` of the serialized checkpoint, and
-up to 32,000 ASCII characters of `data` per part. The reader assembles and
-validates the full checkpoint before conversion switches the issue anchor. A change
-requires `at` (ISO timestamp), `requirements` (accepted SHA-256), `assignment`
-(digest of the primary assignment or null) and a nonempty `changes` array.
-Each change requires `field` (state field name) and `previous` (expected
-SHA-256 or null for absence), with optional `key` (record ID) and `value`
-(JSON). Omission of `value` removes the field or keyed entry. The optional
-`notice` string holds the text to reveal after readback. State versions
-advance on accepted changes. An independent change can be applied after another
-change when its requirements, ownership and changed fields still match.
-Review assignments for one role must have disjoint active scopes. A storage
-record requires `previous` (the last accepted storage comment ID, or zero)
-and `sealed` (boolean). Replay accepts ordinary changes while the generation
-is open and accepts only the matching storage transition while it is sealed.
-
-The requirements record stores `algorithm` (`sha256`), `hash` (hex) and an
-optional `editId`. An edit ID is retained when exactly one GitHub edit matches
-the observed description and latest edit time. The digest remains usable if
-GitHub provides no matching edit. Comments do not store copies of requirements
-text. GitHub may redact edits or expire intermediate history. [Record schema](../src/publication/github-comment-record.ts) · [GitHub edit history](https://docs.github.com/en/communities/moderating-comments-and-conversations/tracking-changes-in-a-comment)
-
-```json
-{
-  "issue": "https://github.com/example/repo/issues/85",
-  "generation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "kind": "change",
-  "at": "2026-12-04T15:06:00Z",
-  "requirements": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "assignment": null,
-  "changes": [{"field": "executionHistory", "previous": null, "value": []}]
-}
+<!-- i247:event {"v":1,"event":"ready_for_review","id":"64-character digest of the logical event","data":{"pr":123,"head":"1923919123456789012345678901234567890123"}} -->
 ```
+
+| Field | Type and use |
+| --- | --- |
+| `v` | Required integer `1`. Readers reject unknown versions. |
+| `event` | Required event type from the table below. |
+| `id` | Required opaque string. The same logical event uses the same ID on retry. |
+| `data` | Event-specific object. Omitted only for an actionable blocker that needs no additional reference. |
+
+| Event | Data |
+| --- | --- |
+| `assigned` | Owner alias and accepted requirements revision. |
+| `released` | The assignment event ID. |
+| `reconciled` | Previous and current requirements revisions. |
+| `ready_for_review` | PR number and full head SHA. |
+| `changes_requested`, `approved` | PR number, full head SHA and the PR comment or native review ID. |
+| `blocked` | When recording a decision, its PR number, full head SHA and comment or review ID. Native dependency relations already explain routine waits. |
+| `delivered` | PR number. The visible message links the verified merge and closed Issue. |
+
+A requirements revision has the full `sha256` digest and an optional `editId`.
+A decision reference has `commentId` and an optional `editId`, or `reviewId`
+for a native review. Revision notes link the source and show the edit time when
+GitHub retains it. GitHub can redact or evict edit history. The digest still
+checks equality, and previous text may be unavailable. [GitHub edit history](https://docs.github.com/en/communities/moderating-comments-and-conversations/tracking-changes-in-a-comment)
+
+A changes request or decision blocker links a short verified reason to its PR
+decision when available. Longer notes stay in the decision and the card links
+directly to the requested changes or blocker.
+
+Only a comment authored by the configured GitHub writer and bearing the same
+event ID can confirm a prior attempt. An uncertain response leaves the command
+incomplete. Repeating the original command observes the effect and the event
+before posting again. Conflicting event data requires inspection.
+
+## Recovery facts
+
+The existing managed installation retains the admitted task version, accepted
+requirements digest, role/session/cycle and scope, active execution, exact
+candidate and decision bindings, and the expected merge tuple. GitHub supplies
+current Issue prose, labels, native dependencies, PR prose and review evidence,
+CI, merge and closure. The factory retains a command digest, authenticated
+actor and the phase needed to finish publication. A pending result retains its
+report until the PR publication is confirmed. A completed review links to the
+PR discussion for its full notes.
+
+A task creation attempt records its identity before sending the Issue POST.
+When a response binds the returned Issue number to that attempt, retry can
+complete the same Issue. After an ambiguous response with no proven Issue
+number, retry refuses to adopt a title/body match or send another POST.
+
+The previous conversion and rollback command has been removed. Historical
+comments remain on their original Issues. Post-switch inspection and any
+manual cleanup belong to the supervisor.
+
+## Controlled verification
+
+Each sequence starts with its own installation state and controlled GitHub
+responses. The captured first POST bodies are rendered separately with
+CommonMark and their final JSON markers are validated against the event schema.
+
+| Command sequence | Checked result |
+| --- | --- |
+| Start with an existing assignment | Zero Issue comments and unchanged prose. |
+| Submit after an authorized requirements edit, then reconcile | The stale submission adds zero cards. Reconciliation adds one card and records the new digest. |
+| Submit with lost PR confirmation, then repeat | Zero cards before confirmation. The repeat adds the single exact-head result card. |
+| Submit with lost Issue-comment response, then repeat | The repeat finds the same event ID. Exactly one result card remains. |
+| Release an existing assignment, then assign with observed edit history | One release and one assignment card. The assignment links the Issue, digest and matching edit time. |
+| Repeat an independent approval after a 42.8 KB edit | One approval on the Issue and one full review in the PR. A later reconciliation invalidates the approval for the new digest. |
+| Retry delivery with the PR already merged and the Issue already closed | One delivery card. Label repair, branch cleanup and dependent promotion complete without a second merge or closure. |
+| Retry a timed-out creation with no proven Issue number | The command refuses an unrelated matching Issue and sends no second create request. |
+
+The sample set exercises all eight notice variants without deploying or writing
+to GitHub. It establishes the local CommonMark appearance and the outgoing
+JSON. The production switch and supervisor cleanup are separate checks.
+
+## Ownership at the switch
+
+An existing in-progress label can warn of an active assignment whose role,
+session and work cycle are absent from the new installation. In this case
+task-status reports ownership as unknown, board blocks reassignment, and the
+assignment command refuses. Board can still identify a PR that explicitly
+links the Issue. The link alone cannot authenticate the worker's submission,
+review or delivery authority.
+
+Before reopening general publication, the supervisor records the disposition of
+each active pre-switch task and verifies that its previous writer and uncertain
+operations have been resolved. When work must continue, the supervisor verifies
+the old ownership has ended before the stale in-progress label is cleared.
+A new assignment and any required result and independent review use the normal
+commands and the current exact revision. Historical evidence remains available
+on GitHub.

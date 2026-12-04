@@ -46,7 +46,7 @@ it('publishes exact scoped worker evidence, returns ready only after current tab
   expect(ownerGithubUpdateFixture.updateState.f.state()).toEqual(retained); expect(ownerGithubUpdateFixture.updateState.f.pull.body).toBe(body);
   expect(ownerGithubUpdateFixture.updateState.f.calls.some(c => c.endpoint.includes('/comments') && c.patch)).toBe(false);
   const observed = projectTaskStatus(ownerGithubUpdateFixture.settings(), 8);
-  expect(observed.source).toBe('managed-body');
+  expect(observed.source).toBe('installation');
   expect(observed.owner).toBe('worker');
   expect(ownerGithubUpdateFixture.updateState.f.calls.some(c => c.endpoint.includes('/issues/8/comments'))).toBe(false);
 });

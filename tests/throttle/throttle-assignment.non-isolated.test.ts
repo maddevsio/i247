@@ -3,7 +3,7 @@ import * as observation from '../../src/pr/pr-observation.js';
 import { applyOwnership } from '../../src/task/github-update-ownership.js';
 import { withOwnershipThrottle } from '../../src/throttle/throttle-assignment.js';
 import type { Update } from '../../src/task/github-update-input.js';
-import { replaceBodyState } from '../../src/publication/github-body.js';
+import { replaceBodyState } from '../fixtures/github-update/legacy-issue-body.js';
 import { withThrottle, throttleKey } from '../../src/throttle/throttle-runtime.js';
 import { withThrottleStore } from '../../src/throttle/throttle-store.js';
 import { saveThrottleLedger } from '../../src/throttle/throttle-ledger.js';

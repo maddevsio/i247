@@ -34,7 +34,7 @@ it('prints expected refusals on one stderr line with exit 2 and preserves unexpe
 
 it.each(['read', 'write', 'history'] as const)('reports the metadata %s cap with exit 2 on one stderr line', async mode => {
   vi.resetModules();
-  const { readBodyState, replaceBodyState, metadataStart, metadataEnd } = await import('../../src/publication/github-body.js');
+  const { readBodyState, replaceBodyState, metadataStart, metadataEnd } = await import('../fixtures/github-update/legacy-issue-body.js');
   const { runCli } = await import('../../src/cli/cli.js');
   const large = 'x'.repeat(65537);
   const state = canonicalState();

@@ -12,8 +12,9 @@ const { githubCliState, request, startup } = useGithubCliFixture();
 const publicationResultSchema = z.looseObject({ next: z.string(), blockers: z.array(z.unknown()) });
 
 
-it('runs a GitHub-only immutable-role tool command without a Store or actor fields in tool input', async () => {
+it('uses the selected installation and immutable role without actor fields in the tool input', async () => {
   const output = vi.fn<(value: string) => void>();
+  githubCliState.f.issues.get(8)!.body += '\nRequirements updated by the author.\n';
   const file = request({ projectId: 'example', issue: 8, requestId: 'cli-reconcile', expectedVersion: 1, action: 'reconcile' });
   await cli.runCli(['--format', 'json', ...startup(), '--input-file', file, 'github-call', 'github.update'], output);
   expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ status: 'recorded' });
@@ -91,6 +92,7 @@ it('preserves unexpected failures inside the JSON parser', () => {
 
 it('uses inline JSON text for compatibility publication without selecting identity in the operation', async () => {
   const output: string[] = [];
+  githubCliState.f.issues.get(8)!.body += '\nRequirements updated by the author.\n';
   const text = JSON.stringify({ projectId: 'example', issue: 8, requestId: 'inline-reconcile', expectedVersion: 1, action: 'reconcile' });
   await cli.runCli(['task-update', ...startup(), '--text', text, '--format', 'json'], value => output.push(value));
   expect(JSON.parse(output[0])).toMatchObject({ status: 'recorded' });
@@ -102,6 +104,7 @@ it('refuses malformed inline operations through the same concise JSON boundary',
 
 it('validates whole-request JSON before rewriting the compatibility publication verb', async () => {
   const file = join(githubCliState.dir, 'whole-request.json');
+  githubCliState.f.issues.get(8)!.body += '\nRequirements updated by the author.\n';
   const text = JSON.stringify({ projectId: 'example', issue: 8, requestId: 'whole-reconcile', expectedVersion: 1, action: 'reconcile' });
   fs.writeFileSync(file, JSON.stringify({ text, format: 'json' }));
   const output: string[] = [];

@@ -3,20 +3,14 @@ import { sha256DigestSchema } from '../model/sha256-digest.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { acEvidence } from '../pr/pr-body-input.js';
-import { refreshRequirements, upgradeRequirements, snapshotHash } from './github-requirements.js';
-import { repositoryAlias } from '../github/repository-alias.js';
+import { snapshotHash } from './github-requirements.js';
 import type { Actor } from '../config/authorization.js';
 import { refuseUnfinishedCommand } from '../cli/command-receipt.js';
-import * as bodyBudget from '../github/body-budget.js';
-import * as commandStorage from '../cli/command-storage.js';
-import { boundHistory, historyLimits, type HistoryProtection } from './github-history.js';
-import { AdmissionBusy, VerbRefusal } from '../model/verb-refusal.js';
+import { historyLimits } from './github-history.js';
+import { AdmissionBusy } from '../model/verb-refusal.js';
 import { decisionNotesSchema } from '../config/decision-notes.js';
 import { z } from 'zod';
-import { managedSection } from '../cli/markdown-source.js';
 
-export const metadataStart = '<!-- project-24-7:metadata:start -->';
-export const metadataEnd = '<!-- project-24-7:metadata:end -->';
 const publicationLimits = {
   outcomeLimit: 30,
   progressSliceLimit: 5,
@@ -24,8 +18,6 @@ const publicationLimits = {
   resourceLimit: 30,
 };
 
-const metadataIndent = 2;
-const diagnosticFieldCount = 3;
 
 const sha = commitShaSchema;
 const reference = z.url();
@@ -68,7 +60,7 @@ export const bodyStateSchema = z.looseObject({ schemaVersion: z.int().positive()
   executionHistory: z.array(executionSchema).max(historyLimits.executionHistoryLimit).optional(),
   decisions: z.array(decisionSchema).max(historyLimits.decisionHistoryLimit), requirementsHistory: z.array(z.looseObject({ requirements: requirementsSchema, reference, at: z.iso.datetime() })).max(historyLimits.requirementsHistoryLimit),
   legacy: z.looseObject({ disposition: z.literal('historical-provenance-only'), references: z.array(reference).max(historyLimits.legacyReferenceLimit) }),
-  requests: z.array(z.looseObject({ id: text, digest: sha256DigestSchema, tool: z.enum(['github.update', 'github.decision']).optional(), operation: z.string().max(historyLimits.operationTextLimit).optional(), command: z.looseObject({ verb: text, issue: z.int().nonnegative(), pr: githubNumberSchema.nullable().optional(), head: sha.nullable().optional(), alias: text, role: text, sessionId: text.optional(), assignmentId: text.optional(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), exit: z.int().nullable(), recovery: text.optional() }).optional(), publication: z.looseObject({ pr: githubNumberSchema, sha, workCycle: z.int().positive(), status: z.enum(['pending', 'published', 'superseded']), error: text.nullable() }).nullable() })).max(historyLimits.requestHistoryLimit),
+  requests: z.array(z.looseObject({ id: text, digest: sha256DigestSchema, tool: z.enum(['github.update', 'github.decision']).optional(), mutation: z.strictObject({ action: text, purpose: text.optional(), targetId: text.optional(), assignmentId: text.optional() }).optional(), command: z.looseObject({ verb: text, issue: z.int().nonnegative(), pr: githubNumberSchema.nullable().optional(), head: sha.nullable().optional(), alias: text, role: text, sessionId: text.optional(), assignmentId: text.optional(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), exit: z.int().nullable(), recovery: text.optional() }).optional(), publication: z.looseObject({ pr: githubNumberSchema, sha, workCycle: z.int().positive(), status: z.enum(['pending', 'published', 'superseded']), error: text.nullable() }).nullable() })).max(historyLimits.requestHistoryLimit),
 });
 export type BodyState = z.infer<typeof bodyStateSchema>;
 
@@ -82,68 +74,6 @@ export function decisionScopesOverlap(first: DecisionScope, second: DecisionScop
 export function pendingPublications(state: BodyState | null) {
   const assignment = state?.assignment;
   return assignment?.active ? state!.requests.filter(request => request.publication?.status === 'pending' && request.publication.workCycle === assignment.workCycle) : [];
-}
-
-/** One bounded BODY protocol. Human tables and review-comment JSON are never parsed as evidence. */
-export function readBodyState(body: string, issue: string, sections?: string[]): BodyState | null {
-  const state = readStoredBodyState(body, issue);
-  if (state?.schemaVersion === 1) upgradeRequirements(state, body, sections);
-  return state;
-}
-
-/** Read persisted receipts without interpreting the issue's live requirements. */
-export function readStoredBodyState(body: string, issue: string): BodyState | null {
-  const located = managedSection(body, metadataStart, metadataEnd);
-  if (!located) return null;
-  const section = located.content;
-  if (Buffer.byteLength(section, 'utf8') > bodyBudget.githubBodyByteLimit) throw new VerbRefusal('Production metadata exceeds 65536-byte cap');
-  const match = /```json\n([\s\S]*?)\n```/.exec(section);
-  if (!match) throw new Error('Missing production metadata JSON');
-  const state = bodyStateSchema.parse(JSON.parse(match[1]));
-  const creating = repositoryAlias(state.issue) === repositoryAlias(issue).replace(/\/[1-9]\d*$/, '/0') && state.requests.some(r => r.command?.verb === 'task-new' && r.command.issue === 0 && r.command.finishedAt === null);
-  if (repositoryAlias(state.issue) !== repositoryAlias(issue) && !creating) throw new Error('Production metadata names a different issue');
-  return state;
-}
-
-export function replaceBodyState(body: string, state: BodyState, budget = bodyBudget.defaultMetadataBudgetBytes, project?: (body: string) => string, protection?: HistoryProtection): string {
-  const original = readBodyState(body, state.issue);
-  if (state.schemaVersion > 1 || (original && original.schemaVersion > 1)) throw new VerbRefusal('metadata written by a newer factory; update the runtime');
-  commandStorage.compactCommands(state);
-  boundHistory(state, undefined, protection?.heads, false, protection?.carried);
-  const current = managedSection(body, metadataStart, metadataEnd);
-  for (;;) {
-    const value = bodyStateSchema.parse(state);
-    const section = [metadataStart, '<details><summary>Production metadata v1 (managed)</summary>', '', '```json', JSON.stringify(value, null, metadataIndent), '```', '</details>', metadataEnd].join('\n');
-    const replaced = current ? body.slice(0, current.start) + section + body.slice(current.end) : `${section}\n\n${body}`;
-    const result = project ? project(replaced) : replaced;
-    if (Buffer.byteLength(result, 'utf8') <= budget && Buffer.byteLength(result, 'utf8') <= bodyBudget.githubBodyByteLimit) return result;
-    if (!boundHistory(state, undefined, protection?.heads, true, protection?.carried)) {
-      return protectedBody(result, section, state, budget);
-    }
-  }
-}
-
-/** Preserve the configured publication headroom after the next requirements reconciliation. */
-export function checkTaskBodyHeadroom(
-  body: string, state: BodyState, budget = bodyBudget.defaultMetadataBudgetBytes,
-  sections?: string[], protection?: HistoryProtection,
-) {
-  const reconciled = structuredClone(state);
-  refreshRequirements(reconciled, body, sections);
-  const projected = replaceBodyState(body, reconciled, budget, undefined, protection);
-  const bytes = Buffer.byteLength(projected);
-  if (bytes > budget) {
-    throw new VerbRefusal(`Reconciled task body needs ${bytes} bytes, above the ${budget}-byte publication budget. Shorten the visible requirements and retry.`);
-  }
-}
-
-function protectedBody(result: string, section: string, state: BodyState, budget: number) {
-  const sizes = Object.entries(state).map(([name, field]) => ({ name, bytes: Buffer.byteLength(JSON.stringify(field, null, metadataIndent) ?? '', 'utf8') }));
-  sizes.push({ name: 'visibleBody', bytes: Buffer.byteLength(result, 'utf8') - Buffer.byteLength(section, 'utf8') });
-  const largest = sizes.sort((a, b) => b.bytes - a.bytes).slice(0, diagnosticFieldCount).map(field => `${field.name}=${field.bytes} bytes`).join(', ');
-  if (Buffer.byteLength(result, 'utf8') > bodyBudget.githubBodyByteLimit) throw new VerbRefusal(`Metadata body exceeds 65536-byte cap: largest protected fields ${largest}`);
-  bodyBudget.assertBodyBudget(result, budget);
-  return result;
 }
 
 /** Exact SHA/cycle/scope and active independent assignment are mandatory for a current decision. */

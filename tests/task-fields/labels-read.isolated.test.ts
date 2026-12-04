@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
 import { labelsInventory, labelsReadIssue, labelsRelations } from '../../src/task-fields/labels-read.js';
-import { readBodyState, replaceBodyState } from '../../src/publication/github-body.js';
+import { readBodyState, replaceBodyState } from '../fixtures/github-update/legacy-issue-body.js';
 
 it('reads unmanaged and empty bodies without inventing task types or relations, and excludes PRs', () => {
   const f = labelsFixture();

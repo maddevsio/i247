@@ -66,7 +66,7 @@ function observeRow(issue: z.infer<typeof boardIssue>, context: BoardContext) {
   const contract = readinessForIssue(settings, issue.number);
   const body = issue.body ?? '';
   const observed = taskObservation.taskFromIssue(issue, contract);
-  const readRequirementsHash = () => observed.source === 'managed-comments'
+  const readRequirementsHash = () => observed.source === 'installation'
     ? observedRequirements(body, contract.taskSections)?.hash ?? null : legacyRequirementsHash(body, contract.taskSections);
   const observation = { ...observed, readRequirementsHash };
   const observePull = (number: number) => pulls.find(pull => pull.number === number) ?? null;

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { github, githubPages } from '../pr/pr-observation.js';
-import { readStoredBodyState } from '../publication/github-body.js';
-import { issueProtocolState, issueRecordGeneration } from '../publication/github-issue-records.js';
+import { issueProtocolState } from '../publication/github-issue-records.js';
 import { nativeIssueSchema, nativeReference, type NativeIssue } from '../native/native-schema.js';
 import { assertNativeIdentity } from '../native/native-read.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -13,8 +12,7 @@ export const labelsFieldId = 'labels:priority';
 type Storage = Parameters<typeof issueProtocolState>[0];
 
 export function labelsRelations(body: string, url: string, storage?: Storage) {
-  const state = storage && issueRecordGeneration(body)
-    ? issueProtocolState(storage, { body, html_url: url }) : readStoredBodyState(body, url);
+  const state = issueProtocolState(storage ?? {}, { body, html_url: url });
   return relationsSchema.parse(state?.taskFields ?? {});
 }
 

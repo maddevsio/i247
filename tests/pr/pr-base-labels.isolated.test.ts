@@ -3,15 +3,21 @@ import { execFileSync } from 'node:child_process';
 import { refreshOtherPrStateLabels } from '../../src/pr/pr-base-labels.js';
 import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 import { bulkLabels, labelSettings } from '../fixtures/pr-label-fixture.js';
-import { checkpointRecord, renderCommentRecord } from '../../src/publication/github-comment-record.js';
-import { issueRecordAnchor } from '../../src/publication/github-issue-records.js';
-import { readBodyState } from '../../src/publication/github-body.js';
+import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
+import { configuration } from '../fixtures/fixture.js';
+import { readBodyState } from '../fixtures/github-update/legacy-issue-body.js';
 import { canonicalText } from '../fixtures/github-fixture.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 afterEach(() => vi.restoreAllMocks());
 function fixture(count = 5) {
   const config = labelSettings();
   const data = bulkLabels(count);
+  const installation = issueInstallation(configuration());
+  for (const { closingIssuesReferences } of data.repository.pullRequests.nodes) {
+    const issue = closingIssuesReferences.nodes[0];
+    installation.seed(readBodyState(issue.body, issue.url)!, canonicalText);
+    issue.body = canonicalText;
+  }
   const requests: { query: string; variables: Record<string, string> }[] = [];
   vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');
   const execute = vi.mocked(execFileSync).mockReset().mockImplementation((_cmd, args, options) => {
@@ -20,7 +26,7 @@ function fixture(count = 5) {
     requests.push(input);
     return JSON.stringify({ data: input.query.startsWith('query') ? data : {} });
   });
-  return { config, data, requests, execute, refresh: () => refreshOtherPrStateLabels(config, 17, 'main') };
+  return { config, data, requests, execute, refresh: () => installation.run(() => refreshOtherPrStateLabels(config, 17, 'main')) };
 }
 it('invalidates published readiness in two requests and preserves unrelated labels', () => {
   const { data, requests, refresh } = fixture();
@@ -48,35 +54,14 @@ it('leaves Dependabot, external bot, manual and previously mislabeled PRs with c
   expect(requests).toHaveLength(2);
   expect(requests[1].query).toBe('mutation{add20:addLabelsToLabelable(input:{labelableId:"pr0",labelIds:["update"]}){clientMutationId} remove20:removeLabelsFromLabelable(input:{labelableId:"pr0",labelIds:["ready"]}){clientMutationId}}');
 });
-it('requires a same-repository issue with valid published metadata', () => {
-  const { data, requests, refresh } = fixture(4);
-  const [foreign, unmanaged, invalid, pending] = data.repository.pullRequests.nodes.map(pull => pull.closingIssuesReferences.nodes[0]);
-  foreign.url = foreign.url.replace('maddevsio/i247', 'other/repository');
-  unmanaged.body = 'Manual issue';
-  invalid.body = invalid.body.replace('schemaVersion', 'invalid');
-  pending.body = pending.body.replace('"status": "published"', '"status": "pending"');
+it('requires a same-repository Issue linked to the published PR', () => {
+  const { data, requests, refresh } = fixture(3);
+  const [foreign, unmanaged, differentCandidate] = data.repository.pullRequests.nodes;
+  foreign.closingIssuesReferences.nodes[0].url = foreign.closingIssuesReferences.nodes[0].url.replace('maddevsio/i247', 'other/repository');
+  unmanaged.closingIssuesReferences.nodes[0].url = 'https://github.com/maddevsio/i247/issues/9999';
+  unmanaged.closingIssuesReferences.nodes[0].number = 9999;
+  differentCandidate.number = 27;
   refresh();
-  expect(requests).toHaveLength(1);
-});
-it('looks up the linked issue comment receipt before invalidating a base-bound label', () => {
-  const { config, data, execute, refresh, requests } = fixture(1);
-  const issue = data.repository.pullRequests.nodes[0].closingIssuesReferences.nodes[0];
-  const generation = 'a'.repeat(64);
-  const body = renderCommentRecord(checkpointRecord(readBodyState(issue.body, issue.url)!, generation), '');
-  issue.body = issueRecordAnchor(generation) + '\n' + canonicalText;
-  const transport = execute.getMockImplementation()!;
-  execute.mockImplementation((command, args, options) => args?.[1].includes('/comments?')
-    ? JSON.stringify([{ id: 1, body, html_url: issue.url + '#issuecomment-1', user: { login: config.bodyWriter } }])
-    : transport(command, args, options));
-  refresh();
-  expect(requests[1].query).toContain('add20:addLabelsToLabelable');
-});
-it('refuses to report a label refresh when a converted sibling checkpoint is missing', () => {
-  const { data, execute, refresh, requests } = fixture(1);
-  data.repository.pullRequests.nodes[0].closingIssuesReferences.nodes[0].body = issueRecordAnchor('b'.repeat(64));
-  const transport = execute.getMockImplementation()!;
-  execute.mockImplementation((command, args, options) => args?.[1].includes('/comments?') ? '[]' : transport(command, args, options));
-  expect(refresh).toThrow('Canonical issue record checkpoint unavailable');
   expect(requests).toHaveLength(1);
 });
 it('skips drift-free writes and disabled configuration', () => {

@@ -3,7 +3,7 @@ import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { sessionAlias } from '../../src/bootstrap/session-alias.js';
 import { notify } from '../../src/notifications/notify.js';
 import * as observation from '../../src/pr/pr-observation.js';
-import * as githubBody from '../../src/publication/github-body.js';
+import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
 import * as fixtures from '../fixtures/github-fixture.js';
 import { notificationFixture } from '../fixtures/notification-fixture.js';
 
@@ -16,13 +16,14 @@ beforeEach(() => {
 function issue(number = 8, role = 'implementer', sessionId = 'trusted-session') {
   const state = fixtures.canonicalState(number);
   Object.assign(state.assignment!, { role, sessionId, owner: `${role}-${number}-c2-3`, workCycle: 2 });
-  return { state, row: () => ({ number, html_url: state.issue, body: githubBody.replaceBodyState(fixtures.canonicalText, state) }) };
+  return { state, row: () => ({ number, html_url: state.issue, body: fixtures.canonicalText }) };
 }
 
 it('renders the trusted assignment cycle/replacement tag and configured name through the owning notify function', async () => {
   const { config } = notificationFixture();
   config.roles.coordinator.human = 'inform';
   const assigned = issue(8, 'coordinator');
+  issueInstallation(config).seed(assigned.state, fixtures.canonicalText);
   vi.mocked(observation.githubPages).mockReturnValue([assigned.row()]);
   const driver = { send: vi.fn<SendDriver['send']>() };
   await notify(config, 'example', 'coordinator', 'trusted-session', 'Attention', driver);
@@ -42,6 +43,8 @@ it('matches active decision assignments and ignores PRs, unassigned issues, rele
   const released = issue(9, 'reviewer', 'review-session');
   released.state.assignment!.active = false;
   const foreign = issue(10, 'reviewer', 'other-session');
+  const installation = issueInstallation(config);
+  for (const entry of [assigned, released, foreign]) installation.seed(entry.state, fixtures.canonicalText);
   vi.mocked(observation.githubPages).mockReturnValue([
     { ...assigned.row(), pull_request: {} }, { number: 1, html_url: 'https://github.com/maddevsio/i247/issues/1', body: null },
     released.row(), foreign.row(), assigned.row(),
@@ -62,6 +65,9 @@ it('uses the same configured no-task label as briefing and supports projects wit
 
 it('refuses an ambiguous sending session rather than choosing another task identity', () => {
   const { config } = notificationFixture();
-  vi.mocked(observation.githubPages).mockReturnValue([issue().row(), issue(9).row()]);
+  const entries = [issue(), issue(9)];
+  const installation = issueInstallation(config);
+  for (const entry of entries) installation.seed(entry.state, fixtures.canonicalText);
+  vi.mocked(observation.githubPages).mockReturnValue(entries.map(entry => entry.row()));
   expect(() => sessionAlias(config, 'implementer', 'trusted-session')).toThrow('Multiple active assignments');
 });

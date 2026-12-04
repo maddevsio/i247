@@ -13,6 +13,7 @@ import * as ownerGithubUpdate from '../../src/task/github-update.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as ownerVerbPublication from '../../src/cli/verb-publication.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
+import { saveIssueFacts } from '../../src/publication/installation-issue-state.js';
 import { githubBodySchema, githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 
@@ -59,7 +60,8 @@ it.each([[0, 'deliver with 0 peer PRs'], [1, 'deliver with 1 peer PRs'], [3, 'de
   verbState.f.pull.draft = false;
   verbState.f.config.githubReadiness!.stateLabels = labelSettings().stateLabels;
   verbState.f.pull.labels = [{ name: 'state:ready-to-deliver' }];
-  const refreshCalls = observeLabelRefresh(count);
+  const peers = bulkLabels(count, state => saveIssueFacts(state, 0, verbState.f.config));
+  const refreshCalls = observeLabelRefresh(peers);
   measure(() => assertBudget(scenario, () => run('deliver', { pr: 17 }, data.actors.coordinator)));
   expect(refreshCalls).toHaveLength(count ? 2 : 1);
 
@@ -105,16 +107,14 @@ it('retires receipts for another PR while reusing the current candidate observat
 it('finishes a persisted decision start with exit 2 when publication refuses', () => {
   run('task-impl', { pr: 17, summary: 'Done' });
   assign();
-  let refused = false;
-  verbState.f.afterWrite(endpoint => {
-    if (!(!refused && endpoint.endsWith('/issues/8') && verbState.f.state().requests.some(r => r.command?.verb === 'review'))) {
-      return;
+  const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
+  vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
+    if (args?.[1]?.endsWith('/issues/17/comments') && args.includes('POST')) {
+      throw new ownerVerbRefusal.VerbRefusal('Decision comment refused');
     }
-
-    refused = true;
-    throw new ownerVerbRefusal.VerbRefusal('Body budget refused');
+    return transport(command, args, options);
   });
-  expect(() => review()).toThrow('Body budget refused');
+  expect(() => review()).toThrow('Decision comment refused');
   const receipt = verbState.f.state().requests.findLast(r => r.command?.verb === 'review')!;
   expect(receipt.command).toMatchObject({ finishedAt: asymmetric.any(String), exit: 2 });
 });
@@ -130,12 +130,10 @@ it('refuses assignment during another actor command, shows stale recovery and pe
 });
 
 
-it('allows a first receipt above the soft target with a notice', () => {
-  verbState.f.issues.get(8)!.body = '## New task\n';
-  verbState.f.config.githubReadiness!.metadataBudgetBytes = 1;
-  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  expect(() => assign('implementer', 'new-owner')).not.toThrow();
-  expect(stderr).toHaveBeenCalledWith(expect.stringContaining('notice: body exceeds 1-byte target'));
+it('assigns a task with an authored description and no Issue BODY receipt', () => {
+  const body = verbState.f.issues.get(8)!.body;
+  expect(assign().alias).toBe('reviewer-8');
+  expect(verbState.f.issues.get(8)!.body).toBe(body);
 });
 
 
@@ -158,7 +156,7 @@ it('accepts configured NOTES above the historical default and preserves evidence
   const notes = 'x'.repeat(17000);
   run('review', { pr: 17, verdict: 'approve', notes }, data.actors.reviewer);
   expect(verbState.comments.at(-1)!.body).toContain(notes);
-  expect(verbState.f.state().decisions.at(-1)!.reason).toBe(notes.slice(0, 500));
+  expect(verbState.f.state().decisions.at(-1)!.reason).toBe('Decision evidence on the pull request');
 });
 
 
@@ -198,7 +196,7 @@ it('allows two blocking peers to deliver independently and spend the reserve', (
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true });
 });
 
-function observeLabelRefresh(count: number) {
+function observeLabelRefresh(peers: ReturnType<typeof bulkLabels>) {
   const real = vi.mocked(child.execFileSync).getMockImplementation()!;
   const refreshCalls: string[] = [];
   vi.mocked(child.execFileSync).mockImplementation((...args) => {
@@ -218,7 +216,7 @@ function observeLabelRefresh(count: number) {
         expect(Math.max(1, Math.round((1 + 2 * limits[0]!) / 100))).toBeLessThanOrEqual(2);
         expect(limits[0]! * (1 + limits[1]! + limits[2]!)).toBeLessThanOrEqual(1200);
       }
-      return JSON.stringify({ data: query.startsWith('query') ? { ...bulkLabels(count), rateLimit: { cost: 2 } } : {} });
+      return JSON.stringify({ data: query.startsWith('query') ? { ...peers, rateLimit: { cost: 2 } } : {} });
     }
     return real(...args);
   });
@@ -227,8 +225,8 @@ function observeLabelRefresh(count: number) {
 
 it('rejects assigning a non-worker to a new issue without manufacturing completion metadata', () => {
   const body = '## New task\n';
-  verbState.f.issues.get(8)!.body = body;
-  expect(() => assign('coordinator', 'other-coordinator')).toThrow('Forbidden: work.submit');
-  expect(verbState.f.issues.get(8)!.body).toBe(body);
+  verbState.f.issues.get(11)!.body = body;
+  expect(() => run('task-assign', { issue: 11, targetRole: 'coordinator', targetSession: 'other-coordinator' }, data.actors.coordinator)).toThrow('Forbidden: work.submit');
+  expect(verbState.f.issues.get(11)!.body).toBe(body);
   expect(verbState.f.calls.some(call => call.patch)).toBe(false);
 });

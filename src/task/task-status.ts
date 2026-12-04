@@ -13,7 +13,7 @@ import { github, readinessForIssue, type PrObservation } from '../pr/pr-observat
 import { z } from 'zod';
 import { publicationOwner, pendingPublications } from '../publication/github-body.js';
 import { observeTask, type TaskObservation } from './task-observation.js';
-import { admissionRefusal } from './task-state.js';
+import { admissionRefusal, ownershipDiagnosis, unknownOwnership } from './task-state.js';
 import * as taskTemplate from './task-template.js';
 import { evaluateAdvisory } from '../bootstrap/advisory.js';
 import { supersedePublications } from '../publication/publication-state.js';
@@ -33,7 +33,7 @@ function executionStatus(facts: TaskObservation) {
     reason: changedRequirementsReason(facts, observed, expected),
     next: `${assignment.owner} runs i247 task-reconcile --config <config> --role ${assignment.role} --session <assigned-thread> --issue ${facts.issue.number}`,
     trigger: 'New matching owner/cycle requirements-reconcile record', requirements: 'Changed — reconciliation required' };
-  const requirements = facts.source === 'managed-comments' ? 'Matched — current requirements digest' : 'Matched — current MAIN snapshot';
+  const requirements = facts.source === 'installation' ? 'Matched — current requirements digest' : 'Matched — current MAIN snapshot';
   if (reported?.record.kind !== 'worker-progress') return { ...common, phase: '⏳ pending — assigned; execution unverified',
     reason: 'Assignment exists; no current owner/cycle progress record proves execution started.',
     next: `${assignment.owner} publishes own actual progress/stop/next trigger; coordinator does not invent running state.`,
@@ -50,7 +50,7 @@ function executionStatus(facts: TaskObservation) {
 function changedRequirementsReason(facts: TaskObservation, observed: string | null, expected: { hash: string }) {
   if (observed === null) return 'Issue lacks configured task sections.';
   const comparison = `MAIN requirements hash ${observed} differs from assigned/reconciled ${expected.hash}.`;
-  return facts.source === 'managed-comments' ? `${comparison} The previously accepted text is unavailable from protocol records.` : comparison;
+  return facts.source === 'installation' ? `${comparison} Check the Issue edit history for the previous requirements.` : comparison;
 }
 
 /** Native closure is an observed disposition, never evidence of passed delivery criteria. */
@@ -86,9 +86,9 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
   const { publication, screen } = publicationScreen(metadata, parent);
   const execution = currentTaskExecution(metadata);
   const advisory = taskAdvisory(config, metadata, observation, dependencies, now, execution);
-  const diagnostic = taskDiagnostic(config, observation, parent, advisory, nativeType);
+  const diagnostic = issueDiagnostic(config, observation, parent, advisory, nativeType);
 
-  return { ...screen, ...(diagnostic && parent.nativeState === 'open' ? { reason: diagnostic, next: diagnostic } : {}), ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory, stalled: observation.issue.state === 'open' ? stalledSignal(metadata, config.stalled, now) : null,
+  return { ...screen, ...diagnostic, ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory, stalled: observation.issue.state === 'open' ? stalledSignal(metadata, config.stalled, now) : null,
     commands: (metadata?.requests ?? []).flatMap(receipt => {
       const command = receipt.command;
       if (!command) return [];
@@ -97,6 +97,20 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
     }),
     ...canonicalTaskState(metadata), decisions, publication,
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery, ...(config.workflow && source === 'result' ? { verdict: workflowResult(config, currentMetadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' } : {}) })) };
+}
+
+function issueDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>, nativeType?: TaskFieldsIssue['issueType']) {
+  if (parent.nativeState !== 'open') return;
+  if (unknownOwnership(parent.labels, config.issueStateLabels?.['in-progress'].name, observation.metadata?.assignment?.active)) {
+    return ownershipBlock(advisory, observation.issue.html_url);
+  }
+  const diagnostic = taskDiagnostic(config, observation, parent, advisory, nativeType);
+  if (diagnostic) return { reason: diagnostic, next: diagnostic };
+}
+
+function ownershipBlock(advisory: ReturnType<typeof taskAdvisory>, issue: string) {
+  advisory.admission = { state: 'no', reason: 'ownership_unavailable', references: [issue], next: ownershipDiagnosis };
+  return { owner: 'Unknown', phase: '⛔ blocked — ownership unverified', reason: ownershipDiagnosis, next: ownershipDiagnosis };
 }
 
 type TaskRecord = TaskObservation['records'][number];
@@ -135,7 +149,7 @@ function executionEvidence(facts: TaskObservation, assigned: TaskRecord, assignm
 function currentRequirementsHash(facts: TaskObservation) {
   if (facts.readRequirementsHash) return facts.readRequirementsHash();
   const body = facts.issue.body ?? '';
-  if (facts.source === 'managed-comments') return observedRequirements(body, facts.taskSections)?.hash ?? null;
+  if (facts.source === 'installation') return observedRequirements(body, facts.taskSections)?.hash ?? null;
   return requirements(body, facts.taskSections).hash;
 }
 
@@ -187,7 +201,7 @@ function taskDiagnostic(config: StatusConfig, observation: TaskObservation, pare
       diagnostic = `not a factory task: ${(error as Error).message}; coordinator: task-edit to the template or relabel`;
     }
   }
-  if (nativeType === null) diagnostic = 'not a factory task: native issue type missing; coordinator: migrate metadata or task-edit --type';
+  if (nativeType === null) diagnostic = 'not a factory task: native issue type missing; coordinator: task-edit --type';
   const refusal = admissionRefusal(parent.labels, config.policy);
   if (diagnostic) advisory.admission = { state: 'no', reason: 'invalid_factory_task', references: [observation.issue.html_url], next: diagnostic };
   else if (refusal) {
