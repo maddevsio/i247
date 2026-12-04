@@ -2,7 +2,9 @@ import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
-import { readBodyState } from '../publication/github-body.js';
+import { repositoryAlias } from '../github/repository-alias.js';
+import { readLegacyTaskRecords } from './task-observation.js';
+import { readStoredBodyState } from '../publication/github-body.js';
 
 const issueSchema = z.object({
   number: z.number(),
@@ -24,8 +26,27 @@ export function requireImplementerSlot(config: FactoryConfig, settings: Readines
   if (config.tasks.maxActive === undefined) return;
   const issues = githubPages(`repos/${settings.repository}/issues?state=open`, issueSchema);
   const tasks = new Map(issues.filter(issue => issue.pull_request === undefined && !issue.labels.some(label => label.name === 'finding'))
-    .map(issue => [issue.number, readBodyState(issue.body ?? '', issue.html_url, settings.taskSections)?.assignment]));
+    .map(issue => [issue.number, slotAssignment(issue, settings)]));
+  for (const assignment of tasks.values()) {
+    if (assignment?.active && !Object.hasOwn(config.roles, assignment.role)) {
+      throw new VerbRefusal(`Active assignment has unknown role: ${assignment.role}`);
+    }
+  }
   if (freeImplementerSlots(config, [...tasks.values()]) === 0) {
     throw new VerbRefusal(`Implementer slots full (tasks.maxActive=${config.tasks.maxActive}); leave the task READY until a slot opens`);
   }
+}
+
+function slotAssignment(issue: z.infer<typeof issueSchema>, settings: ReadinessConfig) {
+  const state = readStoredBodyState(issue.body ?? '', issue.html_url);
+  if (state) {
+    if (state.schemaVersion > 1) throw new VerbRefusal(`Issue #${issue.number} has metadata written by a newer factory`);
+    return state.assignment;
+  }
+  const assignments = readLegacyTaskRecords(settings, issue.number).map(entry => entry.record).filter(record => record.kind === 'assignment');
+  const assignment = assignments[0];
+  if (assignments.length > 1 || (assignment && repositoryAlias(assignment.issue) !== repositoryAlias(issue.html_url))) {
+    throw new VerbRefusal(`Legacy ownership is ambiguous for issue #${issue.number}`);
+  }
+  return assignment && { role: assignment.role, active: true };
 }
