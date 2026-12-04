@@ -1,6 +1,7 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installation.js';
 import * as ownerPrObservation from '../../src/pr/pr-observation.js';
 import * as ownerPrStatus from '../../src/pr/pr-status.js';
 import { projectTaskStatus } from '../../src/task/task-status.js';
@@ -29,6 +30,50 @@ it('records own scoped decision, shares it with task/PR views, revokes without d
   expect(() => ownerGithubUpdateFixture.decide({ ...ownerGithubUpdateFixture.decision('role-spoof'), sessionId: 'forged' })).toThrow();
 });
 
+
+it.each(['record', 'link-comment', 'revoke'] as const)('retains the %s retry target and refuses a missing decision before publication', action => {
+  const fixture = ownerGithubUpdateFixture;
+  const { f } = fixture.updateState;
+  fixture.settings().outcomes[0].source = 'decision';
+  fixture.assign();
+  const requestId = 'retry-' + action;
+  const decisionId = action === 'record' ? requestId : 'initial-decision';
+  const reference = f.pull.html_url + '#issuecomment-47';
+  if (action !== 'record') fixture.decide(fixture.decision(decisionId));
+  const input = action === 'record' ? fixture.decision(requestId)
+    : { ...fixture.base(requestId, action), decisionId, ...(action === 'link-comment' ? { reference } : {}) };
+  const interrupted = afterIssueFactsSaved(state => {
+    if (state.requests.some(receipt => receipt.id === requestId)) throw new Error('Synthetic outcome unavailable');
+  });
+  expect(() => fixture.decide(input)).toThrow('Canonical write failed or uncertain');
+  interrupted.mockRestore();
+
+  const pending = f.state();
+  const receipt = pending.requests.find(item => item.id === requestId)!;
+  expect(receipt.mutation).toEqual(action === 'record' ? { action } : { action, targetId: decisionId });
+  expect(pending.decisions.map(decision => decision.id)).toEqual([decisionId]);
+  const retry = () => fixture.decide({ projectId: 'example', issue: 8, requestId, action: 'retry' });
+  const missing = structuredClone(pending);
+  missing.decisions = [];
+  f.setState(missing);
+  const before = f.state();
+  const write = vi.fn();
+  f.afterWrite(write);
+  const save = afterIssueFactsSaved(vi.fn());
+  expect(retry).toThrow('No authorized decision retained for this retry');
+  expect(save).not.toHaveBeenCalled();
+  expect(f.state()).toEqual(before);
+  expect(write).not.toHaveBeenCalled();
+  save.mockRestore();
+
+  f.setState(pending);
+  expect(retry()).toMatchObject({ changed: true, status: 'published' });
+  expect(retry()).toMatchObject({ changed: false, status: 'published' });
+  const [saved] = f.state().decisions;
+  expect(saved.id).toBe(decisionId);
+  expect(saved.evidence.includes(reference)).toBe(action === 'link-comment');
+  expect(saved.revokedAt !== null).toBe(action === 'revoke');
+});
 
 it('marks an old decision unknown when upgrading its receipt after requirements change', () => {
   ownerGithubUpdateFixture.settings().outcomes[0].source = 'decision';
