@@ -2,6 +2,6 @@
 
 **100%**
 
-Main revision: `4e4436478a2d86643f0e61a261056a78372f4fc9`
+Main revision: `18c12ba9a2b17a6364a6fe815c7f478fd0dc81b0`
 
-Source: [Check report](https://github.com/maddevsio/i247/actions/runs/47465585911/attempts/1)
+Source: [Check report](https://github.com/maddevsio/i247/actions/runs/47471431326/attempts/1)
