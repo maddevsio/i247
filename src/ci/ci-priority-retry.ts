@@ -1,6 +1,7 @@
+import { queueStatePath, requireIgnoredStateDirectory } from '../config/local-ignore.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
 import * as fs from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { githubExec } from '../github/github-process.js';
@@ -14,7 +15,8 @@ const receipt = z.object({ run: z.int().positive(), phase: z.enum(['displaced', 
 export function recordDisplacedRun(config: FactoryConfig, sha: string, run: number) {
 
   const project = config;
-  const directory = resolve(project.root, project.delivery.queue.stateDirectory);
+  const directory = queueStatePath(project.root, project.delivery.queue);
+  requireIgnoredStateDirectory(project.root, directory);
   fs.mkdirSync(directory, { recursive: true });
   const path = join(directory, `${sha}-${run}.ci-retry`);
   try { fs.writeFileSync(path, JSON.stringify({ run, phase: 'displaced' }), { flag: 'wx', mode: 0o600, flush: true }); }
@@ -25,7 +27,7 @@ export function recordDisplacedRun(config: FactoryConfig, sha: string, run: numb
 export function retryDisplacedRuns(config: FactoryConfig, sha: string) {
 
   const project = config;
-  const directory = resolve(project.root, project.delivery.queue.stateDirectory);
+  const directory = queueStatePath(project.root, project.delivery.queue);
   let names: string[];
   try { names = fs.readdirSync(directory); } catch { return; }
   const root = `repos/${project.githubReadiness!.ciSource!.repository}/actions/runs`;
@@ -37,6 +39,7 @@ export function retryDisplacedRuns(config: FactoryConfig, sha: string) {
       if (retained.phase !== 'displaced') return;
       const current = retryRunSchema.parse(github(`${root}/${retained.run}`));
       if (current.status !== 'completed' || current.conclusion !== 'cancelled') return;
+      requireIgnoredStateDirectory(project.root, directory);
       fs.writeFileSync(path, JSON.stringify({ ...retained, phase: 'retry-uncertain' }), { mode: 0o600, flush: true });
       githubExec('gh', ['api', `${root}/${retained.run}/rerun`, '--method', 'POST'], { encoding: 'utf8', timeout: 30000 });
     });
@@ -47,9 +50,10 @@ export function retryDisplacedRuns(config: FactoryConfig, sha: string) {
 export function carryDisplacedRuns(config: FactoryConfig, previous: string, next: string) {
 
   const project = config;
-  const directory = resolve(project.root, project.delivery.queue.stateDirectory);
+  const directory = queueStatePath(project.root, project.delivery.queue);
   for (const name of fs.readdirSync(directory).filter(name => name.startsWith(`${previous}-`) && name.endsWith('.ci-retry'))) {
     const path = join(directory, name);
+    requireIgnoredStateDirectory(project.root, directory);
     const target = join(directory, next + name.slice(previous.length));
     try { fs.writeFileSync(target, fs.readFileSync(path), { flag: 'wx', mode: 0o600, flush: true }); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }

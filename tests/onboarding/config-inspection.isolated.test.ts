@@ -52,12 +52,17 @@ it('directs an unavailable non-file store to its configuration and permissions',
   try {
     let output = '';
     await runCli(['hello', '--config', fixture.path, '--format', 'json'], text => { output += text; });
-    expect(startupReport.parse(JSON.parse(output)).checked).toContain('Inspect the effective configuration and any operational store permissions');
+    expect(JSON.parse(output)).toHaveProperty('next', `i247 diagnostics --config '${fixture.path}'`);
+    expect(load).not.toHaveBeenCalled();
+    vi.mocked(probe).mockImplementation(startupProbe('main'));
+    let diagnostics = '';
+    await runCli(['diagnostics', '--config', fixture.path, '--format', 'json'], text => { diagnostics += text; });
+    expect(startupReport.parse(JSON.parse(diagnostics)).checked).toContain('Inspect the effective configuration and any operational store permissions');
     delete config.operational; writeFileSync(fixture.path, stringify(config));
     output = '';
     await runCli(['hello', '--config', fixture.path, '--format', 'json'], text => { output += text; });
     expect(startupReport.parse(JSON.parse(output)).checked).toContain('Inspect the effective configuration and any operational store permissions');
-  } finally { load.mockRestore(); fixture.remove(); }
+  } finally { load.mockRestore(); fixture.remove(); vi.resetAllMocks(); }
 });
 
 it('keeps copied bootstrap configurations independent of a sibling overlay', () => {

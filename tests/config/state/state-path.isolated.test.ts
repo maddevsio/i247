@@ -43,7 +43,7 @@ it('shares one default primary installation across worktrees and isolates indepe
   const clone = join(temp, 'clone'); mkdirSync(join(clone, '.git'), { recursive: true });
   const independent = coreStore({ ...config, root: clone }); independent.initialize();
   expect(independent.read()?.installation.id).not.toBe(fromPrimary.read()?.installation.id);
-  expect(spawnSync).toHaveBeenCalledWith('git', ['-C', primary, 'check-ignore', '--quiet', '--', '.i247'], expect.anything());
+  expect(spawnSync).toHaveBeenCalledWith('git', ['-C', primary, 'check-ignore', '--no-index', '--quiet', '--', '.i247/'], expect.anything());
 });
 
 it('resolves relative custom paths from the primary root and accepts dedicated absolute external storage', () => {
