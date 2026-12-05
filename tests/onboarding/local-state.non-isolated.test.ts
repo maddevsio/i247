@@ -29,6 +29,9 @@ it('reports ignore coverage before initial writes and catches tracked descendant
       { path: '.i247.recovery-original', status: 'missing' },
       { path: '.state', status: 'ignored' },
     ] });
+    let human = '';
+    await runCli(['hello', '--config', path], text => { human += text; });
+    expect(human).toContain('missing; suggested ignore pattern: /.i247.snapshot');
     expect(existsSync(join(root, '.i247'))).toBe(false);
     expect(existsSync(join(root, '.state'))).toBe(false);
     expect(git('ls-files')).toBe('.gitignore\n');
