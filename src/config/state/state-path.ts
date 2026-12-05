@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { inspectIgnore, localPath } from '../local-ignore.js';
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { FactoryConfig } from '../config.js';
@@ -46,9 +46,9 @@ export function stateLocation(config: Pick<FactoryConfig, 'root' | 'state'>, wri
   const ancestor = relative(directory, root);
   if (!ancestor.startsWith('..') && !isAbsolute(ancestor)) throw new VerbRefusal('Managed state cannot be the project root or its ancestor');
   if (!local || local === '..' || local.startsWith(`..${sep}`) && !isAbsolute(config.state.directory)) throw new VerbRefusal('State must be a dedicated directory under the primary root or an explicit absolute external directory');
-  if (writing && !local.startsWith('..') && !isAbsolute(local)) {
-    const ignored = spawnSync('git', ['-C', root, 'check-ignore', '--quiet', '--', local], { encoding: 'utf8', timeout: 30000 });
-    if (ignored.status !== 0) throw new VerbRefusal(`Managed state directory must be ignored: ${directory}; add its path to .gitignore before initialization`);
+  const projectPath = localPath(root, directory);
+  if (writing && projectPath && inspectIgnore(root, projectPath, true).status !== 'ignored') {
+    throw new VerbRefusal(`Managed state directory must be ignored: ${directory}; add its path to .gitignore before initialization`);
   }
   return { root, directory };
 }

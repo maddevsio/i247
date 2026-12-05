@@ -1,8 +1,8 @@
 import type { FactoryConfig } from './config.js';
 import * as filesystem from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { inspectIgnore, localPath, runtimeStateDirectory } from './local-ignore.js';
 import { githubExec } from '../github/github-process.js';
-import { dirname, resolve, relative } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 type Project = FactoryConfig;
 import { z } from 'zod';
@@ -22,22 +22,19 @@ function github(project: Project, args: string[], input?: string, suffix = '') {
     throw new VerbRefusal('Operational GitHub store unavailable; check repository variable permissions, observe config show and explicitly retry');
   }
 }
-function filePath(project: Project, configPath: string, file: string) {
-  const path = resolve(dirname(configPath), file);
-  const local = relative(project.root, path);
-  // A dedicated ignored directory or a location outside the project keeps values out of source control.
-  if (!local.startsWith('../')) {
-    const ignored = spawnSync('git', ['-C', project.root, 'check-ignore', '--quiet', '--', local], { encoding: 'utf8' });
-    if (!local.startsWith('.state/') || ignored.status !== 0) throw new VerbRefusal('Operational file must be outside the project or under ignored .state/');
-  }
-  return path;
+export function operationalFilePath(configPath: string, file: string) {
+  return resolve(dirname(configPath), file);
 }
 
 export function readOperational(config: FactoryConfig, id: string, configPath: string, onFile?: (path: string) => void): Record<string, unknown> {
   const project = config;
   if (!project.operational) return {};
   if (project.operational.driver === 'file') {
-    const path = filePath(project, configPath, project.operational.path);
+    const path = operationalFilePath(configPath, project.operational.path);
+    const local = localPath(project.root, path);
+    if (local !== undefined && (!local.startsWith(`${runtimeStateDirectory}/`) || inspectIgnore(project.root, local, false).status !== 'ignored')) {
+      throw new VerbRefusal('Operational file must be outside the project or under ignored .state/');
+    }
     onFile?.(path);
     return filesystem.existsSync(path) ? operationalRecordSchema.parse(parseOperationalValue(filesystem.readFileSync(path, 'utf8'))) : {};
   }

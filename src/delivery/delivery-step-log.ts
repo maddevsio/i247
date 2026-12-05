@@ -1,3 +1,4 @@
+import { requireIgnoredStateDirectory, runtimeStatePath } from '../config/local-ignore.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { randomUUID } from 'node:crypto';
@@ -29,12 +30,13 @@ export type DeliveryStep = z.infer<typeof deliveryStepSchema>;
 
 export function deliveryLogPath(config: Pick<FactoryConfig, 'root'>) {
 
-  return join(config.root, '.state', 'logs', 'delivery.jsonl');
+  return join(runtimeStatePath(config.root), 'logs', 'delivery.jsonl');
 }
 
 export function deliveryStep(config: Pick<FactoryConfig, 'root'>, fields: Omit<DeliveryStep, 'at'> & { at?: string }) {
   const path = deliveryLogPath(config);
   try {
+    requireIgnoredStateDirectory(config.root, runtimeStatePath(config.root));
     mkdirSync(dirname(path), { recursive: true });
     appendFileSync(path, `${JSON.stringify({ at: new Date().toISOString(), ...fields })}\n`);
   } catch { /* Observation is advisory; delivery state and GitHub evidence remain authoritative. */ }

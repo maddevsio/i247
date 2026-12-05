@@ -60,7 +60,7 @@ it('offers init when the current directory and its parents have no config', asyn
     expect(JSON.parse(output) as unknown).toHaveProperty('next', 'i247 init');
     const { steps } = helloPlan.parse(JSON.parse(output));
     expect(steps).toContain('Use i247 init in a scratch checkout to draft configuration.');
-    expect(steps.find(step => step.includes('git check-ignore'))).toMatch(/representative nested paths.*root-anchored pattern.*rerun the preflight/);
+    expect(steps.find(step => step.includes("local i247 state report"))).toMatch(/nested files.*root-anchored patterns.*rerun hello/);
     expect(steps.find(step => step.includes('material blocker'))).toMatch(/actual refusal or missing contract.*what still works.*smallest supported remedy.*material choice or policy conflict/);
   } finally { process.chdir(cwd); directory.remove(); }
 });
