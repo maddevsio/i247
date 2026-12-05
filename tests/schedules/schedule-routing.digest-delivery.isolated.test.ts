@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { frame, http, reply, send } from '../fixtures/runtime/t3-transport.js';
+import { previewMessage } from '../../src/schedules/schedule-routing.js';
+import { selectPreview, type SensorSchedule } from '../../src/schedules/schedule-preview-options.js';
 import { digestProjection, digestTransport } from '../fixtures/runtime/t3-digest-transport.js';
 import { testSchedule } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
@@ -159,7 +161,7 @@ it('edits the ordinary slot for a queue-only urgent fallback and leaves the iden
     const beforeDispatch = vi.fn();
     const proposal = {
       threadId: initial.threadId, scope: JSON.stringify([config.root, config.id, 'owner-digest']),
-      text: request(1).text.slice('URGENT: '.length), steer: true, beforeDispatch, onQueueOnly: vi.fn(),
+      text: request(1).text.slice('URGENT: '.length), steer: true, beforeDispatch,
     };
     await expect(previewT3Digest(proposal)).resolves.toBeUndefined();
     await expect(previewT3Digest({ ...proposal, text: 'updated digest' })).resolves.toBe('URGENT: updated digest');
@@ -206,6 +208,13 @@ it('uses the live queue plan for a read-only preview and suppresses identical pe
   const proposal = { threadId: queued.threadId, scope, text: queued.text, steer: false, beforeDispatch, onQueueOnly: vi.fn() };
   await expect(previewT3Digest(proposal)).resolves.toBeUndefined();
   await expect(previewT3Digest({ ...proposal, text: 'changed digest' })).resolves.toBe('changed digest');
+  const preview = selectPreview(config, [['quota', config.scheduling!.schedules.quota as SensorSchedule]], { id: 'quota' }).preview;
+  const route = { id: 'quota', role: 'supervisor', active: false, steer: false };
+  const message = { role: route.role, threadId: queued.threadId, message: queued.text };
+  await expect(previewMessage(config, route, message, undefined, undefined, preview)).resolves.toBeUndefined();
+  expect(preview.audiences.at(-1)?.reason).toBe('digest already queued');
+  await expect(previewMessage(config, route, { ...message, message: 'changed digest' }, undefined, undefined, preview))
+    .resolves.toMatchObject({ message: 'changed digest' });
   expect(send).toHaveBeenCalledOnce();
   expect(beforeDispatch).not.toHaveBeenCalled();
 });

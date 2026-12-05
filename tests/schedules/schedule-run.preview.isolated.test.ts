@@ -1,3 +1,5 @@
+import { collectSchedule } from '../../src/schedules/schedule-acquisition.js';
+import { coreStore } from '../../src/config/state/core-store.js';
 import { boardDigestData } from '../fixtures/digest-fixture.js';
 import { workerNow, workerSubject } from '../fixtures/notifications/worker-fixture.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
@@ -126,6 +128,12 @@ it('exposes diagnostics through both owning CLI entry points', async () => {
     expect(output.mock.lastCall?.[0]).toContain('interval=20000ms (override)');
     expect(output.mock.lastCall?.[0]).toContain('digest/owner: would send');
     await expect(runCli(['schedule', 'run', ...args], output)).rejects.toThrow('require schedule run --id');
+    await runCli(['schedule', 'run', '--id', 'digest', '--dry-run', '--config', path], output);
+    expect(output.mock.lastCall?.[0]).toContain('digest/owner: would send');
+    config.notifications.channels.primary.events = ['message'];
+    writeFileSync(path, JSON.stringify(config));
+    await runCli(['schedule', 'run', '--id', 'digest', '--dry-run', '--config', path], output);
+    expect(output.mock.lastCall?.[0]).toContain('no notification channel subscribes');
   } finally { read.mockRestore(); }
 });
 
@@ -135,7 +143,8 @@ it('renders owner channel text from the same known roster and suppresses unchang
   const schedule = config.scheduling!.schedules.digest;
   if (schedule.backend !== 'i247') throw new Error('Expected test sensor schedule');
   schedule.audience = ['owner'];
-  config.roles.supervisor.language = 'en';
+  delete config.roles.supervisor.language;
+  config.language = 'en';
   schedule.contents.sensors = ['board', 'thread-observation'];
   config.notifications = { channels: {
     primary: { driver: 'telegram', events: ['schedule-digest'], tokenEnv: 'UNUSED', chatIdEnv: 'UNUSED' },
@@ -161,5 +170,72 @@ it('renders owner channel text from the same known roster and suppresses unchang
     subjects.shift();
     const incomplete = await runSchedules(config, config.id, true, { now, preview });
     expect(incomplete.messages[0].activeWorkers).toEqual({ confirmedActive: 0, unknownStates: 1 });
+  } finally { vi.useRealTimers(); read.mockRestore(); }
+});
+
+it('reports recovery and STOP, then recognizes a completed one-shot without reopening it', async () => {
+  const { config, directory, send, now } = previewFixture();
+  const read = vi.spyOn(worker, 'sensorProcess').mockResolvedValue({});
+  const store = coreStore(config);
+  store.initialize();
+  config.context = {};
+  config.scheduling!.schedules.digest.timing = { kind: 'once', at: new Date(now()).toISOString() };
+  const file = directory.path + '/factory.json';
+  writeFileSync(file, JSON.stringify(config));
+  const output = vi.fn<(line: string) => void>();
+  const args = ['schedule', 'run', '--config', file, '--dry-run', '--id', 'digest'];
+  const preview = { id: 'digest', force: true };
+  try {
+    await runCli(args, output);
+    expect(output.mock.lastCall?.[0]).toContain('Initialization/recovery');
+    expect(output.mock.lastCall?.[0]).toContain('interval=unset (not applicable)');
+    store.update((state, save) => { state!.stop = { active: true, source: 'OWNER STOP' }; save(state!); });
+    await runCli(args, output);
+    expect(output.mock.lastCall?.[0]).toContain('Project stopped');
+    store.update((state, save) => { state!.stop.active = false; state!.recovery.hold = false; save(state!); });
+    await runSchedules(config, config.id, false, { now, driver: { send } });
+    const completed = await runSchedules(config, config.id, true, { now, preview });
+    expect(completed.preview?.audiences[0].reason).toBe('schedule already completed');
+    expect(send).toHaveBeenCalledOnce();
+    await expect(runSchedules(config, config.id, false, { preview })).rejects.toThrow('Focused preview requires a dry-run pass');
+    await expect(runSchedules(config, config.id, true, { preview: { id: 'absent' } })).rejects.toThrow('enabled i247 sensor schedule');
+  } finally { read.mockRestore(); }
+});
+
+it('gives roster observation completed board evidence and leaves board-dependent work unstarted after the digest deadline', async () => {
+  const { config } = previewFixture();
+  config.sensors = {
+    'thread-observation': sensorConfigSchema.parse({ threadObservation: { workerRoles: ['implementer'] } }),
+    'lead-time': sensorConfigSchema.parse({ enabled: false }),
+  };
+  const roster = vi.fn();
+  const snapshot = { tasks: [] };
+  const diagnostics = vi.fn();
+  const read = vi.spyOn(worker, 'sensorProcess').mockImplementation(async (_config, _project, id, _shared, board) => {
+    if (id === 'board') {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      return { ...boardDigestData(), snapshot };
+    }
+    if (id === 'thread-observation') {
+      roster(board);
+      throw new worker.SensorAcquisitionFailure({ status: 'pending/slow', reason: 'Queue deadline elapsed' });
+    }
+    throw new Error('Unexpected disabled sensor');
+  });
+  vi.useFakeTimers();
+  const sensors = ['board', 'thread-observation', 'lead-time'];
+  const collect = (budgetMs: number) => collectSchedule(config, config.id, sensors, ['owner'], { budgetMs, diagnostics });
+  try {
+    const short = collect(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect((await short).sensors).toEqual([]);
+    expect(roster).not.toHaveBeenCalled();
+    const long = collect(20);
+    await vi.advanceTimersByTimeAsync(20);
+    expect((await long).sensors.map(item => item.id)).toEqual(['board']);
+    expect(roster).toHaveBeenCalledWith(snapshot);
+    expect(diagnostics).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'thread-observation', outcome: 'timeout', reason: 'Queue deadline elapsed', omitted: true,
+    }));
   } finally { vi.useRealTimers(); read.mockRestore(); }
 });

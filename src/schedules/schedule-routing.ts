@@ -35,7 +35,7 @@ async function previewScheduleRoute(config: FactoryConfig, route: DigestRoute, d
     return { quiet: 'no notification channel subscribes to this digest' };
   }
   const message = await previewT3Digest({ threadId: digest.threadId, text: digest.message, scope: digestScope(config, route.id),
-    steer: route.steer, beforeDispatch: () => {}, onQueueOnly: () => {} });
+    steer: route.steer });
   return message === undefined ? { quiet: 'digest already queued' } : { message };
 }
 

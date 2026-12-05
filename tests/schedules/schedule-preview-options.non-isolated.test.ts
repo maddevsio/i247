@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { previewOverrides, requirePreviewableSensors } from '../../src/schedules/schedule-preview-options.js';
+import { previewOverrides, previewTiming, requirePreviewableSensors } from '../../src/schedules/schedule-preview-options.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
-import { schedulingSchema } from '../../src/config/schedule-config.js';
+import { scheduleDeclarationSchema, schedulingSchema } from '../../src/config/schedule-config.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
 it('parses temporary durations only for the selected schedule', () => {
@@ -14,6 +14,7 @@ it('parses temporary durations only for the selected schedule', () => {
 it('refuses ambiguous or invalid overrides', () => {
   const selected = ['delivery-waste'];
   const parse = (input: string) => previewOverrides(input, selected);
+  expect(() => parse('=')).toThrow('(empty key)');
   expect(() => parse('interval=0s')).toThrow('Invalid preview override');
   expect(() => parse('interval=1s=2s')).toThrow('Invalid preview override');
   expect(() => parse('sensors.board.timeout=1s')).toThrow('Unknown preview override');
@@ -37,4 +38,20 @@ it('refuses telemetry routed through a configured opaque scheduling executable',
   expect(() => requirePreviewableSensors(config, ['thread-observation'])).toThrow('trusted read-only');
   config.scheduling.command = ['t3'];
   expect(() => requirePreviewableSensors(config, ['thread-observation'])).not.toThrow();
+});
+
+it('reports one-shot timing and validates the limits of each independent control', () => {
+  const config = configuration();
+  const schedule = scheduleDeclarationSchema.parse({
+    backend: 'i247', owner: 'coordinator', audience: ['supervisor'],
+    timing: { kind: 'once', at: '2026-12-05T00:00:00Z' },
+    contents: { kind: 'sensors', sensors: ['capacity', 'schedule-health'], condition: 'changed' },
+  });
+  if (schedule.backend !== 'i247') throw new Error('Expected sensor schedule');
+  expect(previewTiming(config, schedule, 'sensors.schedule-health.timeout=2s').effective.interval).toBeNull();
+  expect(() => previewTiming(config, schedule, 'interval=2s')).toThrow('Preview interval requires an interval schedule');
+  expect(() => previewTiming(config, schedule, 'digestBudget=21m')).toThrow('exceeds 20 minutes');
+  expect(() => previewTiming(config, schedule, 'sensors.capacity.timeout=21m')).toThrow('Invalid preview sensor timeout');
+  config.capacitySource = { command: ['external'], cwd: config.root, cacheFile: 'cache.json' };
+  expect(() => requirePreviewableSensors(config, ['capacity'])).toThrow('trusted read-only');
 });

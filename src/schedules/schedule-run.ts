@@ -160,14 +160,11 @@ async function runDeclaration(config: FactoryConfig, project: string, id: string
   const messages: Delivery[] = [];
   let failed = false;
   try {
-    const due = dueAudiences(config, id, settings, context);
-    if (!due.length) return messages;
     const prepared = context.prepared.get(id);
-    const report = prepared && due.every(role => prepared.roles.includes(role))
-      ? prepared.report : await acquireDeclaration(config, project, settings, due, context);
-    const cycle = acquiredCycle(config, report, context);
+    if (!prepared) return messages;
+    const cycle = acquiredCycle(config, prepared.report, context);
     const errors: unknown[] = [];
-    for (const role of due) {
+    for (const role of prepared.roles) {
       try {
         const result = await runAudience(config, project, id, settings, role, context, cycle);
         if (result) messages.push(result);
