@@ -14,12 +14,18 @@ export function runHello({ values, output }: CliContext) {
   const next = exists ? inspection?.next ?? `i247 diagnostics${selector}` : 'i247 init';
   const checked = inspection?.problem;
   const steps = [
-    'Inspect the target README, build and test commands, repository CI workflows, and product context.',
-    'Read existing AGENTS.md, CLAUDE.md and scoped agent instructions. Resolve conflicts with the OWNER before launch, including restrictions on assigned pushes, publication or guarded merges.',
-    exists ? `Inspect ${path}, including profiles, role routing and the CI identity contract.` : `Run i247 init to detect repository and CI facts and create the target configuration after confirmation.`,
-    `Verify provider profiles and role routing with the OWNER; run i247 config check${selector}.`,
+    'From the target root, confirm the GitHub default branch and read the README, product context and existing build and test commands. Reuse the commands that enforce the project’s quality gate.',
+    'Read existing AGENTS.md, CLAUDE.md and scoped agent instructions. Preserve them and resolve material policy conflicts with the OWNER before launch, including restrictions on assigned pushes, publication or guarded merges.',
+    'Inspect CI workflow inputs, job dependencies and repository rules for required checks and delivery. If policy requires an aggregate check for conditional jobs, verify that it fails when a selected required job fails and use its actual check name.',
+    'Verify exact-candidate dispatch inputs and SHA validation against the manual CI contract. If support is missing, prepare the smallest compatible workflow patch and preserve existing triggers and jobs.',
+    exists ? `Inspect and reuse valid settings in ${path}.` : 'Use i247 init in a scratch checkout to draft configuration.',
+    'Treat init’s workflow and job list as suggestions. Compare ciSource.requiredJobs and requiredChecks with the verified gate. Check the task driver and existing labels, preserve project-owned labels, and propose namespaced labels for separate i247 state if needed.',
+    `Verify available provider profiles, role routing and the delivery convention. Run i247 config check${selector} and the target’s real quality commands. Mark inferred settings unverified until checked.`,
     'If thread context observation is needed, identify and verify the local T3 telemetry database, then configure sensors.thread-observation.threadObservation.contextSourcePath for that installation; do not copy another host path.',
-    'Prepare a bootstrap PR with the configuration, context and verified build/test and CI contract.',
+    'Work through reversible setup in a scratch checkout. For a refusal, reproduce it and look for a supported equivalent or minimal adapter. Continue the unaffected work. Distinguish missing evidence or permissions from a confirmed incompatibility.',
+    'For an ignore preflight refusal on absent paths, compare git check-ignore -v --no-index for the reported paths and representative nested paths. If directory-only patterns explain the difference, test a root-anchored pattern that matches both and rerun the preflight.',
+    'For a material blocker, report what you checked, the actual refusal or missing contract, what still works and the smallest supported remedy. Ask the OWNER only for a material choice or policy conflict.',
+    'If changes are needed, show the OWNER the proposed diff or a file-by-file preview with reasons. Open the bootstrap PR only after confirmation of that proposal. If the existing setup passes verification as-is, report the result and skip the PR.',
     'The OWNER decides bootstrap PR merge, scope admission and agent launch; do not infer approval.',
     `After configuration, run i247 diagnostics${selector} for current readiness and the first blocker.`,
   ];

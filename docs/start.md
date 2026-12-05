@@ -13,7 +13,15 @@ commented standard topology. Confirm the preview to write `i247.yaml`, or use
 `i247 init --defaults` for non-interactive initialization. Existing files are
 never overwritten. Commit this config at the target repository root.
 
-Review artifact language (default `en`), provider profiles and detected CI jobs.
+Use the existing project commands, delivery rules and labels. Check the actual
+default branch, scoped agent instructions, workflow inputs and repository rules.
+Treat detected workflow and job names as suggestions. For conditional CI, verify
+that the required aggregate check fails when any selected required job fails.
+Use that verified check in both `requiredChecks` and `ciSource.requiredJobs`.
+Verify exact-candidate dispatch and SHA validation. Prepare a minimal adapter if
+the existing workflow needs one.
+
+Review artifact language (default `en`) and verify available provider profiles.
 Run `i247 config check` for offline validation; add `--native` for the native
 Priority catalog check. Use `--config PATH` to select an installation explicitly.
 For optional thread context observation, identify the local T3 telemetry database and
@@ -25,7 +33,15 @@ Do not copy another host’s path; an absent or incompatible source remains unkn
 organization repositories to `tasks.driver: native`. Use the labels driver if
 native fields are unavailable, and check the priority mappings in diagnostics.
 
-Prepare the bootstrap PR using [the onboarding reference](onboarding.md).
+Prepare reversible changes in a scratch checkout. If the existing setup passes
+verification as-is, report the result and skip the PR. For a recoverable
+preflight refusal, reproduce it, test a supported fix and continue unaffected
+work. For a material policy conflict, report the missing contract or refusal,
+what still works and the smallest supported remedy or decision.
+
+Show the owner the bootstrap diff or a file-by-file preview with reasons. Open
+the PR only after the owner confirms the proposal. Follow the
+[onboarding reference](onboarding.md) for the remaining checks.
 Its one-time merge belongs to the human OWNER. Keep the factory paused until
 that merge and explicit scope authorization; configuration is not authority.
 
