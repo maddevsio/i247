@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, vi, type MockInstance } from 'vitest';
-import * as githubProcess from '../../src/github/github-process.js';
+import * as githubProcess from '../../src/github/process.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import { configuration } from './fixture.js';

@@ -1,6 +1,6 @@
 import { queueStatePath, requireIgnoredStateDirectory } from '../config/local-ignore.js';
 import { abbreviateCommitSha } from '../model/git-identity.js';
-import { retryDisplacedRuns } from './ci-priority-retry.js';
+import { retryDisplacedRuns } from './priority-retry.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as ci from './ci.js';
 import { batchPrs, candidateTitle } from './ci-identity.js';
@@ -8,9 +8,9 @@ import { admitThrottleCi } from '../throttle/ci.js';
 import * as writers from '../publication/issue-writer.js';
 import type { QueueContext } from '../delivery/queue-context.js';
 import { join } from 'node:path';
-import { waitForCi } from './ci-wait.js';
-import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
-import * as native from '../github/github-process.js';
+import { waitForCi } from './wait.js';
+import { admitCiDispatch, cancelPriorityRuns } from './priority.js';
+import * as native from '../github/process.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { BatchCandidate } from '../delivery/batch-candidate.js';
 

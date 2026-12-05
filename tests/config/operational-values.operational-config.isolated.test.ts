@@ -1,6 +1,6 @@
 import { coreStore } from '../../src/config/state/core-store.js';
 import { afterEach, expect, it, vi } from 'vitest';
-vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
+vi.mock('../../src/github/process.js', () => ({ githubExec: vi.fn() }));
 vi.mock(import('../../src/task/writer-release.js'), async original => ({ ...await original(), requireReleasedWriter: vi.fn() }));
 import { join } from 'node:path';
 import * as roleFixture from '../fixtures/role-capability-fixture.js';
@@ -8,7 +8,7 @@ import { configuration } from '../fixtures/config-fixture.js';
 import * as operationalFixture from '../fixtures/operational-config-fixture.js';
 import * as policy from '../../src/config/operational-values.js';
 import * as configFile from '../../src/config/config-file.js';
-import { githubExec } from '../../src/github/github-process.js';
+import { githubExec } from '../../src/github/process.js';
 import * as fs from 'node:fs';
 import * as yaml from 'yaml';
 import { z } from 'zod';

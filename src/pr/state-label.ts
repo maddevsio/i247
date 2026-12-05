@@ -3,7 +3,7 @@ import { firstIncompleteWorkflowStage, workflowStages } from '../config/workflow
 import { prIntegration } from './integration.js';
 import { z } from 'zod';
 import { github } from './pr-observation.js';
-import { githubExec } from '../github/github-process.js';
+import { githubExec } from '../github/process.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
 
 type Row = { id: string; verdict: string; requiredForDelivery: boolean };

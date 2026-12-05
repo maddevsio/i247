@@ -1,12 +1,12 @@
 import { retainedMergeCi } from './retained-merge.js';
-import { ciEvidence, ciResult, requestSchema, selectedReadiness, type CiConfig, type CiJob, type CiRequest } from './ci-evidence.js';
+import { ciEvidence, ciResult, requestSchema, selectedReadiness, type CiConfig, type CiJob, type CiRequest } from './evidence.js';
 import { inspectRun, testedCandidateSha, type RunObservation } from './run-observation.js';
 import { discoverRun } from './run-selection.js';
-import { observeMergeResult } from './ci-merge-result.js';
+import { observeMergeResult } from './merge-result.js';
 import { recoveryNext } from './recovery-guidance.js';
 import { cancelledRecovery, headFreshness } from './recovery.js';
 import { configCommandFlag } from '../config/config-source.js';
-import { rethrowGithubRateLimit } from '../github/github-process.js';
+import { rethrowGithubRateLimit } from '../github/process.js';
 
 /** One explicit authenticated observation; no watcher, cache, polling or production writes. */
 export function ciSnapshot(config: CiConfig, request: CiRequest, completedJobs = new Map<string, CiJob[]>()): ReturnType<typeof ciResult> {

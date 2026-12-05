@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
 import { commandAccounting } from '../github/github-accounting.js';
-import { githubExec } from '../github/github-process.js';
+import { githubExec } from '../github/process.js';
 
 const changedFilenameSchema = z.object({ filename: z.string(), previous_filename: z.string().default('') });
 

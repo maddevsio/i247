@@ -12,8 +12,8 @@ import { actors, candidateSha, previousSha, nativeCiEvidence, mergeCheckSteps } 
 import * as ci from '../../src/ci/ci.js';
 import { boardMergeObservations } from '../../src/board/merge-observation.js';
 import { matrixBoardAction } from '../fixtures/ci/candidate-board-action.js';
-import * as ciApi from '../../src/ci/ci-api.js';
-import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
+import * as ciApi from '../../src/ci/api.js';
+import { mergeResultTitle } from '../../src/ci/merge-result.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 let f: ReturnType<typeof githubFixtures.githubFixture>;
 const context = { project: 'example', config: 'i247.yaml' };

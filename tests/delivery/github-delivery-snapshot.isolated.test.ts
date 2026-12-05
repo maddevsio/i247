@@ -7,7 +7,7 @@ import { githubFixture } from '../fixtures/github-fixture.js';
 import { snapshotFixture } from '../fixtures/delivery-snapshot-fixture.js';
 import { nativeCiEvidence, previousSha } from '../fixtures/fixture.js';
 import { githubDelivery } from '../../src/delivery/github-delivery.js';
-import * as bulkCi from '../../src/board/board-ci.js';
+import * as bulkCi from '../../src/board/ci.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
 import { deliverySnapshotQuery, githubDeliverySnapshot } from '../../src/delivery/github-delivery-snapshot.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
@@ -157,7 +157,7 @@ it('rethrows unexpected bulk CI errors without invoking the fallback', () => {
 
 it.each(['validation', 'transport', 'json'])('falls back for expected %s observation errors', async kind => {
   const { z } = await import('zod');
-  const { CiApiError } = await import('../../src/ci/ci-api.js');
+  const { CiApiError } = await import('../../src/ci/api.js');
   const errors = { validation: new z.ZodError([]), transport: new CiApiError('github_unavailable'), json: new SyntaxError('Invalid JSON') };
   vi.spyOn(bulkCi, 'boardCi').mockImplementation(() => { throw errors[kind as keyof typeof errors]; });
   requireCiOutcome();

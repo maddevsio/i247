@@ -4,7 +4,7 @@ import { coreStore } from '../../src/config/state/core-store.js';
 import * as graph from '../../src/github/github-graphql.js';
 import * as child from 'node:child_process';
 import { afterAll, beforeEach, expect, vi } from 'vitest';
-import * as githubProcess from '../../src/github/github-process.js';
+import * as githubProcess from '../../src/github/process.js';
 import { runTaskVerb } from '../../src/task/verbs.js';
 import { dependencyHeader } from './dependency-fixture.js';
 import * as fixtureData from './fixture.js';

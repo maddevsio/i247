@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
-import { githubExec } from '../../src/github/github-process.js';
+import { githubExec } from '../../src/github/process.js';
 import { githubGraphqlRequest } from '../../src/github/github-graphql.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));

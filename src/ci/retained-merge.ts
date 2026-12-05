@@ -1,9 +1,9 @@
 import { abbreviateCommitSha, mergeParentCount } from '../model/git-identity.js';
 import { z } from 'zod';
 import { ciCollection } from './collection.js';
-import { ciApi } from './ci-api.js';
-import { ciJobsSchema, ciResult, runSchema, sha } from './ci-evidence.js';
-import { mergeResultTitle } from './ci-merge-result.js';
+import { ciApi } from './api.js';
+import { ciJobsSchema, ciResult, runSchema, sha } from './evidence.js';
+import { mergeResultTitle } from './merge-result.js';
 import { inspectRun, type RunObservation } from './run-observation.js';
 
 const retainedPullSchema = z.object({ head: z.object({ sha }) });

@@ -1,16 +1,16 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readFileSync } from 'node:fs';
-import * as github from '../../src/github/github-process.js';
-import * as priority from '../../src/ci/ci-priority.js';
+import * as github from '../../src/github/process.js';
+import * as priority from '../../src/ci/priority.js';
 import * as throttle from '../../src/throttle/ci.js';
 import { dispatchCi } from '../../src/ci/queue-ci.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import * as api from '../../src/ci/ci-api.js';
+import * as api from '../../src/ci/api.js';
 import { ciNext, ciSnapshot } from '../../src/ci/ci.js';
-import { mergeResultTitle, observeMergeResult } from '../../src/ci/ci-merge-result.js';
+import { mergeResultTitle, observeMergeResult } from '../../src/ci/merge-result.js';
 import { runIdentityRefusal } from '../../src/ci/run-verdict.js';
-import { requestSchema, type CiJob, type CiRun } from '../../src/ci/ci-evidence.js';
+import { requestSchema, type CiJob, type CiRun } from '../../src/ci/evidence.js';
 import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 
 import { mergeCheckSteps } from '../fixtures/ci-evidence.js';

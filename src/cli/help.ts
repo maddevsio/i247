@@ -1,4 +1,4 @@
-import * as ciEvidence from '../ci/ci-evidence.js';
+import * as ciEvidence from '../ci/evidence.js';
 import { markdownEncoding } from './markdown-input.js';
 import { outputFormats } from './formats.js';
 import { schemaFlags } from './command-schema.js';

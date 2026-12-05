@@ -9,7 +9,7 @@ import { temporaryDirectory } from './temp-directory.js';
 const cleanupFixtures: (() => void)[] = [];
 afterEach(() => cleanupFixtures.splice(0).forEach(cleanup => cleanup()));
 import * as ci from '../../src/ci/ci.js';
-import * as boardCi from '../../src/board/board-ci.js';
+import * as boardCi from '../../src/board/ci.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
 import { type BodyState } from '../../src/publication/github-body.js';
 import { replaceBodyState } from './github-update/legacy-issue-body.js';

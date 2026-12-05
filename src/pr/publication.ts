@@ -1,4 +1,4 @@
-import type { CiJob } from '../ci/ci-evidence.js';
+import type { CiJob } from '../ci/evidence.js';
 import { defaultPrProseLimits } from '../config/pr-prose-limits.js';
 import { createHash } from 'node:crypto';
 import type { Actor } from '../config/authorization.js';

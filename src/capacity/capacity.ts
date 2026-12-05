@@ -1,6 +1,6 @@
 import { githubGraphqlQuota } from '../github/github-graphql.js';
 import type { Policy } from '../config/policy.js';
-import { githubCore } from '../github/github-process.js';
+import { githubCore } from '../github/process.js';
 import { builtinCapacity } from './native.js';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';

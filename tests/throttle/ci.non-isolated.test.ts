@@ -3,7 +3,7 @@ import { setNativePriority } from '../fixtures/native-fixture.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import * as observation from '../../src/pr/pr-observation.js';
-import * as processOwner from '../../src/github/github-process.js';
+import * as processOwner from '../../src/github/process.js';
 import { admitThrottleCi } from '../../src/throttle/ci.js';
 import { dispatchCi } from '../../src/ci/queue-ci.js';
 import { withThrottle } from '../../src/throttle/throttle-runtime.js';

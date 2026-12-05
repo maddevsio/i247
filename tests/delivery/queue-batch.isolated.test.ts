@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import { queueFacts, add, edit, expectDropReason, queueState, root, run, runDeadlineSequence, runWithTimers } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
-import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
+import { deliverySteps } from '../../src/delivery/step-log.js';
 import * as issueStorage from '../../src/publication/installation-issue-state.js';
 
 it('tests three ordered merges with one candidate CI and records run and position per PR', async () => {
@@ -130,7 +130,7 @@ it('uses serial delivery for the singleton tail after a full batch', async () =>
 
 it('propagates rate limits and reports uncertain preparation failures', async () => {
   const transport = batchWithTwoTasks();
-  const { GithubRateLimit } = await import('../../src/github/github-process.js');
+  const { GithubRateLimit } = await import('../../src/github/process.js');
   transport.hooks.onCommit = () => { throw new GithubRateLimit('quota'); };
   await expect(run()).rejects.toThrow('quota');
   transport.hooks.onCommit = () => { throw new Error('disk unavailable'); };

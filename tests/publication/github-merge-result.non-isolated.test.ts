@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import * as processBoundary from '../../src/github/github-process.js';
+import * as processBoundary from '../../src/github/process.js';
 import * as api from '../../src/pr/pr-observation.js';
 import * as preparation from '../../src/delivery/merge-result.js';
 import { cleanupGithubMerges, githubMergeArtifacts, publishGithubMerge } from '../../src/publication/github-merge-result.js';

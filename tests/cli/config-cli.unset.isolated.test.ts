@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { afterEach, expect, it, vi } from 'vitest';
-vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn() }));
+vi.mock('../../src/github/process.js', () => ({ githubExec: vi.fn() }));
 vi.mock('../../src/task/writer-release.js', () => ({ requireReleasedWriter: vi.fn() }));
 vi.mock('node:fs', { spy: true });
 import * as fs from 'node:fs';
 import * as paths from 'node:path';
 import * as yaml from 'yaml';
 import * as cli from '../../src/cli/cli.js';
-import { githubExec } from '../../src/github/github-process.js';
+import { githubExec } from '../../src/github/process.js';
 import { desiredScenario, operationalScenario, readOperationalValues } from '../fixtures/operational-config-fixture.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 

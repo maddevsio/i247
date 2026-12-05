@@ -1,10 +1,10 @@
 import { abbreviateCommitSha } from '../model/git-identity.js';
-import { recordDisplacedRun } from './ci-priority-retry.js';
+import { recordDisplacedRun } from './priority-retry.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
 import { z } from 'zod';
 import { ciOccupancy } from './occupancy.js';
 import * as aliases from '../github/repository-alias.js';
-import { githubExec } from '../github/github-process.js';
+import { githubExec } from '../github/process.js';
 import type { FactoryConfig } from '../config/config.js';
 import { rankedPriorities } from '../config/task-priority.js';
 import { github, githubPages } from '../pr/pr-observation.js';

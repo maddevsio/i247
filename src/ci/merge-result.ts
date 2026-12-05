@@ -3,8 +3,8 @@ import { requireGithubIdentity } from '../github/response-identity.js';
 import { githubMergeArtifacts } from '../publication/github-merge-result.js';
 import { mergeResultRef } from '../delivery/merge-result.js';
 import { z } from 'zod';
-import { ciApi } from './ci-api.js';
-import { sha, type CiInput } from './ci-evidence.js';
+import { ciApi } from './api.js';
+import { sha, type CiInput } from './evidence.js';
 
 
 const mergePullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string(), sha }),

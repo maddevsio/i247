@@ -1,7 +1,7 @@
-import { mergeResultTitle } from './ci-merge-result.js';
-import type { CiEvidence, CiInput, CiJob, CiRun } from './ci-evidence.js';
+import { mergeResultTitle } from './merge-result.js';
+import type { CiEvidence, CiInput, CiJob, CiRun } from './evidence.js';
 import { repositoryAlias } from '../github/repository-alias.js';
-import { ciResult } from './ci-evidence.js';
+import { ciResult } from './evidence.js';
 
 export function runIdentityRefusal(run: CiRun, runId: string, testedSha: string, workflow: string, input: CiInput, base: string | null = null) {
   if (String(run.id) !== runId || !(input.mode === 'merge-result' ? [input.sha, base].includes(run.head_sha) : run.head_sha === testedSha) || run.path !== `.github/workflows/${workflow}`) return 'run_identity_mismatch';

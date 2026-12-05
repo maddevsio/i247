@@ -1,12 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import * as api from '../../src/ci/ci-api.js';
+import * as api from '../../src/ci/api.js';
 import * as ci from '../../src/ci/ci.js';
 import * as config from '../../src/config/config-file.js';
 import { runCli } from '../../src/cli/cli.js';
 import { dispatchContractGuidance } from '../../src/ci/dispatch-contract.js';
 import { configuration, nativeCiEvidence } from '../fixtures/fixture.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(() => ''), spawnSync: vi.fn(() => ({ status: 1 })) }));
-vi.mock('../../src/ci/ci-api.js', () => ({ ciApi: vi.fn() }));
+vi.mock('../../src/ci/api.js', () => ({ ciApi: vi.fn() }));
 afterEach(() => { vi.restoreAllMocks(); vi.resetAllMocks(); });
 const evidence = { ...nativeCiEvidence(), base_ref: 'main' };
 function workflow(source: string) {

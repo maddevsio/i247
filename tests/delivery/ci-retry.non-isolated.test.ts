@@ -1,4 +1,4 @@
-import { GithubTransient } from '../../src/github/github-process.js';
+import { GithubTransient } from '../../src/github/process.js';
 import { observeWithRetry } from '../../src/delivery/ci-retry.js';
 import { afterEach, expect, it, vi } from 'vitest';
 

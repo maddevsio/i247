@@ -1,16 +1,16 @@
 import { fixtureFile, expectCoordinatorDelivery, assign, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
 import { mergeResultCandidate, wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
 import * as issueState from '../../src/publication/installation-issue-state.js';
-import { localDeliveries } from '../../src/delivery/delivery-marker.js';
-import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
+import { localDeliveries } from '../../src/delivery/marker.js';
+import { deliverySteps } from '../../src/delivery/step-log.js';
 import * as ci from '../../src/ci/queue-ci.js';
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { deliverWithCi } from '../../src/task/delivery-ci.js';
 import * as commits from '../fixtures/github-commit-response.js';
 import * as child from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
-import * as api from '../../src/ci/ci-api.js';
-import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
+import * as api from '../../src/ci/api.js';
+import { mergeResultTitle } from '../../src/ci/merge-result.js';
 
 beforeEach(() => {
   const role = verbState.f.config.roles.coordinator;

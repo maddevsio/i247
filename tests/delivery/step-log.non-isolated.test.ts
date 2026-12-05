@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { expect, it } from 'vitest';
-import { deliveryLogPath, deliveryStep, deliverySteps } from '../../src/delivery/delivery-step-log.js';
+import { deliveryLogPath, deliveryStep, deliverySteps } from '../../src/delivery/step-log.js';
 
 it('appends one JSON line per step and reads only valid measurements', () => {
   const temp = temporaryDirectory('delivery-log-');

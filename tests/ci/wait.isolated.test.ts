@@ -3,7 +3,7 @@ import * as ci from '../../src/ci/ci.js';
 import * as childProcess from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
-import { waitForCi } from '../../src/ci/ci-wait.js';
+import { waitForCi } from '../../src/ci/wait.js';
 import { runCli } from '../../src/cli/cli.js';
 import { scopedConfigFile, configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
 import { startupContext } from '../../src/bootstrap/bootstrap.js';

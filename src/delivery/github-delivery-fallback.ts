@@ -1,7 +1,7 @@
 import { deliveryHeadResponse } from './pull-schema.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
-import { boardCi, BoardCiObservationError } from '../board/board-ci.js';
-import { CiApiError } from '../ci/ci-api.js';
+import { boardCi, BoardCiObservationError } from '../board/ci.js';
+import { CiApiError } from '../ci/api.js';
 import { z } from 'zod';
 import * as observation from '../pr/pr-observation.js';
 import { ciSnapshot } from '../ci/ci.js';

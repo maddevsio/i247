@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ciApi } from './ci-api.js';
+import { ciApi } from './api.js';
 
 const maximumPages = 10;
 const pageSchema = z.object({ total_count: z.int().nonnegative() }).catchall(z.unknown());

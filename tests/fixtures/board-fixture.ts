@@ -1,4 +1,4 @@
-import * as boardCi from '../../src/board/board-ci.js';
+import * as boardCi from '../../src/board/ci.js';
 import * as ci from '../../src/ci/ci.js';
 import * as ownerGithubBody from '../../src/publication/github-body.js';
 import * as ownerDependencyFixture from './dependency-fixture.js';

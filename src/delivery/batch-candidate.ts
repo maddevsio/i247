@@ -3,7 +3,7 @@ import { requireGithubIdentity } from '../github/response-identity.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { prepareMergeResult } from './merge-result.js';
-import * as native from '../github/github-process.js';
+import * as native from '../github/process.js';
 import type { QueueContext } from './queue-context.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';

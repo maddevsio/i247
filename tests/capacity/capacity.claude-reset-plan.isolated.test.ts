@@ -4,7 +4,7 @@ import * as https from 'node:https';
 import { throttleCapacity, withThrottle } from '../../src/throttle/throttle-runtime.js';
 import { renderCapacity } from '../../src/capacity/render-capacity.js';
 import { configuration } from '../fixtures/fixture.js';
-import * as github from '../../src/github/github-process.js';
+import * as github from '../../src/github/process.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import { throttleSchema } from '../../src/config/throttle-schema.js';
 

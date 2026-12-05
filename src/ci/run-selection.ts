@@ -1,7 +1,7 @@
-import { mergeResultTitle } from './ci-merge-result.js';
+import { mergeResultTitle } from './merge-result.js';
 import { z } from 'zod';
 import { ciCollection } from './collection.js';
-import { ciRunsSchema, ciResult, runSchema } from './ci-evidence.js';
+import { ciRunsSchema, ciResult, runSchema } from './evidence.js';
 import { inspectRun, type RunObservation } from './run-observation.js';
 
 export function discoverRun(context: RunObservation) {

@@ -1,10 +1,10 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import type { CiRun, CiJob } from '../../src/ci/ci-evidence.js';
+import type { CiRun, CiJob } from '../../src/ci/evidence.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import * as api from '../../src/ci/ci-api.js';
+import * as api from '../../src/ci/api.js';
 import { ciSnapshot, ciNext } from '../../src/ci/ci.js';
-import { waitForCi } from '../../src/ci/ci-wait.js';
-import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
+import { waitForCi } from '../../src/ci/wait.js';
+import { mergeResultTitle } from '../../src/ci/merge-result.js';
 import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 import { dispatchCliCi, showCliCi } from '../../src/cli/ci.js';
 import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';

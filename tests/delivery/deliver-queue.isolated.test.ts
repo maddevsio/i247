@@ -6,7 +6,7 @@ import * as ci from '../../src/ci/ci.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as configFile from '../../src/config/config-file.js';
 import { deliverQueue, renderDeliveryQueue } from '../../src/delivery/deliver-queue.js';
-import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
+import { deliverySteps } from '../../src/delivery/step-log.js';
 import { actors } from '../fixtures/fixture.js';
 import { canonicalText, taskUrl } from '../fixtures/github-fixture.js';
 

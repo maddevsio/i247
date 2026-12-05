@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import { ciApi } from '../../src/ci/ci-api.js';
+import { ciApi } from '../../src/ci/api.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 

@@ -1,5 +1,5 @@
 import { bytesPerMebibyte } from '../model/byte-units.js';
-import { githubDownload } from '../github/github-process.js';
+import { githubDownload } from '../github/process.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { randomUUID } from 'node:crypto';

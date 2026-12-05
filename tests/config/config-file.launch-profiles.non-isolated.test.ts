@@ -2,7 +2,7 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { loadConfig } from '../../src/config/config-file.js';
 import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 import { resolve } from 'node:path';
-import * as github from '../../src/github/github-process.js';
+import * as github from '../../src/github/process.js';
 
 it('resolves every candidate role and ordered alternative to the exact requested launch profile', () => {
   const transport = vi.spyOn(github, 'githubExec').mockImplementation(() => { throw new Error('Unexpected GitHub access'); });

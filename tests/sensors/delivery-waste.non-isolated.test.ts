@@ -1,5 +1,5 @@
 import { nativeCiEvidence } from '../fixtures/fixture.js';
-import * as api from '../../src/ci/ci-api.js';
+import * as api from '../../src/ci/api.js';
 import { deliveryWaste } from '../../src/sensors/delivery-waste.js';
 import * as observation from '../../src/pr/pr-observation.js';
 import * as receipts from '../fixtures/github-fixture.js';
@@ -9,7 +9,7 @@ import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
-import { deliveryLogPath } from '../../src/delivery/delivery-step-log.js';
+import { deliveryLogPath } from '../../src/delivery/step-log.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';

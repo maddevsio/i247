@@ -1,5 +1,5 @@
-import { ciApi, CiApiError } from './ci-api.js';
-import type { CiEvidence } from './ci-evidence.js';
+import { ciApi, CiApiError } from './api.js';
+import type { CiEvidence } from './evidence.js';
 
 /** Only observe check output for jobs already verified by the CI identity reader. */
 export function reportTestProgress(snapshot: CiEvidence, progress: (line: string) => void, reported: Set<string>) {

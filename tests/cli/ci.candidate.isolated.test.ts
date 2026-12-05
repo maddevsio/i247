@@ -1,7 +1,7 @@
 import * as loader from '../../src/config/config-file.js';
 import * as childProcess from 'node:child_process';
 import * as fixture from '../fixtures/fixture.js';
-import { recordDisplacedRun } from '../../src/ci/ci-priority-retry.js';
+import { recordDisplacedRun } from '../../src/ci/priority-retry.js';
 import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';

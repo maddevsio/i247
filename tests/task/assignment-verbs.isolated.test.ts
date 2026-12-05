@@ -6,7 +6,7 @@ import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
 import { prStatus } from '../../src/pr/status.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import * as githubProcess from '../../src/github/github-process.js';
+import * as githubProcess from '../../src/github/process.js';
 import * as fs from 'node:fs';
 import * as yaml from 'yaml';
 import { desiredScenario } from '../fixtures/operational-config-fixture.js';

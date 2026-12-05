@@ -8,7 +8,7 @@ import { bulkLabels, labelSettings } from '../fixtures/pr-label-fixture.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as ownerCommandReceipt from '../../src/cli/command-receipt.js';
-import { githubCore, withGithubCommand } from '../../src/github/github-process.js';
+import { githubCore, withGithubCommand } from '../../src/github/process.js';
 import * as ownerGithubUpdate from '../../src/task/github-update.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
 import * as ownerVerbPublication from '../../src/cli/verb-publication.js';

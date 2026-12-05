@@ -2,7 +2,7 @@ import type { PublicationObservations } from '../pr/publication-types.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 import type { DeliveryVerification } from './forge.js';
 import type { prepareDeliveryMerge } from './github-delivery-verification.js';
-import { deliveryStep, startDeliveryAttempt, type DeliveryStep } from './delivery-step-log.js';
+import { deliveryStep, startDeliveryAttempt, type DeliveryStep } from './step-log.js';
 
 type Candidate = ReturnType<typeof prepareDeliveryMerge>;
 type Ci = NonNullable<ReturnType<PublicationObservations['ci']['get']>>;

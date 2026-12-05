@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { githubExec } from '../github/github-process.js';
+import { githubExec } from '../github/process.js';
 import { github } from '../pr/pr-observation.js';
 
 const retryRunSchema = z.object({ status: z.string(), conclusion: z.string().nullable().optional() });

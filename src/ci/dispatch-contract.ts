@@ -1,6 +1,6 @@
 import { parse } from 'yaml';
-import { ciApi } from './ci-api.js';
-import type { CiEvidence } from './ci-evidence.js';
+import { ciApi } from './api.js';
+import type { CiEvidence } from './evidence.js';
 
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 

@@ -1,4 +1,4 @@
-import type { CiJob } from '../ci/ci-evidence.js';
+import type { CiJob } from '../ci/evidence.js';
 import type { Actor } from '../config/authorization.js';
 import { ciActionableBrief } from '../ci/brief.js';
 import { ciNext } from '../ci/ci.js';

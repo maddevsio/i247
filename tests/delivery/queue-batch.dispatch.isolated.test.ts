@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import * as queue from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
-import * as api from '../../src/ci/ci-api.js';
+import * as api from '../../src/ci/api.js';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 

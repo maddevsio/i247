@@ -1,5 +1,5 @@
 import { mergeGithubDelivery } from '../../src/delivery/github-delivery-refusal.js';
-import * as githubProcess from '../../src/github/github-process.js';
+import * as githubProcess from '../../src/github/process.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { configuration } from '../fixtures/fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ciCollection } from './collection.js';
-import { ciApi } from './ci-api.js';
-import { ciJobsSchema, ciResult, runSchema, sha, type CiEvidence, type CiInput, type CiJob } from './ci-evidence.js';
+import { ciApi } from './api.js';
+import { ciJobsSchema, ciResult, runSchema, sha, type CiEvidence, type CiInput, type CiJob } from './evidence.js';
 import { mergeInputRefusal, requiredJobResult, runIdentityRefusal } from './run-verdict.js';
 
 const candidatePullSchema = z.object({ head: z.object({ sha }), merge_commit_sha: sha.nullable(), state: z.string() });

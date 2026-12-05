@@ -10,7 +10,7 @@ import type { BodyState } from '../publication/github-body.js';
 
 import { nextAssignmentAlias } from '../bootstrap/agent-alias.js';
 import type { FactoryConfig } from '../config/config.js';
-import * as githubProcess from '../github/github-process.js';
+import * as githubProcess from '../github/process.js';
 import { GithubReserve, VerbRefusal } from '../model/verb-refusal.js';
 
 import type { OwnedVerbInput } from './verb-input.js';

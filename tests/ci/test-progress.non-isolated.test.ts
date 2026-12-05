@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import * as api from '../../src/ci/ci-api.js';
-import type { CiEvidence } from '../../src/ci/ci-evidence.js';
+import * as api from '../../src/ci/api.js';
+import type { CiEvidence } from '../../src/ci/evidence.js';
 import { reportTestProgress } from '../../src/ci/test-progress.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
 

@@ -1,5 +1,5 @@
 import { stripAnsiColor } from '../quality/ansi-color.js';
-import { githubSpawn } from '../github/github-process.js';
+import { githubSpawn } from '../github/process.js';
 import type { ciSnapshot } from './ci.js';
 import { commandAccounting } from '../github/github-accounting.js';
 

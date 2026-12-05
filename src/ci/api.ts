@@ -1,6 +1,6 @@
 import { bytesPerMebibyte } from '../model/byte-units.js';
 import { githubReadTimeoutMs } from '../github/transport-limits.js';
-import { githubSpawn as spawnSync } from '../github/github-process.js';
+import { githubSpawn as spawnSync } from '../github/process.js';
 
 export class CiApiError extends Error {}
 

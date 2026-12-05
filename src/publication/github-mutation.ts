@@ -18,7 +18,7 @@ import { newTaskState } from '../task/metadata.js';
 import { writeIssue } from './github-body-write.js';
 import { refusePendingPublication, type BodyState } from './github-body.js';
 import { requireDecisionAssignment } from '../task/github-decision-assignment.js';
-import { rethrowGithubRateLimit } from '../github/github-process.js';
+import { rethrowGithubRateLimit } from '../github/process.js';
 import { finishMutation, publicationError } from './github-publication.js';
 import { digest, refreshRequirements, requirements } from './github-requirements.js';
 import type { Decision, IssueResponse, Update } from '../task/github-update-input.js';

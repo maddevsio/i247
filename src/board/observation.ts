@@ -8,9 +8,9 @@ import * as schema from './graphql-schema.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
 import * as pagination from './pagination.js';
 import { boardMergeObservations } from './merge-observation.js';
-import { rethrowGithubRateLimit } from '../github/github-process.js';
+import { rethrowGithubRateLimit } from '../github/process.js';
 import { ciSnapshot } from '../ci/ci.js';
-import { boardCi as observeBoardCi } from './board-ci.js';
+import { boardCi as observeBoardCi } from './ci.js';
 import type { FactoryConfig } from '../config/config.js';
 
 

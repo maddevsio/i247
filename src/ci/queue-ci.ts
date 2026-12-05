@@ -1,6 +1,6 @@
 import { queueStatePath, requireIgnoredStateDirectory } from '../config/local-ignore.js';
 import { abbreviateCommitSha } from '../model/git-identity.js';
-import { retryDisplacedRuns } from './ci-priority-retry.js';
+import { retryDisplacedRuns } from './priority-retry.js';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,10 +14,10 @@ import type { FactoryConfig } from '../config/config.js';
 import * as ci from './ci.js';
 import { dispatchContractGuidance } from './dispatch-contract.js';
 import { candidateTitle } from './ci-identity.js';
-import { waitForCi } from './ci-wait.js';
-import { githubExec, rethrowGithubRateLimit } from '../github/github-process.js';
+import { waitForCi } from './wait.js';
+import { githubExec, rethrowGithubRateLimit } from '../github/process.js';
 
-import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
+import { admitCiDispatch, cancelPriorityRuns } from './priority.js';
 
 /** One durable intent per exact CI candidate; uncertain external execution is observed, never repeated. */
 export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) }), lane: 'ordinary' | 'candidate' = 'ordinary', onSent?: () => void) {

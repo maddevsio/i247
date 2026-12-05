@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as capacity from '../../src/capacity/capacity.js';
-import * as githubProcess from '../../src/github/github-process.js';
+import * as githubProcess from '../../src/github/process.js';
 import * as graphql from '../../src/github/github-graphql.js';
 
 function respondWithCapacity(raw: ReturnType<typeof external>) {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ciCollection } from './collection.js';
-import { ciApi } from './ci-api.js';
-import { ciRunsSchema, ciResult, sha, type CiEvidence, type CiInput, type CiRun } from './ci-evidence.js';
+import { ciApi } from './api.js';
+import { ciRunsSchema, ciResult, sha, type CiEvidence, type CiInput, type CiRun } from './evidence.js';
 
 const freshnessPullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string() }), mergeable: z.boolean().nullable() });
 const ancestryComparisonSchema = z.object({ behind_by: z.int().nonnegative() });

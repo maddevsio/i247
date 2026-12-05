@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { graphqlBudget, prepareGraphqlQuery } from './query-budget.js';
 import { recordGraphqlCost, recordGraphqlBudget } from './github-accounting.js';
-import { githubExec, githubQuota } from './github-process.js';
+import { githubExec, githubQuota } from './process.js';
 
 /** GraphQL uses its own rate bucket, observed through the quota-free REST endpoint. */
 export function githubGraphqlQuota() { return githubQuota('graphql'); }

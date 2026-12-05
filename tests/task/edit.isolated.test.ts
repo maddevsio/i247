@@ -7,7 +7,7 @@ import * as files from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as commandLifecycle from '../../src/cli/command-receipt.js';
 import * as bodyState from '../fixtures/github-update/legacy-issue-body.js';
-import { GithubRateLimit } from '../../src/github/github-process.js';
+import { GithubRateLimit } from '../../src/github/process.js';
 import { managedSection } from '../../src/cli/markdown-source.js';
 import { projectTaskStatus } from '../../src/task/status.js';
 import * as taskFixtures from '../fixtures/github-fixture.js';

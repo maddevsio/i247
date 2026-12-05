@@ -1,7 +1,7 @@
 import * as ci from '../../src/ci/ci.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ciOccupancy, ciOccupancyReport } from '../../src/ci/occupancy.js';
-import { admitCiDispatch } from '../../src/ci/ci-priority.js';
+import { admitCiDispatch } from '../../src/ci/priority.js';
 import { admitThrottleCi } from '../../src/throttle/ci.js';
 import { withThrottle } from '../../src/throttle/throttle-runtime.js';
 import * as observation from '../../src/pr/pr-observation.js';

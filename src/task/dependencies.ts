@@ -7,7 +7,7 @@ import { defaultPolicy, taskLabelEqual } from '../config/policy.js';
 import { retirePublications, supersedePublications } from '../publication/state.js';
 import { refusePendingPublication } from '../publication/github-body.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { githubExec as execFileSync } from '../github/github-process.js';
+import { githubExec as execFileSync } from '../github/process.js';
 import { z } from 'zod';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 

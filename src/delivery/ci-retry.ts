@@ -1,4 +1,4 @@
-import { GithubTransient } from '../github/github-process.js';
+import { GithubTransient } from '../github/process.js';
 
 /** Bounded in-process recovery for observation-only CI reads; writes retain their own receipts. */
 const firstRetryDelayMs = 10_000;

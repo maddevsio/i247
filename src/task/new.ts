@@ -6,7 +6,7 @@ import { newTaskState } from './metadata.js';
 import { requestedPriority } from '../config/task-priority.js';
 import { taskState } from './state.js';
 import { commandReceipt, finishCommand } from '../cli/command-receipt.js';
-import { githubExec as execFileSync } from '../github/github-process.js';
+import { githubExec as execFileSync } from '../github/process.js';
 import { readFileSync } from 'node:fs';
 import { issueWriter } from '../findings/finding-authority.js';
 import { taskProvenance } from './provenance.js';

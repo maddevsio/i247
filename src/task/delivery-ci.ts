@@ -1,4 +1,4 @@
-import { withDeliveryMarker } from '../delivery/delivery-marker.js';
+import { withDeliveryMarker } from '../delivery/marker.js';
 import type { Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { queueCi } from '../ci/queue-ci.js';
@@ -10,7 +10,7 @@ import { verbInput } from './verb-input.js';
 import { deliverTask, requireDeliveryTaskFields, requireTaskDelivery } from './delivery-verbs.js';
 import { runTaskVerb } from './verbs.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { startDeliveryAttempt } from '../delivery/delivery-step-log.js';
+import { startDeliveryAttempt } from '../delivery/step-log.js';
 
 /** Only the explicit delivery candidate obtains current-base CI before the guarded publisher. */
 export async function deliverWithCi(config: FactoryConfig, actor: Actor, raw: unknown) {

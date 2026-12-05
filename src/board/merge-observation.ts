@@ -1,5 +1,5 @@
 import { ciSnapshot } from '../ci/ci.js';
-import type { CiConfig, CiJob } from '../ci/ci-evidence.js';
+import type { CiConfig, CiJob } from '../ci/evidence.js';
 
 /** Use the same current merge identity and run selection as task status and delivery. */
 export function boardMergeObservations(settings: CiConfig, pulls: { number: number; head: { sha: string } }[], project: string) {

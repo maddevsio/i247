@@ -14,7 +14,7 @@ import * as mergeVerification from './github-delivery-verification.js';
 import { retirePublications } from '../publication/state.js';
 import { readyDependents } from '../task/dependencies.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import * as githubProcess from '../github/github-process.js';
+import * as githubProcess from '../github/process.js';
 import { z } from 'zod';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import type { PublicationObservations } from '../pr/status.js';

@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { dispatchCi } from '../../src/ci/queue-ci.js';
-import { queuedPriorityRuns, admitCiDispatch } from '../../src/ci/ci-priority.js';
+import { queuedPriorityRuns, admitCiDispatch } from '../../src/ci/priority.js';
 import * as ci from '../../src/ci/ci.js';
 import { configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
 import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/github-request.js';

@@ -1,7 +1,7 @@
 import { assign, data, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import * as child from 'node:child_process';
-import * as github from '../../src/github/github-process.js';
+import * as github from '../../src/github/process.js';
 import { it, vi } from 'vitest';
 import { handover } from '../../src/bootstrap/handover.js';
 import { runCli } from '../../src/cli/cli.js';

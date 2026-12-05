@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
-import { GithubRateLimit } from '../github/github-process.js';
+import { GithubRateLimit } from '../github/process.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 import type { BodyState } from './github-body.js';
 

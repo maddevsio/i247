@@ -1,4 +1,4 @@
-import { githubExec } from '../github/github-process.js';
+import { githubExec } from '../github/process.js';
 import { github } from '../pr/pr-observation.js';
 import { nativeOperationState, nativeOperationValue } from '../native/write.js';
 import { nativeTarget, type NativeOperation, type NativePlan } from '../native/plan.js';

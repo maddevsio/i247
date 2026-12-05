@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
-import * as markers from '../../src/delivery/delivery-marker.js';
+import * as markers from '../../src/delivery/marker.js';
 import { configuration, candidateSha } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 

@@ -15,7 +15,7 @@ import { expect, it, vi } from 'vitest';
 import * as ownerBoard from '../../src/board/board.js';
 import * as ownerCli from '../../src/cli/cli.js';
 
-import { boardCi } from '../../src/board/board-ci.js';
+import { boardCi } from '../../src/board/ci.js';
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { flowFacts } from '../../src/sensors/flow.js';

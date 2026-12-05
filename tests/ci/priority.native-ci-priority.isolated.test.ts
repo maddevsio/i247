@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
-import { admitCiDispatch, queuedPriorityRuns } from '../../src/ci/ci-priority.js';
+import { admitCiDispatch, queuedPriorityRuns } from '../../src/ci/priority.js';
 import * as ci from '../../src/ci/ci.js';
 import { configuration, nativeCiEvidence } from '../fixtures/fixture.js';
 import { nativeFixture, nativePage, nativeProcess, nativeRate, catalogFixture } from '../fixtures/native-fixture.js';

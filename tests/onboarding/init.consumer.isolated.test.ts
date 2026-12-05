@@ -11,7 +11,7 @@ import { observedWorkflowStage, readWorkflow } from '../../src/config/workflow.j
 import { probe } from '../../src/onboarding/process.js';
 import { renderInitialConfig } from '../../src/onboarding/init.js';
 vi.mock('../../src/onboarding/process.js', async original => ({ ...await original<typeof import('../../src/onboarding/process.js')>(), probe: vi.fn() }));
-vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub access'); }) }));
+vi.mock('../../src/github/process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub access'); }) }));
 
 it('initializes an unrelated checkout with its own README and gets a local first briefing action', async () => {
   const directory = temporaryDirectory('consumer-init-');

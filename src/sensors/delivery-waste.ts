@@ -8,10 +8,10 @@ import type { FactoryConfig } from '../config/config.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { githubPages } from '../pr/pr-observation.js';
 import { ciCollection } from '../ci/collection.js';
-import { ciRunsSchema, type CiRun } from '../ci/ci-evidence.js';
+import { ciRunsSchema, type CiRun } from '../ci/evidence.js';
 import { leadTimeFacts } from './lead-time-facts.js';
 import { median } from './timing-summary.js';
-import { deliverySteps } from '../delivery/delivery-step-log.js';
+import { deliverySteps } from '../delivery/step-log.js';
 import { deliveryWasteTiming, maxValue, type Delivered } from './delivery-waste-timing.js';
 
 const issueSchema = z.object({ number: githubNumberSchema, html_url: z.string(), body: z.string().nullable(), pull_request: z.unknown().optional() });

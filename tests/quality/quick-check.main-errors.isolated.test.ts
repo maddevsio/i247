@@ -66,7 +66,7 @@ it.each(['read', 'write', 'history'] as const)('reports the publication %s budge
 async function entryFailure(expected: string) {
   const { GithubReserve, VerbRefusal } = await import('../../src/model/verb-refusal.js');
   const { runCli } = await import('../../src/cli/cli.js');
-  const { GithubRateLimit } = await import('../../src/github/github-process.js');
+  const { GithubRateLimit } = await import('../../src/github/process.js');
   const { z } = await import('zod');
   const schema = z.object({ profiles: z.object({ default: z.object({ effort: z.string() }) }) }).safeParse({ profiles: { default: { effort: 7 } } });
   const chooseError = () => {

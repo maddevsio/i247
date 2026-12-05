@@ -1,4 +1,4 @@
-import type { CiJob } from '../ci/ci-evidence.js';
+import type { CiJob } from '../ci/evidence.js';
 import { ciSnapshot } from '../ci/ci.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
 import type { PublicationObservations } from './publication-types.js';

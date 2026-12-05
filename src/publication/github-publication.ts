@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { writeIssue } from './github-body-write.js';
 import { type BodyState } from './github-body.js';
 import { finishGithubCommand } from './github-command.js';
-import { rethrowGithubRateLimit } from '../github/github-process.js';
+import { rethrowGithubRateLimit } from '../github/process.js';
 import { requirements } from './github-requirements.js';
 import type { IssueResponse } from '../task/github-update-input.js';
 import { issueResponse } from '../task/github-update-input.js';

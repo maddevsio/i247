@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import * as api from '../../src/ci/ci-api.js';
+import * as api from '../../src/ci/api.js';
 import { ciNext, ciSnapshot } from '../../src/ci/ci.js';
 import { dispatchCi } from '../../src/ci/queue-ci.js';
 import { configuration, candidateSha as head, previousSha as base, nativeCiEvidence } from '../fixtures/fixture.js';

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { candidateSha, configuration } from '../fixtures/fixture.js';
 
-import { recordDisplacedRun, retryDisplacedRuns, carryDisplacedRuns } from '../../src/ci/ci-priority-retry.js';
+import { recordDisplacedRun, retryDisplacedRuns, carryDisplacedRuns } from '../../src/ci/priority-retry.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 vi.mock('node:fs', async original => ({ ...await original<typeof fs>() }));

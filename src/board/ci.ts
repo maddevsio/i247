@@ -1,10 +1,10 @@
-import { mergeResultTitle } from '../ci/ci-merge-result.js';
+import { mergeResultTitle } from '../ci/merge-result.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { z } from 'zod';
-import { ciEvidence, ciResult, jobSchema, requestSchema, runSchema } from '../ci/ci-evidence.js';
+import { ciEvidence, ciResult, jobSchema, requestSchema, runSchema } from '../ci/evidence.js';
 import { mergeInputRefusal, requiredJobResult } from '../ci/run-verdict.js';
 import { githubCompleteConnection as boardConnection } from '../github/graphql-pagination.js';
-import { ciApi } from '../ci/ci-api.js';
+import { ciApi } from '../ci/api.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 
 export class BoardCiObservationError extends Error {}

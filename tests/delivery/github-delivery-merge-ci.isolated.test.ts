@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { jobSchema, sha } from '../../src/ci/ci-evidence.js';
+import { jobSchema, sha } from '../../src/ci/evidence.js';
 import { verifyDeliveryFreshness } from '../../src/delivery/freshness.js';
 import { withGithubCommand, commandAccounting } from '../../src/github/github-accounting.js';
 import { lintOwnedQuery } from '../fixtures/graphql-query-policy.js';

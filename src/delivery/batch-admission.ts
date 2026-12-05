@@ -2,7 +2,7 @@ import * as ci from '../ci/ci.js';
 import * as queue from './queue-selection.js';
 import * as batches from './batch-candidate.js';
 import { queueContext, type QueueContext } from './queue-context.js';
-import { githubExec } from '../github/github-process.js';
+import { githubExec } from '../github/process.js';
 
 export class ExpandedBatch extends Error {
   constructor(readonly batch: batches.BatchCandidate) { super('Queued batch expanded'); }
