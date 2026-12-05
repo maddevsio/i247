@@ -5,7 +5,7 @@ import { coreStore } from '../config/state/core-store.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { compactCommands } from '../cli/command-storage.js';
-import { bodyProse } from '../pr/pr-body-facts.js';
+import { bodyProse } from '../pr/body-facts.js';
 import { bodyStateSchema, type BodyState } from './github-body.js';
 import { observedRequirements } from './github-requirements.js';
 

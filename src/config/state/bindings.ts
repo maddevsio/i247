@@ -1,7 +1,7 @@
 import type { FactoryConfig } from '../config.js';
 import { coreStore } from './core-store.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
-import { bindingPlacementSchema, type BindingPlacement, type CoreState } from './state-schema.js';
+import { bindingPlacementSchema, type BindingPlacement, type CoreState } from './schema.js';
 import type { Actor } from '../authorization.js';
 
 /** Routing is observation, never trusted role/session authorization. */

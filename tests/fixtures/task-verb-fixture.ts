@@ -1,11 +1,11 @@
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { writeFileSync } from 'node:fs';
 import { coreStore } from '../../src/config/state/core-store.js';
-import * as graph from '../../src/github/github-graphql.js';
+import * as graph from '../../src/github/graphql.js';
 import * as child from 'node:child_process';
 import { afterAll, beforeEach, expect, vi } from 'vitest';
-import * as githubProcess from '../../src/github/github-process.js';
-import { runTaskVerb } from '../../src/task/task-verbs.js';
+import * as githubProcess from '../../src/github/process.js';
+import { runTaskVerb } from '../../src/task/verbs.js';
 import { dependencyHeader } from './dependency-fixture.js';
 import * as fixtureData from './fixture.js';
 import { canonicalState, githubFixture } from './github-fixture.js';

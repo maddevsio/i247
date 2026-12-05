@@ -3,9 +3,9 @@ import { boardState, issue, owned, pull, receipt } from '../fixtures/board-fixtu
 import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
 import { actionTopologyFixture } from '../fixtures/action-topology-fixture.js';
 import { projectBoard } from '../../src/board/board.js';
-import * as candidateProjection from '../../src/task/task-candidate.js';
-import * as taskProjection from '../../src/task/task-status.js';
-import * as readinessConfig from '../../src/pr/pr-observation.js';
+import * as candidateProjection from '../../src/task/candidate.js';
+import * as taskProjection from '../../src/task/status.js';
+import * as readinessConfig from '../../src/pr/observation.js';
 import * as ci from '../../src/ci/ci.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';

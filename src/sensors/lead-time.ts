@@ -1,7 +1,7 @@
 import { leadTimeFacts } from './lead-time-facts.js';
 import { median } from './timing-summary.js';
 import { z } from 'zod';
-import { github } from '../pr/pr-observation.js';
+import { github } from '../pr/observation.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import type { FactoryConfig } from '../config/config.js';
 

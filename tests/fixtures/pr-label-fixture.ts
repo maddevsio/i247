@@ -1,7 +1,7 @@
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
 import { replaceBodyState } from './github-update/legacy-issue-body.js';
 import { canonicalState, canonicalText } from './github-fixture.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 
 export function labelSettings() {
   return readinessForIssue(loadConfig(new URL('./factory.yaml', import.meta.url).pathname).githubReadiness!, 8);

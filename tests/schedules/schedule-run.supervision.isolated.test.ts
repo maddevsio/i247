@@ -10,7 +10,7 @@ import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 import { boardSensor } from '../../src/sensors/board-summary.js';
-import * as githubGraphql from '../../src/github/github-graphql.js';
+import * as githubGraphql from '../../src/github/graphql.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { throttleSnapshot } from '../fixtures/throttle-fixture.js';
 import { humanDigest } from '../../src/notifications/human-digest.js';

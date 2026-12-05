@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { githubGraphqlRequest } from '../github/github-graphql.js';
+import { githubGraphqlRequest } from '../github/graphql.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 
 const factsSchema = z.record(z.string(), z.object({

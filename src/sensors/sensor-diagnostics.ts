@@ -1,5 +1,5 @@
 import type { ciTimes } from './ci-times.js';
-import type { GithubAccountingSnapshot } from '../github/github-accounting.js';
+import type { GithubAccountingSnapshot } from '../github/accounting.js';
 
 type SensorOutcome = { id: string; status: string; data: unknown; reason?: string; actNow: boolean | null };
 

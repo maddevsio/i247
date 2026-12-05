@@ -1,5 +1,5 @@
 import { digestFixture } from '../digest-fixture.js';
-import type { CapacitySnapshot } from '../../../src/capacity/capacity-schema.js';
+import type { CapacitySnapshot } from '../../../src/capacity/schema.js';
 
 /** Facts transcribed from the received natural digest; no new observation or send. */
 export function telegramScreenshot() {

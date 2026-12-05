@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { commandCatalog } from '../cli/command-catalog.js';
 import { commandFields, commandSchema, cliOptions } from '../cli/command-schema.js';
-import { positionalRequest } from '../cli/cli-positionals.js';
+import { positionalRequest } from '../cli/positionals.js';
 import { makeCommandErrors } from './make-command.js';
 import { shellCommands } from './shell.js';
 

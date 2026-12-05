@@ -2,7 +2,7 @@ import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { operatingRules } from '../../src/bootstrap/operating-rules.js';
 import { parseConfig } from '../../src/config/config.js';
 import { configuration } from '../fixtures/fixture.js';
-import * as observation from '../../src/pr/pr-observation.js';
+import * as observation from '../../src/pr/observation.js';
 
 beforeEach(() => {
   const mock = vi.spyOn(observation, 'github').mockImplementation(() => { throw new Error('Unexpected issue observation'); });

@@ -1,10 +1,10 @@
-import { configCommandFlag } from '../config/config-source.js';
+import { configCommandFlag } from '../config/source.js';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { discoverConfig } from '../config/config-discovery.js';
+import { discoverConfig } from '../config/discovery.js';
 import { inspectConfig } from './config-inspection.js';
 import { inspectLocalState, renderLocalState } from './local-state.js';
-import type { CliContext } from '../cli/cli-input.js';
+import type { CliContext } from '../cli/input.js';
 
 /** Offer an actionable setup route without changing the target or launching agents. */
 export function runHello({ values, output }: CliContext) {

@@ -3,7 +3,7 @@ import { editing, template } from '../fixtures/task-edit-fixture.js';
 import * as files from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as commandLifecycle from '../../src/cli/command-receipt.js';
-import * as githubGraphql from '../../src/github/github-graphql.js';
+import * as githubGraphql from '../../src/github/graphql.js';
 import { githubBodySchema } from '../fixtures/input/github-request.js';
 
 

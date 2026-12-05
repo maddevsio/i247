@@ -1,8 +1,8 @@
-import * as githubProcess from '../github/github-process.js';
+import * as githubProcess from '../github/process.js';
 import { z } from 'zod';
-import { retirePublications } from '../publication/publication-state.js';
-import { github, githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
-import type { PublicationObservations } from '../pr/pr-status.js';
+import { retirePublications } from '../publication/state.js';
+import { github, githubPages, type ReadinessConfig } from '../pr/observation.js';
+import type { PublicationObservations } from '../pr/status.js';
 export { deliverCandidate } from '../delivery/delivery.js';
 
 /** A durable decision receipt precedes this explicitly retryable external publication. */

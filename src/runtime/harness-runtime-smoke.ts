@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { z } from 'zod';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import type { runtimeCommand } from './harness-runtime.js';
 
 const task = z.object({ owner: z.string(), decisions: z.array(z.object({

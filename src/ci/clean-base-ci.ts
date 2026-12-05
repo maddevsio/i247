@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { configuredDecision, decisionsFor } from '../publication/decisions.js';
-import { liveBaseComparison, observePr, type PrObservation, type ReadinessConfig } from '../pr/pr-observation.js';
+import { liveBaseComparison, observePr, type PrObservation, type ReadinessConfig } from '../pr/observation.js';
 import { ciSnapshot } from './ci.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

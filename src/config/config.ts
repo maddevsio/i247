@@ -7,7 +7,7 @@ import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from './sensor-config.js';
 import { labelSchema } from './label.js';
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
-import { configProblem, schemaConfigError } from './config-diagnostics.js';
+import { configProblem, schemaConfigError } from './diagnostics.js';
 import {
   deliveryBatchSchema,
   deliveryFreshnessSchema,
@@ -16,9 +16,9 @@ import {
   operationalDeliveryStrategySchema,
 } from './delivery-config.js';
 import { policiesSchema } from './policy-config.js';
-import { resolveExecutionTopology, validateConfigReferences } from './config-validation.js';
+import { resolveExecutionTopology, validateConfigReferences } from './validation.js';
 import { executionTopologySchema, rolePlacement } from './execution-topology/schema.js';
-import { normalizeConfigDurations } from './config-durations.js';
+import { normalizeConfigDurations } from './durations.js';
 import { z } from 'zod';
 import { throttleSchema } from './throttle-schema.js';
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { parseConfig } from '../config/config.js';
-import { configReference } from '../config/config-reference.js';
+import { configReference } from '../config/reference.js';
 
 /** Fragments are overlaid on a valid example, then checked by the production schema. */
 export function configExampleErrors(source: string, baseline: unknown, root?: string): string[] {

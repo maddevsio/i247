@@ -1,8 +1,8 @@
-import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
+import { deliverySteps } from '../../src/delivery/step-log.js';
 import { githubBodySchema, githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
-import * as priority from '../../src/ci/ci-priority.js';
+import * as priority from '../../src/ci/priority.js';
 import { snapshotFixture } from './delivery-snapshot-fixture.js';
-import * as boardCi from '../../src/board/board-ci.js';
+import * as boardCi from '../../src/board/ci.js';
 import { nativeGithubFixture } from './native-github-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, onTestFinished, vi } from 'vitest';
@@ -85,9 +85,9 @@ export function staleCi(count: number, status: 'no-run' | 'unavailable', keepRun
 export async function runDeadlineSequence(headOnly: boolean, recoveryReadMs = 0) {
   const settings = queueState.config.delivery.queue;
   settings.ciWaitTimeoutMs = recoveryReadMs ? 12000 : 2000; settings.ciPollIntervalMs = 500;
-  const wait = await import('../../src/ci/ci-wait.js');
+  const wait = await import('../../src/ci/wait.js');
   const waitSpy = vi.spyOn(wait, 'waitForCi');
-  const { deliverySteps } = await import('../../src/delivery/delivery-step-log.js');
+  const { deliverySteps } = await import('../../src/delivery/step-log.js');
   const observe = vi.mocked(ci.ciSnapshot).getMockImplementation()!;
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-16T09:00:00Z'));
   const start = Date.now();

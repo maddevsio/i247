@@ -2,13 +2,13 @@ import { z } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
 import { maskComments } from '../cli/markdown-source.js';
 import { assertBodyBudget } from '../github/body-budget.js';
-import { githubExec } from '../github/github-process.js';
+import { githubExec } from '../github/process.js';
 import { githubReadTimeoutMs, githubRichResponseByteLimit } from '../github/transport-limits.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { sha256DigestSchema } from '../model/sha256-digest.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
+import { githubPages, type ReadinessConfig } from '../pr/observation.js';
 import { withIssueWriter } from './issue-writer.js';
 
 const prefix = '<!-- i247:event ';

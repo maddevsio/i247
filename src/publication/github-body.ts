@@ -2,7 +2,7 @@ import { taskMetadataText as text } from '../model/task-metadata-text.js';
 import { sha256DigestSchema } from '../model/sha256-digest.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { commitShaSchema } from '../model/commit-sha.js';
-import { acEvidence } from '../pr/pr-body-input.js';
+import { acEvidence } from '../pr/body-input.js';
 import { snapshotHash } from './github-requirements.js';
 import type { Actor } from '../config/authorization.js';
 import { refuseUnfinishedCommand } from '../cli/command-receipt.js';

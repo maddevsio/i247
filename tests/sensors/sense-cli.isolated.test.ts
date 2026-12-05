@@ -56,9 +56,9 @@ it('bounds a targeted built-in read from the public sense command', async () => 
 });
 
 it('shows board threshold crossings and skips unselected board acquisition in briefing', async () => {
-  const configFile = await import('../../src/config/config-file.js');
+  const configFile = await import('../../src/config/file.js');
   const boardOwner = await import('../../src/board/board.js');
-  const { showBoard, showBriefing } = await import('../../src/cli/cli-read.js');
+  const { showBoard, showBriefing } = await import('../../src/cli/read.js');
   const config = configuration();
   const state = temporaryDirectory('sense-board-state-');
   config.state.directory = state.path;

@@ -1,8 +1,8 @@
-import { githubExec } from '../github/github-process.js';
-import { github } from '../pr/pr-observation.js';
-import { nativeOperationState, nativeOperationValue } from '../native/native-write.js';
-import { nativeTarget, type NativeOperation, type NativePlan } from '../native/native-plan.js';
-import { assertNativeIdentity } from '../native/native-read.js';
+import { githubExec } from '../github/process.js';
+import { github } from '../pr/observation.js';
+import { nativeOperationState, nativeOperationValue } from '../native/write.js';
+import { nativeTarget, type NativeOperation, type NativePlan } from '../native/plan.js';
+import { assertNativeIdentity } from '../native/read.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { labelsIssueSchema, labelsReadIssue, labelsRelationIdentity, labelsRelations } from './labels-read.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';

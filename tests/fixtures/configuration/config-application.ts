@@ -1,4 +1,4 @@
-import { resumeOwnerStop } from '../../../src/state/state-resume.js';
+import { resumeOwnerStop } from '../../../src/state/resume.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { dirname, resolve } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';

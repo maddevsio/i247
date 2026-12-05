@@ -4,7 +4,7 @@ import * as files from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { projectTaskStatus } from '../../src/task/task-status.js';
+import { projectTaskStatus } from '../../src/task/status.js';
 import { literalText } from '../fixtures/literal-text.js';
 import { githubBodySchema } from '../fixtures/input/github-request.js';
 

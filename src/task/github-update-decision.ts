@@ -6,8 +6,8 @@ import type { FactoryConfig } from '../config/config.js';
 import { decisionPermission, decisionsFor, requireEarlierDecisions } from '../publication/decisions.js';
 import { currentDecision, type BodyState } from '../publication/github-body.js';
 import type { Decision } from './github-update-input.js';
-import { github, type ReadinessConfig } from '../pr/pr-observation.js';
-import type { PublicationObservations } from '../pr/pr-status.js';
+import { github, type ReadinessConfig } from '../pr/observation.js';
+import type { PublicationObservations } from '../pr/status.js';
 
 export function decisionOperation(config: FactoryConfig, actor: Actor, observations?: PublicationObservations) {
   return (input: Decision, state: BodyState, settings: ReadinessConfig, now: string) => {

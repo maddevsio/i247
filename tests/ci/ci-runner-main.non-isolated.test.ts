@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 const phases = vi.hoisted(() => ({ runMainPush: vi.fn(), runCiPlan: vi.fn(), runCiPhase: vi.fn() }));
-vi.mock('../../src/ci/ci-main-push.js', () => phases);
-vi.mock('../../src/ci/ci-runner.js', () => phases);
-vi.mock('../../src/ci/ci-plan-runner.js', () => phases);
+vi.mock('../../src/ci/main-push.js', () => phases);
+vi.mock('../../src/ci/runner.js', () => phases);
+vi.mock('../../src/ci/plan-runner.js', () => phases);
 afterEach(() => { process.exitCode = 0; });
 it('maps the actual structured phase result to the process exit code', async () => {
   const original = process.argv;

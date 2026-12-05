@@ -95,7 +95,7 @@ Read-only probes on 2026-11-13 used the existing interfaces only:
 
 | Provider | Observation |
 | --- | --- |
-| Codex | `account/rateLimits/read`: three available reset credits with epoch expiries and a decimal-string credit balance; sanitized recorded values are covered in `tests/capacity/capacity-codex.capacity-recovery.isolated.test.ts`. |
+| Codex | `account/rateLimits/read`: three available reset credits with epoch expiries and a decimal-string credit balance; sanitized recorded values are covered in `tests/capacity/codex.capacity-recovery.isolated.test.ts`. |
 | Claude | The cedar-ember GET with CLI surface headers exposed three grants with `resets_left` values 0, 1, 1 (two available). Without those headers it returned `eligible: false`, `ineligible_reason: surface`, `grants: []`; that is unknown, not zero. Redacted fixtures cover both responses. Credit balance remains unknown. |
 | OpenCode | `/zen/go/v1/usage` returned only `usage.rolling`, `usage.weekly` and `usage.monthly` windows. Banked resets and credit balances were **not exposed**. |
 | Kimi | No usable local credential was available for a live `/coding/v1/usages` probe. Whether resets or balances are exposed remains **unknown**; no payload shape is inferred. |
@@ -189,7 +189,7 @@ i247 capacity-reset --provider codex --role coordinator --session actual-thread-
 ```
 
 Claude uses the same verb with `--provider claude`. Both re-read their provider
-before consuming. The [reset admission owner](../src/throttle/throttle-observation.ts)
+before consuming. The [reset admission owner](../src/throttle/observation.ts)
 resolves `keepResets` and `maxPerWindow` fallback limits.
 Cooperating processes share a provider writer lock and durable intent ledger
 across projects and checkouts. A crossing key identifies one logical attempt;

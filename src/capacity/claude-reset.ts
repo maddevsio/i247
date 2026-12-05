@@ -1,10 +1,10 @@
-import { claudeGrants } from './capacity-claude-grants.js';
-import { resetAccount } from './capacity-reset-store.js';
+import { claudeGrants } from './claude-grants.js';
+import { resetAccount } from './reset-store.js';
 import { z } from 'zod';
 import * as system from 'node:os';
 import * as paths from 'node:path';
-import { claudeUsage } from './capacity-claude.js';
-import { quotaToken, readQuotaJson, readQuotaUsage } from './capacity-io.js';
+import { claudeUsage } from './claude.js';
+import { quotaToken, readQuotaJson, readQuotaUsage } from './io.js';
 import { postClaudeReset } from './claude-reset-io.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

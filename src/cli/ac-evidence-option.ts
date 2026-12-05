@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { acEvidence, acEvidenceDescription } from '../pr/pr-body-input.js';
+import { acEvidence, acEvidenceDescription } from '../pr/body-input.js';
 
 export const acEvidenceExample = JSON.stringify([
   { id: 'AC-01', status: 'verified', evidence: ['https://github.com/example/project/actions/runs/123'], remaining: '' },

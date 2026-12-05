@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { schedulerLockState } from '../../src/schedules/schedule-ownership.js';
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
-import { resetState } from '../../src/state/state-maintenance.js';
+import { resetState } from '../../src/state/maintenance.js';
 import { adoptionReport, desiredRevision } from '../../src/config/state/config-adoption.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';

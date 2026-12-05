@@ -1,13 +1,13 @@
 import { prettyJson } from '../output/json.js';
-import { selectInstallation } from './cli-installation.js';
-import { withConfigSnapshot } from '../config/config-file.js';
-import { runContext } from './cli-dispatch.js';
-import * as help from './cli-help.js';
+import { selectInstallation } from './installation.js';
+import { withConfigSnapshot } from '../config/file.js';
+import { runContext } from './dispatch.js';
+import * as help from './help.js';
 import { schemaDocument } from './command-schema.js';
-import { cliInput } from './cli-input.js';
-import { withThrottleCommand } from '../throttle/throttle-command.js';
+import { cliInput } from './input.js';
+import { withThrottleCommand } from '../throttle/command.js';
 import { withIssueInstallation } from '../publication/installation-issue-state.js';
-import * as cliProgress from './cli-progress.js';
+import * as cliProgress from './progress.js';
 
 /** CLI commands use the same schemas, identity binding and domain authorization. */
 export function runCli(args: string[], write: (text: string) => void): void | Promise<void> {

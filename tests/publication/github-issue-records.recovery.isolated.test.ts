@@ -3,12 +3,12 @@ import { runCli } from '../../src/cli/cli.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { parseIssueEvent } from '../../src/publication/github-issue-event.js';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import * as graphql from '../../src/github/github-graphql.js';
-import { GithubRateLimit } from '../../src/github/github-process.js';
+import * as graphql from '../../src/github/graphql.js';
+import { GithubRateLimit } from '../../src/github/process.js';
 import { withIssueInstallation } from '../../src/publication/installation-issue-state.js';
 import { requirements } from '../../src/publication/github-requirements.js';
 import { updateGithubTask } from '../../src/task/github-update.js';
-import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { runTaskVerb } from '../../src/task/verbs.js';
 import { actors } from '../fixtures/fixture.js';
 import { canonicalState, canonicalText, githubFixture } from '../fixtures/github-fixture.js';
 

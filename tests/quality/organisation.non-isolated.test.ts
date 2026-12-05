@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { checkPlacement } from '../../src/quality/organisation-placement.js';
@@ -20,7 +20,9 @@ function fixture(paths: string[]) {
 const sharedFixtures = Array.from({ length: 64 }, (_, index) => `tests/fixtures/helper-${index}.ts`);
 
 it('accepts entry points, mirrored variants and shared fixtures at the exact directory limit', () => {
-  const root = fixture(['src/main.ts', 'src/state/work-migrations/0001-checkpoint.ts', 'tests/domain/owner.failure.test.ts', ...sharedFixtures]);
+  const workReceiptSources = ['src/state/work-receipts.ts', 'src/state/work-migrations/0001-checkpoint.ts'];
+  const root = fixture(['src/main.ts', 'src/ci/ci-runner-main.ts', 'tests/domain/owner.failure.test.ts', ...workReceiptSources, ...sharedFixtures]);
+  for (const path of workReceiptSources) copyFileSync(path, join(root, path));
   const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
   try { expect(() => runOrganisationCheck()).not.toThrow(); }
   finally { cwd.mockRestore(); }
@@ -36,10 +38,23 @@ it('reports every top-level domain file, orphan test and over-limit directory', 
 });
 
 it('rejects a misplaced binary helper in the paths-only pass', () => {
-  const root = fixture(['bin/i247.mjs', 'bin/build.mjs', 'src/state/work-migrations/bad.ts', 'src/runtime/t3-read-transport.ts']);
+  const root = fixture(['bin/i247.mjs', 'bin/build.mjs', 'src/state/work-migrations/bad.ts', 'src/runtime/nested/t3-new-transport.ts', 'src/domain/domain-owner.ts', 'src/t3/new-transport.ts', 'src/runtime/t3-read-session.ts']);
   expect(checkPlacement(root).errors).toEqual([
     'Invalid placement: bin/build.mjs; put build helpers in scripts/build/.',
     'Invalid migration placement: src/state/work-migrations/bad.ts; use src/state/work-migrations/0001-purpose.ts.',
-    'Invalid placement: src/runtime/t3-read-transport.ts; use src/t3/read-transport.ts.',
+    'Invalid placement: src/domain/domain-owner.ts repeats its directory name; use src/domain/owner.ts.',
+    'Invalid placement: src/runtime/t3-read-session.ts; use src/t3/read-session.ts.',
+    'Invalid placement: src/runtime/nested/t3-new-transport.ts; use src/t3/new-transport.ts.',
   ]);
+});
+
+it('rejects executing the receipt schema after the transaction has written and committed', () => {
+  const writer = 'src/state/work-receipts.ts';
+  const migration = 'src/state/work-migrations/0001-checkpoint.ts';
+  const root = fixture([writer, migration]);
+  const source = readFileSync(writer, 'utf8');
+  const schemaCall = '      db.exec(migration);';
+  const reordered = source.replace(schemaCall + '\n', '').replace("      db.exec('COMMIT');", "      db.exec('COMMIT');\n" + schemaCall);
+  writeFileSync(join(root, writer), reordered);
+  expect(() => runOrganisationCheck(root)).toThrow('Invalid work receipt migration registration');
 });

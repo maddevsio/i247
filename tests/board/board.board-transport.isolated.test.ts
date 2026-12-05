@@ -1,10 +1,10 @@
 import * as ownerBoardFixture from '../fixtures/board-fixture.js';
-import { taskFromIssue } from '../../src/task/task-observation.js';
-import { taskStatus } from '../../src/task/task-status.js';
+import { taskFromIssue } from '../../src/task/observation.js';
+import { taskStatus } from '../../src/task/status.js';
 import { english } from '../../src/config/task-headings.js';
 import { commandReceipt, finishCommand } from '../../src/cli/command-receipt.js';
 import { actors } from '../fixtures/fixture.js';
-import { githubRequest } from '../../src/github/github-request.js';
+import { githubRequest } from '../../src/github/request.js';
 import { writeFileSync } from 'node:fs';
 import { testConfigFile } from '../fixtures/config-file.js';
 import { requirements } from '../../src/publication/github-requirements.js';
@@ -15,7 +15,7 @@ import { expect, it, vi } from 'vitest';
 import * as ownerBoard from '../../src/board/board.js';
 import * as ownerCli from '../../src/cli/cli.js';
 
-import { boardCi } from '../../src/board/board-ci.js';
+import { boardCi } from '../../src/board/ci.js';
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { flowFacts } from '../../src/sensors/flow.js';

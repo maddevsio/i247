@@ -1,4 +1,4 @@
-import { configProblem } from './config-diagnostics.js';
+import { configProblem } from './diagnostics.js';
 import { z } from 'zod';
 import { labelSchema as label } from './label.js';
 

@@ -1,4 +1,4 @@
-import { configCommandFlag } from '../config/config-source.js';
+import { configCommandFlag } from '../config/source.js';
 import { repositoryDefaultBranch } from '../github/repository-default.js';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';

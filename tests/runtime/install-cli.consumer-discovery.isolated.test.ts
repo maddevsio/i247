@@ -3,7 +3,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, symlinkSync, 
 import { dirname, join, resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
-vi.mock('../../src/github/github-process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub access'); }) }));
+vi.mock('../../src/github/process.js', () => ({ githubExec: vi.fn(() => { throw new Error('Unexpected GitHub access'); }) }));
 import { stringify } from 'yaml';
 import { installCli } from '../../src/runtime/install-cli.js';
 import { configuration } from '../fixtures/config-fixture.js';
