@@ -1,5 +1,5 @@
 import * as ownerBoardFixture from '../fixtures/board-fixture.js';
-import { taskFromIssue } from '../../src/task/task-observation.js';
+import { taskFromIssue } from '../../src/task/observation.js';
 import { taskStatus } from '../../src/task/status.js';
 import { english } from '../../src/config/task-headings.js';
 import { commandReceipt, finishCommand } from '../../src/cli/command-receipt.js';

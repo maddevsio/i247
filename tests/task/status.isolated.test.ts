@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { replaceBodyState } from '../fixtures/github-update/legacy-issue-body.js';
 import { taskBrief } from '../../src/task/brief.js';
-import { issueRequirements } from '../../src/task/task-observation.js';
+import { issueRequirements } from '../../src/task/observation.js';
 import { projectTaskStatus } from '../../src/task/status.js';
 import * as githubFixtures from '../fixtures/github-fixture.js';
 

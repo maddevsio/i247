@@ -10,7 +10,7 @@ import { github, observePull } from './pr-observation.js';
 import type { PublicationObservations } from './publication-types.js';
 import { readbackFacts } from './publication-types.js';
 import { publishWithJobs, samePull } from './publication.js';
-import { readinessMarkdown, replaceReadiness, UnmanagedPrSections } from './pr-readiness-markdown.js';
+import { readinessMarkdown, replaceReadiness, UnmanagedPrSections } from './readiness-markdown.js';
 import { prStatus } from './readiness.js';
 export const unmanagedSectionRefusal = Symbol('unmanagedSectionRefusal');
 

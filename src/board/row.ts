@@ -12,7 +12,7 @@ import { type observeCi, prStatus } from '../pr/status.js';
 import { supersedePublications } from '../publication/state.js';
 import { epicAction } from './epic.js';
 import type { boardIssue } from './graphql-schema.js';
-import * as taskObservation from '../task/task-observation.js';
+import * as taskObservation from '../task/observation.js';
 import { projectTaskFacts } from '../task/status.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
 import { planningRoles, deliveryRoles } from './action-roles.js';

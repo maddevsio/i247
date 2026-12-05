@@ -11,8 +11,8 @@ import { evaluateThrottle, type ThrottleBucket } from './evaluate.js';
 import { throttleBuckets } from './observation.js';
 import { throttleLines } from './output.js';
 import type { ThrottleLevel, ThrottleStatus } from '../config/throttle-schema.js';
-import { readThrottleState, saveThrottleState, withThrottleStore } from './throttle-store.js';
-import { throttleSource } from './throttle-source.js';
+import { readThrottleState, saveThrottleState, withThrottleStore } from './store.js';
+import { throttleSource } from './source.js';
 
 import { scopeThrottleBuckets, ciThrottleNarrow } from './roles.js';
 

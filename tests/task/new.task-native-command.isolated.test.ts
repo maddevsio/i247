@@ -3,7 +3,7 @@ import { githubGraphqlInputSchema, readGithubInput } from '../fixtures/input/git
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { writeFileSync } from 'node:fs';
 import { runTaskNew } from '../../src/task/new.js';
-import { runTaskEdit } from '../../src/task/task-edit.js';
+import { runTaskEdit } from '../../src/task/edit.js';
 import { nativeTaskCase, taskSource } from '../fixtures/task-native-command-fixture.js';
 
 function createNativeTask(s: Parameters<Parameters<typeof nativeTaskCase>[0]>[0]) {

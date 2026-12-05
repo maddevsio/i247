@@ -8,7 +8,7 @@ import { githubCommandContext } from '../cli/github-cli-context.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import * as taskStatus from '../task/status.js';
-import { startupInputs } from './bootstrap-project.js';
+import { startupInputs } from './project.js';
 import { startupSections } from './render-briefing-startup.js';
 
 const reportSchema = z.strictObject({

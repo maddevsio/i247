@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import type { Actor } from '../config/authorization.js';
 import { refusePendingPublication } from '../publication/github-body.js';
 import * as issueWriter from '../publication/issue-writer.js';
-import { end, readinessMarkdown, replaceReadiness, start } from './pr-readiness-markdown.js';
+import { end, readinessMarkdown, replaceReadiness, start } from './readiness-markdown.js';
 import { observePublication } from './candidate-observation.js';
 import { observeCi } from './ci-observation.js';
 import * as prObservation from './pr-observation.js';

@@ -2,7 +2,7 @@ import { quotaPoolLimit, quotaResetExpiryLimit, quotaUsedPercentLimit, quotaWind
 import { maxFourDigitEpochSeconds, millisecondsPerSecond } from '../model/time-units.js';
 import { z } from 'zod';
 import { readCodexLimits } from './codex-session.js';
-import { quotaHistory } from './capacity-history.js';
+import { quotaHistory } from './history.js';
 import { failedQuota, observedQuota, QuotaFailure, quotaReason, quotaWindow, type ProductQuota } from './capacity-quota.js';
 import { defaultPolicy } from '../config/policy.js';
 

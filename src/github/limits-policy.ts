@@ -3,7 +3,7 @@ import { millisecondsPerSecond } from '../model/time-units.ts';
 import { randomUUID } from 'node:crypto';
 import { GithubRateLimit } from './limit-error.ts';
 import type { GithubRequest } from './request.ts';
-import type { GithubLimits, RequestSlot } from './github-limits-state.ts';
+import type { GithubLimits, RequestSlot } from './limits-state.ts';
 
 const pointWindowMs = 60_000;
 const contentWindowMs = 3_600_000;

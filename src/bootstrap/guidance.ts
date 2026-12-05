@@ -2,7 +2,7 @@ import { stateContext } from '../config/state/context.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { acEvidenceGuidance, resultPublication, workflowSequence } from './workflow-guidance.js';
 import { resolveHumanContact } from '../config/human-contact.js';
-import type { StartupInputs } from './bootstrap-project.js';
+import type { StartupInputs } from './project.js';
 import { decisionNotesGuidance, roleCommands } from '../cli/command-catalog.js';
 import { resolveSupervisorGuidance } from '../config/supervisor-guidance.js';
 import { coordinatorPolicy } from '../config/coordinator-policy.js';

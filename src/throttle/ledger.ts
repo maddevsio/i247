@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { writeThrottleRecord } from './throttle-store.js';
+import { writeThrottleRecord } from './store.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const ledgerSchema = z.object({

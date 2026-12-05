@@ -13,7 +13,7 @@ import { syncIssueStateLabel, writePrStateLabel } from '../pr/state-label.js';
 import type { PublicationObservations } from '../pr/status.js';
 import { confirmPrCheck, prCheck, readbackFacts } from '../pr/status.js';
 import { unmanagedSectionRefusal } from '../pr/check-state.js';
-import { UnmanagedPrSections } from '../pr/pr-readiness-markdown.js';
+import { UnmanagedPrSections } from '../pr/readiness-markdown.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const livePullHeadSchema = z.object({ head: z.object({ sha: commitShaSchema }) });

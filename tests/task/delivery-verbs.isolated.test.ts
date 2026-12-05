@@ -7,7 +7,7 @@ import * as child from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as ownerCommandReceipt from '../../src/cli/command-receipt.js';
-import * as ownerTaskObservation from '../../src/task/task-observation.js';
+import * as ownerTaskObservation from '../../src/task/observation.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 

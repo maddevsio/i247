@@ -3,7 +3,7 @@ import { progressWait } from '../platform/progress-wait.ts';
 import * as paths from 'node:path';
 import * as files from 'node:fs';
 import { waitForLock } from '../platform/node-lock.ts';
-import * as limitsState from './github-limits-state.ts';
+import * as limitsState from './limits-state.ts';
 import { mutationSpacingMs, requestAdmission } from './limits-policy.ts';
 import * as responses from './limit-response.ts';
 import { GithubRateLimit } from './limit-error.ts';

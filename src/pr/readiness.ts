@@ -6,7 +6,7 @@ import { ciNext, ciSnapshot } from '../ci/ci.js';
 import { prIntegration } from './integration.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
 import { outcomeRow } from './outcome-row.js';
-import { unmanagedPrSections } from './pr-readiness-markdown.js';
+import { unmanagedPrSections } from './readiness-markdown.js';
 import { prStateLabel } from './state-label.js';
 
 /** Stable configured outcomes remain present; native facts do not imply overall acceptance. */

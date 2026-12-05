@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { acquireLock } from '../platform/node-lock.js';
 import { storagePath } from '../platform/storage-path.js';
-import { writeThrottleRecord } from '../throttle/throttle-store.js';
+import { writeThrottleRecord } from '../throttle/store.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const attempt = z.object({ key: z.string(), window: z.string(), account: z.string(), id: z.string(),

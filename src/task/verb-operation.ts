@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PublicationObservations } from '../pr/status.js';
-import { issueRequirements } from './task-observation.js';
+import { issueRequirements } from './observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 import { assignOperation, releaseOperation } from './assignment-verbs.js';

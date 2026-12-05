@@ -7,7 +7,7 @@ import { requirements } from '../publication/github-requirements.js';
 import { githubPages } from '../pr/pr-observation.js';
 import { readThrottleLedger, saveThrottleLedger, type ThrottleLedger } from './ledger.js';
 import { requireThrottle, throttleKey } from './throttle-runtime.js';
-import { withThrottleStore } from './throttle-store.js';
+import { withThrottleStore } from './store.js';
 
 const issueSchema = z.object({ number: z.number(), state: z.string(), body: z.string().nullable(), html_url: z.url(), pull_request: z.unknown().optional() });
 

@@ -3,7 +3,7 @@ import { lstatSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
-import { quotaHistory } from './capacity-history.js';
+import { quotaHistory } from './history.js';
 import { quotaReset, quotaToken, readQuotaJson, readQuotaUsage } from './io.js';
 import { fullQuotaPercent, failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './capacity-quota.js';
 

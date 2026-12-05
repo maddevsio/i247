@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { afterEach, expect, it, vi } from 'vitest';
-import { githubLimitsDirectory, changeGithubLimits } from '../../src/github/github-limits-state.js';
+import { githubLimitsDirectory, changeGithubLimits } from '../../src/github/limits-state.js';
 import { requestAdmission } from '../../src/github/limits-policy.js';
 import { withGithubRequest } from '../../src/github/limits.js';
 import { githubRequest } from '../../src/github/request.js';

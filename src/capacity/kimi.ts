@@ -4,7 +4,7 @@ import { defaultPolicy } from '../config/policy.js';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { quotaHistory } from './capacity-history.js';
+import { quotaHistory } from './history.js';
 import * as usageIO from './io.js';
 import { failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './capacity-quota.js';
 

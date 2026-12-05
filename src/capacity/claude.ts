@@ -3,7 +3,7 @@ import { claudeGrants } from './claude-grants.js';
 import { defaultPolicy } from '../config/policy.js';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { quotaHistory } from './capacity-history.js';
+import { quotaHistory } from './history.js';
 import { quotaReset, quotaToken, readQuotaJson, readQuotaUsage } from './io.js';
 import { z } from 'zod';
 import { failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './capacity-quota.js';

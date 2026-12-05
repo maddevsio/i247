@@ -5,7 +5,7 @@ import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { type BodyState } from '../publication/github-body.js';
 import { github, type ReadinessConfig } from '../pr/pr-observation.js';
-import { observeTask } from './task-observation.js';
+import { observeTask } from './observation.js';
 
 function owned(state: BodyState, actor: Actor) {
   if (!state.assignment?.active || state.assignment.role !== actor.role || state.assignment.sessionId !== actor.sessionId) throw new VerbRefusal('Active GitHub assignment ownership required; next: Read task-status and reconcile the current assignment and PR head before retrying');

@@ -4,7 +4,7 @@ import { quotaSandbox, resetQuotaSandbox } from '../fixtures/quota-fixture.js';
 import { chmodSync, renameSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { quotaHistory } from '../../src/capacity/capacity-history.js';
+import { quotaHistory } from '../../src/capacity/history.js';
 import { observedQuota, quotaWindow, QuotaFailure, failedQuota } from '../../src/capacity/capacity-quota.js';
 
 const quotaHistoryRecord = z.object({ binding: z.string(), entry: capacityResultSchema.shape.products.element });
@@ -27,7 +27,7 @@ it('persists only sanitized successful observations, survives restart, ages wind
   expect(statSync(path).mode & 0o777).toBe(0o600);
   vi.setSystemTime(now + 1200);
   vi.resetModules();
-  const restarted = await import('../../src/capacity/capacity-history.js');
+  const restarted = await import('../../src/capacity/history.js');
   const result = await restarted.quotaHistory('claude', 'PRIVATE_TOKEN', () => Promise.reject(new Error('PRIVATE')));
   expect(result).toMatchObject({ status: 'unknown', reason: 'schema_mismatch', observed_at: null });
   const { QuotaFailure: RestartFailure } = await import('../../src/capacity/capacity-quota.js');
@@ -97,7 +97,7 @@ it('recovers existing legacy quota history after rename without splitting the ca
   await quotaHistory('claude', 'one', collect);
   renameSync(join(directory, 'cache/i247'), join(directory, 'cache/project-24-7'));
   vi.resetModules();
-  const restarted = await import('../../src/capacity/capacity-history.js');
+  const restarted = await import('../../src/capacity/history.js');
   expect((await restarted.quotaHistory('claude', 'one', () => Promise.reject(new Error('network')))).status).toBe('unknown');
   expect((await quotaHistory('claude', 'one', failure)).freshness).toBe('last_known');
   await quotaHistory('claude', 'one', collect);

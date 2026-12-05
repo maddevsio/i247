@@ -1,4 +1,4 @@
-import { changeGithubLimits } from '../../src/github/github-limits-state.js';
+import { changeGithubLimits } from '../../src/github/limits-state.js';
 import { githubNativeParallelReads as runParallelReads } from '../../src/github/native.js';
 import { parallelGithubReads } from '../../src/github/parallel-read.js';
 import { withGithubCommand, commandAccounting } from '../../src/github/github-accounting.js';

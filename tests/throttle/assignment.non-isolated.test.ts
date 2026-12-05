@@ -5,7 +5,7 @@ import { withOwnershipThrottle } from '../../src/throttle/assignment.js';
 import type { Update } from '../../src/task/github-update-input.js';
 import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
 import { withThrottle, throttleKey } from '../../src/throttle/throttle-runtime.js';
-import { withThrottleStore } from '../../src/throttle/throttle-store.js';
+import { withThrottleStore } from '../../src/throttle/store.js';
 import { saveThrottleLedger } from '../../src/throttle/ledger.js';
 import { canonicalState, canonicalText, taskUrl } from '../fixtures/github-fixture.js';
 import { actors, candidateSha, configuration } from '../fixtures/fixture.js';

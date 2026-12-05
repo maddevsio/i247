@@ -11,7 +11,7 @@ import { observedRequirements } from '../publication/github-requirements.js';
 import { github, readinessForIssue, type PrObservation } from '../pr/pr-observation.js';
 import { z } from 'zod';
 import { publicationOwner, pendingPublications } from '../publication/github-body.js';
-import { observeTask, type TaskObservation } from './task-observation.js';
+import { observeTask, type TaskObservation } from './observation.js';
 import { admissionRefusal, ownershipDiagnosis, unknownOwnership } from './state.js';
 import * as taskTemplate from './template.js';
 import { evaluateAdvisory } from '../bootstrap/advisory.js';

@@ -60,7 +60,7 @@ it('dry runs validate references without writes and print the entire resulting b
 
 
 it('rejects malformed selectors, identities and headers before any write', async () => {
-  const { runTaskEdit } = await import('../../src/task/task-edit.js');
+  const { runTaskEdit } = await import('../../src/task/edit.js');
   const s = editing();
   for (const flag of ['config', 'role', 'session', 'issue']) {
     const at = s.args.indexOf(`--${flag}`);
