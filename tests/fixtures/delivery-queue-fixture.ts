@@ -138,6 +138,23 @@ export function interceptQueueGit(read: (args: readonly string[]) => string | un
     (command === 'git' && args ? read(args) : undefined) ?? execute(command, args, options));
 }
 
+export function observeQueueCommand(observe: (args: ExecArgs) => void) {
+  const execute = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    observe(args);
+    return execute(command, args, options);
+  });
+}
+
+export function observeQueueMerge(observe: (pr: number) => void = () => {}) {
+  observeQueueCommand(args => {
+    if (args?.[0] !== 'pr' || args[1] !== 'merge') return;
+    const pr = Number(args[2]);
+    queueState.pulls.get(pr)!.merge_commit_sha = pr.toString(16).padStart(40, 'e');
+    observe(pr);
+  });
+}
+
 function gitResponse(args: ExecArgs) {
 
   if (['check-ref-format', 'fetch'].includes(String(args?.[0]))) return '';

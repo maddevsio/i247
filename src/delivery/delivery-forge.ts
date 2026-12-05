@@ -13,6 +13,7 @@ export interface DeliveryForge {
   merge(head: string): void;
   pull(): DeliveryPull;
   verification(pull: DeliveryPull): DeliveryVerification;
+  confirmed?(pull: DeliveryPull, verification: DeliveryVerification | null): void;
   cleanup(head: DeliveryPull['head']): string;
   issue(): { state: string; body: string };
   close(): void;
