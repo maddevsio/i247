@@ -2,6 +2,7 @@ import { fixtureFile, expectCoordinatorDelivery, assign, data, decide, mergeCall
 import { mergeResultCandidate, wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
 import * as issueState from '../../src/publication/installation-issue-state.js';
 import { localDeliveries } from '../../src/delivery/delivery-marker.js';
+import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
 import * as ci from '../../src/ci/queue-ci.js';
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { deliverWithCi } from '../../src/task/task-delivery-ci.js';
@@ -161,6 +162,8 @@ it('direct deliver obtains and waits for current-base CI only for its candidate,
     return ciSnapshot(c.f.config, { project: 'example', sha: c.head, pr: '17' });
   });
   const waiting = deliverWithCi(c.f.config, actor, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 });
+  const [started] = deliverySteps(c.f.config);
+  expect(started).toMatchObject({ issue: 8, pr: 17, sha: c.head, step: 'start', scope: 'single' });
   expect(queued).toHaveBeenCalledExactlyOnceWith(c.f.config, 'example', 17, c.head, c.f.pull.head.ref);
   expect(localDeliveries(c.f.config)).toMatchObject([{ pr: 17, head: c.head }]);
   expect(mergeCalls()).toHaveLength(0);
@@ -172,6 +175,8 @@ it('direct deliver obtains and waits for current-base CI only for its candidate,
   expect(mergeCalls()).toHaveLength(1);
   await deliverWithCi(c.f.config, actor, { command: 'deliver', projectId: 'example', issue: 8, pr: 17 });
   expect(queued).toHaveBeenCalledTimes(1);
+  expect(deliverySteps(c.f.config).map(({ step, attempt }) => [step, attempt])).toEqual(
+    ['start', 'candidate-green', 'merged'].map(step => [step, started.attempt]));
 });
 
 it('direct deliver refuses missing decisions and foreign identity before requesting CI', async () => {

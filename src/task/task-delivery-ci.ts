@@ -10,9 +10,11 @@ import { verbInput } from './task-verb-input.js';
 import { deliverTask, requireDeliveryTaskFields, requireTaskDelivery } from './task-delivery-verbs.js';
 import { runTaskVerb } from './task-verbs.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { startDeliveryAttempt } from '../delivery/delivery-step-log.js';
 
 /** Only the explicit delivery candidate obtains current-base CI before the guarded publisher. */
 export async function deliverWithCi(config: FactoryConfig, actor: Actor, raw: unknown) {
+  const startedAt = new Date().toISOString();
   const input = verbInput.parse(raw);
   if (input.command !== 'deliver') throw new VerbRefusal('Delivery CI requires deliver');
   const context = observeVerb(config, actor, input);
@@ -27,6 +29,7 @@ export async function deliverWithCi(config: FactoryConfig, actor: Actor, raw: un
       if (!facts.pull.merged && (facts.pull.draft || facts.pull.state !== 'open')) throw new VerbRefusal('Delivery requires an open, ready PR');
       requireQueueEvidence(context, input, context.settings, facts);
       if (!facts.pull.merged) {
+        const timing = startDeliveryAttempt(config, input.pr, input.issue, facts.pull.head.sha, 'single', startedAt);
         const candidate = [config, input.projectId, input.pr, facts.pull.head.sha, facts.pull.head.ref ?? ''] as const;
         const ci = await (labels
           ? queueCi(...candidate, undefined, alreadyGreen => {
@@ -34,6 +37,7 @@ export async function deliverWithCi(config: FactoryConfig, actor: Actor, raw: un
             reuseLabelsAdmission = alreadyGreen;
           })
           : queueCi(...candidate));
+        observations.deliveryTiming = { ...timing, greenAt: new Date().toISOString() };
         requireQueueCi(context, input, ci, facts, prStatus(context.settings, facts));
         observations.ci.set(facts.pull.head.sha, ci);
       }

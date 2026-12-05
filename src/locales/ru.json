@@ -25,6 +25,10 @@
       "delivery": "Поставки",
       "attempts": "Попытки CI на поставку",
       "reruns": "Повторы при смене базы",
+      "timing": {
+        "decidedToMerged": "решение→слияние", "decidedToStart": "решение→старт", "greenToMerged": "успешная CI→слияние",
+        "batch": "пакет", "median": "медиана", "max": "максимум", "notApplicable": "не применимо"
+      },
       "messages": "Сообщения CRD",
       "inbound": "Входящие",
       "noIntent": "Без распознанного типа",

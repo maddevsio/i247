@@ -152,7 +152,7 @@ it.each(['missing', 'truncated', 'duplicate', 'malformed', 'pr', 'head', 'base',
 it.each([false, true])('rechecks live base, retained ref, parents and exact jobs in two rounds (base run=%s)', async onBase => {
   const f = prepareConcurrent(onBase);
   await withGithubCommand(() => {
-    expect(verifyDeliveryFreshness(f.settings(), 17, f.f.pull.head.sha)).toEqual({ base: f.f.pull.base.sha, merge: retainedMerge });
+    expect(verifyDeliveryFreshness(f.settings(), 17, f.f.pull.head.sha)).toMatchObject({ base: f.f.pull.base.sha, merge: retainedMerge, ci: { status: 'success' } });
     expect(commandAccounting()).toMatchObject({ calls: 4, rest: 3, graphql: 1, writes: 0 });
   });
   expect(f.rounds()).toBe(2);
@@ -184,7 +184,7 @@ it('uses fresh successful fallback evidence without borrowing cached readiness C
   f.replies[0].stdout = '[]';
   const evidence = { ...nativeCiEvidence(), tested_sha: retainedMerge, base_sha: f.f.pull.base.sha };
   f.f.ciSpy.mockReturnValue(evidence);
-  expect(verifyDeliveryFreshness(f.settings(), 17, f.f.pull.head.sha)).toEqual({ base: f.f.pull.base.sha, merge: retainedMerge });
+  expect(verifyDeliveryFreshness(f.settings(), 17, f.f.pull.head.sha)).toEqual({ base: f.f.pull.base.sha, merge: retainedMerge, ci: evidence });
 });
 
 it.each(['missing', 'skipped', 'pending', 'duplicate'])('rejects a green job with %s check summary evidence', failure => {

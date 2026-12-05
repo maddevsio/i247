@@ -15,6 +15,7 @@ export type PublicationObservations = {
   candidate?: PrObservation;
   writerVerified?: boolean;
   scopedDelivery?: boolean;
+  deliveryTiming?: { head: string; attempt: string; greenAt?: string };
   beforeBatchMerge?: () => void;
   batchFreshness?: (head: string) => { base: string; merge: string; batch?: { candidate: string; run: string; position: number } };
   issue?: { number: number; body: string; html_url: string };
