@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { queueStatePath } from '../config/local-ignore.js';
 import { z } from 'zod';
 import { github } from '../pr/pr-observation.js';
 import { sha } from '../ci/ci-evidence.js';
@@ -24,7 +24,7 @@ export function publishGithubMerge(config: FactoryConfig, pair: MergePair) {
   const repository = project.githubReadiness!.repository;
   const ref = mergeResultRef(pair);
   const retained = githubMergeArtifacts(repository).find(item => item.ref === ref);
-  return prepareMergeResult(pair, { root: project.root, remote: `https://github.com/${repository}.git`, directory: resolve(project.root, project.delivery.queue.stateDirectory), timeout: project.delivery.queue.gitTimeoutMs }, (target, merge) => {
+  return prepareMergeResult(pair, { root: project.root, remote: `https://github.com/${repository}.git`, directory: queueStatePath(project.root, project.delivery.queue), timeout: project.delivery.queue.gitTimeoutMs }, (target, merge) => {
     if (retained && retained.object.sha !== merge) throw new VerbRefusal('Merge-result ref collision; reconcile full parents and tree before retrying');
     if (!retained) pushMergeResult(repository, target, merge, project);
     if (githubMergeArtifacts(repository).find(item => item.ref === target)?.object.sha !== merge) throw new VerbRefusal('Merge-result push readback uncertain; explicitly retry ci-dispatch');

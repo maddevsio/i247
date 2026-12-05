@@ -1,7 +1,8 @@
+import { requireIgnoredStateDirectory, runtimeStatePath } from '../config/local-ignore.js';
 import { spawnSync } from 'node:child_process';
 import { closeSync, constants, fstatSync, mkdirSync, openSync } from 'node:fs';
 import { platform } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import type { FactoryConfig } from '../config/config.js';
 import { coreStore } from '../config/state/core-store.js';
 import { primaryRoot } from '../config/state/state-path.js';
@@ -16,8 +17,8 @@ const loopSource = 'Actual schedule loop startup';
 const lockBusy = 75;
 const ownerOnly = 0o600;
 
-function lockPath(config: FactoryConfig) {
-  return join(primaryRoot(config.root), '.state', 'schedule-loop.lock');
+function lockPath(root: string) {
+  return join(runtimeStatePath(root), 'schedule-loop.lock');
 }
 
 /** Flock belongs to the open file description shared with the short-lived helper. */
@@ -35,7 +36,7 @@ function tryLock(fd: number, probe = false) {
 
 export function schedulerLockState(config: FactoryConfig) {
   try {
-    const fd = openSync(lockPath(config), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const fd = openSync(lockPath(primaryRoot(config.root)), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try { return tryLock(fd, true) ? 'free' : 'held'; }
     finally { closeSync(fd); }
   } catch (error) {
@@ -44,8 +45,11 @@ export function schedulerLockState(config: FactoryConfig) {
 }
 
 function acquire(config: FactoryConfig) {
-  const path = lockPath(config);
-  mkdirSync(dirname(path), { recursive: true });
+  const root = primaryRoot(config.root);
+  const directory = runtimeStatePath(root);
+  requireIgnoredStateDirectory(root, directory);
+  mkdirSync(directory, { recursive: true });
+  const path = lockPath(root);
   // Keep the inode in place after close so all contenders lock the same file.
   const fd = openSync(path, constants.O_CREAT | constants.O_RDWR | constants.O_NOFOLLOW, ownerOnly);
   try {

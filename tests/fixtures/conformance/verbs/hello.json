@@ -7,9 +7,24 @@
     "properties": {
       "steps": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
       "next": { "type": "string" },
-      "checked": { "type": "string" }
+      "checked": { "type": "string" },
+      "localState": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "root": { "type": "string" },
+            "path": { "type": "string" },
+            "status": { "enum": ["ignored", "missing", "tracked", "external", "unavailable"] },
+            "pattern": { "type": "string" },
+            "tracked": { "type": "array", "items": { "type": "string" } }
+          },
+          "required": ["root", "path", "status"],
+          "additionalProperties": false
+        }
+      }
     },
-    "required": ["steps", "next"],
+    "required": ["steps", "next", "localState"],
     "additionalProperties": false
   }
 }
