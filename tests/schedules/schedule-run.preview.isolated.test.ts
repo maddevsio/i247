@@ -192,7 +192,7 @@ it('reports recovery and STOP, then recognizes a completed one-shot without reop
     store.update((state, save) => { state!.stop = { active: true, source: 'OWNER STOP' }; save(state!); });
     await runCli(args, output);
     expect(output.mock.lastCall?.[0]).toContain('Project stopped');
-    store.update((state, save) => { state!.stop.active = false; state!.recovery.hold = false; save(state!); });
+    store.update((state, save) => { state!.stop = { active: false, source: 'Controlled resume' }; state!.recovery.hold = false; save(state!); });
     await runSchedules(config, config.id, false, { now, driver: { send } });
     const completed = await runSchedules(config, config.id, true, { now, preview });
     expect(completed.preview?.audiences[0].reason).toBe('schedule already completed');
