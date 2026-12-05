@@ -96,7 +96,7 @@ function entryStderr(expected: string) {
 it('renders transient refusal with a shell-quoted retry command and exit 2', async () => {
   vi.resetModules();
   const { runCli } = await import('../../src/cli/cli.js');
-  const { GithubTransient } = await import('../../src/github/github-limit-error.js');
+  const { GithubTransient } = await import('../../src/github/limit-error.js');
   vi.mocked(runCli).mockImplementation(() => { throw new GithubTransient('GitHub temporarily unavailable'); });
   const argv = process.argv;
   process.argv = ['node', 'main', 'deliver', '--session', "owner's"];

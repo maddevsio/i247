@@ -226,7 +226,7 @@ function failAfterApplied(matches: (args: readonly string[]) => boolean) {
 it('repairs a transient closed-issue label failure through the warned deliver command', async () => {
   deliveryCandidate();
   const labels = await import('../../src/pr/pr-state-label.js');
-  const { GithubTransient } = await import('../../src/github/github-limit-error.js');
+  const { GithubTransient } = await import('../../src/github/limit-error.js');
   verbState.f.config.githubReadiness!.issueStateLabels = {
     'in-progress': { name: 'in-progress', color: 'ededed' },
   };

@@ -1,17 +1,17 @@
 import type { FactoryConfig } from '../config/config.js';
 import { labelsDriver } from './labels-driver.js';
-import { observeDeliveryAdmission, requireNativeDependencies, requireNativeIssueType } from '../native/native-admission.js';
+import { observeDeliveryAdmission, requireNativeDependencies, requireNativeIssueType } from '../native/admission.js';
 import { nativeCatalog, nativeCatalogSelection, nativeOption, nativeType } from '../native/native-catalog.js';
-import { nativeGraph, resolveNativeReference } from '../native/native-graph.js';
-import { nativePlanSchema, planNative, requireCatalogPlan } from '../native/native-plan.js';
-import { loadNativePlan, saveNativePlan } from '../native/native-plan-store.js';
-import { deliveryBlocker, observePriorityPolicies, priorityPolicy, taskPriority, validatePriorityCatalog } from '../native/native-policy.js';
-import { priorityOptions } from '../native/native-priority.js';
-import { assertNativeIdentity, completeNativeIssue, nativeDependencies, nativeInRepository, nativeIssueSelection, nativePriority, readNativeIssue } from '../native/native-read.js';
-import { nativeIssueSchema } from '../native/native-schema.js';
-import { publishNativeBatch } from '../native/native-write.js';
-import type { NativeIssue } from '../native/native-schema.js';
-import type { NativeIntent } from '../native/native-plan.js';
+import { nativeGraph, resolveNativeReference } from '../native/graph.js';
+import { nativePlanSchema, planNative, requireCatalogPlan } from '../native/plan.js';
+import { loadNativePlan, saveNativePlan } from '../native/plan-store.js';
+import { deliveryBlocker, observePriorityPolicies, priorityPolicy, taskPriority, validatePriorityCatalog } from '../native/policy.js';
+import { priorityOptions } from '../native/priority.js';
+import { assertNativeIdentity, completeNativeIssue, nativeDependencies, nativeInRepository, nativeIssueSelection, nativePriority, readNativeIssue } from '../native/read.js';
+import { nativeIssueSchema } from '../native/schema.js';
+import { publishNativeBatch } from '../native/write.js';
+import type { NativeIssue } from '../native/schema.js';
+import type { NativeIntent } from '../native/plan.js';
 
 export type TaskFieldsIssue = NativeIssue;
 export type TaskFieldsIntent = NativeIntent;

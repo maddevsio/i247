@@ -1,11 +1,11 @@
 import { observedWorkflowStage, workflowStages } from '../config/workflow.js';
-import { bodyFacts } from './pr-body-facts.js';
-import { publicationFacts, publicationSummary, pullDisposition } from './pr-publication-facts.js';
+import { bodyFacts } from './body-facts.js';
+import { publicationFacts, publicationSummary, pullDisposition } from './publication-facts.js';
 import { createHash } from 'node:crypto';
 import { ciNext, ciSnapshot } from '../ci/ci.js';
-import { prIntegration } from './pr-integration.js';
+import { prIntegration } from './integration.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
-import { outcomeRow } from './pr-outcome-row.js';
+import { outcomeRow } from './outcome-row.js';
 import { unmanagedPrSections } from './pr-readiness-markdown.js';
 import { prStateLabel } from './pr-state-label.js';
 

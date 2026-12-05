@@ -1,9 +1,9 @@
 import { localInventory } from '../../src/findings/local-service.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as files from 'node:fs';
-import { resetAccount, withResetStore } from '../../src/capacity/capacity-reset-store.js';
+import { resetAccount, withResetStore } from '../../src/capacity/reset-store.js';
 import * as runtime from '../../src/throttle/throttle-runtime.js';
-import * as boardProjection from '../../src/throttle/throttle-board.js';
+import * as boardProjection from '../../src/throttle/board.js';
 import * as boardOutput from '../../src/board/render-board.js';
 import * as capacityOutput from '../../src/capacity/render-capacity.js';
 import { configuration } from '../fixtures/fixture.js';

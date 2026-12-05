@@ -2,7 +2,7 @@ import { issueProtocolState } from '../publication/github-issue-records.js';
 import { githubReadTimeoutMs, githubRichResponseByteLimit } from '../github/transport-limits.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
-import { integrationFields } from './pr-integration.js';
+import { integrationFields } from './integration.js';
 import { deliveryStages } from '../config/workflow.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { assertBodyBudget } from '../github/body-budget.js';

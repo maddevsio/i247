@@ -1,5 +1,5 @@
 import { bytesPerMebibyte } from '../model/byte-units.js';
-import { failedStepTail } from './ci-step-failure.js';
+import { failedStepTail } from './step-failure.js';
 import { githubSpawn as spawnSync, rethrowGithubRateLimit } from '../github/github-process.js';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';

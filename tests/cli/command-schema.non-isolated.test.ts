@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { verdictSchema } from '../../src/cli/command-verdicts.js';
 import { expect, it } from 'vitest';
 import { commandCatalog } from '../../src/cli/command-catalog.js';
-import { requestValues } from '../../src/cli/cli-request.js';
+import { requestValues } from '../../src/cli/request.js';
 import { commandFields, commandSchema, schemaDocument } from '../../src/cli/command-schema.js';
 import { runCli } from '../../src/cli/cli.js';
 import { jsonFileFixture } from '../fixtures/input/json-file.js';

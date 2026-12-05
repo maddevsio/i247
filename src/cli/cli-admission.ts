@@ -1,4 +1,4 @@
-import { observeInvocation } from '../state/state-guards.js';
+import { observeInvocation } from '../state/guards.js';
 import { loadConfig } from '../config/config-file.js';
 import { commandRegistrations } from '../commands/registry.js';
 import { requireReleasedWriter } from '../task/writer-release.js';

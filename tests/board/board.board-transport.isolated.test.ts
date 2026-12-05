@@ -4,7 +4,7 @@ import { taskStatus } from '../../src/task/task-status.js';
 import { english } from '../../src/config/task-headings.js';
 import { commandReceipt, finishCommand } from '../../src/cli/command-receipt.js';
 import { actors } from '../fixtures/fixture.js';
-import { githubRequest } from '../../src/github/github-request.js';
+import { githubRequest } from '../../src/github/request.js';
 import { writeFileSync } from 'node:fs';
 import { testConfigFile } from '../fixtures/config-file.js';
 import { requirements } from '../../src/publication/github-requirements.js';

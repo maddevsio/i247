@@ -2,7 +2,7 @@ import { mergeResultTitle } from '../ci/ci-merge-result.js';
 import { repositoryAlias } from '../github/repository-alias.js';
 import { z } from 'zod';
 import { ciEvidence, ciResult, jobSchema, requestSchema, runSchema } from '../ci/ci-evidence.js';
-import { mergeInputRefusal, requiredJobResult } from '../ci/ci-run-verdict.js';
+import { mergeInputRefusal, requiredJobResult } from '../ci/run-verdict.js';
 import { githubCompleteConnection as boardConnection } from '../github/github-graphql-pagination.js';
 import { ciApi } from '../ci/ci-api.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';

@@ -3,7 +3,7 @@ import { afterIssueFactsSaved, assign, data, mergeCalls, review, run, useDocumen
 import { runTaskVerb } from '../../src/task/task-verbs.js';
 import * as child from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import * as ownerTaskCheckout from '../../src/task/task-checkout.js';
+import * as ownerTaskCheckout from '../../src/task/checkout.js';
 import * as ownerTaskStatus from '../../src/task/task-status.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 import { sessionBindingKey } from '../../src/config/state/bindings.js';

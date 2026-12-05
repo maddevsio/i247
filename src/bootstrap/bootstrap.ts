@@ -7,7 +7,7 @@ import type { FactoryConfig } from '../config/config.js';
 import type { renderBoard } from '../board/render-board.js';
 import type { renderSensorAlerts } from '../sensors/sensor-alerts.js';
 import type { configurationContext } from '../policy/config-application-context.js';
-import type { matchedAdrs } from '../adr/adr-project.js';
+import type { matchedAdrs } from '../adr/project.js';
 
 type StartupBriefing = ReturnType<typeof startupFields> & {
   profile: { id: string } & FactoryConfig['profiles'][string];

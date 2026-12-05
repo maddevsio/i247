@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { commandAccounting, withGithubCommand } from '../../src/github/github-accounting.js';
-import rows from '../../src/github/github-inventory.json' with { type: 'json' };
+import rows from '../../src/github/inventory.json' with { type: 'json' };
 
 /** Exercise the owning command; observations come from the actual shared boundary. */
 export function assertBudget<T>(scenario: string, action: () => T): T {

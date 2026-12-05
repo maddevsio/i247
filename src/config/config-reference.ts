@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { configSchema } from './config.js';
-import { durationReferencePaths } from './config-durations.js';
+import { durationReferencePaths } from './durations.js';
 
 type Field = {
   type?: string | string[]; description?: string; default?: unknown; operational?: boolean;

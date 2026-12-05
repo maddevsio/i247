@@ -2,9 +2,9 @@ import { bytesPerMebibyte } from '../model/byte-units.js';
 import { z } from 'zod';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { withGithubRequest } from './github-limits.js';
+import { withGithubRequest } from './limits.js';
 import { countGithubCall } from './github-accounting.js';
-import { githubRequest } from './github-request.js';
+import { githubRequest } from './request.js';
 
 const parallelReadTimeoutMs = 35_000;
 const parallelOutputMebibytes = 4;
@@ -20,7 +20,7 @@ export function parallelGithubReads(paths: string[]) {
   const admit = (index: number): Reply[] => {
     if (index === paths.length) {
       paths.forEach(path => countGithubCall('gh', args(path)));
-      return repliesSchema.length(paths.length).parse(JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./github-parallel-main.js', import.meta.url))], {
+      return repliesSchema.length(paths.length).parse(JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./parallel-main.js', import.meta.url))], {
         input: JSON.stringify(paths), encoding: 'utf8', timeout: parallelReadTimeoutMs, maxBuffer: parallelOutputByteLimit,
       })));
     }

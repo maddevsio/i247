@@ -3,7 +3,7 @@ import { validateWorkflow } from './workflow-validation.js';
 import { resolve } from 'node:path';
 import { statSync } from 'node:fs';
 import type { FactoryConfig } from './config.js';
-import { ConfigValidationError, configProblem, schemaConfigError } from './config-diagnostics.js';
+import { ConfigValidationError, configProblem, schemaConfigError } from './diagnostics.js';
 import { scheduleDeclarationsSchema } from './schedule-config.js';
 import { validateExecutionTopology } from './execution-topology/validate.js';
 import type { ExecutionTopologyConfig } from './execution-topology/schema.js';

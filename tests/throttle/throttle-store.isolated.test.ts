@@ -2,9 +2,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as lock from '../../src/platform/node-lock.js';
 import { readThrottleState, saveThrottleState, withThrottleStore } from '../../src/throttle/throttle-store.js';
-import { evaluateThrottle } from '../../src/throttle/throttle-evaluate.js';
+import { evaluateThrottle } from '../../src/throttle/evaluate.js';
 import { throttleBucket, throttleNow } from '../fixtures/throttle-fixture.js';
-import { readThrottleLedger } from '../../src/throttle/throttle-ledger.js';
+import { readThrottleLedger } from '../../src/throttle/ledger.js';
 
 vi.mock('node:fs', async original => ({ ...await original<object>() }));
 

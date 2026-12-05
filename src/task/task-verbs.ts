@@ -1,18 +1,18 @@
 import { candidateLaunch } from '../throttle/throttle-runtime.js';
-import { alreadyAssigned } from './task-assignment-verbs.js';
+import { alreadyAssigned } from './assignment-verbs.js';
 import type { Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
-import * as taskCleanup from './task-cleanup.js';
+import * as taskCleanup from './cleanup.js';
 import { deliverTask, markTaskReady } from './task-delivery-verbs.js';
-import { prepareVerbCandidate } from './task-verb-candidate.js';
+import { prepareVerbCandidate } from './verb-candidate.js';
 import { type VerbContext, observeVerb } from './task-verb-context.js';
 import { githubProgressCounters } from '../github/github-progress.js';
 import * as progressReporter from '../platform/command-progress.js';
 import { verbInput, type ActiveVerbInput } from './task-verb-input.js';
-import { verbOperation } from './task-verb-operation.js';
-import { prepareVerbPublication, publishVerb } from './task-verb-publication.js';
-import { verbReceipt } from './task-verb-receipt.js';
+import { verbOperation } from './verb-operation.js';
+import { prepareVerbPublication, publishVerb } from './verb-publication.js';
+import { verbReceipt } from './verb-receipt.js';
 import { withIssueInstallation } from '../publication/installation-issue-state.js';
 
 type Result = ReturnType<typeof taskCleanup.cleanupTask> | ReturnType<typeof markTaskReady>

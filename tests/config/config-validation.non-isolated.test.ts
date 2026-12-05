@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { validateConfigReferences } from '../../src/config/config-validation.js';
-import { ConfigValidationError } from '../../src/config/config-diagnostics.js';
+import { ConfigValidationError } from '../../src/config/diagnostics.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
 it('explains duplicate criteria even when only one decision outcome exists', () => {

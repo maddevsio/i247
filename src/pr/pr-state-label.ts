@@ -1,6 +1,6 @@
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
-import { prIntegration } from './pr-integration.js';
+import { prIntegration } from './integration.js';
 import { z } from 'zod';
 import { github } from './pr-observation.js';
 import { githubExec } from '../github/github-process.js';

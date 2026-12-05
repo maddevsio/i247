@@ -1,4 +1,4 @@
-import { stateContext } from '../config/state/state-context.js';
+import { stateContext } from '../config/state/context.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { acEvidenceGuidance, resultPublication, workflowSequence } from './workflow-guidance.js';
 import { resolveHumanContact } from '../config/human-contact.js';

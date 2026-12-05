@@ -146,7 +146,7 @@ function expectReadinessFailure(message: string, writes: number) {
   });
 
   it('defaults clean behind candidates to merge-result freshness while preserving conflict ownership', async () => {
-    const { prIntegration } = await import('../../src/pr/pr-integration.js');
+    const { prIntegration } = await import('../../src/pr/integration.js');
     const pull = { mergeable: true, mergeable_state: 'behind' };
     expect(prIntegration(pull, 2)).toBeNull();
     expect(prIntegration({ ...pull, mergeable: false }, 2)).toMatchObject({ owner: 'Implementer', criterion: '⚠ conflicts with main' });

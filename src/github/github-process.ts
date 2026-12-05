@@ -2,9 +2,9 @@ import { millisecondsPerSecond } from '../model/time-units.js';
 import { progressWait } from '../platform/progress-wait.js';
 import { commandAccounting } from './github-accounting.js';
 export { withGithubCommand } from './github-accounting.js';
-import { githubRequest } from './github-request.js';
-import { githubRefusal, refusalDelay } from './github-limit-response.js';
-import { GithubTransient } from './github-limit-error.js';
+import { githubRequest } from './request.js';
+import { githubRefusal, refusalDelay } from './limit-response.js';
+import { GithubTransient } from './limit-error.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { ExecFileSyncOptionsWithStringEncoding, SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { githubNativeExec as execFileSync, githubNativeSpawn as spawnSync, githubNativeDownload } from './github-native.js';
@@ -41,8 +41,8 @@ export function githubCore() {
   return first.resets_at !== second.resets_at && first.remaining < second.remaining ? first : second;
 }
 
-export { GithubRateLimit, GithubTransient } from './github-limit-error.js';
-import { GithubRateLimit } from './github-limit-error.js';
+export { GithubRateLimit, GithubTransient } from './limit-error.js';
+import { GithubRateLimit } from './limit-error.js';
 
 export function rethrowGithubRateLimit(error: unknown) {
   if (error instanceof VerbRefusal) throw error;

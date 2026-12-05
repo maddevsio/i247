@@ -1,4 +1,4 @@
-import { bindTaskCheckout } from './task-checkout.js';
+import { bindTaskCheckout } from './checkout.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';

@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { publicationOwner, pendingPublications } from '../publication/github-body.js';
 import { observeTask, type TaskObservation } from './task-observation.js';
 import { admissionRefusal, ownershipDiagnosis, unknownOwnership } from './task-state.js';
-import * as taskTemplate from './task-template.js';
+import * as taskTemplate from './template.js';
 import { evaluateAdvisory } from '../bootstrap/advisory.js';
 import { supersedePublications } from '../publication/publication-state.js';
 import { currentTaskExecution } from './delegate-start.js';

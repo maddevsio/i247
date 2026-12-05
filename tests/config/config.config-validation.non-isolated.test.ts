@@ -5,7 +5,7 @@ import * as ownerConfig from '../../src/config/config.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { resolveScheduleDeclarations } from '../../src/config/config-validation.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
-import { ConfigValidationError } from '../../src/config/config-diagnostics.js';
+import { ConfigValidationError } from '../../src/config/diagnostics.js';
 import { schedulePair } from '../fixtures/schedule-fixture.js';
 
 

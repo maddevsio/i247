@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { githubRequest, secondaryMutationPoints } from './github-request.ts';
+import { githubRequest, secondaryMutationPoints } from './request.ts';
 
 const operationLabelArgumentLimit = 3;
 

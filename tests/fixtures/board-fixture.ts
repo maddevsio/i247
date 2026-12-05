@@ -10,7 +10,7 @@ import { boardGraphql } from './board-graphql-fixture.js';
 import { execFileSync, type SpawnSyncOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { beforeEach, vi } from 'vitest';
-import * as mergeObservations from '../../src/board/board-merge-observation.js';
+import * as mergeObservations from '../../src/board/merge-observation.js';
 import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 import { issueInstallation } from './github-update/issue-installation.js';
 export const boardState = {} as { config: ReturnType<typeof ownerFixture.configuration>; storage: ReturnType<typeof issueInstallation>; issues: object[]; pulls: object[]; calls: string[]; comments: object[]; includeCatalog?: boolean };

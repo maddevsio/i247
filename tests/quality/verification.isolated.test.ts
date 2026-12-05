@@ -6,7 +6,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import * as verificationOwner from '../../src/quality/verification.js';
 import { runCli } from '../../src/cli/cli.js';
 import { scopedConfigFile, actors, candidateSha, configuration } from '../fixtures/fixture.js';
-import { verifyCliRevision } from '../../src/cli/cli-execution.js';
+import { verifyCliRevision } from '../../src/cli/execution.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 
 const fixtureFile = scopedConfigFile();

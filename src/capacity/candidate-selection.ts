@@ -1,4 +1,4 @@
-import { evaluateThrottle } from '../throttle/throttle-evaluate.js';
+import { evaluateThrottle } from '../throttle/evaluate.js';
 import type { ThrottleReason } from '../config/throttle-schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { CapacitySnapshot } from './capacity-schema.js';

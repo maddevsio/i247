@@ -1,4 +1,4 @@
-import { rowAction } from '../../../src/board/board-action.js';
+import { rowAction } from '../../../src/board/action.js';
 import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { readWorkflow } from '../../../src/config/workflow.js';
 import { readinessForIssue, type ReadinessConfig } from '../../../src/pr/pr-observation.js';

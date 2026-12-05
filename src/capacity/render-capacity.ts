@@ -1,7 +1,7 @@
-import type { ciOccupancyReport } from '../ci/ci-occupancy.js';
+import type { ciOccupancyReport } from '../ci/occupancy.js';
 import type { capacitySnapshot } from './capacity.js';
 import { text } from '../output/text.js';
-import { throttleLines } from '../throttle/throttle-output.js';
+import { throttleLines } from '../throttle/output.js';
 import type { CapacitySnapshot } from './capacity-schema.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
 import { compactQuotaMessages, localeMessages } from '../locales/locale-catalog.js';

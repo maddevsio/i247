@@ -12,7 +12,7 @@ import { github, type ReadinessConfig } from '../pr/pr-observation.js';
 import { syncIssueStateLabel, writePrStateLabel } from '../pr/pr-state-label.js';
 import type { PublicationObservations } from '../pr/pr-status.js';
 import { confirmPrCheck, prCheck, readbackFacts } from '../pr/pr-status.js';
-import { unmanagedSectionRefusal } from '../pr/pr-check-state.js';
+import { unmanagedSectionRefusal } from '../pr/check-state.js';
 import { UnmanagedPrSections } from '../pr/pr-readiness-markdown.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

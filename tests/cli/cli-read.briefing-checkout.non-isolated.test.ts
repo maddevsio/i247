@@ -1,7 +1,7 @@
 import { useGithubCliFixture } from '../fixtures/github-cli-fixture.js';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import * as checkouts from '../../src/task/task-checkout.js';
+import * as checkouts from '../../src/task/checkout.js';
 import { showBriefing } from '../../src/cli/cli-read.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';

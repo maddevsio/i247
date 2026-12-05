@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { capacityResultSchema } from './capacity-schema.js';
-import { readQuotaJson } from './capacity-io.js';
+import { readQuotaJson } from './io.js';
 import { failedQuota, quotaReason, QuotaFailure, type ProductQuota } from './capacity-quota.js';
 
 const recordSchema = z.object({ binding: z.string(), entry: capacityResultSchema.shape.products.element });

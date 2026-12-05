@@ -1,8 +1,8 @@
 import { percentScale } from '../model/percent.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
-import type { ThrottleBucket } from './throttle-evaluate.js';
+import type { ThrottleBucket } from './evaluate.js';
 import type { ThrottleConfig } from '../config/throttle-schema.js';
-import { aggregateThrottleWindows } from './throttle-windows.js';
+import { aggregateThrottleWindows } from './windows.js';
 
 type Quota = CapacitySnapshot['products'][number]['quota'];
 type WindowRule = NonNullable<ThrottleConfig['providers']['codex']>['windows'][number];

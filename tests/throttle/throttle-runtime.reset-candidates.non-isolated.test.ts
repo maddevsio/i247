@@ -1,9 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { afterEach, expect, it } from 'vitest';
-import { resetAccount, withResetStore } from '../../src/capacity/capacity-reset-store.js';
+import { resetAccount, withResetStore } from '../../src/capacity/reset-store.js';
 import { throttleSchema } from '../../src/config/throttle-schema.js';
 import { candidateLaunch, currentThrottle, withThrottle } from '../../src/throttle/throttle-runtime.js';
-import { throttleLines } from '../../src/throttle/throttle-output.js';
+import { throttleLines } from '../../src/throttle/output.js';
 import { throttleReset, throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 let scenario: ReturnType<typeof throttleScenario>;

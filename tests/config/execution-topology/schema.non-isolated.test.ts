@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { parseConfig } from '../../../src/config/config.js';
-import { ConfigValidationError } from '../../../src/config/config-diagnostics.js';
+import { ConfigValidationError } from '../../../src/config/diagnostics.js';
 import { executionTopologySchema } from '../../../src/config/execution-topology/schema.js';
 import { configuration } from '../../fixtures/config-fixture.js';
 import type { ExecutionRole } from '../../../src/config/execution-topology/validate.js';

@@ -3,7 +3,7 @@ import { policyNotices } from '../policy/turn-notices.js';
 import { withActionSensors } from '../sensors/action-sensors.js';
 import type { CliContext } from './cli-input.js';
 import { commandRegistrations } from '../commands/registry.js';
-import { callGithubTool } from './cli-github-call.js';
+import { callGithubTool } from './github-call.js';
 import { admitCliWriter } from './cli-admission.js';
 
 const handlers = new Map(await Promise.all(commandRegistrations.map(async entry => [entry.name, await entry.load()] as const)));

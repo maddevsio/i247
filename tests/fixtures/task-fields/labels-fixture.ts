@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { afterEach, vi } from 'vitest';
 import { configuration } from '../config-fixture.js';
 import { temporaryDirectory } from '../temp-directory.js';
-import { newTaskState } from '../../../src/task/task-metadata.js';
+import { newTaskState } from '../../../src/task/metadata.js';
 import { issueInstallation } from '../github-update/issue-installation.js';
 import { boardGraphql } from '../board-graphql-fixture.js';
 import { githubGraphqlInputSchema } from '../input/github-request.js';

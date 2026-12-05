@@ -126,7 +126,7 @@ it.each([1, 3, 4])('admits and accounts for %s bounded REST reads while decoding
     expect(commandAccounting()).toMatchObject({ rest: count, graphql: 0, writes: 0 });
     expect(changeGithubLimits(state => state.slots.filter(slot => slot.pid === process.pid))).toHaveLength(0);
   });
-  expect(child.execFileSync).toHaveBeenCalledWith(process.execPath, [expect.stringContaining('github-parallel-main.js')], expect.objectContaining({ timeout: 35000, input: JSON.stringify(paths), maxBuffer: 4 * 1024 * 1024 }));
+  expect(child.execFileSync).toHaveBeenCalledWith(process.execPath, [expect.stringContaining('parallel-main.js')], expect.objectContaining({ timeout: 35000, input: JSON.stringify(paths), maxBuffer: 4 * 1024 * 1024 }));
 });
 
 it('starts every child before waiting and preserves timeout failures without executing writes', async () => {
@@ -154,7 +154,7 @@ it.each([false, true])('executes the private batch entry only for three permitte
   });
   const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   try {
-    const entry = import('../../src/github/github-parallel-main.js');
+    const entry = import('../../src/github/parallel-main.js');
     if (invalid) await expect(entry).rejects.toThrow();
     else { await entry; expect(write).toHaveBeenCalledWith(JSON.stringify(parallelPaths.map(() => ({ status: 0, stdout: '{}', stderr: '' })))); }
   } finally { write.mockRestore(); vi.doUnmock('node:fs'); }

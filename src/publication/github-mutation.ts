@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import * as decisionNotes from '../config/decision-notes.js';
-import { newTaskState } from '../task/task-metadata.js';
+import { newTaskState } from '../task/metadata.js';
 import { writeIssue } from './github-body-write.js';
 import { refusePendingPublication, type BodyState } from './github-body.js';
 import { requireDecisionAssignment } from '../task/github-decision-assignment.js';

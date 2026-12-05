@@ -1,5 +1,5 @@
 import * as githubNative from '../../src/github/github-native.ts';
-import * as checkout from '../../src/task/task-checkout.js';
+import * as checkout from '../../src/task/checkout.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';

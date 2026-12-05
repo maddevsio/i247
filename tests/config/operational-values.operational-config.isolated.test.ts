@@ -183,7 +183,7 @@ it('refreshes actual throttle admission decisions after a desired configuration 
   const s = operationalFixture.desiredScenario();
   const fixture = await import('../fixtures/throttle-fixture.js');
   const { throttleBuckets } = await import('../../src/throttle/throttle-observation.js');
-  const { evaluateThrottle } = await import('../../src/throttle/throttle-evaluate.js');
+  const { evaluateThrottle } = await import('../../src/throttle/evaluate.js');
   s.config.capacity.throttle = fixture.throttlePolicy();
   fs.writeFileSync(s.file, yaml.stringify(s.config));
   vi.mocked(githubExec).mockReturnValue('');

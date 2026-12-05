@@ -1,5 +1,5 @@
 import { taskMetadataText as text } from '../model/task-metadata-text.js';
-import { acEvidence } from '../pr/pr-body-input.js';
+import { acEvidence } from '../pr/body-input.js';
 import { createHash } from 'node:crypto';
 import { triageAction } from '../publication/github-body.js';
 import { z } from 'zod';

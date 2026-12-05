@@ -1,6 +1,6 @@
 import { InvalidCoreRecord, preserveRecoveryEvidence, readCoreRecord } from './core-record.js';
 import { selectedConfigSource } from '../config-source.js';
-import { requireStopped, requireStoppedWriters } from './state-admission.js';
+import { requireStopped, requireStoppedWriters } from './admission.js';
 import { constants, chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';

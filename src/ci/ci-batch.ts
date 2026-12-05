@@ -3,7 +3,7 @@ import { retryDisplacedRuns } from './ci-priority-retry.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as ci from './ci.js';
 import { batchPrs, candidateTitle } from './ci-identity.js';
-import { admitThrottleCi } from '../throttle/throttle-ci.js';
+import { admitThrottleCi } from '../throttle/ci.js';
 import * as writers from '../publication/issue-writer.js';
 import type { QueueContext } from '../delivery/delivery-queue-context.js';
 import { resolve, join } from 'node:path';

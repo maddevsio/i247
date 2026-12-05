@@ -1,5 +1,5 @@
 import { githubNumberSchema } from '../model/github-number.js';
-import { imageAttachments } from './task-attachments.js';
+import { imageAttachments } from './attachments.js';
 import { z } from 'zod';
 import { requirementsText } from '../cli/markdown-source.js';
 import { type BodyState } from '../publication/github-body.js';

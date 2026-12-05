@@ -1,4 +1,4 @@
-import rows from '../github/github-inventory.json' with { type: 'json' };
+import rows from '../github/inventory.json' with { type: 'json' };
 import type { CliContext } from './cli-input.js';
 import { requireCliOptions } from './cli-input.js';
 

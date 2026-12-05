@@ -1,7 +1,7 @@
 import { githubGraphqlPages } from '../github/github-graphql-pagination.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
-import { nativeConnection, nativeCost } from './native-schema.js';
+import { nativeConnection, nativeCost } from './schema.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const named = z.object({ id: z.string().min(1), name: z.string().min(1) });

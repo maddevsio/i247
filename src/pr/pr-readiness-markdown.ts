@@ -1,4 +1,4 @@
-import { prReference } from './pr-reference.js';
+import { prReference } from './reference.js';
 import type { prStatus } from './pr-readiness.js';
 
 export const start = '<!-- project-24-7:readiness:start -->';

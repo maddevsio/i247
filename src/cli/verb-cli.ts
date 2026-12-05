@@ -1,7 +1,7 @@
 import { recordStartedSession } from '../task/session-binding.js';
 import { deliverWithCi } from '../task/task-delivery-ci.js';
 import { progressQuiet } from '../platform/command-progress.js';
-import { checkoutCommands } from '../task/task-checkout.js';
+import { checkoutCommands } from '../task/checkout.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from '../config/config-file.js';

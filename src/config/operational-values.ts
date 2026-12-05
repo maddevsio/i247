@@ -1,5 +1,5 @@
 import { copyConfigSource } from './config-source.js';
-import { schemaConfigError } from './config-diagnostics.js';
+import { schemaConfigError } from './diagnostics.js';
 import { z } from 'zod';
 import { parse } from 'yaml';
 import { configSchema, type FactoryConfig } from './config.js';

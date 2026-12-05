@@ -38,11 +38,11 @@
       "unused-member"
     ],
     "entry": [
-      "**/adr-check-main.ts",
+      "src/adr/check-main.ts",
       "lint-plugins/structure.mjs",
       "**/ci-runner-main.ts",
       "**/test-progress/reporter.ts",
-      "**/github-auth-main.ts",
+      "src/github/auth-main.ts",
       "**/health-main.ts",
       "**/install-dependencies-main.ts",
       "**/quick-check-main.ts",

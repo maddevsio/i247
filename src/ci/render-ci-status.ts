@@ -1,5 +1,5 @@
 import { millisecondsPerSecond } from '../model/time-units.js';
-import type { ciOccupancyReport } from './ci-occupancy.js';
+import type { ciOccupancyReport } from './occupancy.js';
 import type { ciActionableBrief } from './ci-brief.js';
 import type { ciSnapshot, ciNext } from './ci.js';
 import { text } from '../output/text.js';

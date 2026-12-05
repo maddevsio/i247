@@ -15,7 +15,7 @@ import {
   parseOperationalValue,
 } from '../config/operational-values.js';
 import { deliveryExecution } from '../config/delivery-config.js';
-import { ConfigValidationError, configProblem } from '../config/config-diagnostics.js';
+import { ConfigValidationError, configProblem } from '../config/diagnostics.js';
 import { authorize } from '../config/authorization.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 import { scheduleStatus } from '../schedules/schedule-observations.js';

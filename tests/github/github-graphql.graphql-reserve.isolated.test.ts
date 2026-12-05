@@ -2,7 +2,7 @@ import { setNativePriority } from '../fixtures/native-fixture.js';
 import { assign, data, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as graphql from '../../src/github/github-graphql.js';
-vi.mock('../../src/capacity/capacity-native.js', () => ({ builtinCapacity: vi.fn().mockResolvedValue({ source: 'builtin', status: 'unknown', reason: 'unconnected', observed_at: null, freshness: 'unknown', cached: false, products: [] }) }));
+vi.mock('../../src/capacity/native.js', () => ({ builtinCapacity: vi.fn().mockResolvedValue({ source: 'builtin', status: 'unknown', reason: 'unconnected', observed_at: null, freshness: 'unknown', cached: false, products: [] }) }));
 import { capacitySnapshot } from '../../src/capacity/capacity.js';
 
 it.each([1499, 1500, 1501])('checks GraphQL reserve at %s without borrowing REST quota', remaining => {

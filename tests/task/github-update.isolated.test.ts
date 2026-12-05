@@ -2,7 +2,7 @@ import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js'
 import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installation.js';
 import { parseIssueEvent } from '../../src/publication/github-issue-event.js';
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
-import * as checkout from '../../src/task/task-checkout.js';
+import * as checkout from '../../src/task/checkout.js';
 import { inspect } from 'node:util';
 import { expect, it, vi } from 'vitest';
 import * as ownerGithubUpdate from '../../src/task/github-update.js';

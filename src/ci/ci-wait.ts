@@ -1,7 +1,7 @@
 import { millisecondsPerSecond } from '../model/time-units.js';
-import { reportTestProgress } from './ci-test-progress.js';
+import { reportTestProgress } from './test-progress.js';
 import { commandWaiting } from '../platform/command-progress.js';
-import { reportCiFailure } from './ci-step-failure.js';
+import { reportCiFailure } from './step-failure.js';
 import { defaultPolicy, type Policy } from '../config/policy.js';
 import { ciSnapshot } from './ci.js';
 

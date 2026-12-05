@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { ciNext, ciSnapshot } from '../../src/ci/ci.js';
 import * as cli from '../../src/cli/cli.js';
 import { scopedConfigFile, configuration as config, candidateSha as head, previousSha as merge } from '../fixtures/fixture.js';
-import { showCliCi } from '../../src/cli/cli-ci.js';
+import { showCliCi } from '../../src/cli/ci.js';
 import { cliInput } from '../../src/cli/cli-input.js';
 import * as configFile from '../../src/config/config-file.js';
 

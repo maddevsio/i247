@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { editing } from '../fixtures/task-edit-fixture.js';
 import { z } from 'zod';
-import { cliHelp } from '../../src/cli/cli-help.js';
+import { cliHelp } from '../../src/cli/help.js';
 import { schemaDocument } from '../../src/cli/command-schema.js';
 
 const emittedEditSchema = z.fromJSONSchema(schemaDocument('task-edit').input);

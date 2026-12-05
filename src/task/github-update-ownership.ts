@@ -1,7 +1,7 @@
 import { requireWorkflowRole } from '../publication/workflow-admission.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { authorize, type Actor } from '../config/authorization.js';
-import { withOwnershipThrottle } from '../throttle/throttle-assignment.js';
+import { withOwnershipThrottle } from '../throttle/assignment.js';
 import type { FactoryConfig } from '../config/config.js';
 import { decisionPermission, decisionsFor } from '../publication/decisions.js';
 import { decisionScopesOverlap, type BodyState } from '../publication/github-body.js';

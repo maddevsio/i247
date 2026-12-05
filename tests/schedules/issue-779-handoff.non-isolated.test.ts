@@ -31,7 +31,7 @@ async function legacyBoundary() {
   registerBinding(s.config, actor.role, actor.sessionId, 'Controlled actual operator');
   registerBinding(s.config, 'supervisor', 'controlled-supervisor', 'Controlled actual SUP');
   const source = pathToFileURL(resolve('src')).href;
-  const code = `import { observeInvocation, registerGuard } from '${source}/state/state-guards.ts';
+  const code = `import { observeInvocation, registerGuard } from '${source}/state/guards.ts';
     import { scheduleStore } from '${source}/schedules/schedule-store.ts';
     const config = JSON.parse(process.argv[1]), lock = scheduleStore(config.root);
     lock.lock(); observeInvocation(config, 'Actual foreground schedule writer');

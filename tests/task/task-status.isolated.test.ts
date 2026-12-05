@@ -3,7 +3,7 @@ import * as scenario from '../fixtures/task-status-fixture.js';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { replaceBodyState } from '../fixtures/github-update/legacy-issue-body.js';
-import { taskBrief } from '../../src/task/task-brief.js';
+import { taskBrief } from '../../src/task/brief.js';
 import { issueRequirements } from '../../src/task/task-observation.js';
 import { projectTaskStatus } from '../../src/task/task-status.js';
 import * as githubFixtures from '../fixtures/github-fixture.js';

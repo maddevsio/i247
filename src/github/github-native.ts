@@ -2,8 +2,8 @@ import { githubReadTimeoutMs } from './transport-limits.ts';
 import * as child from 'node:child_process';
 type ExecOptions = child.ExecFileSyncOptionsWithStringEncoding;
 type SpawnOptions = child.SpawnSyncOptionsWithStringEncoding;
-import { withGithubRequest } from './github-limits.ts';
-import { githubRequest } from './github-request.ts';
+import { withGithubRequest } from './limits.ts';
+import { githubRequest } from './request.ts';
 import { countGithubCall } from './github-accounting.ts';
 
 function request<T>(command: string, args: readonly string[], options: { input?: unknown; timeout?: number }, action: (args: readonly string[]) => T) {

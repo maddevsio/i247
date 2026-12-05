@@ -1,5 +1,5 @@
 import { percentScale } from '../model/percent.js';
-import { limitResetPlans } from '../capacity/capacity-reset-store.js';
+import { limitResetPlans } from '../capacity/reset-store.js';
 import { commandPhase, commandWaiting } from '../platform/command-progress.js';
 import { repositoryStorageKey } from '../github/repository-alias.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -7,14 +7,14 @@ import { createHash } from 'node:crypto';
 import { capacitySnapshot } from '../capacity/capacity.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { FactoryConfig } from '../config/config.js';
-import { evaluateThrottle, type ThrottleBucket } from './throttle-evaluate.js';
+import { evaluateThrottle, type ThrottleBucket } from './evaluate.js';
 import { throttleBuckets } from './throttle-observation.js';
-import { throttleLines } from './throttle-output.js';
+import { throttleLines } from './output.js';
 import type { ThrottleLevel, ThrottleStatus } from '../config/throttle-schema.js';
 import { readThrottleState, saveThrottleState, withThrottleStore } from './throttle-store.js';
 import { throttleSource } from './throttle-source.js';
 
-import { scopeThrottleBuckets, ciThrottleNarrow } from './throttle-roles.js';
+import { scopeThrottleBuckets, ciThrottleNarrow } from './roles.js';
 
 import { selectCandidate } from '../capacity/candidate-selection.js';
 import { candidateBuckets } from '../capacity/candidate-buckets.js';

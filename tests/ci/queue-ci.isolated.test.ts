@@ -1,5 +1,5 @@
 import { readJsonMapping } from '../fixtures/input/json-mapping.js';
-import * as contract from '../../src/ci/ci-dispatch-contract.js';
+import * as contract from '../../src/ci/dispatch-contract.js';
 import * as artifacts from '../../src/publication/github-merge-result.js';
 import { withQuietProgress } from '../../src/platform/command-progress.js';
 import { nativeGithubFixture } from '../fixtures/native-github-fixture.js';

@@ -28,7 +28,7 @@ import { expect, it, vi } from 'vitest';
 import * as carryover from '../../src/config/decision-carryover.js';
 import * as workflowApi from '../../src/config/workflow.js';
 import { projectTaskStatus } from '../../src/task/task-status.js';
-import { taskCandidate } from '../../src/task/task-candidate.js';
+import { taskCandidate } from '../../src/task/candidate.js';
 import * as decisions from '../../src/publication/decisions.js';
 
 it('runs the alternative installation from build through inspect to verified delivery', () => {

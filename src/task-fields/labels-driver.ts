@@ -3,8 +3,8 @@ import type { FactoryConfig } from '../config/config.js';
 import type { TaskFieldsDriver, TaskFieldsSelection } from './task-fields-driver.js';
 import { labelsFieldId, labelsInventory, labelsPriority, labelsReadIssue, labelsReadIssueWithInventory } from './labels-read.js';
 import { labelsPublishBatch } from './labels-write.js';
-import { nativeGraph, resolveNativeReference } from '../native/native-graph.js';
-import { nativeReference } from '../native/native-schema.js';
+import { nativeGraph, resolveNativeReference } from '../native/graph.js';
+import { nativeReference } from '../native/schema.js';
 import { rankedPriorities } from '../config/task-priority.js';
 
 /** Adapt labels and managed relations to the existing driver representation and durable plans. */
