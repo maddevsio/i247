@@ -165,6 +165,23 @@ it('uses the confirmed attempt, ignores stale candidates and alerts over configu
   expect(renderSense(result)).toContain('decided→start median 10m (1/1), max 10m; green→merged median 10m (1/1), max 10m; batch not applicable');
 });
 
+it.each([
+  { name: 'inside the GitHub merge second', mergeAt: mergedAt, greenAt: '10:00:00.150', readbackAt: '10:00:00.880', expected: 0 },
+  { name: 'after the local merge readback', mergeAt: mergedAt, greenAt: '10:00:00.950', readbackAt: '10:00:00.880', expected: null },
+  { name: 'in a later second', mergeAt: mergedAt, greenAt: '10:00:01.100', readbackAt: '10:00:02.000', expected: null },
+  { name: 'after a precise merge time', mergeAt: '2026-11-16T10:00:00.100Z', greenAt: '10:00:00.150', readbackAt: '10:00:00.880', expected: null },
+])('measures green CI $name with the available timestamp precision', async ({ mergeAt, greenAt, readbackAt, expected }) => {
+  const { config, facts } = fixture();
+  facts.mockReturnValue({ repository: { pr0: { mergedAt: mergeAt, mergeCommit: { oid: merge } } } });
+  const [start, green, confirmed] = timingSteps();
+  writeSteps(config, [{ ...start, at: '2026-11-16T10:00:00.100Z' }, { ...green, at: `2026-11-16T${greenAt}Z` },
+    { ...confirmed, at: `2026-11-16T${readbackAt}Z` }]);
+  const result = await sense(config, 'example', 'delivery-waste');
+  expect(result.sensors[0].data).toMatchObject({ decidedToStartSamples: 1, medianCandidateGreenToMergedMs: expected,
+    maxCandidateGreenToMergedMs: expected, candidateGreenToMergedSamples: expected === null ? 0 : 1 });
+  expect(renderSense(result)).toContain(expected === null ? 'green→merged unknown (0/1)' : 'green→merged median 0m (1/1)');
+});
+
 it('reports partial timing and scope coverage when historical receipts had no confirmed attempt', () => {
   const { config, state, facts, installation } = fixture();
   const head2 = 'e'.repeat(40), mergedAt2 = '2026-11-16T10:05:00Z';

@@ -1,4 +1,5 @@
 import { median } from './timing-summary.js';
+import { millisecondsPerSecond } from '../model/time-units.js';
 import type { BodyState } from '../publication/github-body.js';
 import type { DeliveryStep } from '../delivery/delivery-step-log.js';
 
@@ -24,10 +25,16 @@ function timing(row: Delivered, steps: DeliveryStep[]) {
   const start = attempt.find(step => step.step === 'start');
   const green = merge?.ciApplicable ? attempt.find(step => step.step === 'candidate-green' && step.base === merge.base && step.tested) : undefined;
   const decided = decidedAt(row);
+  const mergedAt = Date.parse(row.mergedAt);
+  // GitHub's whole-second timestamp leaves the millisecond unknown. The local
+  // confirmation can narrow that interval but cannot replace the merge time.
+  const precision = row.mergedAt.includes('.') ? 0 : millisecondsPerSecond - 1;
+  const latest = Math.min(mergedAt + precision, Date.parse(merge?.at ?? row.mergedAt));
+  const greenAt = green ? Date.parse(green.at) : NaN;
   return {
     decidedToMerged: elapsed(decided, row.mergedAt),
-    decidedToStart: elapsed(decided, start && Date.parse(start.at) <= Date.parse(row.mergedAt) ? start.at : null),
-    greenToMerged: elapsed(green?.at ?? null, row.mergedAt),
+    decidedToStart: elapsed(decided, start && Date.parse(start.at) <= latest ? start.at : null),
+    greenToMerged: greenAt <= latest ? [Math.max(0, mergedAt - greenAt)] : [],
     single: merge?.scope === 'single',
   };
 }
