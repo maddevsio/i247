@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { schedulerLockState } from '../../src/schedules/schedule-ownership.js';
 import { EventEmitter, once } from 'node:events';
 import { mkdirSync, statSync, renameSync, watch, writeFileSync } from 'node:fs';
@@ -107,6 +108,8 @@ it('adopts atomic YAML and overlay replacements under one lease and keeps the la
 });
 
 function alternateSelector(path: string) {
+  execFileSync('git', ['init', '-q', path]);
+  writeFileSync(join(path, 'project', '.gitignore'), '/.state/\n');
   const alternate = join(path, 'external');
   const marker = join(path, '.git', 'worktrees', 'external');
   mkdirSync(alternate);

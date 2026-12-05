@@ -1,7 +1,7 @@
+import { queueStatePath } from '../config/local-ignore.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { ciSnapshot } from '../ci/ci.js';
-import { resolve } from 'node:path';
 import { prepareMergeResult } from './merge-result.js';
 import * as native from '../github/github-process.js';
 import type { QueueContext } from './queue-context.js';
@@ -36,7 +36,7 @@ export function prepareBatch(context: QueueContext, items: QueueCandidate[], ski
       base = current;
       const next = prepareMergeResult({ pr: item.pr, base: merge || base, head }, {
         root: project.root, remote: `https://github.com/${settings.repository}.git`,
-        directory: resolve(project.root, project.delivery.queue.stateDirectory), timeout: project.delivery.queue.gitTimeoutMs,
+        directory: queueStatePath(project.root, project.delivery.queue), timeout: project.delivery.queue.gitTimeoutMs,
       }, () => {});
       members.push({ ...item, head, merge: next, baseRef: currentBase.ref }); merge = next;
     } catch (error) { skipped(item, error); }

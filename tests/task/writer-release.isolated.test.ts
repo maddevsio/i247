@@ -154,7 +154,8 @@ function mockDesiredWriter(file: string, original: string, state: { unrelated: s
     else if (words[1] === 'HEAD') stdout = 'released';
     else if (words[1] === 'origin/main') stdout = state.remote;
     else if (words[1] === '--git-common-dir') stdout = '.git';
-    else if (words.join('\0') === ['-C', fs.realpathSync(paths.dirname(file)), 'check-ignore', '--quiet', '--', 'managed'].join('\0')) {
+    else if (words[3] === 'ls-files') stdout = '';
+    else if (words.join('\0') === ['-C', fs.realpathSync(paths.dirname(file)), 'check-ignore', '--no-index', '--quiet', '--', 'managed/'].join('\0')) {
       expect(fs.readFileSync(paths.join(paths.dirname(file), '.gitignore'), 'utf8')).toBe('managed/\n');
     }
     else throw new Error(`Unexpected release command ${words.join(' ')}`);

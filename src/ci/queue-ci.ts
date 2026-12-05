@@ -1,8 +1,9 @@
+import { queueStatePath, requireIgnoredStateDirectory } from '../config/local-ignore.js';
 import { abbreviateCommitSha } from '../model/git-identity.js';
 import { retryDisplacedRuns } from './ci-priority-retry.js';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import * as mergeArtifacts from '../publication/github-merge-result.js';
 import { commandPhase, progressQuiet } from '../platform/command-progress.js';
 import { repositoryStorageKey } from '../github/repository-alias.js';
@@ -44,7 +45,8 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
     admitThrottleCi(config, projectId, pr, sha, initial);
     const binding = { repository: repositoryStorageKey(initial.repository!), workflow: initial.workflow!, sha, ref, pr, ...(lane === 'candidate' ? { lane } : {}), ...(initial.identity === 'merge-result' ? { merge: initial.tested_sha, base: initial.base_sha } : {}), ...(retry ? { previousRun: initial.run!.id, previousAttempt: initial.run!.run_attempt } : {}) };
     return withIssueWriter(binding.repository, pr, () => {
-      const directory = resolve(project.root, settings.stateDirectory);
+      const directory = queueStatePath(project.root, settings);
+      requireIgnoredStateDirectory(project.root, directory);
       mkdirSync(directory, { recursive: true });
       const path = join(directory, createHash('sha256').update(JSON.stringify(binding)).digest('hex') + '.dispatch');
       let dispatch = true;

@@ -1,9 +1,10 @@
+import { queueStatePath, requireIgnoredStateDirectory } from '../config/local-ignore.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { repositoryAlias, repositoryStorageKey } from '../github/repository-alias.js';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { github } from '../pr/pr-observation.js';
@@ -46,7 +47,7 @@ export function prepareQueueMerge(candidate: Candidate, settings: Settings) {
   };
   const live = observe();
   const binding = { version: 1 as const, repository: repositoryStorageKey(repository), pr, head, base, ref };
-  const directory = resolve(root, settings.stateDirectory);
+  const directory = queueStatePath(root, settings);
   const matchesBinding = (record: z.infer<typeof queueBinding>) => record.repository === binding.repository
     && record.pr === pr && record.head === head && record.ref === ref;
   // Discover legacy base-keyed plans too; main moving never retires a saved candidate.
@@ -63,6 +64,7 @@ export function prepareQueueMerge(candidate: Candidate, settings: Settings) {
   };
   const saved = retained ? load() : null;
   git(['fetch', '--no-tags', '--no-write-fetch-head', `https://github.com/${repository}.git`, live, base, ...saved ? [saved.base] : []]);
+  requireIgnoredStateDirectory(root, directory);
   createAbsentPlan(candidate, git, live, directory, path, binding);
   const plan = load();
   if (live !== head && live !== plan.merge) throw new VerbRefusal(`${owner}: PR head changed; inspect the retained merge plan and rerun deliver-queue`);
