@@ -1,6 +1,6 @@
 import { configCommandFlag } from '../config/config-source.js';
 import { existsSync } from 'node:fs';
-import { discoverConfig } from '../config/config-discovery.js';
+import { discoverConfig } from '../config/discovery.js';
 import { inspectConfig } from './config-inspection.js';
 import type { CliContext } from '../cli/cli-input.js';
 import { cliCommand } from '../runtime/cli-command.js';

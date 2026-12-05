@@ -1,4 +1,4 @@
-import { githubNativeSpawn as spawnSync } from '../github/github-native.ts';
+import { githubNativeSpawn as spawnSync } from '../github/native.ts';
 
 /** Validate the dispatched Git object; delivery candidates also require the current target. */
 export function verifyMergeCheckout(env: NodeJS.ProcessEnv, baseRef: string) {

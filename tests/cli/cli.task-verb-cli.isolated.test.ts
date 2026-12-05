@@ -10,7 +10,7 @@ import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { loadConfig } from '../../src/config/config-file.js';
 import { coreStore } from '../../src/config/state/core-store.js';
-import { resumeOwnerStop } from '../../src/state/state-resume.js';
+import { resumeOwnerStop } from '../../src/state/resume.js';
 import { acEvidence } from '../../src/pr/body-input.js';
 
 

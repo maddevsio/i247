@@ -94,7 +94,7 @@ async function seedCacheProject(scratch: string) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
 
-  for (const name of ['platform/command-progress-context', 'platform/command-progress-wait', 'platform/command-progress', 'platform/progress-wait', 'github/auth-main', 'github/github-native', 'github/github-accounting', 'github/request', 'github/limits', 'github/github-limits-state', 'platform/storage-path', 'github/limits-policy', 'github/limit-response', 'github/limit-error', 'model/verb-refusal', 'model/time-units', 'model/byte-units', 'github/transport-limits', 'platform/node-lock']) {
+  for (const name of ['platform/command-progress-context', 'platform/command-progress-wait', 'platform/command-progress', 'platform/progress-wait', 'github/auth-main', 'github/native', 'github/github-accounting', 'github/request', 'github/limits', 'github/github-limits-state', 'platform/storage-path', 'github/limits-policy', 'github/limit-response', 'github/limit-error', 'model/verb-refusal', 'model/time-units', 'model/byte-units', 'github/transport-limits', 'platform/node-lock']) {
     await files.copyFile(`src/${name}.ts`, paths.join(project, `src/${name}.ts`));
   }
   await files.copyFile('Makefile', paths.join(project, 'Makefile'));

@@ -1,4 +1,4 @@
-import { githubNativeSpawn } from '../github/github-native.js';
+import { githubNativeSpawn } from '../github/native.js';
 
 export function bootstrapFileMetadata(endpoint: string, cwd: string) {
   return githubNativeSpawn('gh', ['api', '--include', '--jq', '.path', endpoint],

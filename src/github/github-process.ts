@@ -7,7 +7,7 @@ import { githubRefusal, refusalDelay } from './limit-response.js';
 import { GithubTransient } from './limit-error.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { ExecFileSyncOptionsWithStringEncoding, SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
-import { githubNativeExec as execFileSync, githubNativeSpawn as spawnSync, githubNativeDownload } from './github-native.js';
+import { githubNativeExec as execFileSync, githubNativeSpawn as spawnSync, githubNativeDownload } from './native.js';
 import { z } from 'zod';
 
 const isoHourStart = 11;

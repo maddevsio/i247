@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { readNativeIssue, nativeDependencies, nativePriority } from '../../src/native/read.js';
-import { nativeCatalog, nativeOption, nativeType } from '../../src/native/native-catalog.js';
+import { nativeCatalog, nativeOption, nativeType } from '../../src/native/catalog.js';
 import { nativeFixture, nativePage, nativeProcess, nativeRate } from '../fixtures/native-fixture.js';
 
 it('observes native identity, directions and priority without parsing the body or labels', () => {

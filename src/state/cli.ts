@@ -2,7 +2,7 @@ import { threadObservationAreas } from '../sensors/thread-observation/retention.
 import { findingAreas } from '../findings/local-areas.js';
 import { stateContext } from '../config/state/context.js';
 import { workReceipts } from './work-receipts.js';
-import { resumeOwnerStop, setOwnerStop } from './state-resume.js';
+import { resumeOwnerStop, setOwnerStop } from './resume.js';
 import { importStateRecords } from './import.js';
 import { reconcileExternal, resolveObligation } from './reconciliation.js';
 import { relocateState } from './relocation.js';

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { join } from 'node:path';
-import { discoverConfig } from '../../src/config/config-discovery.js';
+import { discoverConfig } from '../../src/config/discovery.js';
 
 it('finds the nearest root from nested directories without selecting a packaged fallback outside targets', () => {
   const temp = temporaryDirectory('i247-discovery-');

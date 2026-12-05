@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { stateInstallation, stoppedInstallation } from '../fixtures/configuration/state-installation.js';
-import { resumeOwnerStop } from '../../src/state/state-resume.js';
+import { resumeOwnerStop } from '../../src/state/resume.js';
 
 it('requires an explicit source-backed OWNER instruction and preserves outstanding obligations', () => {
   const missing = stateInstallation();

@@ -2,7 +2,7 @@ import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import type { NativeIssue, NativeReference } from './schema.js';
 import { nativePriority } from './read.js';
-import { nativeOption, nativeType, type nativeCatalog } from './native-catalog.js';
+import { nativeOption, nativeType, type nativeCatalog } from './catalog.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
 

@@ -1,7 +1,7 @@
 import type { FactoryConfig } from '../config/config.js';
 import { rankedPriorities } from '../config/task-priority.js';
 import { nativePriority } from './read.js';
-import { nativeCatalog, nativeOption } from './native-catalog.js';
+import { nativeCatalog, nativeOption } from './catalog.js';
 import { priorityOptions } from './priority.js';
 import { readNativePriorityIssue, readNativePriorities, type NativePriorityIssue } from './priority-read.js';
 import { VerbRefusal } from '../model/verb-refusal.js';

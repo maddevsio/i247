@@ -1,7 +1,7 @@
 import type { FactoryConfig } from '../config/config.js';
 import { labelsDriver } from './labels-driver.js';
 import { observeDeliveryAdmission, requireNativeDependencies, requireNativeIssueType } from '../native/admission.js';
-import { nativeCatalog, nativeCatalogSelection, nativeOption, nativeType } from '../native/native-catalog.js';
+import { nativeCatalog, nativeCatalogSelection, nativeOption, nativeType } from '../native/catalog.js';
 import { nativeGraph, resolveNativeReference } from '../native/graph.js';
 import { nativePlanSchema, planNative, requireCatalogPlan } from '../native/plan.js';
 import { loadNativePlan, saveNativePlan } from '../native/plan-store.js';

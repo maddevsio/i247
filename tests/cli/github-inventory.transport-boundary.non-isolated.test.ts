@@ -54,7 +54,7 @@ function sources(directory: string): string[] {
   });
 }
 it('finds no direct GitHub process or HTTP calls outside the shared transport', () => {
-  for (const name of sources('src').filter(name => name !== 'src/github/github-native.ts')) {
+  for (const name of sources('src').filter(name => name !== 'src/github/native.ts')) {
     expect(bypasses(readFileSync(name, 'utf8')), name).toEqual([]);
   }
 });

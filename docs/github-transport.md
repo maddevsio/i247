@@ -36,8 +36,8 @@ the configured priority authority to use reserves. Equality passes; a known
 observation below the reserve refuses. Missing quota stays unknown. Capacity
 reports each bucket with its own remaining, limit, reset, reserve and status.
 
-All process and binary-download boundaries are centralized in `github-native.ts`.
-`github-native.ts` supplies admission and accounting; `github-process.ts` adds
+All process and binary-download boundaries are centralized in `src/github/native.ts`.
+`src/github/native.ts` supplies admission and accounting; `github-process.ts` adds
 sanitized failures and bounded REST read retries. The dependency-free authentication entry point and CI identity check
 use this same boundary before npm installation. They do not import application
 schemas or GraphQL dependencies. Query/mutation handling continues through

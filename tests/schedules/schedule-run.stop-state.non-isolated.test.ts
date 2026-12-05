@@ -5,7 +5,7 @@ import { expect, it, vi, onTestFinished } from 'vitest';
 import { stringify } from 'yaml';
 import { runSchedules, scheduleRunner } from '../../src/schedules/schedule-run.js';
 import { coreStore } from '../../src/config/state/core-store.js';
-import { resumeOwnerStop } from '../../src/state/state-resume.js';
+import { resumeOwnerStop } from '../../src/state/resume.js';
 import { runCli } from '../../src/cli/cli.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';

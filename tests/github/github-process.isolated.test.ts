@@ -1,5 +1,5 @@
 import { changeGithubLimits } from '../../src/github/github-limits-state.js';
-import { githubNativeParallelReads as runParallelReads } from '../../src/github/github-native.js';
+import { githubNativeParallelReads as runParallelReads } from '../../src/github/native.js';
 import { parallelGithubReads } from '../../src/github/github-parallel-read.js';
 import { withGithubCommand, commandAccounting } from '../../src/github/github-accounting.js';
 import * as child from 'node:child_process';

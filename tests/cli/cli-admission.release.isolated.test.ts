@@ -3,7 +3,7 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
 import { admitCliWriter } from '../../src/cli/cli-admission.js';
 import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
-import { resumeOwnerStop } from '../../src/state/state-resume.js';
+import { resumeOwnerStop } from '../../src/state/resume.js';
 vi.mock('../../src/task/writer-release.js', () => ({ requireReleasedWriter: vi.fn() }));
 import { expectSingleRefusal, mainProcessFixture } from '../fixtures/main-fixture.js';
 import { writeFileSync } from 'node:fs';

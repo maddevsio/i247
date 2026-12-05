@@ -1,5 +1,5 @@
 import { jsonIndentation } from '../output/json.js';
-import { discoverConfig } from '../config/config-discovery.js';
+import { discoverConfig } from '../config/discovery.js';
 import { validateCliFormat } from './formats.js';
 import { cliOptions } from './command-schema.js';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
