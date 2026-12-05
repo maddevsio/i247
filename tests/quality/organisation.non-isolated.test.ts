@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { checkPlacement } from '../../src/quality/organisation-placement.js';
@@ -46,4 +46,15 @@ it('rejects a misplaced binary helper in the paths-only pass', () => {
     'Invalid placement: src/runtime/t3-read-session.ts; use src/t3/read-session.ts.',
     'Invalid placement: src/runtime/nested/t3-new-transport.ts; use src/t3/new-transport.ts.',
   ]);
+});
+
+it('rejects executing the receipt schema after the transaction has written and committed', () => {
+  const writer = 'src/state/work-receipts.ts';
+  const migration = 'src/state/work-migrations/0001-checkpoint.ts';
+  const root = fixture([writer, migration]);
+  const source = readFileSync(writer, 'utf8');
+  const schemaCall = '      db.exec(migration);';
+  const reordered = source.replace(schemaCall + '\n', '').replace("      db.exec('COMMIT');", "      db.exec('COMMIT');\n" + schemaCall);
+  writeFileSync(join(root, writer), reordered);
+  expect(() => runOrganisationCheck(root)).toThrow('Invalid work receipt migration registration');
 });

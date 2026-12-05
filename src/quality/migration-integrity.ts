@@ -15,10 +15,16 @@ export function migrationRegistrationErrors(root: string, source: string[]): str
   const registration = /^import (\w+) from '\.\/work-migrations\/0001-checkpoint\.js';$/m.exec(text);
   const executions = [...text.matchAll(/^\s*db\.exec\((\w+)\);$/gm)].map(match => match[1]);
   if (migrations.length !== 1 || migrations[0] !== initial || !registration ||
-      executions.length !== 1 || executions[0] !== registration[1]) {
-    return [`Invalid work receipt migration registration: src/${writer} must execute src/${initial} once as its sole schema migration.`];
+      executions.length !== 1 || executions[0] !== registration[1] || !startsWithMigration(text, registration[1])) {
+    return [`Invalid work receipt migration registration: src/${writer} must execute src/${initial} once as its sole schema migration, immediately after BEGIN and before schema-dependent operations.`];
   }
   return [];
+}
+
+function startsWithMigration(text: string, binding: string) {
+  const body = /^function createReceipts\(([\s\S]*?)^}/m.exec(text)?.[1] ?? '';
+  const [first, second] = body.match(/\bdb\.(?:exec|prepare)\([^)]*\)/g) ?? [];
+  return first === "db.exec('BEGIN')" && second === `db.exec(${binding})`;
 }
 
 export function publishedMigrationErrors(root: string): string[] {

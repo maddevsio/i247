@@ -7,7 +7,13 @@ vi.mock('node:child_process');
 vi.mock('node:fs');
 const migration = 'state/work-migrations/0001-checkpoint.ts';
 const writer = 'state/work-receipts.ts';
-const registration = "import schema from './work-migrations/0001-checkpoint.js';\n  db.exec(schema);";
+const migrationImport = "import schema from './work-migrations/0001-checkpoint.js';";
+const registration = `${migrationImport}
+function createReceipts() {
+  db.exec('BEGIN');
+  db.exec(schema);
+  db.prepare('INSERT INTO installation VALUES (?)').run(installation);
+}`;
 
 it('checks the sole schema script and its execution by the work receipt writer', () => {
   const files = [writer, migration];
@@ -21,6 +27,8 @@ it('checks the sole schema script and its execution by the work receipt writer',
   expect(check([writer])).toEqual([message]);
   expect(check([writer, 'state/work-migrations/0002-checkpoint.ts'])).toEqual([message]);
 
+  vi.mocked(readFileSync).mockReturnValue(migrationImport + '\n  db.exec(schema);');
+  expect(check(files)).toEqual([message]);
   vi.mocked(readFileSync).mockReturnValue('  db.exec(schema);');
   expect(check(files)).toEqual([message]);
   vi.mocked(readFileSync).mockReturnValue(registration + '\n  db.exec(schema);');
