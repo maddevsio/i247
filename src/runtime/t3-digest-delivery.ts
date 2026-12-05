@@ -19,7 +19,8 @@ const receipt = z.object({ sequence: z.int().nonnegative() });
 const activeStatuses = new Set(['preparing', 'starting', 'running', 'waiting']);
 type Projection = z.infer<typeof projection>['projection'];
 type Run = Projection['runs'][number];
-type Digest = { threadId: string; scope: string; text: string; steer: boolean; beforeDispatch: () => void; onQueueOnly: () => void };
+type DigestPlan = { threadId: string; scope: string; text: string; steer: boolean; onQueueOnly?: () => void };
+type Digest = DigestPlan & { beforeDispatch: () => void };
 
 function observedActiveRun(thread: Projection) {
   return thread.runs.filter(run => activeStatuses.has(run.status)).sort((a, b) => b.ordinal - a.ordinal)[0];
@@ -46,19 +47,19 @@ function messageCommand(prefix: string, text: string, dispatchMode: { type: 'que
   return { type: 'message.dispatch' as const, messageId: prefix + randomUUID(), text, attachments: [], dispatchMode, createdBy: 'user', creationSource: 'server' };
 }
 
-function digestCommand(thread: Projection, digest: Digest) {
+function digestCommand(thread: Projection, digest: DigestPlan) {
   // IDs establish ownership without matching message text or adding local queue state.
   const prefix = `i247-digest:${createHash('sha256').update(digest.scope).digest('hex')}:`;
   const active = digest.steer ? observedActiveRun(thread) : undefined;
   if (!active) return queueCommand(thread, prefix, digest.text);
   if (!queueOnly(thread, active)) return messageCommand(prefix, digest.text, { type: 'steer_active', targetRunId: active.id });
   const command = queueCommand(thread, prefix, `URGENT: ${digest.text}`);
-  if (command) digest.onQueueOnly();
+  if (command) digest.onQueueOnly?.();
   return command;
 }
 
-/** Observe once per eligible digest and issue at most one command against that observation. */
-export async function deliverT3Digest(digest: Digest) {
+async function withDigestCommand<T>(digest: DigestPlan, scope: 'read' | readonly ['read', 'operate'],
+  apply: (command: ReturnType<typeof digestCommand>, origin: URL, token: string) => T | Promise<T>) {
   const { home, origin } = await discoverT3Reader();
   return withT3Session(home, async token => {
     const result = projection.safeParse(await boundedThread(origin, token, digest.threadId));
@@ -67,7 +68,17 @@ export async function deliverT3Digest(digest: Digest) {
     }
     const thread = result.data.projection;
     if (thread.thread.archivedAt || thread.thread.deletedAt) throw t3Refusal('THREAD_NOT_FOUND', 'the digest recipient is archived or deleted');
-    const command = digestCommand(thread, digest);
+    return apply(digestCommand(thread, digest), origin, token);
+  }, scope);
+}
+
+export function previewT3Digest(digest: DigestPlan) {
+  return withDigestCommand(digest, 'read', command => command?.text);
+}
+
+/** Observe once per eligible digest and issue at most one command against that observation. */
+export function deliverT3Digest(digest: Digest) {
+  return withDigestCommand(digest, ['read', 'operate'], async (command, origin, token) => {
     if (!command) return 'unchanged' as const;
     const response = await t3OrchestrationRequest(origin, token, {
       tag: 'orchestration.dispatchCommand',
@@ -75,5 +86,5 @@ export async function deliverT3Digest(digest: Digest) {
     }, digest.beforeDispatch);
     if (!receipt.safeParse(response).success) throw t3Refusal('INCOMPATIBLE', 'invalid T3 message dispatch receipt');
     return { message: command.text };
-  }, ['read', 'operate']);
+  });
 }

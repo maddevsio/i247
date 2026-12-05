@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { withReadOnlyCapacity } from '../../src/capacity/capacity-observation-mode.js';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { providerBackoff, providerDelay } from '../../src/capacity/backoff.js';
@@ -35,4 +36,18 @@ it.each(['', undefined, 'relative'])('uses HOME when cache root is %s', configur
   vi.stubEnv('XDG_CACHE_HOME', configured);
   providerBackoff('claude', 'PRIVATE', 1000);
   expect(() => providerBackoff('claude', 'PRIVATE')).toThrow('rate_limit_backoff');
+});
+
+it('reads a prior cooldown in preview without creating or extending the provider record', () => {
+  const folder = join(directory, 'cache/i247/provider-backoff');
+  const preview = (delay?: number) => withReadOnlyCapacity(() => providerBackoff('claude', 'PRIVATE', delay));
+  preview();
+  preview(9000);
+  expect(existsSync(folder)).toBe(false);
+  providerBackoff('claude', 'PRIVATE', 1000);
+  expect(() => preview()).toThrow('rate_limit_backoff');
+  preview(9000);
+  vi.setSystemTime(1001000);
+  expect(() => preview()).not.toThrow();
+  expect(readdirSync(folder)).toHaveLength(1);
 });

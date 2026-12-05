@@ -1,3 +1,4 @@
+import { isReadOnlyCapacity } from './capacity-observation-mode.js';
 import { millisecondsPerSecond } from '../model/time-units.js';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,21 +14,33 @@ export function providerBackoff(provider: string, identity: string, delay?: numb
   const root = configured && isAbsolute(configured) ? configured : join(homedir(), '.cache');
   const directory = join(storagePath(root), 'provider-backoff');
   const key = createHash('sha256').update(provider + '\0' + identity).digest('hex');
+  const path = join(directory, `${key}.json`);
+  if (isReadOnlyCapacity()) {
+    if (delay === undefined) requireBackoffElapsed(readBackoff(path));
+    return;
+  }
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const { release } = waitForLock(join(directory, `${key}.lock`));
   try {
-    const path = join(directory, `${key}.json`);
-    let until = 0;
-    try {
-      const saved: unknown = JSON.parse(readFileSync(path, 'utf8'));
-      if (typeof saved !== 'number' || !Number.isFinite(saved) || saved < 0) throw new Error('Invalid backoff');
-      until = saved;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new QuotaFailure('rate_limit_backoff');
-    }
-    if (delay !== undefined) writeFileSync(path, JSON.stringify(Math.max(until, Date.now() + delay)), { mode: 0o600, flush: true });
-    else if (until > Date.now()) throw new QuotaFailure('rate_limit_backoff');
+    const until = readBackoff(path);
+    if (delay === undefined) requireBackoffElapsed(until);
+    else writeFileSync(path, JSON.stringify(Math.max(until, Date.now() + delay)), { mode: 0o600, flush: true });
   } finally { release(); }
+}
+
+function readBackoff(path: string) {
+  try {
+    const saved: unknown = JSON.parse(readFileSync(path, 'utf8'));
+    if (typeof saved !== 'number' || !Number.isFinite(saved) || saved < 0) throw new Error('Invalid backoff');
+    return saved;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new QuotaFailure('rate_limit_backoff');
+    return 0;
+  }
+}
+
+function requireBackoffElapsed(until: number) {
+  if (until > Date.now()) throw new QuotaFailure('rate_limit_backoff');
 }
 
 /** Use all valid signals conservatively; a missing signal means a one-minute cooldown. */
