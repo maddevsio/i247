@@ -8,7 +8,7 @@ import { capacitySnapshot } from '../capacity/capacity.js';
 import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import { evaluateThrottle, type ThrottleBucket } from './evaluate.js';
-import { throttleBuckets } from './throttle-observation.js';
+import { throttleBuckets } from './observation.js';
 import { throttleLines } from './output.js';
 import type { ThrottleLevel, ThrottleStatus } from '../config/throttle-schema.js';
 import { readThrottleState, saveThrottleState, withThrottleStore } from './throttle-store.js';

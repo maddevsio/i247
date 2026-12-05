@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { FactoryConfig } from '../config/config.js';
 import type { ProductQuota } from './capacity-quota.js';
 import { resetAccount, resetWindowCount, type ResetLedger } from './reset-store.js';
-import { throttleBuckets } from '../throttle/throttle-observation.js';
+import { throttleBuckets } from '../throttle/observation.js';
 import { thresholdRemedy } from '../throttle/remedy.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

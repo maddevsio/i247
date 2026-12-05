@@ -1,7 +1,7 @@
 import { throttleReasonsSchema } from '../../src/config/throttle-schema.js';
 import { expect, it } from 'vitest';
 import { evaluateThrottle } from '../../src/throttle/evaluate.js';
-import { throttleBuckets } from '../../src/throttle/throttle-observation.js';
+import { throttleBuckets } from '../../src/throttle/observation.js';
 import { throttleNow, throttlePolicy, throttleReset, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
 const laterReset = '2026-11-13T02:00:00Z';

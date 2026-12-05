@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { evaluateThrottle } from '../../src/throttle/evaluate.js';
-import { throttleBuckets } from '../../src/throttle/throttle-observation.js';
+import { throttleBuckets } from '../../src/throttle/observation.js';
 import { throttleSchema } from '../../src/config/throttle-schema.js';
 import { throttleBucket, throttleNow, throttlePolicy, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
