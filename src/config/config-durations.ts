@@ -15,6 +15,7 @@ const fields = [
   ['githubReadiness', { progressLimitMs: milliseconds }],
   ['capacity.throttle.providers.*.windows[]', { windowMinutes: minutes }],
   ['verification.*', { timeoutMs: milliseconds }],
+  ['scheduling.schedules.*', { digestBudgetMs: milliseconds }],
   ['sensors.*', { timeoutMs: milliseconds, waitingMinutes: minutes, windowDays: days, historyDays: days }],
   ['sensors.*.briefing', { timeoutMs: milliseconds }],
   ['sensors.*.threadObservation', { freshnessMs: milliseconds }],
@@ -68,7 +69,7 @@ export function normalizeConfigDurations(input: unknown) {
 }
 
 /** Parse a positive, exactly representable duration for a YAML setting. */
-function durationMilliseconds(value: unknown) {
+export function durationMilliseconds(value: unknown) {
   const match = typeof value === 'string' && /^([1-9][0-9]*)(ms|[smhd])$/.exec(value);
   const duration = match ? Number(match[1]) * units[match[2] as keyof typeof units] : 0;
   return Number.isSafeInteger(duration) ? duration : 0;

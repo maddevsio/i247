@@ -1,3 +1,4 @@
+import { renderSensorDiagnostics, sensorDiagnostic } from '../../src/sensors/sensor-diagnostics.js';
 import { expect, it, vi } from 'vitest';
 import { execFile, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
@@ -139,4 +140,58 @@ it('signals the owned group at the configured deadline and reports timeout after
     worker.emit('close', null);
     await expect(read).rejects.toMatchObject({ code: 'ETIMEDOUT' });
   } finally { kill.mockRestore(); vi.useRealTimers(); }
+});
+
+it('reports measurements only from each sensor worker and leaves timed-out cost unknown', async () => {
+  const config = configuration();
+  const diagnostics = vi.fn<(entry: import('../../src/sensors/sensor-diagnostics.js').SensorDiagnostic) => void>();
+  vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
+    const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void;
+    return { stdin: { end(payload: string) {
+      const { sensor } = JSON.parse(payload) as { sensor: string };
+      if (sensor === 'flow') {
+        callback(Object.assign(new Error('deadline'), { killed: true }), '', '');
+      } else {
+        const data = { status: 'partial', reason: 'Missing delivery evidence' };
+        const cost = { core: { calls: 2 }, graphql: { calls: 1, points: 'unknown' }, writes: 0 };
+        callback(null, JSON.stringify({ data, cost }), '');
+      }
+    } } } as never;
+  });
+  const options = { bounded: true, diagnostics } as const;
+  await Promise.all(['delivery-waste', 'flow'].map(id => sense(config, 'example', id, undefined, options)));
+  expect(diagnostics.mock.calls.map(([entry]) => entry)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 'delivery-waste', outcome: 'partial', reason: 'Missing delivery evidence',
+      github: { rest: 2, graphql: 1, writes: 0, points: 'unknown' } }),
+    expect.objectContaining({ id: 'flow', outcome: 'timeout', actNow: null,
+      github: { rest: 'unknown', graphql: 'unknown', writes: 'unknown', points: 'unknown' } }),
+  ]));
+});
+
+it('terminates a sensor group when its collection was already cancelled', async () => {
+  const worker = controlledWorker(12345);
+  vi.mocked(spawn).mockReturnValueOnce(worker as never);
+  const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
+  try {
+    const reading = sensorProcess(configuration(), 'example', 'board', undefined, undefined, undefined,
+      { signal: AbortSignal.abort() });
+    worker.emit('close', 0);
+    await expect(reading).rejects.toMatchObject({ code: 'ETIMEDOUT' });
+    expect(kill).toHaveBeenCalledWith(-12345, 'SIGKILL');
+  } finally { kill.mockRestore(); }
+});
+
+it('formats unavailability, unknown delivery costs and omitted timeouts distinctly from healthy results', () => {
+  const rows = [
+    sensorDiagnostic({ id: 'flow', status: 'unavailable', data: null, actNow: null, reason: 'source unavailable' }, 2),
+    sensorDiagnostic({ id: 'delivery-waste', status: 'observed', data: { runsPerDelivery: null }, actNow: false }, 3),
+    sensorDiagnostic({ id: 'capacity', status: 'observed', data: {}, actNow: true }, 4),
+    sensorDiagnostic({ id: 'board', status: 'observed', data: {}, actNow: false }, 5),
+    { ...sensorDiagnostic({ id: 'lead-time', status: 'pending/slow', data: null, actNow: null, reason: 'deadline' }, 6), omitted: true as const },
+  ];
+  const text = renderSensorDiagnostics(rows);
+  expect(rows.map(row => row.outcome)).toEqual(['unknown', 'unknown', 'ok', 'ok', 'timeout']);
+  for (const marker of ['act-now=unknown · source unavailable', 'act-now=yes', 'act-now=no', 'omitted from digest']) {
+    expect(text).toContain(marker);
+  }
 });

@@ -2,7 +2,8 @@ import { secondsPerMinute } from '../model/time-units.js';
 import { z } from 'zod';
 
 const scheduleTextLimit = 16_000;
-const maximumIntervalSeconds = 31_536_000;
+export const maximumIntervalSeconds = 31_536_000;
+export const maximumDigestBudgetMs = 1_200_000;
 const maximumReceiptAgeSeconds = 86_400;
 const defaultObservationAgeSeconds = 900;
 
@@ -32,6 +33,7 @@ export const scheduleDeclarationSchema = z.discriminatedUnion('backend', [
     z.strictObject({ kind: z.literal('context'), reference: role }),
   ]) }),
   z.strictObject({ ...declaration, backend: z.literal('i247'),
+    digestBudgetMs: z.int().positive().max(maximumDigestBudgetMs).optional().describe('Maximum sensor collection time in milliseconds.'),
     delivery: z.enum(['queue', 'steer']).default('queue'), steerWhen: z.literal('urgent').optional(),
     contents: sensorWork.extend({ kind: z.literal('sensors') }) }),
 ]).refine(value => value.backend !== 't3' || value.timing.kind !== 'interval' || value.timing.intervalSeconds >= secondsPerMinute,

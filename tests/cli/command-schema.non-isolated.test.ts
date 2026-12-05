@@ -14,7 +14,7 @@ const emittedImplementationSchema = z.fromJSONSchema(schemaDocument('task-impl')
 const emittedCommandInputs = new Map<string, z.ZodType>();
 for (const { name } of commandCatalog) emittedCommandInputs.set(name, z.fromJSONSchema(schemaDocument(name).input));
 
-const selectorSamples: Record<string, string> = { issues: '12,34', mode: 'head', action: 'keep', lane: 'candidate', to: 'owner', operation: 'list', entity: 'finding', status: 'open', classification: 'unknown', 'observed-at': '2026-11-17T17:00:00.000Z', 'min-age-hours': '1', 'stale-hours': '24', 'recent-hours': '24' };
+const selectorSamples: Record<string, string> = { issues: '12,34', mode: 'head', action: 'keep', lane: 'candidate', to: 'owner', operation: 'list', entity: 'finding', status: 'open', classification: 'unknown', 'observed-at': '2026-11-17T17:00:00.000Z', 'min-age-hours': '1', 'stale-hours': '24', 'recent-hours': '24', override: 'interval=30s' };
 
 it.each(commandCatalog)('uses one schema for both request modes of $name', async entry => {
   const fixtureFile = fixtureConfigFile();
@@ -31,7 +31,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', async
       else if (['id', 'replacement-id'].includes(key)) value = '0007';
       else if (key === 'config') value = fixtureFile.path;
       else if (key === 'verdict' && entry.name === 'decide') value = 'accept';
-      else if (['quiet', 'wait', 'dry-run', 'send-owner-now', 'apply', 'retry', 'inventory', 'defaults', 'native'].includes(key)) value = true;
+      else if (['quiet', 'wait', 'dry-run', 'send-owner-now', 'force', 'diagnostics', 'apply', 'retry', 'inventory', 'defaults', 'native'].includes(key)) value = true;
       else if (['issue', 'pr', 'row', 'max', 'run', 'tick-seconds'].includes(key)) value = '1';
       else if (key === 'verdict' && entry.name === 'review') value = 'approve';
       else if (key === 'format') value = 'json';

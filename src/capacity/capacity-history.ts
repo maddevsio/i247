@@ -1,3 +1,4 @@
+import { isReadOnlyCapacity } from './capacity-observation-mode.js';
 import { millisecondsPerSecond } from '../model/time-units.js';
 import { storagePath } from '../platform/storage-path.js';
 import { defaultPolicy } from '../config/policy.js';
@@ -33,7 +34,7 @@ export async function quotaHistory(product: ProductQuota['product'], identity: s
     if ('error' in reading) throw reading.error;
     const quota = reading.quota;
     if (quota.status !== 'available' || quota.observed_at === null) throw new QuotaFailure(quota.reason ?? 'invalid_response');
-    saveHistory(directory, temporary, path, binding, product, quota);
+    if (!isReadOnlyCapacity()) saveHistory(directory, temporary, path, binding, product, quota);
     return quota;
   } catch (error) {
     return recoverHistory(error, path, binding, product, historyMs);
