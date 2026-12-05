@@ -4,7 +4,7 @@ import { millisecondsPerSecond } from '../model/time-units.js';
 import { copyConfigSource } from '../config/source.js';
 import { defaultSensorTimeoutMs, sensorConfigSchema } from '../config/sensor-config.js';
 import type { FactoryConfig } from '../config/config.js';
-import { durationMilliseconds } from '../config/config-durations.js';
+import { durationMilliseconds } from '../config/durations.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { builtinSensors } from '../sensors/builtin-sensors.js';
 
