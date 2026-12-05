@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { parseIssueEvent } from '../../src/publication/github-issue-event.js';
 import { publishCommandOutcome, publishDeliveryOutcome } from '../../src/publication/github-issue-outcome.js';
 import { bodyTime, canonicalState, canonicalText, githubFixture } from '../fixtures/github-fixture.js';

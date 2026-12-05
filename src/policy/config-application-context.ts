@@ -1,6 +1,6 @@
 import type { FactoryConfig } from '../config/config.js';
-import { applicationReport, reconcileApplication, renderApplication } from '../config/config-application.js';
-import { applicationStore } from '../config/config-application-store.js';
+import { applicationReport, reconcileApplication, renderApplication } from '../config/application.js';
+import { applicationStore } from '../config/application-store.js';
 import { deliveryStageRoles, readWorkflow } from '../config/workflow.js';
 
 /** Relevant context restates the current revision; it never acknowledges consumption. */

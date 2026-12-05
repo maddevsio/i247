@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { stoppedInstallation, expectOwnerStop } from '../../fixtures/configuration/state-installation.js';
-import type { CoreState } from '../../../src/config/state/state-schema.js';
-import { reconcileApplication } from '../../../src/config/config-application.js';
+import type { CoreState } from '../../../src/config/state/schema.js';
+import { reconcileApplication } from '../../../src/config/application.js';
 import { adoptionReport } from '../../../src/config/state/config-adoption.js';
 
 function recovery() {

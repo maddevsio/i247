@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { githubGraphqlRequest } from '../github/github-graphql.js';
-import { GithubRateLimit } from '../github/github-process.js';
-import type { ReadinessConfig } from '../pr/pr-observation.js';
+import { githubGraphqlRequest } from '../github/graphql.js';
+import { GithubRateLimit } from '../github/process.js';
+import type { ReadinessConfig } from '../pr/observation.js';
 import type { BodyState } from './github-body.js';
 
 const query = (issue: number) => `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issue(number:${issue}){number body lastEditedAt userContentEdits(first:100){nodes{id editedAt deletedAt}}}} rateLimit{cost remaining resetAt}}`;

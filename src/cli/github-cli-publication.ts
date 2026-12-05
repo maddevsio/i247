@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import * as checkOutput from '../output/pr-check.js';
 import * as publicationOutput from '../output/pr-status-update.js';
 import * as deliveryOutput from '../output/task-deliver.js';
-import { writePrStateLabel } from '../pr/pr-state-label.js';
-import { prCheck, publishReadiness } from '../pr/pr-status.js';
+import { writePrStateLabel } from '../pr/state-label.js';
+import { prCheck, publishReadiness } from '../pr/status.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 import type { GithubCliContext, GithubPrHandler } from './github-cli-context.js';

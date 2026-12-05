@@ -1,5 +1,5 @@
-import { configCommandFlag } from '../config/config-source.js';
-import { loadConfig } from '../config/config-file.js';
+import { configCommandFlag } from '../config/source.js';
+import { loadConfig } from '../config/file.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
 import { dirname, resolve } from 'node:path';
 

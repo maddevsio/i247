@@ -1,6 +1,6 @@
 import { decisionStage, readWorkflow, workflowStages } from '../config/workflow.js';
 import { decisionsFor } from '../config/decision-policy.js';
-import type { StartupInputs } from './bootstrap-project.js';
+import type { StartupInputs } from './project.js';
 
 /** Describe the same resolved graph used by admission, including return edges. */
 export function workflowSequence({ config, project }: StartupInputs): string {

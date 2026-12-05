@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { deliverCandidate } from '../../src/delivery/delivery.js';
-import type { DeliveryForge } from '../../src/delivery/delivery-forge.js';
+import type { DeliveryForge } from '../../src/delivery/forge.js';
 import { configuration, candidateSha } from '../fixtures/fixture.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 
 function fixture() {
   const calls: string[] = [];

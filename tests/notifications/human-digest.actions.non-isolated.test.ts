@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { humanDigest } from '../../src/notifications/human-digest.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
 import { creditPolicy } from '../fixtures/notifications/quota-policy.js';
-import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
+import type { CapacitySnapshot } from '../../src/capacity/schema.js';
 
 it('keeps policy facts in owner layout while operational action hints stay out of Telegram', () => {
   const message = { ...digestFixture(), quotaActors: ['dispatch'] };

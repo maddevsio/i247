@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { FactoryConfig } from '../config/config.js';
 import { coreStore } from '../config/state/core-store.js';
-import { safePath } from '../config/state/state-path.js';
+import { safePath } from '../config/state/path.js';
 import { directoryHealth } from '../state/directory-health.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { findingAreas } from './local-areas.js';

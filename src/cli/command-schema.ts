@@ -1,7 +1,7 @@
 import { adrCommandOptions } from './command-adr-schema.js';
 import { configCommandOptions } from './command-config-schema.js';
-import { ciModeSchema } from '../ci/ci-evidence.js';
-import { outputFormats } from './cli-formats.js';
+import { ciModeSchema } from '../ci/evidence.js';
+import { outputFormats } from './formats.js';
 import { verdictSchema } from './command-verdicts.js';
 import type { FactoryConfig } from '../config/config.js';
 import { constrainCommand, positiveSelector } from './command-constraints.js';

@@ -111,8 +111,8 @@ in #167 are:
 | Entry point | Extracted responsibilities |
 | --- | --- |
 | `github-update.ts` | Input schemas, mutation preparation, ownership, progress, decisions and publication; body migration/write helpers retain persistence and readback |
-| `pr-status.ts` | Native evidence, outcome rows, readiness, Markdown and guarded publication |
-| `task-verbs.ts` | Assignment, worker and delivery families; shared context, receipt, operation and publication boundaries |
+| `src/pr/status.ts` | Native evidence, outcome rows, readiness, Markdown and guarded publication |
+| `src/task/verbs.ts` | Assignment, worker and delivery families; shared context, receipt, operation and publication boundaries |
 | `cli.ts` | Input parsing, admission, read commands, execution, CI and delivery queue; GitHub command parsing/publication stay beside their owners |
 | `ci.ts` | API observations, run selection, verdicts and evidence |
 | `deliver-queue.ts` | Context, selection, candidate observation and readiness |
@@ -124,12 +124,23 @@ Task hierarchy and priority now use native GitHub fields; see
 
 The organisation gate runs in both `make quick` and `make check`. It requires
 source domains to live below `src/`, with `src/main.ts` as the sole top-level
-file, and limits each source and test directory to 64 immediate files. Tests
-mirror source paths. For example, `tests/task/task-status.isolated.test.ts` owns
-`src/task/task-status.ts`, and
-`task-status.requirements.test.ts` is a named variant of that same owner. Shared
+file, and limits each source and test directory to 64 immediate files. A source filename drops its
+containing directory's prefix, so the board action lives at `src/board/action.ts`.
+The published manual CI verifier at `src/ci/ci-identity.ts` and the hosted
+workflow entry point at `src/ci/ci-runner-main.ts` retain their established paths.
+T3 RPC, transport, read-session and projection adapters live in `src/t3/`.
+
+Tests mirror source paths. For example, `tests/board/pagination.isolated.test.ts`
+owns `src/board/pagination.ts`, and `pagination.error.isolated.test.ts` would name a
+variant of the same owner. Shared
 helpers and data live in `tests/fixtures/`. Every test must name an existing source
 owner; fixture helpers are counted toward their directory's file limit too.
+
+Work receipt migrations live under `src/state/work-migrations/` and use the
+`0001-purpose.ts` filename format. The receipt exporter creates a fresh database
+and executes the single checkpoint schema in `0001-checkpoint.ts`. The
+organisation gate checks that registration, and hosted CI compares published
+migration files with `origin/main`.
 
 `make lint` enforces import direction for `github`, `config` and `output`.
 Transport depends on shared model and platform code, config may also use

@@ -1,8 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-afterEach(() => { vi.doUnmock('../../src/documentation/documentation.js'); vi.doUnmock('../../src/quality/organisation.js'); vi.resetModules(); });
+afterEach(() => {
+  vi.doUnmock('../../src/documentation/documentation.js');
+  vi.doUnmock('../../src/quality/organisation.js');
+  vi.doUnmock('../../src/quality/migration-integrity.ts');
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
 
 it('refuses located documentation drift and supports refresh', async () => {
+  vi.stubEnv('GITHUB_ACTIONS', 'false');
   vi.resetModules();
   const organisation = vi.fn();
   vi.doMock('../../src/quality/organisation.js', () => ({ runOrganisationCheck: organisation }));
@@ -18,4 +25,15 @@ it('refuses located documentation drift and supports refresh', async () => {
     expect(check).toHaveBeenLastCalledWith(process.cwd(), true);
     expect(organisation).toHaveBeenCalledTimes(2);
   } finally { process.argv = original; }
+});
+
+it('checks published work migrations during hosted organisation checks', async () => {
+  vi.stubEnv('GITHUB_ACTIONS', 'true');
+  vi.doMock('../../src/quality/organisation.js', () => ({ runOrganisationCheck: vi.fn() }));
+  vi.doMock('../../src/documentation/documentation.js', () => ({ checkDocs: () => [] }));
+  const published = vi.fn(() => ['Published migration changed']);
+  vi.doMock('../../src/quality/migration-integrity.ts', () => ({ publishedMigrationErrors: published }));
+
+  await expect(import('../../src/quality/organisation-main.ts')).rejects.toThrow('Published migration changed');
+  expect(published).toHaveBeenCalledWith(process.cwd());
 });

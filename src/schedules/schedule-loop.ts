@@ -1,6 +1,6 @@
 import { millisecondsPerSecond, secondsPerMinute } from '../model/time-units.js';
 import { isDeepStrictEqual } from 'node:util';
-import { watchConfigChanges } from '../config/config-file.js';
+import { watchConfigChanges } from '../config/file.js';
 import { coreStore } from '../config/state/core-store.js';
 import { acceptConfiguration } from '../config/state/config-adoption.js';
 import type { FactoryConfig } from '../config/config.js';

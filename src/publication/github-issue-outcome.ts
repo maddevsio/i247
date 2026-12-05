@@ -1,4 +1,4 @@
-import type { ReadinessConfig } from '../pr/pr-observation.js';
+import type { ReadinessConfig } from '../pr/observation.js';
 import type { BodyState } from './github-body.js';
 import { publishIssueEvent, type IssueEvent } from './github-issue-event.js';
 import { digest } from './github-requirements.js';

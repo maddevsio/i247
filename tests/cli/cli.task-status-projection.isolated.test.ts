@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 import { commandReceipt, finishCommand } from '../../src/cli/command-receipt.js';
 import * as taskOutput from '../../src/task/render-task-status.js';
-import * as projection from '../../src/task/task-status.js';
+import * as projection from '../../src/task/status.js';
 import { dependencyHeader as header } from '../fixtures/dependency-fixture.js';
 import * as githubFixtures from '../fixtures/github-fixture.js';
 

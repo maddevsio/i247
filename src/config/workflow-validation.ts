@@ -1,5 +1,5 @@
 import type { FactoryConfig } from './config.js';
-import { configProblem } from './config-diagnostics.js';
+import { configProblem } from './diagnostics.js';
 import { deliveryStages, readWorkflow, workflowStages, type Workflow } from './workflow.js';
 
 type Project = FactoryConfig;

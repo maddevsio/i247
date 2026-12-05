@@ -8,7 +8,7 @@ import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import type { FactoryConfig } from '../../src/config/config.js';
 import * as host from '../../src/runtime/t3-thread.js';
 import { checkpointState } from '../fixtures/github-fixture.js';
-import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { runTaskVerb } from '../../src/task/verbs.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 
 const role = 'implementer', child = 'builder', parentRole = 'coordinator', parent = 'controlled-parent', task = '8';

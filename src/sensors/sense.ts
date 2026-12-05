@@ -1,4 +1,4 @@
-import { withReadOnlyCapacity } from '../capacity/capacity-observation-mode.js';
+import { withReadOnlyCapacity } from '../capacity/observation-mode.js';
 import { measureSensor, type SensorDiagnostic } from './sensor-diagnostics.js';
 import type { WorkerBoard } from './thread-observation/current-roster.js';
 import { threadObservationForAudience } from './thread-observation/sensor.js';

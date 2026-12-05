@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { github, githubPages } from '../pr/pr-observation.js';
+import { github, githubPages } from '../pr/observation.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
-import { nativeIssueSchema, nativeReference, type NativeIssue } from '../native/native-schema.js';
-import { assertNativeIdentity } from '../native/native-read.js';
+import { nativeIssueSchema, nativeReference, type NativeIssue } from '../native/schema.js';
+import { assertNativeIdentity } from '../native/read.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 export const labelsIssueSchema = z.object({ node_id: z.string(), number: z.number(), html_url: z.string(), state: z.enum(['open', 'closed']), body: z.string().nullable(), labels: z.array(z.object({ name: z.string() })), pull_request: z.unknown().optional() });

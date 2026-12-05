@@ -4,7 +4,7 @@ import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import '../fixtures/onboarding/startup-mocks.js';
 import { startupFactory } from '../../src/onboarding/startup-factory.js';
 import { runStart } from '../../src/onboarding/start.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as YAML from 'yaml';
 import * as files from 'node:fs';

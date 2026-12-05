@@ -7,7 +7,7 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { parseConfig } from '../../src/config/config.js';
 import { parse } from 'yaml';
 import { renderInitialConfig, runInit } from '../../src/onboarding/init.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { probe } from '../../src/onboarding/process.js';
 vi.mock('../../src/onboarding/process.js', () => ({ probe: vi.fn() }));
 vi.mock('node:readline/promises', () => ({ createInterface: vi.fn() }));

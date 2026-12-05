@@ -3,12 +3,12 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
-import * as priority from '../../src/ci/ci-priority.js';
-import { mergeResultTitle } from '../../src/ci/ci-merge-result.js';
-import { withGithubCommand } from '../../src/github/github-accounting.js';
-import { githubProgressCounters } from '../../src/github/github-progress.js';
+import * as priority from '../../src/ci/priority.js';
+import { mergeResultTitle } from '../../src/ci/merge-result.js';
+import { withGithubCommand } from '../../src/github/accounting.js';
+import { githubProgressCounters } from '../../src/github/progress.js';
 import { withPhaseProgress } from '../../src/platform/command-progress.js';
-import { deliverWithCi } from '../../src/task/task-delivery-ci.js';
+import { deliverWithCi } from '../../src/task/delivery-ci.js';
 import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
 import { actors, candidateSha, mergeCheckSteps, nativeCiEvidence } from '../fixtures/fixture.js';
 

@@ -1,9 +1,9 @@
 import { queueStatePath } from '../config/local-ignore.js';
 import { z } from 'zod';
-import { github } from '../pr/pr-observation.js';
-import { sha } from '../ci/ci-evidence.js';
+import { github } from '../pr/observation.js';
+import { sha } from '../ci/evidence.js';
 import { mergeResultRef, prepareMergeResult, type MergePair } from '../delivery/merge-result.js';
-import { githubExec } from '../github/github-process.js';
+import { githubExec } from '../github/process.js';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

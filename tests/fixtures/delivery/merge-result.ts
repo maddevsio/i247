@@ -2,9 +2,9 @@ import type { execFileSync } from 'node:child_process';
 import { expect, vi, type MockedFunction } from 'vitest';
 import { mergeCheckSteps } from '../ci-evidence.js';
 import { assign, configured, data, decide, review, verbState } from '../task-verb-fixture.js';
-import * as api from '../../../src/ci/ci-api.js';
+import * as api from '../../../src/ci/api.js';
 import * as commits from '../github-commit-response.js';
-import { mergeResultTitle } from '../../../src/ci/ci-merge-result.js';
+import { mergeResultTitle } from '../../../src/ci/merge-result.js';
 
 export function wireMergeCandidate(f: typeof verbState.f, execute: MockedFunction<typeof execFileSync>, short = false) {
   const merge = 'c'.repeat(40), actual = 'e'.repeat(40), base = data.previousSha;

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { writeIssue } from '../../src/publication/github-body-write.js';
 import { canonicalState, canonicalText, githubFixture } from '../fixtures/github-fixture.js';
 

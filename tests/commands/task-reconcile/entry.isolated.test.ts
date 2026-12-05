@@ -1,7 +1,7 @@
 import { args, verbState } from '../../fixtures/task-verb-fixture.js';
 import { expect, it } from 'vitest';
 import { runCli } from '../../../src/cli/cli.js';
-import { projectTaskStatus } from '../../../src/task/task-status.js';
+import { projectTaskStatus } from '../../../src/task/status.js';
 
 it.each(['text', 'json'])('reconciles changed requirements through the registered CLI with %s output', async format => {
   const output: string[] = [];

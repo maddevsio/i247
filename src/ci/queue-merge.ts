@@ -7,7 +7,7 @@ import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { github } from '../pr/pr-observation.js';
+import { github } from '../pr/observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 type Settings = FactoryConfig['delivery']['queue'];

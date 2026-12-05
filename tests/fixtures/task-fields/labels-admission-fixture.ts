@@ -1,7 +1,7 @@
-import { observeVerb } from '../../../src/task/task-verb-context.js';
-import { prepareVerbCandidate } from '../../../src/task/task-verb-candidate.js';
-import { verbReceipt } from '../../../src/task/task-verb-receipt.js';
-import { assignOperation } from '../../../src/task/task-assignment-verbs.js';
+import { observeVerb } from '../../../src/task/verb-context.js';
+import { prepareVerbCandidate } from '../../../src/task/verb-candidate.js';
+import { verbReceipt } from '../../../src/task/verb-receipt.js';
+import { assignOperation } from '../../../src/task/assignment-verbs.js';
 
 export function assignmentProposal(config: Parameters<typeof observeVerb>[0], issue: number) {
   const input = { command: 'task-assign' as const, projectId: 'example', issue, targetRole: 'implementer', targetSession: 'worker-labels' };

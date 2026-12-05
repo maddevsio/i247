@@ -1,7 +1,7 @@
 import type { FactoryConfig } from './config.js';
 import * as filesystem from 'node:fs';
 import { inspectIgnore, localPath, runtimeStateDirectory } from './local-ignore.js';
-import { githubExec } from '../github/github-process.js';
+import { githubExec } from '../github/process.js';
 import { dirname, resolve } from 'node:path';
 
 type Project = FactoryConfig;

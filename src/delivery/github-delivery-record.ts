@@ -2,7 +2,7 @@ import { issueProtocolState } from '../publication/github-issue-records.js';
 import { writeIssue } from '../publication/github-body-write.js';
 import { type BodyState } from '../publication/github-body.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
-import { verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
+import { verifyBodyWriter, type ReadinessConfig } from '../pr/observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Persist delivery evidence with the same version and description guards as other tasks. */

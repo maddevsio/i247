@@ -5,7 +5,7 @@ import { renderBriefingDetails as renderBriefing } from '../../src/bootstrap/ren
 import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { configuration, nativeCiEvidence } from '../fixtures/fixture.js';
 import { ciNext } from '../../src/ci/ci.js';
-import { ciActionableBrief } from '../../src/ci/ci-brief.js';
+import { ciActionableBrief } from '../../src/ci/brief.js';
 import { renderCi } from '../../src/ci/render-ci-status.js';
 
 import { roleCommands, commandHelp } from '../../src/cli/command-catalog.js';

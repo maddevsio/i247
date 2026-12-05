@@ -5,7 +5,7 @@ import { expect, onTestFinished, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import type { FactoryConfig } from '../../../src/config/config.js';
-import type { CoreState } from '../../../src/config/state/state-schema.js';
+import type { CoreState } from '../../../src/config/state/schema.js';
 import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { configuration } from '../config-fixture.js';
 import { temporaryDirectory } from '../temp-directory.js';

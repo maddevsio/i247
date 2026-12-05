@@ -6,7 +6,7 @@ import { beforeEach, onTestFinished } from 'vitest';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { registerBinding, sessionBindingKey } from '../../src/config/state/bindings.js';
-import { resumeOwnerStop } from '../../src/state/state-resume.js';
+import { resumeOwnerStop } from '../../src/state/resume.js';
 
 /** Isolated trusted configuration for mocked GitHub command boundaries. */
 export function fixtureConfigFile(options: { taskStartReceipt?: boolean } = {}) {

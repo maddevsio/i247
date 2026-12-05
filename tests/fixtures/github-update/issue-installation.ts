@@ -3,7 +3,7 @@ import type { FactoryConfig } from '../../../src/config/config.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import type { BodyState } from '../../../src/publication/github-body.js';
 import * as issueState from '../../../src/publication/installation-issue-state.js';
-import { resumeOwnerStop } from '../../../src/state/state-resume.js';
+import { resumeOwnerStop } from '../../../src/state/resume.js';
 import { temporaryDirectory } from '../temp-directory.js';
 
 export function issueInstallation(config: FactoryConfig) {

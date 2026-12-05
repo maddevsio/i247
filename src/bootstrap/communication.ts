@@ -1,7 +1,7 @@
 import { alias as messageAlias } from './message-alias.js';
 import audiences from './communication-audiences.json' with { type: 'json' };
 import rules from './communication-rules.json' with { type: 'json' };
-import type { StartupInputs } from './bootstrap-project.js';
+import type { StartupInputs } from './project.js';
 import { productDocumentationUrl } from '../config/product-documentation.js';
 
 /** Canonical communication text is shared by all briefing formats. */

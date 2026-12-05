@@ -1,7 +1,7 @@
 import { resolvePolicies } from '../config/policy-resolve.js';
 import { defaultPrProseLimits } from '../config/pr-prose-limits.js';
 import type { FactoryConfig } from '../config/config.js';
-import { startupInputs } from './bootstrap-project.js';
+import { startupInputs } from './project.js';
 import { resultPublication } from './workflow-guidance.js';
 
 /** Text-only additions use the same resolved capabilities and limits as the verbs. */

@@ -1,8 +1,8 @@
 import { quotaWindowLabel } from '../capacity/render-capacity.js';
-import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import type { CapacitySnapshot } from '../capacity/schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
-import { projectedThrottle } from '../throttle/throttle-runtime.js';
+import { projectedThrottle } from '../throttle/runtime.js';
 
 const isoMinuteEnd = 16;
 

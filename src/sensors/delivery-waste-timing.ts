@@ -1,7 +1,7 @@
 import { median } from './timing-summary.js';
 import { millisecondsPerSecond } from '../model/time-units.js';
 import type { BodyState } from '../publication/github-body.js';
-import type { DeliveryStep } from '../delivery/delivery-step-log.js';
+import type { DeliveryStep } from '../delivery/step-log.js';
 
 export type Delivered = { state: BodyState; issue: number; pr: number; sha: string; mergedAt: string; mergeCommit?: string };
 

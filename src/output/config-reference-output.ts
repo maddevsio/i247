@@ -1,4 +1,4 @@
-import { configReference } from '../config/config-reference.js';
+import { configReference } from '../config/reference.js';
 
 const headers = ['Key', 'Type', 'Default', 'Operational', 'Description'];
 const example = 'https://github.com/maddevsio/i247/blob/main/i247.bootstrap.yaml';

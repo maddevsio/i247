@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { parseIssueEvent, publishIssueEvent, type IssueEvent } from '../../src/publication/github-issue-event.js';
 import { candidateSha } from '../fixtures/fixture.js';
 import { githubFixture } from '../fixtures/github-fixture.js';

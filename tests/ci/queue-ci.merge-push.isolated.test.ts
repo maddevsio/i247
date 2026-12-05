@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runMain } from '../../src/cli/main-entry.js';
-import * as api from '../../src/ci/ci-api.js';
-import * as contract from '../../src/ci/ci-dispatch-contract.js';
-import * as loader from '../../src/config/config-file.js';
+import * as api from '../../src/ci/api.js';
+import * as contract from '../../src/ci/dispatch-contract.js';
+import * as loader from '../../src/config/file.js';
 import { mergeResultRef } from '../../src/delivery/merge-result.js';
 import { candidateSha as head, configuration, previousSha as base } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';

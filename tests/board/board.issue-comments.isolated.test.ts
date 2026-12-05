@@ -1,13 +1,13 @@
 import { boardState, body, issue, owned, pull } from '../fixtures/board-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { actors } from '../fixtures/fixture.js';
-import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { runTaskVerb } from '../../src/task/verbs.js';
 import { updateGithubTask } from '../../src/task/github-update.js';
 import { expect, it, vi } from 'vitest';
 import { projectBoard } from '../../src/board/board.js';
 import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
 import { flowFacts } from '../../src/sensors/flow.js';
-import { projectTaskStatus } from '../../src/task/task-status.js';
+import { projectTaskStatus } from '../../src/task/status.js';
 import { english } from '../../src/config/task-headings.js';
 
 it('uses installation ownership and exact candidate in task status, board and flow', () => {

@@ -7,9 +7,9 @@ import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import { inspectLocalState, renderLocalState } from '../../src/onboarding/local-state.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { withDeliveryMarker } from '../../src/delivery/delivery-marker.js';
-import { recordDisplacedRun } from '../../src/ci/ci-priority-retry.js';
-import { deliveryStep } from '../../src/delivery/delivery-step-log.js';
+import { withDeliveryMarker } from '../../src/delivery/marker.js';
+import { recordDisplacedRun } from '../../src/ci/priority-retry.js';
+import { deliveryStep } from '../../src/delivery/step-log.js';
 import { runCli } from '../../src/cli/cli.js';
 
 it('reports ignore coverage before initial writes and catches tracked descendants', async () => {

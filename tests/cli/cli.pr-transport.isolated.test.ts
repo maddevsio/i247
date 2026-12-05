@@ -2,7 +2,7 @@ import * as ownerPrStatusFixture from '../fixtures/pr-status-fixture.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as ci from '../../src/ci/ci.js';
-import * as occupancy from '../../src/ci/ci-occupancy.js';
+import * as occupancy from '../../src/ci/occupancy.js';
 import { shellCommands } from '../../src/documentation/shell.js';
 import { nativeCiEvidence } from '../fixtures/ci-evidence.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import * as ownerCli from '../../src/cli/cli.js';
-import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import * as ownerPrObservation from '../../src/pr/observation.js';
 
 const configDocumentSchema = z.record(z.string(), z.unknown());
 const nextActionSchema = z.object({ next: z.string() });

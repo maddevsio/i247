@@ -1,11 +1,11 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 type Rules = {
   maxFilesPerDirectory: number;
   sourceEntryPoints: string[];
   binaryEntryPoints: string[];
-  t3RuntimeFiles: string[];
+  retainedSourcePaths: string[];
   migrations: Record<string, { pattern: string; example: string }>;
 };
 
@@ -23,12 +23,7 @@ export function checkPlacement(root: string) {
   }
   const counts = new Map<string, number>();
   errors.push(...migrationPlacementErrors(source, rules.migrations));
-  for (const file of rules.t3RuntimeFiles.filter(name => source.includes(`runtime/${name}`))) {
-    errors.push(`Invalid placement: src/runtime/${file}; use src/t3/${file.replace('t3-', '')}.`);
-  }
-  for (const path of source) {
-    if (dirname(path) === '.' && !rules.sourceEntryPoints.includes(path)) errors.push(`Top-level domain file: src/${path}; use src/<domain>/<file>`);
-  }
+  for (const path of source) errors.push(...sourcePlacementErrors(path, rules));
   for (const path of tests.filter(path => path.endsWith('.test.ts'))) {
     const owner = path.slice(0, -'.test.ts'.length).split('.')[0] + '.ts';
     if (!source.includes(owner)) errors.push(`Orphan test: tests/${path} (expected src/${owner})`);
@@ -50,6 +45,23 @@ function migrationPlacementErrors(source: string[], rules: Rules['migrations']) 
     for (const path of source.filter(file => file.startsWith(directory + '/'))) {
       if (!pattern.test(path.slice(directory.length + 1))) errors.push(`Invalid migration placement: src/${path}; use src/${directory}/${rule.example}.`);
     }
+  }
+  return errors;
+}
+
+function sourcePlacementErrors(path: string, rules: Rules) {
+  const directory = dirname(path);
+  const file = basename(path);
+  const prefix = basename(directory) + '-';
+  const errors: string[] = [];
+  if (directory === '.' && !rules.sourceEntryPoints.includes(file)) {
+    errors.push(`Top-level domain file: src/${path}; use src/<domain>/<file>`);
+  }
+  if (file.startsWith(prefix) && !rules.retainedSourcePaths.includes(path)) {
+    errors.push(`Invalid placement: src/${path} repeats its directory name; use src/${directory}/${file.slice(prefix.length)}.`);
+  }
+  if (directory !== 't3' && /^t3-(?:.+-)?(?:rpc|transport|projection|read-session)\.ts$/.test(file)) {
+    errors.push(`Invalid placement: src/${path}; use src/t3/${file.replace(/^t3-/, '')}.`);
   }
   return errors;
 }

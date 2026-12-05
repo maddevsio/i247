@@ -7,8 +7,8 @@ import { expect, it, vi } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { latestHandovers, recordHandover, type HandoverRecord } from '../../src/bootstrap/handover-records.js';
-import * as process from '../../src/github/github-process.js';
-import * as observation from '../../src/pr/pr-observation.js';
+import * as process from '../../src/github/process.js';
+import * as observation from '../../src/pr/observation.js';
 import { configuration } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
