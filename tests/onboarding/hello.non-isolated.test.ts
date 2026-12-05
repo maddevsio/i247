@@ -41,7 +41,8 @@ it('guides setup for missing, invalid and valid configurations without writes', 
       await runCli(['hello', '--config', path, '--format', 'json'], text => { result += text; });
       const plan = helloPlan.parse(JSON.parse(result));
       expect(plan.next).toContain(next);
-      expect(plan.steps.join(' ')).toMatch(/build and test.*CI.*profiles.*OWNER.*bootstrap PR/s);
+      expect(plan.steps.join(' ')).toMatch(/default branch.*build and test.*aggregate check.*exact-candidate dispatch.*requiredJobs.*profiles/s);
+      expect(plan.steps.join(' ')).toMatch(/proposed diff.*only after confirmation.*passes verification as-is.*skip the PR/s);
       expect(plan.steps.join(' ')).toContain('contextSourcePath');
       expect(plan.steps.join(' ')).toMatch(/AGENTS\.md.*CLAUDE\.md.*conflicts.*guarded merges/);
     }
@@ -57,5 +58,9 @@ it('offers init when the current directory and its parents have no config', asyn
     let output = '';
     await runCli(['hello', '--format', 'json'], text => { output += text; });
     expect(JSON.parse(output) as unknown).toHaveProperty('next', 'i247 init');
+    const { steps } = helloPlan.parse(JSON.parse(output));
+    expect(steps).toContain('Use i247 init in a scratch checkout to draft configuration.');
+    expect(steps.find(step => step.includes('git check-ignore'))).toMatch(/representative nested paths.*root-anchored pattern.*rerun the preflight/);
+    expect(steps.find(step => step.includes('material blocker'))).toMatch(/actual refusal or missing contract.*what still works.*smallest supported remedy.*material choice or policy conflict/);
   } finally { process.chdir(cwd); directory.remove(); }
 });

@@ -33,18 +33,32 @@ gh workflow list
 i247 hello
 ```
 
-Prepare a bootstrap PR with the [task template](../.github/ISSUE_TEMPLATE/task.md),
-existing product and architecture context, and the target's quality commands.
-Include a root Makefile and commit the generated configuration from the next step
-in the same bootstrap PR. Configure the default branch to require PRs and the
-target's real CI gate.
+Read the target README, scoped agent instructions, existing quality commands,
+workflow inputs and repository rules. Preserve the target's labels, instructions
+and delivery convention. In a scratch checkout, prepare only the needed changes
+for the [task template](../.github/ISSUE_TEMPLATE/task.md), context and real
+quality gate. Include any configuration changes from the next step in the proposal.
+
+Check that the default branch requires PRs and the target's real CI gate.
+For conditional jobs, verify that the required aggregate check fails when a
+selected required job fails. Use the actual aggregate check name in
+`requiredChecks` and `ciSource.requiredJobs`.
 The [manual CI contract](manual-ci.md) specifies dispatch inputs, the identity
-check and the evidence that i247 reads. Use the [factory workflow](../.github/workflows/check.yml)
-as a reference. A target can keep its own stack and check command.
+check and the evidence that i247 reads. If exact-candidate support is missing,
+use the [factory workflow](../.github/workflows/check.yml) as a reference for a
+minimal adapter that preserves existing triggers, jobs and quality commands.
+
+Reproduce preflight refusals and test supported remedies. For an absent path
+refused by an ignore check, compare `git check-ignore -v --no-index` for the
+reported path and a representative nested path. If a directory-only pattern
+explains the difference, test a root-anchored pattern that matches both and rerun
+preflight. For a missing contract or permission, report the observed refusal,
+what still works and the smallest remedy or material decision. Continue unaffected setup.
 
 ## 3. Write and validate project configuration
 
-Run from the target checkout:
+Reuse and validate an existing configuration. For a new installation, draft it
+from the target scratch checkout:
 
 ```sh
 i247 init --defaults
@@ -52,11 +66,11 @@ i247 config check
 i247 briefing --role coordinator
 ```
 
-Review the generated `i247.yaml`. Init detects the repository, publishing login
-and CI jobs, and uses the target's own README as entry context. Check the repository,
-default branch, configured jobs, role profiles and artifact language. Match each
-profile to a provider and model available in T3. Commit the configuration in the
-bootstrap PR. For an explicit installation, pass `--config /absolute/path/to/i247.yaml`
+Review the generated `i247.yaml`. Init detects the repository and publishing
+login, suggests a workflow and lists its jobs. It uses the target's README as
+entry context. Verify the default branch, match the suggested jobs to the verified
+gate and check the artifact language and profiles available in T3. For an explicit
+installation, pass `--config /absolute/path/to/i247.yaml`
 throughout. Paths in the config resolve relative to the selected file.
 
 Use the labels driver for personal repositories or where native issue fields
@@ -66,8 +80,12 @@ The [bootstrap example](../i247.bootstrap.yaml) and [complete examples](../examp
 show current configuration options, including a project that requires product
 acceptance. Confirm the desired gates and role owners before launch.
 
-The owner merges the one-time bootstrap PR through the target's authorized
-process and authorizes the scope and permitted delivery actions. Review the
+Show the owner the proposed diff or a file-by-file preview with reasons. Open
+the bootstrap PR only after the owner confirms the proposal. If the existing
+setup passes verification as-is, report the result and skip the PR.
+
+The owner merges any bootstrap PR through the target's authorized process and
+authorizes the scope and permitted delivery actions. Review the
 target's existing agent instructions against the writes assigned to each role
 before workers start.
 
