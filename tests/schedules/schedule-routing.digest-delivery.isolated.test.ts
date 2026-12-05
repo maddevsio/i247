@@ -140,7 +140,7 @@ it.each([
 });
 
 it('edits the ordinary slot for a queue-only urgent fallback and leaves the identical fallback untouched', async () => {
-  const { pass, observe, schedule } = ownerDeliveryFixture();
+  const { pass, observe, schedule, config } = ownerDeliveryFixture();
   schedule.steerWhen = 'urgent';
   const observeQueueOnly = (message: { messageId: string; text: string }) => observe({
     ...pending(message), providerThreads: [{ id: active.providerThreadId, providerSessionId: 'provider' }],
@@ -156,6 +156,15 @@ it('edits the ordinary slot for a queue-only urgent fallback and leaves the iden
     await pass(10, 5);
     expect(request(1)).toMatchObject({ type: 'queued-run.edit', runId: 'digest-run', text: asymmetric.stringMatching(/^URGENT: /) });
     observeQueueOnly({ messageId: initial.messageId, text: request(1).text });
+    const beforeDispatch = vi.fn();
+    const proposal = {
+      threadId: initial.threadId, scope: JSON.stringify([config.root, config.id, 'owner-digest']),
+      text: request(1).text.slice('URGENT: '.length), steer: true, beforeDispatch, onQueueOnly: vi.fn(),
+    };
+    await expect(previewT3Digest(proposal)).resolves.toBeUndefined();
+    await expect(previewT3Digest({ ...proposal, text: 'updated digest' })).resolves.toBe('URGENT: updated digest');
+    expect(beforeDispatch).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(2);
     expect((await pass(20, 5, true)).messages).toEqual([]);
     expect(send).toHaveBeenCalledTimes(2);
     expect(notice.mock.calls.filter(([line]) => String(line).includes('only supports queue'))).toHaveLength(1);
