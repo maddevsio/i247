@@ -1,3 +1,4 @@
+import { withReadOnlyCapacity } from '../capacity/capacity-observation-mode.js';
 import { measureSensor, type SensorDiagnostic } from './sensor-diagnostics.js';
 import type { WorkerBoard } from './thread-observation/current-roster.js';
 import { threadObservationForAudience } from './thread-observation/sensor.js';
@@ -87,7 +88,8 @@ function readObservation(config: FactoryConfig, project: string, id: string, set
   if (useWorker) return sensorProcess(config, project, id, rawShared, thread.board, role, { onCost: cost, signal: acquisition?.signal, readOnly: acquisition?.readOnly });
   if (settings.command) return commandData(settings.command, config.root, settings.timeoutMs ?? defaultSensorTimeoutMs);
   if (thread.inline) return threadObservationSensor(config, project, thread.board, thread.deadline, role);
-  return builtinSensors[id as keyof typeof builtinSensors].read(config, project);
+  const read = () => builtinSensors[id as keyof typeof builtinSensors].read(config, project);
+  return acquisition?.readOnly ? withReadOnlyCapacity(read) : read();
 }
 
 /** One observation per selected sensor; no schedules, writes or inferred missing values. */

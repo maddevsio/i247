@@ -1,3 +1,4 @@
+import { isReadOnlyCapacity } from '../../src/capacity/capacity-observation-mode.js';
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import { execFile, execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -101,4 +102,19 @@ it('bounds one shared built-in process while the inline reader preserves raw sha
     expect(threads).toHaveBeenCalledOnce();
     expect(child).toHaveBeenCalledOnce();
   } finally { child.mockRestore(); board.mockRestore(); threads.mockRestore(); capacity.mockRestore(); }
+});
+
+it('runs the existing capacity reader inside its read-only context for preview workers', async () => {
+  const config = configuration();
+  const mode: boolean[] = [];
+  const reader = vi.spyOn(builtinSensors.capacity, 'read').mockImplementation(async () => {
+    await Promise.resolve();
+    mode.push(isReadOnlyCapacity());
+    return throttleSnapshot(0);
+  });
+  try {
+    await sense(config, config.id, 'capacity', undefined, { inline: true, readOnly: true });
+    await sense(config, config.id, 'capacity', undefined, { inline: true });
+    expect(mode).toEqual([true, false]);
+  } finally { reader.mockRestore(); }
 });

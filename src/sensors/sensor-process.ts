@@ -67,11 +67,9 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
   const accounting = new URL('../github/github-accounting.js', import.meta.url);
   const refusal = new URL('../model/verb-refusal.js', import.meta.url);
   const configSource = new URL('../config/config-source.js', import.meta.url);
-  const capacityMode = new URL('../capacity/capacity-observation-mode.js', import.meta.url);
   const script = `import { githubAccountingSnapshot, withGithubCommand } from ${JSON.stringify(accounting.href)};
     import { VerbRefusal } from ${JSON.stringify(refusal.href)};
     import { sense } from ${JSON.stringify(module.href)};
-    import { withReadOnlyCapacity } from ${JSON.stringify(capacityMode.href)};
     import { setConfigSource } from ${JSON.stringify(configSource.href)};
     let input = '';
     for await (const chunk of process.stdin) input += chunk;
@@ -79,9 +77,8 @@ export function sensorProcess(config: FactoryConfig, project: string, sensor: st
     if (source) setConfigSource(config, source);
     await withGithubCommand(async () => {
       try {
-        const cycle = rawShared ? { shared: true, inline: true, workerBoard, queueDeadline } : { inline: true, queueDeadline };
-        const read = () => sense(config, project, sensor, sensor === 'thread-observation' ? role : undefined, cycle);
-        const { data, status, reason } = (await (readOnly ? withReadOnlyCapacity(read) : read())).sensors[0];
+        const cycle = rawShared ? { shared: true, inline: true, workerBoard, queueDeadline, readOnly } : { inline: true, queueDeadline, readOnly };
+        const { data, status, reason } = (await sense(config, project, sensor, sensor === 'thread-observation' ? role : undefined, cycle)).sensors[0];
         const cost = githubAccountingSnapshot();
         console.log(JSON.stringify(status === 'observed' ? { data, cost } : { failure: { status, reason }, cost }));
       } catch (error) {
