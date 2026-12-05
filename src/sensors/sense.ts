@@ -83,6 +83,9 @@ function threadAcquisition(id: string, acquisition?: Acquisition, role?: string)
 
 function readObservation(config: FactoryConfig, project: string, id: string, settings: SensorConfig, targeted: boolean,
   role: string | undefined, acquisition: Acquisition | undefined, cost: ReturnType<typeof measureSensor>['cost']) {
+  if (id === 'capacity' && acquisition?.readOnly && (settings.command || config.capacitySource)) {
+    throw new VerbRefusal('Sensor capacity has no trusted read-only preview path');
+  }
   const { useWorker, rawShared } = observationWorker(settings, targeted, acquisition);
   const thread = threadAcquisition(id, acquisition, role);
   if (useWorker) return sensorProcess(config, project, id, rawShared, thread.board, role, { onCost: cost, signal: acquisition?.signal, readOnly: acquisition?.readOnly });

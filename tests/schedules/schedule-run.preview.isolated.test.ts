@@ -121,6 +121,7 @@ it('exposes diagnostics through both owning CLI entry points', async () => {
   try {
     await runCli(['sense', '--sensor', 'delivery-waste', ...args], output);
     expect(output.mock.lastCall?.[0]).toContain('delivery-waste: unknown');
+    expect(read.mock.lastCall?.[6]?.readOnly).toBe(true);
     await runCli(['schedule', 'run', '--id', 'digest', '--dry-run', '--override', 'interval=20s', ...args], output);
     expect(output.mock.lastCall?.[0]).toContain('interval=20000ms (override)');
     expect(output.mock.lastCall?.[0]).toContain('digest/owner: would send');

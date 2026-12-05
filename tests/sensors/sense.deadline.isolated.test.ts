@@ -116,5 +116,13 @@ it('runs the existing capacity reader inside its read-only context for preview w
     await sense(config, config.id, 'capacity', undefined, { inline: true, readOnly: true });
     await sense(config, config.id, 'capacity', undefined, { inline: true });
     expect(mode).toEqual([true, false]);
+    config.capacitySource = { command: ['external-capacity'], cwd: config.root, cacheFile: 'cache.json' };
+    await expect(sense(config, config.id, 'capacity', undefined, { inline: true, readOnly: true }))
+      .rejects.toThrow('Sensor capacity has no trusted read-only preview path');
+    delete config.capacitySource;
+    config.sensors = { capacity: sensorConfigSchema.parse({ command: ['external-capacity'] }) };
+    await expect(sense(config, config.id, 'capacity', undefined, { inline: true, readOnly: true }))
+      .rejects.toThrow('Sensor capacity has no trusted read-only preview path');
+    expect(reader).toHaveBeenCalledTimes(2);
   } finally { reader.mockRestore(); }
 });

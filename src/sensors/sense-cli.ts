@@ -9,7 +9,7 @@ export async function showSense(context: CliContext) {
   const config = loadConfig(values.config);
   const entries = new Map<string, SensorDiagnostic>();
   const result = await sense(config, values.project, values.sensor as string | undefined, values.role,
-    values.diagnostics ? { bounded: true, diagnostics: entry => { entries.set(entry.id, entry); } } : undefined);
+    values.diagnostics ? { bounded: true, readOnly: true, diagnostics: entry => { entries.set(entry.id, entry); } } : undefined);
   const diagnostics = result.sensors.flatMap(sensor => {
     const entry = entries.get(sensor.id);
     return entry ? [entry] : [];
