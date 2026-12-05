@@ -7,7 +7,7 @@ import * as native from '../github/process.js';
 import type { QueueContext } from './queue-context.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
-import { github, liveBaseComparison, readinessForIssue } from '../pr/pr-observation.js';
+import { github, liveBaseComparison, readinessForIssue } from '../pr/observation.js';
 import * as queue from './queue-candidate.js';
 import type { QueueCandidate } from './queue-selection.js';
 

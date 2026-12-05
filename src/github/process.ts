@@ -1,7 +1,7 @@
 import { millisecondsPerSecond } from '../model/time-units.js';
 import { progressWait } from '../platform/progress-wait.js';
-import { commandAccounting } from './github-accounting.js';
-export { withGithubCommand } from './github-accounting.js';
+import { commandAccounting } from './accounting.js';
+export { withGithubCommand } from './accounting.js';
 import { githubRequest } from './request.js';
 import { githubRefusal, refusalDelay } from './limit-response.js';
 import { GithubTransient } from './limit-error.js';

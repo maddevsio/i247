@@ -1,6 +1,6 @@
 import { deliveryFreshness } from './github-delivery-freshness.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { liveBaseComparison, type ReadinessConfig } from '../pr/pr-observation.js';
+import { liveBaseComparison, type ReadinessConfig } from '../pr/observation.js';
 
 /** Observe again immediately before the merge effect; never mutate the task head. */
 export function verifyDeliveryFreshness(settings: ReadinessConfig, pr: number, head: string) {

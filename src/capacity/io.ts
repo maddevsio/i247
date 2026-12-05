@@ -4,7 +4,7 @@ import { constants, openSync, fstatSync, readSync, closeSync } from 'node:fs';
 import { get } from 'node:https';
 import { z } from 'zod';
 import { providerBackoff, providerDelay } from './backoff.js';
-import { QuotaFailure } from './capacity-quota.js';
+import { QuotaFailure } from './quota.js';
 
 const quotaTokenLengthLimit = 8_192;
 const quotaFileByteLimit = 65_536;

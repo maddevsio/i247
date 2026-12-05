@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { deliveryTiming } from '../../src/delivery/timing.js';
 import { deliverySteps } from '../../src/delivery/step-log.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { configuration, candidateSha as head, nativeCiEvidence, previousSha } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 

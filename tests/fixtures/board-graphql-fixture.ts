@@ -1,7 +1,7 @@
 import { nativeTaskFixture, nativeRate } from './native-fixture.js';
 import { candidateSha, nativeCiEvidence } from './fixture.js';
 import { issueSchema } from '../../src/task/observation.js';
-import { pullSchema } from '../../src/pr/pr-observation.js';
+import { pullSchema } from '../../src/pr/observation.js';
 
 export const completePage = { pageInfo: { hasNextPage: false } };
 export function graphqlIssue(input: unknown) {

@@ -7,7 +7,7 @@ import * as verificationOwner from '../../src/quality/verification.js';
 import { runCli } from '../../src/cli/cli.js';
 import { scopedConfigFile, actors, candidateSha, configuration } from '../fixtures/fixture.js';
 import { verifyCliRevision } from '../../src/cli/execution.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 
 const fixtureFile = scopedConfigFile();
 

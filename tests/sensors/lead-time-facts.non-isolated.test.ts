@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import * as graphql from '../../src/github/github-graphql.js';
+import * as graphql from '../../src/github/graphql.js';
 import { leadTimeFacts } from '../../src/sensors/lead-time-facts.js';
 
 afterEach(() => vi.restoreAllMocks());

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
-import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
+import type { CapacitySnapshot } from '../../src/capacity/schema.js';
 import { evaluateTeamAdvice } from '../../src/sensors/team-advice.js';
 import { configuration } from '../fixtures/config-fixture.js';
 

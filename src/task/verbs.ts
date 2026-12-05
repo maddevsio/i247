@@ -1,4 +1,4 @@
-import { candidateLaunch } from '../throttle/throttle-runtime.js';
+import { candidateLaunch } from '../throttle/runtime.js';
 import { alreadyAssigned } from './assignment-verbs.js';
 import type { Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';

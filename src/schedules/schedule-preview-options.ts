@@ -1,7 +1,7 @@
 import { maximumDigestBudgetMs, maximumIntervalSeconds } from '../config/schedule-config.js';
 import type { SensorDiagnostic } from '../sensors/sensor-diagnostics.js';
 import { millisecondsPerSecond } from '../model/time-units.js';
-import { copyConfigSource } from '../config/config-source.js';
+import { copyConfigSource } from '../config/source.js';
 import { defaultSensorTimeoutMs, sensorConfigSchema } from '../config/sensor-config.js';
 import type { FactoryConfig } from '../config/config.js';
 import { durationMilliseconds } from '../config/config-durations.js';

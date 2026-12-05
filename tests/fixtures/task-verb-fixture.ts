@@ -1,7 +1,7 @@
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { writeFileSync } from 'node:fs';
 import { coreStore } from '../../src/config/state/core-store.js';
-import * as graph from '../../src/github/github-graphql.js';
+import * as graph from '../../src/github/graphql.js';
 import * as child from 'node:child_process';
 import { afterAll, beforeEach, expect, vi } from 'vitest';
 import * as githubProcess from '../../src/github/process.js';

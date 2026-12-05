@@ -2,7 +2,7 @@ import { withDeliveryMarker } from '../delivery/marker.js';
 import type { Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { queueCi } from '../ci/queue-ci.js';
-import { observePr } from '../pr/pr-observation.js';
+import { observePr } from '../pr/observation.js';
 import { prStatus, type PublicationObservations } from '../pr/status.js';
 import { requireQueueCi, requireQueueEvidence } from '../delivery/queue-readiness.js';
 import { observeVerb } from './verb-context.js';

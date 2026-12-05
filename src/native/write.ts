@@ -1,6 +1,6 @@
 import { repositoryAlias } from '../github/repository-alias.js';
 import { z } from 'zod';
-import { githubGraphqlRequest } from '../github/github-graphql.js';
+import { githubGraphqlRequest } from '../github/graphql.js';
 import { readNativeIssue } from './read.js';
 import type { NativeOperation, NativePlan } from './plan.js';
 import { nativeTarget } from './plan.js';

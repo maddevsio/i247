@@ -6,7 +6,7 @@ import { millisecondsPerDay } from '../model/time-units.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
-import { githubPages } from '../pr/pr-observation.js';
+import { githubPages } from '../pr/observation.js';
 import { ciCollection } from '../ci/collection.js';
 import { ciRunsSchema, type CiRun } from '../ci/evidence.js';
 import { leadTimeFacts } from './lead-time-facts.js';

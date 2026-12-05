@@ -1,5 +1,5 @@
 import { millisecondsPerSecond } from '../model/time-units.js';
-import type { CapacitySnapshot } from './capacity-schema.js';
+import type { CapacitySnapshot } from './schema.js';
 
 function age(observed: string | null, now: number): number | null {
   return observed === null ? null : now - Date.parse(observed);

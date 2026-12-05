@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import * as observation from '../../src/pr/pr-observation.js';
+import * as observation from '../../src/pr/observation.js';
 import { applyOwnership } from '../../src/task/github-update-ownership.js';
 import { withOwnershipThrottle } from '../../src/throttle/assignment.js';
 import type { Update } from '../../src/task/github-update-input.js';
 import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
-import { withThrottle, throttleKey } from '../../src/throttle/throttle-runtime.js';
+import { withThrottle, throttleKey } from '../../src/throttle/runtime.js';
 import { withThrottleStore } from '../../src/throttle/store.js';
 import { saveThrottleLedger } from '../../src/throttle/ledger.js';
 import { canonicalState, canonicalText, taskUrl } from '../fixtures/github-fixture.js';

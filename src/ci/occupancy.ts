@@ -1,7 +1,7 @@
 import { millisecondsPerMinute } from '../model/time-units.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { github } from '../pr/pr-observation.js';
+import { github } from '../pr/observation.js';
 
 const runsSchema = z.object({ total_count: z.int().nonnegative(), workflow_runs: z.array(z.object({
   id: z.number(), status: z.string().optional(), created_at: z.string().optional(),

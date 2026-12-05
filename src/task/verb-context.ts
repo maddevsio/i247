@@ -1,12 +1,12 @@
 import { issueProtocolState } from '../publication/github-issue-records.js';
-import { selectedConfigSource } from '../config/config-source.js';
+import { selectedConfigSource } from '../config/source.js';
 import { readWorkflow } from '../config/workflow.js';
 import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { validateNotesLength } from '../config/decision-notes.js';
 import * as decisionPolicy from '../publication/decisions.js';
-import * as githubObservation from '../pr/pr-observation.js';
+import * as githubObservation from '../pr/observation.js';
 import * as publicationState from '../publication/state.js';
 import { admissionRefusal } from './state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';

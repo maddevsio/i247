@@ -1,11 +1,11 @@
 import { githubNumberSchema } from '../model/github-number.js';
-import { invocationConfigFlag } from '../config/config-source.js';
+import { invocationConfigFlag } from '../config/source.js';
 import { stateContext } from '../config/state/context.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { githubPages } from '../pr/pr-observation.js';
+import { githubPages } from '../pr/observation.js';
 import { taskCandidate } from '../task/candidate.js';
-import { readinessForIssue } from '../pr/pr-observation.js';
+import { readinessForIssue } from '../pr/observation.js';
 import { projectTaskStatus } from '../task/status.js';
 import { operatingRules } from './operating-rules.js';
 

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import * as github from '../../src/github/github-graphql.js';
+import * as github from '../../src/github/graphql.js';
 import { intakeStatus, requireIntakeApproval } from '../../src/task/intake-approval.js';
 
 afterEach(() => vi.restoreAllMocks());

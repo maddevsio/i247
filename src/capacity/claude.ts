@@ -1,4 +1,4 @@
-import { quotaWindowLimit } from './capacity-schema.js';
+import { quotaWindowLimit } from './schema.js';
 import { claudeGrants } from './claude-grants.js';
 import { defaultPolicy } from '../config/policy.js';
 import { homedir } from 'node:os';
@@ -6,7 +6,7 @@ import { isAbsolute, join } from 'node:path';
 import { quotaHistory } from './history.js';
 import { quotaReset, quotaToken, readQuotaJson, readQuotaUsage } from './io.js';
 import { z } from 'zod';
-import { failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './capacity-quota.js';
+import { failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './quota.js';
 
 const providerWindowEntryLimit = 16;
 const sessionWindowMinutes = 300;

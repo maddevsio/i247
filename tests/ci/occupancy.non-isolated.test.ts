@@ -3,8 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ciOccupancy, ciOccupancyReport } from '../../src/ci/occupancy.js';
 import { admitCiDispatch } from '../../src/ci/priority.js';
 import { admitThrottleCi } from '../../src/throttle/ci.js';
-import { withThrottle } from '../../src/throttle/throttle-runtime.js';
-import * as observation from '../../src/pr/pr-observation.js';
+import { withThrottle } from '../../src/throttle/runtime.js';
+import * as observation from '../../src/pr/observation.js';
 import { configuration, nativeCiEvidence } from '../fixtures/fixture.js';
 import { throttleScenario } from '../fixtures/throttle-fixture.js';
 
@@ -80,9 +80,9 @@ it('notices uncertain throttle reservations after ignoring a ghost run', async (
 });
 
 it('shows ignored runs in ci-status and capacity JSON and text output without writes', async () => {
-  const loader = await import('../../src/config/config-file.js');
+  const loader = await import('../../src/config/file.js');
   const ci = await import('../../src/ci/ci.js');
-  const throttle = await import('../../src/throttle/throttle-runtime.js');
+  const throttle = await import('../../src/throttle/runtime.js');
   const { runCli } = await import('../../src/cli/cli.js');
   vi.spyOn(loader, 'loadConfig').mockReturnValue(config);
   vi.spyOn(ci, 'ciSnapshot').mockReturnValue(nativeCiEvidence());

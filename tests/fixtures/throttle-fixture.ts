@@ -1,4 +1,4 @@
-import type * as capacityTypes from '../../src/capacity/capacity-schema.js';
+import type * as capacityTypes from '../../src/capacity/schema.js';
 import { throttleSchema } from '../../src/config/throttle-schema.js';
 import type * as evaluation from '../../src/throttle/evaluate.js';
 import { configuration } from './fixture.js';

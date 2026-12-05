@@ -3,7 +3,7 @@ import { issueProtocolState } from './github-issue-records.js';
 import { finishCommand } from '../cli/command-receipt.js';
 import { writeIssue } from './github-body-write.js';
 import { issueResponse } from '../task/github-update-input.js';
-import { github, observePull, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, observePull, type ReadinessConfig } from '../pr/observation.js';
 import type { PublicationObservations } from '../pr/status.js';
 import { observedRequirements } from './github-requirements.js';
 import { VerbRefusal } from '../model/verb-refusal.js';

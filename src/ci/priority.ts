@@ -7,7 +7,7 @@ import * as aliases from '../github/repository-alias.js';
 import { githubExec } from '../github/process.js';
 import type { FactoryConfig } from '../config/config.js';
 import { rankedPriorities } from '../config/task-priority.js';
-import { github, githubPages } from '../pr/pr-observation.js';
+import { github, githubPages } from '../pr/observation.js';
 import { ciSnapshot } from './ci.js';
 
 const priorityPullSchema = z.object({ number: z.number(), body: z.string().nullable(), head: z.object({ ref: z.string(), sha: z.string() }) });

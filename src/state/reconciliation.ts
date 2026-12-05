@@ -1,4 +1,4 @@
-import { persistedLimits } from '../config/state/state-schema.js';
+import { persistedLimits } from '../config/state/schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import { coreStore } from '../config/state/core-store.js';
 import { requireStoppedWriters } from '../config/state/admission.js';

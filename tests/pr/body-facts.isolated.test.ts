@@ -2,7 +2,7 @@ import * as fixture from '../fixtures/pr-status-fixture.js';
 import { canonicalState } from '../fixtures/github-fixture.js';
 import { expect, it } from 'vitest';
 import { bodyProse, bodyFacts } from '../../src/pr/body-facts.js';
-import { observePr } from '../../src/pr/pr-observation.js';
+import { observePr } from '../../src/pr/observation.js';
 
 it('preserves bounded prose across legacy migration and repeated publication', () => {
   expect(bodyProse('Legacy\n<!-- managed -->')).toEqual({ summary: 'Legacy', notes: '' });

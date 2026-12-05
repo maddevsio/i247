@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { canonicalState, bodyTime } from '../fixtures/github-fixture.js';
 import { stalledSignal, stalledReactionLine, recordTriage, triageNotification } from '../../src/task/stalled.js';
 import { configuration, actors } from '../fixtures/fixture.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { stalledThresholds } from '../../src/config/config.js';
 import type { BodyState } from '../../src/publication/github-body.js';
 

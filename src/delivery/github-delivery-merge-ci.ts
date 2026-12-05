@@ -9,7 +9,7 @@ import { mergeResultTitle } from '../ci/merge-result.js';
 import { githubCompleteConnection as connection, githubConnection } from '../github/graphql-pagination.js';
 import { parallelGithubReads } from '../github/parallel-read.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import type { ReadinessConfig } from '../pr/pr-observation.js';
+import type { ReadinessConfig } from '../pr/observation.js';
 
 export const mergeCiFields = boardSuiteFields.replace('workflowRun{', 'workflowRun{displayTitle ')
   .replace('nodes{name status', 'nodes{steps(first:10){pageInfo{hasNextPage} nodes{name}} name status');

@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import type { FactoryConfig } from '../config/config.js';
-import { configCommandFlag } from '../config/config-source.js';
+import { configCommandFlag } from '../config/source.js';
 import { requireSessionPlacement, resolveBinding } from '../config/state/bindings.js';
 import { githubCommandContext } from '../cli/github-cli-context.js';
-import type { CliContext } from '../cli/cli-input.js';
+import type { CliContext } from '../cli/input.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import * as taskStatus from '../task/status.js';
 import { startupInputs } from './project.js';

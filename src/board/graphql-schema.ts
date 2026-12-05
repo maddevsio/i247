@@ -1,7 +1,7 @@
 import { taskFieldsDriver } from '../task-fields/driver.js';
 import { z } from 'zod';
 import { issueSchema } from '../task/observation.js';
-import { pullSchema } from '../pr/pr-observation.js';
+import { pullSchema } from '../pr/observation.js';
 import { githubConnection } from '../github/graphql-pagination.js';
 
 export const boardLabels = githubConnection(z.object({ name: z.string() }));

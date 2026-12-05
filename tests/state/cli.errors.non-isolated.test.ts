@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { expect, it, onTestFinished } from 'vitest';
 import { resetReceipt, stoppedInstallation, captureCoreFile } from '../fixtures/configuration/state-installation.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { runStateCli } from '../../src/state/cli.js';
 
 function operator() {

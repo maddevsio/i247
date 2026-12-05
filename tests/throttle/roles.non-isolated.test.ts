@@ -1,6 +1,6 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as test from 'vitest';
-import { currentThrottle, throttleCapacity, throttleQueueLimit, withThrottle } from '../../src/throttle/throttle-runtime.js';
+import { currentThrottle, throttleCapacity, throttleQueueLimit, withThrottle } from '../../src/throttle/runtime.js';
 import { renderCapacity } from '../../src/capacity/render-capacity.js';
 import { throttleScenario } from '../fixtures/throttle-fixture.js';
 

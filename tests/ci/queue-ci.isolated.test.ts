@@ -269,7 +269,7 @@ it('prepares a stale tuple before explicit CI on the current base workflow and l
 
 it.each(['ordinary', 'candidate'] as const)('ci-dispatch requests %s CI and notes an occupancy count/list mismatch', async lane => {
   const { runCli } = await import('../../src/cli/cli.js');
-  const loader = await import('../../src/config/config-file.js');
+  const loader = await import('../../src/config/file.js');
   vi.spyOn(loader, 'loadConfig').mockReturnValue(config);
   config.ci.precedence = 'cancel-when-saturated';
   vi.mocked(ci.ciSnapshot).mockReturnValueOnce(missing).mockReturnValue(green);

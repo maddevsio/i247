@@ -1,6 +1,6 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { join } from 'node:path';
-import { setConfigSource } from '../../src/config/config-source.js';
+import { setConfigSource } from '../../src/config/source.js';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import * as fs from 'node:fs';
 import { queueFacts, add, edit, expectDropReason, queueState, root, run, runDeadlineSequence, runWithTimers } from '../fixtures/delivery-queue-fixture.js';

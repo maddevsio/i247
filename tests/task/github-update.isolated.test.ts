@@ -6,7 +6,7 @@ import * as checkout from '../../src/task/checkout.js';
 import { inspect } from 'node:util';
 import { expect, it, vi } from 'vitest';
 import * as ownerGithubUpdate from '../../src/task/github-update.js';
-import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import * as ownerPrObservation from '../../src/pr/observation.js';
 import { prCheck, prStatus, readinessMarkdown } from '../../src/pr/status.js';
 import { projectTaskStatus } from '../../src/task/status.js';
 import { callTool, createGithubTools } from '../../src/tools/tools.js';

@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { configuration } from '../fixtures/config-fixture.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
@@ -14,7 +14,7 @@ import { runCli } from '../../src/cli/cli.js';
 import { mockSharedSensorWorker, scheduleInstallation } from '../fixtures/schedule-fixture.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
-import { loadConfig } from '../../src/config/config-file.js';
+import { loadConfig } from '../../src/config/file.js';
 
 it('runs configured schedules through flags and JSON, rendering only messages', async () => {
   const { runScheduleCli } = await import('../../src/schedules/schedule-cli.js');

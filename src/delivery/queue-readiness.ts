@@ -1,7 +1,7 @@
-import { invocationConfigFlag, selectedConfigSource } from '../config/config-source.js';
+import { invocationConfigFlag, selectedConfigSource } from '../config/source.js';
 import { ciNext, ciSnapshot } from '../ci/ci.js';
 import { decisionsFor } from '../publication/decisions.js';
-import { observePr, type ReadinessConfig } from '../pr/pr-observation.js';
+import { observePr, type ReadinessConfig } from '../pr/observation.js';
 import { prStatus } from '../pr/status.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

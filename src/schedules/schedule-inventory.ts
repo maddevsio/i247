@@ -2,13 +2,13 @@ import { isDeepStrictEqual } from 'node:util';
 import type { ScheduleDeclaration } from '../config/schedule-config.js';
 import { resolveScheduleDeclarations } from '../config/validation.js';
 import type { FactoryConfig } from '../config/config.js';
-import type { CoreState } from '../config/state/state-schema.js';
+import type { CoreState } from '../config/state/schema.js';
 import type { resolveBinding } from '../config/state/bindings.js';
-import type { ScheduleObservation } from '../config/state/state-schema.js';
+import type { ScheduleObservation } from '../config/state/schema.js';
 import { effectiveScheduleRevision } from './schedule-revision.js';
 
 /** Read projection of actual host receipts, not another persisted state or scheduler. */
-export type { ScheduleObservation } from '../config/state/state-schema.js';
+export type { ScheduleObservation } from '../config/state/schema.js';
 type Binding = ReturnType<typeof resolveBinding>;
 export type ScheduleInventoryContext = Readonly<{
   core: Pick<CoreState, 'installation' | 'configuration' | 'stop' | 'pending' | 'resolutions' | 'lifecycle' | 'recovery'> | null;

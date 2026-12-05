@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { refusePendingPublication } from '../../src/publication/github-body.js';
 import { retirePublications, supersedePublications } from '../../src/publication/state.js';
 import { canonicalState, githubFixture, pendingPublicationState } from '../fixtures/github-fixture.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';
 
 it('identifies the decision owner and distinguishes an exact retry from a new request', () => {

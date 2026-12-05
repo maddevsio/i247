@@ -2,7 +2,7 @@ import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { afterIssueFactsSaved, assign, checked, configured, data, decide, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { expect, it, vi } from 'vitest';
 import * as ciBrief from '../../src/ci/brief.js';
-import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { observePr, readinessForIssue } from '../../src/pr/observation.js';
 import * as ownerPrStatus from '../../src/pr/status.js';
 import * as ownerTaskStatus from '../../src/task/status.js';
 import * as ownerTaskVerbs from '../../src/task/verbs.js';

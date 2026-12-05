@@ -1,5 +1,5 @@
 import { ciSnapshot } from '../ci/ci.js';
-import type { PrObservation, ReadinessConfig } from './pr-observation.js';
+import type { PrObservation, ReadinessConfig } from './observation.js';
 export function nativeResult(source: string, config: ReadinessConfig, facts: PrObservation, verifiedCi?: ReturnType<typeof ciSnapshot> | null) {
   if (source === 'ci') return nativeCi(config, facts, verifiedCi);
   if (source === 'review') return nativeReview(facts);

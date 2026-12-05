@@ -5,8 +5,8 @@ import { ciNext, ciSnapshot } from '../../src/ci/ci.js';
 import * as cli from '../../src/cli/cli.js';
 import { scopedConfigFile, configuration as config, candidateSha as head, previousSha as merge } from '../fixtures/fixture.js';
 import { showCliCi } from '../../src/cli/ci.js';
-import { cliInput } from '../../src/cli/cli-input.js';
-import * as configFile from '../../src/config/config-file.js';
+import { cliInput } from '../../src/cli/input.js';
+import * as configFile from '../../src/config/file.js';
 
 const fixtureFile = scopedConfigFile();
 

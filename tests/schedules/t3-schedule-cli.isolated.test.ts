@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
-import { loadConfig } from '../../src/config/config-file.js';
+import { loadConfig } from '../../src/config/file.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { bindScheduleObservation } from '../../src/schedules/schedule-observations.js';
 import { startupFixture, startupProbe } from '../fixtures/onboarding/startup.js';

@@ -1,5 +1,5 @@
 import { githubExec } from '../github/process.js';
-import { github } from '../pr/pr-observation.js';
+import { github } from '../pr/observation.js';
 import { nativeOperationState, nativeOperationValue } from '../native/write.js';
 import { nativeTarget, type NativeOperation, type NativePlan } from '../native/plan.js';
 import { assertNativeIdentity } from '../native/read.js';

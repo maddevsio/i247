@@ -1,4 +1,4 @@
-import { isReadOnlyCapacity } from '../../src/capacity/capacity-observation-mode.js';
+import { isReadOnlyCapacity } from '../../src/capacity/observation-mode.js';
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import { execFile, execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';

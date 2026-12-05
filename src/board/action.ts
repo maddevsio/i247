@@ -3,12 +3,12 @@ import { deliveryStages, firstIncompleteWorkflowStage, reviewEvidenceRequired, w
 import type { FactoryConfig } from '../config/config.js';
 import type { Task, BoardFacts } from './row.js';
 import type { prIntegration } from '../pr/integration.js';
-import type { readinessForIssue, observePull as readPull } from '../pr/pr-observation.js';
+import type { readinessForIssue, observePull as readPull } from '../pr/observation.js';
 import type { prStatus } from '../pr/status.js';
 import { submissionRoles, planningRoles, deliveryRoles } from './action-roles.js';
 import { decisionsFor } from '../publication/decisions.js';
 import { taskLabelEqual } from '../config/policy.js';
-import { invocationConfigFlag, selectedConfigSource } from '../config/config-source.js';
+import { invocationConfigFlag, selectedConfigSource } from '../config/source.js';
 import { ciNext } from '../ci/ci.js';
 
 function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, integration: ReturnType<typeof prIntegration>, marks: Record<string, string>, contract: ReturnType<typeof readinessForIssue>, config: FactoryConfig, ci: BoardFacts['ci'], retainedReview: boolean) {

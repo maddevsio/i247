@@ -4,7 +4,7 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
 import { stringify } from 'yaml';
 import { authorize } from '../../src/config/authorization.js';
-import { loadConfig, withConfigSnapshot } from '../../src/config/config-file.js';
+import { loadConfig, withConfigSnapshot } from '../../src/config/file.js';
 import { writeDesired } from '../../src/config/desired-config.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { resetReceipt } from '../fixtures/configuration/state-installation.js';

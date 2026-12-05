@@ -1,7 +1,7 @@
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import { admissionRefusal } from '../../src/task/state.js';
 import { dependencyHeader as header } from '../fixtures/dependency-fixture.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { readyDependents, readyTask } from '../../src/task/dependencies.js';
 import { execFileSync } from 'node:child_process';
 import { configuration } from '../fixtures/fixture.js';

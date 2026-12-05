@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { runConfigCli } from '../../src/cli/config-cli.js';
 import { nodeEnvironment } from '../../src/runtime/cli-command.js';
 import { configuration } from '../fixtures/fixture.js';

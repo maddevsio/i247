@@ -5,7 +5,7 @@ import { triageNotification } from './stalled.js';
 import { z } from 'zod';
 import { currentDecision } from '../publication/github-body.js';
 import { finishGithubCommand, recordGithubDecision, updateGithubTask } from './github-update.js';
-import { github, verifyBodyWriter } from '../pr/pr-observation.js';
+import { github, verifyBodyWriter } from '../pr/observation.js';
 import { prStatus, type PublicationObservations } from '../pr/status.js';
 import { publishReviewComment } from '../cli/verb-publication.js';
 import { VerbRefusal } from '../model/verb-refusal.js';

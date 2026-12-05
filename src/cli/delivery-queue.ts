@@ -1,9 +1,9 @@
 import { githubNumberSchema } from '../model/github-number.js';
 import { deliveryConfigReceipt } from './config-application/receipt.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import * as deliveryQueue from '../delivery/deliver-queue.js';
 
-import { requireCliOptions, type CliContext } from './cli-input.js';
+import { requireCliOptions, type CliContext } from './input.js';
 
 export function deliverCliQueue(context: CliContext) {
   const values = requireCliOptions(context, ['config', 'project', 'role', 'session'], ['config', 'project', 'role', 'session', 'format', 'max', 'issues', 'quiet'], 'deliver-queue requires config, project, coordinator role, session and optional max and issues');

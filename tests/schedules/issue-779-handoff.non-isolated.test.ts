@@ -16,7 +16,7 @@ import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js'
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import * as instances from '../../src/platform/process-instance.js';
-import type { CoreState } from '../../src/config/state/state-schema.js';
+import type { CoreState } from '../../src/config/state/schema.js';
 
 afterEach(() => vi.restoreAllMocks());
 const actor = { role: 'coordinator', sessionId: 'controlled-owner' };

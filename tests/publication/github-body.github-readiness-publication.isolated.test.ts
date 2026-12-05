@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { expect, it } from 'vitest';
-import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import * as ownerPrObservation from '../../src/pr/observation.js';
 import { confirmPrCheck, prCheck, prStatus, publishReadiness, readinessMarkdown } from '../../src/pr/status.js';
 import * as ownerTaskStatus from '../../src/task/status.js';
 

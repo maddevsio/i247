@@ -7,7 +7,7 @@ import * as roleFixture from '../fixtures/role-capability-fixture.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import * as operationalFixture from '../fixtures/operational-config-fixture.js';
 import * as policy from '../../src/config/operational-values.js';
-import * as configFile from '../../src/config/config-file.js';
+import * as configFile from '../../src/config/file.js';
 import { githubExec } from '../../src/github/process.js';
 import * as fs from 'node:fs';
 import * as yaml from 'yaml';

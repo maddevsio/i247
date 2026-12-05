@@ -1,8 +1,8 @@
 import { issueProtocolState } from '../publication/github-issue-records.js';
-import { invocationConfigFlag } from '../config/config-source.js';
+import { invocationConfigFlag } from '../config/source.js';
 import { configuredDecision, decisionsFor } from '../publication/decisions.js';
 import { pendingPublications, publicationOwner } from '../publication/github-body.js';
-import { readinessForIssue, type ReadinessConfig } from '../pr/pr-observation.js';
+import { readinessForIssue, type ReadinessConfig } from '../pr/observation.js';
 import { rankedPriorities } from '../config/task-priority.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

@@ -4,7 +4,7 @@ type ExecOptions = child.ExecFileSyncOptionsWithStringEncoding;
 type SpawnOptions = child.SpawnSyncOptionsWithStringEncoding;
 import { withGithubRequest } from './limits.ts';
 import { githubRequest } from './request.ts';
-import { countGithubCall } from './github-accounting.ts';
+import { countGithubCall } from './accounting.ts';
 
 function request<T>(command: string, args: readonly string[], options: { input?: unknown; timeout?: number }, action: (args: readonly string[]) => T) {
   if (command !== 'gh') return action(args);

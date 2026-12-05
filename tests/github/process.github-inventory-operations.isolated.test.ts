@@ -5,7 +5,7 @@ import * as github from '../../src/github/process.js';
 import { it, vi } from 'vitest';
 import { handover } from '../../src/bootstrap/handover.js';
 import { runCli } from '../../src/cli/cli.js';
-import * as configFile from '../../src/config/config-file.js';
+import * as configFile from '../../src/config/file.js';
 
 it('binds task status and handover to owned assigned issue reads without a candidate', async () => {
   vi.spyOn(configFile, 'loadConfig').mockReturnValue(verbState.f.config);

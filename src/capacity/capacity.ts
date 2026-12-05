@@ -1,4 +1,4 @@
-import { githubGraphqlQuota } from '../github/github-graphql.js';
+import { githubGraphqlQuota } from '../github/graphql.js';
 import type { Policy } from '../config/policy.js';
 import { githubCore } from '../github/process.js';
 import { builtinCapacity } from './native.js';
@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { capacityResultSchema, externalCapacitySchema, type CapacitySnapshot } from './capacity-schema.js';
+import { capacityResultSchema, externalCapacitySchema, type CapacitySnapshot } from './schema.js';
 import { current } from './freshness.js';
 import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
 

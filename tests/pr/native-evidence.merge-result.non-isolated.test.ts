@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { nativeResult } from '../../src/pr/native-evidence.js';
-import { readinessForIssue, type PrObservation } from '../../src/pr/pr-observation.js';
+import { readinessForIssue, type PrObservation } from '../../src/pr/observation.js';
 import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 
 it('requires exact merge evidence and names merge/head/base in readiness', () => {

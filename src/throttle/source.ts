@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
-import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import type { CapacitySnapshot } from '../capacity/schema.js';
 import type { ThrottleConfig } from '../config/throttle-schema.js';
 
 const collectorBinding = z.object({ binding: z.string().regex(/^[a-f0-9]{64}$/) });

@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { rowAction } from './action.js';
 import { prIntegration } from '../pr/integration.js';
-import { type pullSchema, readinessForIssue, type observePull as readPull } from '../pr/pr-observation.js';
+import { type pullSchema, readinessForIssue, type observePull as readPull } from '../pr/observation.js';
 import { type observeCi, prStatus } from '../pr/status.js';
 import { supersedePublications } from '../publication/state.js';
 import { epicAction } from './epic.js';

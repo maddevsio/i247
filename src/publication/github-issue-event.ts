@@ -8,7 +8,7 @@ import { commitShaSchema } from '../model/commit-sha.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { sha256DigestSchema } from '../model/sha256-digest.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
+import { githubPages, type ReadinessConfig } from '../pr/observation.js';
 import { withIssueWriter } from './issue-writer.js';
 
 const prefix = '<!-- i247:event ';

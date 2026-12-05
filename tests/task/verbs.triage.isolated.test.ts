@@ -9,7 +9,7 @@ import * as fs from 'node:fs';
 import { join } from 'node:path';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { runCli } from '../../src/cli/cli.js';
-import * as configFile from '../../src/config/config-file.js';
+import * as configFile from '../../src/config/file.js';
 
 it('records triage through flags and JSON, preserves it on restart and retries without another reset', async () => {
   vi.spyOn(configFile, 'loadConfig').mockImplementation(() => verbState.f.config);

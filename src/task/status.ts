@@ -8,7 +8,7 @@ import { taskHeadings } from '../config/task-headings.js';
 import { taskFieldsDriver, type TaskFieldsDriver, type TaskFieldsIssue } from '../task-fields/driver.js';
 import { resolvedDecision, decisionsFor } from '../publication/decisions.js';
 import { observedRequirements } from '../publication/github-requirements.js';
-import { github, readinessForIssue, type PrObservation } from '../pr/pr-observation.js';
+import { github, readinessForIssue, type PrObservation } from '../pr/observation.js';
 import { z } from 'zod';
 import { publicationOwner, pendingPublications } from '../publication/github-body.js';
 import { observeTask, type TaskObservation } from './observation.js';

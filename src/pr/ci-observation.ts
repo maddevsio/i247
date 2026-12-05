@@ -1,6 +1,6 @@
 import type { CiJob } from '../ci/evidence.js';
 import { ciSnapshot } from '../ci/ci.js';
-import type { PrObservation, ReadinessConfig } from './pr-observation.js';
+import type { PrObservation, ReadinessConfig } from './observation.js';
 import type { PublicationObservations } from './publication-types.js';
 
 export function observeCi(config: ReadinessConfig, facts: PrObservation, completedJobs?: Map<string, CiJob[]>, observations?: PublicationObservations) {

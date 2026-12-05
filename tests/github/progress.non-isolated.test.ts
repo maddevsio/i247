@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { countGithubCall, recordGraphqlCost, withGithubCommand } from '../../src/github/github-accounting.js';
+import { countGithubCall, recordGraphqlCost, withGithubCommand } from '../../src/github/accounting.js';
 import { githubProgressCounters } from '../../src/github/progress.js';
 import { commandPhase, withPhaseProgress } from '../../src/platform/command-progress.js';
 

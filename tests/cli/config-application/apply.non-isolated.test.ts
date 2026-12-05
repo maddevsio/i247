@@ -7,7 +7,7 @@ import { consumeDeliveryConfiguration } from '../../../src/delivery/config-consu
 import * as applicationState from '../../../src/config/application-store.js';
 import { selectedCliInput as cliInput } from '../../fixtures/input/selected-cli.js';
 import { runConfigCli } from '../../../src/cli/config-cli.js';
-import { loadConfig, withConfigSnapshot } from '../../../src/config/config-file.js';
+import { loadConfig, withConfigSnapshot } from '../../../src/config/file.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { registerBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
 import { scheduleStatus } from '../../../src/schedules/schedule-observations.js';

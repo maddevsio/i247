@@ -27,7 +27,7 @@ function setup() {
 }
 
 it('removes one desired field, restores its default and repeats without another write', async () => {
-  const { loadConfig } = await import('../../src/config/config-file.js');
+  const { loadConfig } = await import('../../src/config/file.js');
   const s = setup();
   s.config.ci.runners = 7; s.config.ci.precedence = 'never';
   fs.writeFileSync(s.file, yaml.stringify(s.config));

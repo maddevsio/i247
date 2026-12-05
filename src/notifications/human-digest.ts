@@ -1,5 +1,5 @@
 import type { DigestMessage } from '../schedules/schedule-driver.js';
-import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import type { CapacitySnapshot } from '../capacity/schema.js';
 import { boardHumanBrief } from '../sensors/board-summary.js';
 import { hostLoadHumanBrief } from '../sensors/host-load.js';
 import { workerDigest } from './worker-digest.js';

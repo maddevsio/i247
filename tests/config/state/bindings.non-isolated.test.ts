@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { captureCoreFile, initializedInstallation, stateInstallation } from '../../fixtures/configuration/state-installation.js';
 import { checkBindingPlacement, registerBinding, requireSessionPlacement, resolveBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
-import type { BindingPlacement } from '../../../src/config/state/state-schema.js';
+import type { BindingPlacement } from '../../../src/config/state/schema.js';
 
 function graph() {
   const s = initializedInstallation();

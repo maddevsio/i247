@@ -1,5 +1,5 @@
 import { percentScale } from '../model/percent.js';
-import type { CapacitySnapshot } from '../capacity/capacity-schema.js';
+import type { CapacitySnapshot } from '../capacity/schema.js';
 import type { ThrottleBucket } from './evaluate.js';
 import type { ThrottleConfig } from '../config/throttle-schema.js';
 import { aggregateThrottleWindows } from './windows.js';

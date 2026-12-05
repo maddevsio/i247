@@ -2,7 +2,7 @@ import type { SendDriver } from '../../src/schedules/schedule-driver.js';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { sessionAlias } from '../../src/bootstrap/session-alias.js';
 import { notify } from '../../src/notifications/notify.js';
-import * as observation from '../../src/pr/pr-observation.js';
+import * as observation from '../../src/pr/observation.js';
 import { issueInstallation } from '../fixtures/github-update/issue-installation.js';
 import * as fixtures from '../fixtures/github-fixture.js';
 import { notificationFixture } from '../fixtures/notification-fixture.js';

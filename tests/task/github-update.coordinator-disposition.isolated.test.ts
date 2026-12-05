@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { updateGithubTask } from '../../src/task/github-update.js';
-import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { observePr, readinessForIssue } from '../../src/pr/observation.js';
 import { prStatus } from '../../src/pr/status.js';
 import { currentResult } from '../../src/publication/github-body.js';
 import { projectTaskStatus } from '../../src/task/status.js';
@@ -211,7 +211,7 @@ it.each(['stopped', 'completed'])('releases a %s decision owner without changing
 });
 
 it('verifies optional trusted READY at the canonical assignment boundary', async () => {
-  const graphql = await import('../../src/github/github-graphql.js');
+  const graphql = await import('../../src/github/graphql.js');
   f.config.githubReadiness!.trustedApprovers = ['trusted'];
   updateGithubTask(f.config, actors.coordinator, release());
   const body = f.issues.get(8)!.body;

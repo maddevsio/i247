@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { beforeEach, vi } from 'vitest';
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { observeTask } from '../../src/task/observation.js';
 import { taskStatus } from '../../src/task/status.js';
 import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';

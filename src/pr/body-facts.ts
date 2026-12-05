@@ -1,4 +1,4 @@
-import type { PrObservation, ReadinessConfig } from './pr-observation.js';
+import type { PrObservation, ReadinessConfig } from './observation.js';
 import { acceptanceCriteria } from './body-input.js';
 
 export function bodyProse(body: string) {

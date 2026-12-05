@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { observeCi } from '../../src/pr/ci-observation.js';
-import { readinessForIssue, type PrObservation } from '../../src/pr/pr-observation.js';
+import { readinessForIssue, type PrObservation } from '../../src/pr/observation.js';
 import { configuration, nativeCiEvidence, candidateSha } from '../fixtures/fixture.js';
 
 afterEach(() => vi.restoreAllMocks());

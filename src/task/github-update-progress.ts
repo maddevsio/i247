@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { type BodyState } from '../publication/github-body.js';
-import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, type ReadinessConfig } from '../pr/observation.js';
 import { observeTask } from './observation.js';
 
 function owned(state: BodyState, actor: Actor) {

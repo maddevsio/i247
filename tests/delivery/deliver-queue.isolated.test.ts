@@ -4,7 +4,7 @@ import { add, edit, expectDropReason, observeQueueMerge, queueState, run, runWit
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { runCli } from '../../src/cli/cli.js';
-import * as configFile from '../../src/config/config-file.js';
+import * as configFile from '../../src/config/file.js';
 import { deliverQueue, renderDeliveryQueue } from '../../src/delivery/deliver-queue.js';
 import { deliverySteps } from '../../src/delivery/step-log.js';
 import { actors } from '../fixtures/fixture.js';

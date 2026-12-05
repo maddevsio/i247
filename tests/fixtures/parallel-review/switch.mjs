@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 const { readTrackedConfig } = await import(pathToFileURL(resolve('dist/config/tracked-config.js')).href);
 const { readWorkflow } = await import(pathToFileURL(resolve('dist/config/workflow.js')).href);
-const { readinessForIssue } = await import(pathToFileURL(resolve('dist/pr/pr-observation.js')).href);
+const { readinessForIssue } = await import(pathToFileURL(resolve('dist/pr/observation.js')).href);
 const { requireEarlierDecisions } = await import(pathToFileURL(resolve('dist/publication/decisions.js')).href);
 const { bodyStateSchema, currentDecision } = await import(pathToFileURL(resolve('dist/publication/github-body.js')).href);
 const { ciSnapshot } = await import(pathToFileURL(resolve('dist/ci/ci.js')).href);

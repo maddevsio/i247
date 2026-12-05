@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { z } from 'zod';
 import { providerBackoff } from './backoff.js';
-import { QuotaFailure } from './capacity-quota.js';
+import { QuotaFailure } from './quota.js';
 
 type BeforeConsume = (reading: { identity: string; limits: unknown }) => string;
 const rpcRequestId = {

@@ -2,12 +2,12 @@ import { z } from 'zod';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
-import * as input from '../../src/cli/cli-input.js';
-import * as read from '../../src/cli/cli-read.js';
+import * as input from '../../src/cli/input.js';
+import * as read from '../../src/cli/read.js';
 import * as help from '../../src/cli/help.js';
 import { commandCatalog, commandHelp, roleCommands } from '../../src/cli/command-catalog.js';
 import type { Capability } from '../../src/config/config.js';
-import { loadConfig } from '../../src/config/config-file.js';
+import { loadConfig } from '../../src/config/file.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
 
 const file = scopedConfigFile();

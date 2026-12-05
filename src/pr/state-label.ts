@@ -2,9 +2,9 @@ import { issueProtocolState } from '../publication/github-issue-records.js';
 import { firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
 import { prIntegration } from './integration.js';
 import { z } from 'zod';
-import { github } from './pr-observation.js';
+import { github } from './observation.js';
 import { githubExec } from '../github/process.js';
-import type { PrObservation, ReadinessConfig } from './pr-observation.js';
+import type { PrObservation, ReadinessConfig } from './observation.js';
 
 type Row = { id: string; verdict: string; requiredForDelivery: boolean };
 

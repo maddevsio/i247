@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from 'node
 import { expect, it, vi } from 'vitest';
 import * as capacity from '../../src/capacity/capacity.js';
 import * as githubProcess from '../../src/github/process.js';
-import * as graphql from '../../src/github/github-graphql.js';
+import * as graphql from '../../src/github/graphql.js';
 
 function respondWithCapacity(raw: ReturnType<typeof external>) {
   execute.mockReturnValue({ status: 0, stdout: JSON.stringify(raw), stderr: '', pid: 1, output: [], signal: null });

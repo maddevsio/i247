@@ -6,7 +6,7 @@ import { parseConfig } from '../../src/config/config.js';
 import { ConfigValidationError } from '../../src/config/diagnostics.js';
 import { readFileSync } from 'node:fs';
 import { configuration } from '../fixtures/config-fixture.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 
 function current() {
   return parseConfig(parse(readFileSync('i247.yaml', 'utf8')), process.cwd());

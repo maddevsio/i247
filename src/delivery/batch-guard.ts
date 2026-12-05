@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { github, observePr, readinessForIssue } from '../pr/pr-observation.js';
+import { github, observePr, readinessForIssue } from '../pr/observation.js';
 import { requireQueueEvidence } from './queue-readiness.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { QueueContext } from './queue-context.js';

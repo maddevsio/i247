@@ -2,7 +2,7 @@ import { bodyStateSchema, type BodyState } from './github-body.js';
 import { boundHistory } from './github-history.js';
 import { issueResponse, type IssueResponse } from '../task/github-update-input.js';
 import { historyProtection } from '../runtime/history-protection.js';
-import { github, observePull, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, observePull, type ReadinessConfig } from '../pr/observation.js';
 import type { PublicationObservations } from '../pr/status.js';
 import { supersedePublications } from './state.js';
 import { saveIssueFacts } from './installation-issue-state.js';

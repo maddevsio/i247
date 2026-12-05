@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { capacityResultSchema } from '../../src/capacity/capacity-schema.js';
+import { capacityResultSchema } from '../../src/capacity/schema.js';
 import { throttleReasonsSchema } from '../../src/config/throttle-schema.js';
 import { localInventory } from '../../src/findings/local-service.js';
 import { renderBriefing } from '../../src/bootstrap/render-briefing-compact.js';
 import { renderCapacity } from '../../src/capacity/render-capacity.js';
-import * as observation from '../../src/pr/pr-observation.js';
+import * as observation from '../../src/pr/observation.js';
 import { writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as board from '../../src/board/board.js';

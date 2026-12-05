@@ -7,7 +7,7 @@ import { importStateRecords } from './import.js';
 import { reconcileExternal, resolveObligation } from './reconciliation.js';
 import { relocateState } from './relocation.js';
 import { registerGuard } from './guards.js';
-import type { CliContext } from '../cli/cli-input.js';
+import type { CliContext } from '../cli/input.js';
 import type { FactoryConfig } from '../config/config.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
 import { assertProject } from '../config/project-identity.js';
@@ -19,7 +19,7 @@ import { directoryHealth } from './directory-health.js';
 import { cleanState, resetState } from './maintenance.js';
 import { registerBinding, resolveBinding } from '../config/state/bindings.js';
 import { exportState, restoreState } from './recovery.js';
-import { bindingPlacementSchema } from '../config/state/state-schema.js';
+import { bindingPlacementSchema } from '../config/state/schema.js';
 import { renderStateHealth, renderStateRestore, renderStateRelocation } from './text.js';
 
 type Values = CliContext['values'];

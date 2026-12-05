@@ -1,5 +1,5 @@
 import { resolveHumanContact } from '../config/human-contact.js';
-import { configCommandFlag } from '../config/config-source.js';
+import { configCommandFlag } from '../config/source.js';
 import type { FactoryConfig } from '../config/config.js';
 import * as decisionPolicy from '../publication/decisions.js';
 import { operatingRules } from './operating-rules.js';

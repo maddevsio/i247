@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { expect, it } from 'vitest';
 import * as ownerCli from '../../src/cli/cli.js';
 import * as ownerGithubUpdate from '../../src/task/github-update.js';
-import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { observePr, readinessForIssue } from '../../src/pr/observation.js';
 import { prCheck, prStatus } from '../../src/pr/status.js';
 import * as ownerTaskStatus from '../../src/task/status.js';
 import * as ownerVerbRefusal from '../../src/model/verb-refusal.js';

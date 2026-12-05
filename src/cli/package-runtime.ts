@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { activateRuntime } from '../runtime/harness-runtime.js';
 import { updatePackage, updatePackageFromSource } from '../runtime/package-runtime.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { requireCliOptions, type CliContext } from './cli-input.js';
+import { requireCliOptions, type CliContext } from './input.js';
 
 const commonOptions = ['runtime', 'config', 'format'];
 const updateUsage = 'Select an installation with --runtime; update also requires --config and either --ref [--repo] or --artifact --sha --digest';

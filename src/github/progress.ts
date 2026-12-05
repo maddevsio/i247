@@ -1,4 +1,4 @@
-import { githubAccountingSnapshot } from './github-accounting.js';
+import { githubAccountingSnapshot } from './accounting.js';
 import type { DeliveryCounters } from '../platform/command-progress.js';
 
 /** Primary points refer only to GraphQL; absent observations retain the reporter's unknown state. */

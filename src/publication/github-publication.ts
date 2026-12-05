@@ -8,7 +8,7 @@ import { rethrowGithubRateLimit } from '../github/process.js';
 import { requirements } from './github-requirements.js';
 import type { IssueResponse } from '../task/github-update-input.js';
 import { issueResponse } from '../task/github-update-input.js';
-import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, type ReadinessConfig } from '../pr/observation.js';
 import { syncIssueStateLabel, writePrStateLabel } from '../pr/state-label.js';
 import type { PublicationObservations } from '../pr/status.js';
 import { confirmPrCheck, prCheck, readbackFacts } from '../pr/status.js';

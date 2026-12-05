@@ -1,7 +1,7 @@
 import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js';
 import { expect, it } from 'vitest';
 import * as ownerGithubUpdate from '../../src/task/github-update.js';
-import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import * as ownerPrObservation from '../../src/pr/observation.js';
 import * as ownerPrStatus from '../../src/pr/status.js';
 
 

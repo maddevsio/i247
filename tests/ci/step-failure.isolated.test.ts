@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import * as briefs from '../../src/ci/brief.js';
 import * as ci from '../../src/ci/ci.js';
 import { failedCiStep, failedStepTail, reportCiFailure } from '../../src/ci/step-failure.js';
-import * as accounting from '../../src/github/github-accounting.js';
+import * as accounting from '../../src/github/accounting.js';
 import { nativeCiEvidence } from '../fixtures/fixture.js';
 vi.mock('node:child_process', () => ({ spawnSync: vi.fn() }));
 afterEach(() => vi.resetAllMocks());

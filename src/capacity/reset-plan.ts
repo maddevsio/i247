@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { FactoryConfig } from '../config/config.js';
-import type { ProductQuota } from './capacity-quota.js';
+import type { ProductQuota } from './quota.js';
 import { resetAccount, resetWindowCount, type ResetLedger } from './reset-store.js';
 import { throttleBuckets } from '../throttle/observation.js';
 import { thresholdRemedy } from '../throttle/remedy.js';

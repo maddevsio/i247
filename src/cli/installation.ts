@@ -1,8 +1,8 @@
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { localBriefing } from '../bootstrap/briefing-mode.js';
-import type { CliContext } from './cli-input.js';
+import type { CliContext } from './input.js';
 import { commandRegistrations } from '../commands/registry.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { readTrackedConfig } from '../config/tracked-config.js';
 
 /** Resolve the single installation before quota preparation and admission. */

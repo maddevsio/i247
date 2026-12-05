@@ -1,4 +1,4 @@
-import { copyConfigSource } from './config-source.js';
+import { copyConfigSource } from './source.js';
 import { schemaConfigError } from './diagnostics.js';
 import { z } from 'zod';
 import { parse } from 'yaml';

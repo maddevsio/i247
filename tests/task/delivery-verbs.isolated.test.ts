@@ -244,7 +244,7 @@ it('repairs a transient closed-issue label failure through the warned deliver co
 
 it('warns on a missing base label and still cleans the branch and promotes dependents', async () => {
   deliveryCandidate();
-  const graphql = await import('../../src/github/github-graphql.js');
+  const graphql = await import('../../src/github/graphql.js');
   const branch = await import('../../src/delivery/branch.js');
   const dependencies = await import('../../src/task/dependencies.js');
   const settings = verbState.f.config.githubReadiness!;

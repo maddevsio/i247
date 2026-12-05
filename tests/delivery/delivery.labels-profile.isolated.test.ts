@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import * as priority from '../../src/ci/priority.js';
 import { mergeResultTitle } from '../../src/ci/merge-result.js';
-import { withGithubCommand } from '../../src/github/github-accounting.js';
+import { withGithubCommand } from '../../src/github/accounting.js';
 import { githubProgressCounters } from '../../src/github/progress.js';
 import { withPhaseProgress } from '../../src/platform/command-progress.js';
 import { deliverWithCi } from '../../src/task/delivery-ci.js';

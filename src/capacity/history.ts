@@ -1,4 +1,4 @@
-import { isReadOnlyCapacity } from './capacity-observation-mode.js';
+import { isReadOnlyCapacity } from './observation-mode.js';
 import { millisecondsPerSecond } from '../model/time-units.js';
 import { storagePath } from '../platform/storage-path.js';
 import { defaultPolicy } from '../config/policy.js';
@@ -7,9 +7,9 @@ import * as fs from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
-import { capacityResultSchema } from './capacity-schema.js';
+import { capacityResultSchema } from './schema.js';
 import { readQuotaJson } from './io.js';
-import { failedQuota, quotaReason, QuotaFailure, type ProductQuota } from './capacity-quota.js';
+import { failedQuota, quotaReason, QuotaFailure, type ProductQuota } from './quota.js';
 
 const recordSchema = z.object({ binding: z.string(), entry: capacityResultSchema.shape.products.element });
 const transient = new Set(['rate_limit_backoff', 'provider_rate_limited', 'provider_error', 'network_error', 'timeout', 'invalid_response', 'rpc_error']);

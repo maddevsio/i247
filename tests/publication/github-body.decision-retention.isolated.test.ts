@@ -9,7 +9,7 @@ import { resolvedDecision, decisionsFor } from '../../src/publication/decisions.
 import { historyProtection } from '../../src/runtime/history-protection.js';
 import { boundHistory } from '../../src/publication/github-history.js';
 import * as publication from '../../src/publication/state.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import * as github from '../fixtures/github-fixture.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';
 

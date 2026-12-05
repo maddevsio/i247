@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { projectTaskStatus } from '../../src/task/status.js';
 import { updateGithubTask } from '../../src/task/github-update.js';
 import { requirements } from '../../src/publication/github-requirements.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { retirePublications } from '../../src/publication/state.js';
 import { bodyTime, canonicalState, canonicalText, checkpointRequest, githubFixture, pendingPublicationState } from '../fixtures/github-fixture.js';
 import { actors, previousSha } from '../fixtures/fixture.js';

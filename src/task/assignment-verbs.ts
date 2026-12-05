@@ -4,7 +4,7 @@ import { releaseTaskCheckouts } from './checkout.js';
 import { requireWorkflowRole } from '../publication/workflow-admission.js';
 import { requireDecisionAssignment } from './github-decision-assignment.js';
 import type { VerbContext } from './verb-context.js';
-import { githubGraphqlQuota } from '../github/github-graphql.js';
+import { githubGraphqlQuota } from '../github/graphql.js';
 import { currentTaskExecution, delegateStart } from './delegate-start.js';
 import type { BodyState } from '../publication/github-body.js';
 

@@ -1,4 +1,4 @@
-import { withGithubCommand } from './github-accounting.ts';
+import { withGithubCommand } from './accounting.ts';
 import { githubNativeSpawn } from './native.ts';
 
 await withGithubCommand(() => {

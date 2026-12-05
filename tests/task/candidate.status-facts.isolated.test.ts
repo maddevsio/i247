@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { taskCandidate, taskSummary } from '../../src/task/candidate.js';
 import * as inventory from '../../src/bootstrap/handover.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { execFileSync } from 'node:child_process';
 import { renderTask } from '../../src/task/render-task-status.js';
 import { beforeEach, expect, it, vi } from 'vitest';

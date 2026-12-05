@@ -1,12 +1,12 @@
-import { persistedLimits } from '../config/state/state-schema.js';
+import { persistedLimits } from '../config/state/schema.js';
 import { sha256DigestSchema } from '../model/sha256-digest.js';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { coreStateSchema } from '../config/state/state-schema.js';
-import { safePath } from '../config/state/state-path.js';
+import { coreStateSchema } from '../config/state/schema.js';
+import { safePath } from '../config/state/path.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { directoryInventory, type OwnedArea } from './directory-health.js';
 

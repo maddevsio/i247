@@ -1,8 +1,8 @@
 import { localBriefing } from '../bootstrap/briefing-mode.js';
 import { authorize } from '../config/authorization.js';
-import type { CliContext } from '../cli/cli-input.js';
-import { loadConfig } from '../config/config-file.js';
-import { withThrottle } from './throttle-runtime.js';
+import type { CliContext } from '../cli/input.js';
+import { loadConfig } from '../config/file.js';
+import { withThrottle } from './runtime.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 /** Only commands that consume or project policy collect quota, and only for opted-in projects. */

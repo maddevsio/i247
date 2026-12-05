@@ -3,7 +3,7 @@ import { ciOccupancy } from '../ci/occupancy.js';
 import { ciSnapshot } from '../ci/ci.js';
 import type { FactoryConfig } from '../config/config.js';
 import { readThrottleLedger, saveThrottleLedger } from './ledger.js';
-import { requireThrottle, throttleKey } from './throttle-runtime.js';
+import { requireThrottle, throttleKey } from './runtime.js';
 import { withThrottleStore } from './store.js';
 
 /** Shared direct/queue admission retains uncertain requests before any external dispatch. */

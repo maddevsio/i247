@@ -15,7 +15,7 @@ import { type BodyState } from '../../src/publication/github-body.js';
 import { replaceBodyState } from './github-update/legacy-issue-body.js';
 import { configuration, actors, candidateSha, nativeCiEvidence } from './fixture.js';
 import { applyWorkerUpdate } from '../../src/task/github-update-progress.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { issueInstallation } from './github-update/issue-installation.js';
 import { githubBodySchema, githubGraphqlInputSchema, githubIssuePatchSchema, githubLabelsInputSchema, readGithubInput } from './input/github-request.js';
 

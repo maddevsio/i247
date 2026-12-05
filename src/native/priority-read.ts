@@ -2,7 +2,7 @@ import { githubGraphqlPages } from '../github/graphql-pagination.js';
 import { z } from 'zod';
 import { nativeConnection, nativeCost, nativeIssueSchema, nativeReference, nativeValueSelection } from './schema.js';
 import { nativeIssueNode } from './pagination.js';
-import { githubGraphqlRequest } from '../github/github-graphql.js';
+import { githubGraphqlRequest } from '../github/graphql.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { assertNativeIdentity } from './read.js';
 

@@ -8,7 +8,7 @@ import { mergeResultTitle } from '../../src/ci/merge-result.js';
 import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 import { dispatchCliCi, showCliCi } from '../../src/cli/ci.js';
 import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
-import * as configFile from '../../src/config/config-file.js';
+import * as configFile from '../../src/config/file.js';
 import * as occupancy from '../../src/ci/occupancy.js';
 import { shellCommands } from '../../src/documentation/shell.js';
 import { readFileSync } from 'node:fs';

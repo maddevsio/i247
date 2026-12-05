@@ -1,5 +1,5 @@
 import type { Actor } from '../config/authorization.js';
-import { observePr, verifyBodyWriter, type PrObservation, type ReadinessConfig } from './pr-observation.js';
+import { observePr, verifyBodyWriter, type PrObservation, type ReadinessConfig } from './observation.js';
 import type { PublicationObservations } from './publication-types.js';
 import { admitPublicationWriter, retirePublications } from '../publication/state.js';
 

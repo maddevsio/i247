@@ -14,7 +14,7 @@ import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { bindScheduleObservation, scheduleStatus } from '../../src/schedules/schedule-observations.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
-import type { ScheduleObservation } from '../../src/config/state/state-schema.js';
+import type { ScheduleObservation } from '../../src/config/state/schema.js';
 
 function managedSchedule() {
   const s = scheduleFixture('changed');

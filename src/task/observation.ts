@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { requirementsText } from '../cli/markdown-source.js';
 import { type BodyState } from '../publication/github-body.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
-import { github, githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, githubPages, type ReadinessConfig } from '../pr/observation.js';
 
 type RecordBase = { schemaVersion: 1; requestId: string; owner: string; workCycle: number };
 type RelatedRecord = RecordBase & { assignmentRequestId: string };

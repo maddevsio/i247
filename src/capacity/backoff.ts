@@ -1,4 +1,4 @@
-import { isReadOnlyCapacity } from './capacity-observation-mode.js';
+import { isReadOnlyCapacity } from './observation-mode.js';
 import { millisecondsPerSecond } from '../model/time-units.js';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { storagePath } from '../platform/storage-path.js';
 import { waitForLock } from '../platform/node-lock.js';
-import { QuotaFailure } from './capacity-quota.js';
+import { QuotaFailure } from './quota.js';
 
 /** Private credential-bound deadlines survive separate capacity invocations. */
 export function providerBackoff(provider: string, identity: string, delay?: number): void {

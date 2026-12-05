@@ -1,9 +1,9 @@
-import { quotaPoolLimit, quotaResetExpiryLimit, quotaUsedPercentLimit, quotaWindowDurationLimitMinutes } from './capacity-schema.js';
+import { quotaPoolLimit, quotaResetExpiryLimit, quotaUsedPercentLimit, quotaWindowDurationLimitMinutes } from './schema.js';
 import { maxFourDigitEpochSeconds, millisecondsPerSecond } from '../model/time-units.js';
 import { z } from 'zod';
 import { readCodexLimits } from './codex-session.js';
 import { quotaHistory } from './history.js';
-import { failedQuota, observedQuota, QuotaFailure, quotaReason, quotaWindow, type ProductQuota } from './capacity-quota.js';
+import { failedQuota, observedQuota, QuotaFailure, quotaReason, quotaWindow, type ProductQuota } from './quota.js';
 import { defaultPolicy } from '../config/policy.js';
 
 const balanceTextLimit = 64;

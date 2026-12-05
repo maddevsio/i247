@@ -18,7 +18,7 @@ import { ensureLabel, requireLabelsPublication } from '../task-fields/labels-wri
 import { observedRequirements, requirements } from '../publication/github-requirements.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
-import { readinessForIssue } from '../pr/pr-observation.js';
+import { readinessForIssue } from '../pr/observation.js';
 import { issueCreation, saveIssueCreation, saveIssueFacts } from '../publication/installation-issue-state.js';
 import { assertBodyBudget } from '../github/body-budget.js';
 import { taskLabelEqual } from '../config/policy.js';

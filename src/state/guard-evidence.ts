@@ -1,8 +1,8 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { coreStateSchema } from '../config/state/state-schema.js';
-import { safePath } from '../config/state/state-path.js';
+import { coreStateSchema } from '../config/state/schema.js';
+import { safePath } from '../config/state/path.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const observationSchema = coreStateSchema.pick({ guards: true }).extend({

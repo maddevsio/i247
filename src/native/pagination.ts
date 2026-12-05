@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { githubNumberSchema } from '../model/github-number.js';
-import { githubGraphqlRequest } from '../github/github-graphql.js';
+import { githubGraphqlRequest } from '../github/graphql.js';
 import { nativeCost } from './schema.js';
 
 const nativeIssueNodeResponse = z.object({ repository: z.record(z.string(), z.unknown()), rateLimit: nativeCost });

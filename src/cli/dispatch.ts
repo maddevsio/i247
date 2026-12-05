@@ -1,7 +1,7 @@
 import { acceptConfiguration } from '../config/state/config-adoption.js';
 import { policyNotices } from '../policy/turn-notices.js';
 import { withActionSensors } from '../sensors/action-sensors.js';
-import type { CliContext } from './cli-input.js';
+import type { CliContext } from './input.js';
 import { commandRegistrations } from '../commands/registry.js';
 import { callGithubTool } from './github-call.js';
 import { admitCliWriter } from './admission.js';

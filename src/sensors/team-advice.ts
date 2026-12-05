@@ -1,8 +1,8 @@
 import type { projectBoard } from '../board/board.js';
 import type { projectTaskFacts } from '../task/status.js';
 import type { FactoryConfig } from '../config/config.js';
-import type { CoreState } from '../config/state/state-schema.js';
-import type { throttleCapacity } from '../throttle/throttle-runtime.js';
+import type { CoreState } from '../config/state/schema.js';
+import type { throttleCapacity } from '../throttle/runtime.js';
 import type { projectThreadObservation } from './thread-observation/observation.js';
 import { selectCandidate } from '../capacity/candidate-selection.js';
 import { admissionRefusal } from '../task/state.js';

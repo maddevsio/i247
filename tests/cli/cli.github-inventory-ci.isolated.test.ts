@@ -4,7 +4,7 @@ import * as child from 'node:child_process';
 import { it, vi } from 'vitest';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { runCli } from '../../src/cli/cli.js';
-import * as loader from '../../src/config/config-file.js';
+import * as loader from '../../src/config/file.js';
 import { configuration, candidateSha } from '../fixtures/fixture.js';
 
 it('binds exact-head pinned CI and explicit dispatch with no existing run', async () => {

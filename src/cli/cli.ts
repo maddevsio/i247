@@ -1,10 +1,10 @@
 import { prettyJson } from '../output/json.js';
 import { selectInstallation } from './installation.js';
-import { withConfigSnapshot } from '../config/config-file.js';
+import { withConfigSnapshot } from '../config/file.js';
 import { runContext } from './dispatch.js';
 import * as help from './help.js';
 import { schemaDocument } from './command-schema.js';
-import { cliInput } from './cli-input.js';
+import { cliInput } from './input.js';
 import { withThrottleCommand } from '../throttle/command.js';
 import { withIssueInstallation } from '../publication/installation-issue-state.js';
 import * as cliProgress from './progress.js';

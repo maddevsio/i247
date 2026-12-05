@@ -1,6 +1,6 @@
 import { configSchema, type FactoryConfig } from '../config/config.js';
 import { inspectIgnore, localPath, queueStatePath, runtimeStateDirectory, runtimeStatePath } from '../config/local-ignore.js';
-import { stateLocation, stateSibling } from '../config/state/state-path.js';
+import { stateLocation, stateSibling } from '../config/state/path.js';
 import { operationalFilePath } from '../config/operational-store.js';
 
 interface LocalStateEntry {

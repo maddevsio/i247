@@ -1,6 +1,6 @@
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { z } from 'zod';
-import * as graphql from '../github/github-graphql.js';
+import * as graphql from '../github/graphql.js';
 import * as connections from '../github/graphql-pagination.js';
 import { boardLabels } from './graphql-schema.js';
 

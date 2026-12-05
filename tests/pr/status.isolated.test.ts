@@ -3,7 +3,7 @@ import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import * as ownerPrStatusFixture from '../fixtures/pr-status-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import * as ownerPrObservation from '../../src/pr/pr-observation.js';
+import * as ownerPrObservation from '../../src/pr/observation.js';
 import * as ownerPrStatus from '../../src/pr/status.js';
 
 function expectReadinessFailure(message: string, writes: number) {

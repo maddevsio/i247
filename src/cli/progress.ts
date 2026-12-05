@@ -1,6 +1,6 @@
 import { withPhaseProgress, withQuietProgress } from '../platform/command-progress.js';
 import { githubProgressCounters } from '../github/progress.js';
-import type { CliContext } from './cli-input.js';
+import type { CliContext } from './input.js';
 
 /** Consume the global flag before the command's own strict argument validation. */
 export function withCliProgress(context: CliContext, execute: () => void | Promise<void>) {

@@ -5,7 +5,7 @@ import { refuseUnfinishedCommand } from '../cli/command-receipt.js';
 import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { BodyState } from './github-body.js';
-import { github, verifyBodyWriter, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, verifyBodyWriter, type ReadinessConfig } from '../pr/observation.js';
 import { issueProtocolState } from './github-issue-records.js';
 import { saveIssueFacts } from './installation-issue-state.js';
 

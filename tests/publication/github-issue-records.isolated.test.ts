@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { parseIssueEvent } from '../../src/publication/github-issue-event.js';
 import { finishGithubCommand } from '../../src/publication/github-command.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { runTaskVerb } from '../../src/task/verbs.js';
 import { projectTaskStatus } from '../../src/task/status.js';
 import { updateGithubTask } from '../../src/task/github-update.js';

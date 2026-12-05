@@ -1,4 +1,4 @@
-import { withReadOnlyCapacity } from '../../src/capacity/capacity-observation-mode.js';
+import { withReadOnlyCapacity } from '../../src/capacity/observation-mode.js';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';

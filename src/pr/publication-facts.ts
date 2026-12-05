@@ -1,4 +1,4 @@
-import type { PrObservation } from './pr-observation.js';
+import type { PrObservation } from './observation.js';
 
 export function publicationFacts(facts: PrObservation) {
   const metadata = facts.metadata;

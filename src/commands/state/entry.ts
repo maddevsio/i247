@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { registerCommand } from '../registration.js';
-import { bindingPlacementSchema } from '../../config/state/state-schema.js';
+import { bindingPlacementSchema } from '../../config/state/schema.js';
 registerCommand({ name: 'state', order: 2, installation: true, permission: null,
   inputs: '<subcommand> [--config path] [--role id --session actual-thread-id] [--key selection --value confirmation --text provenance --apply --placement json] [--pr number --sha full-sha]',
   description: 'Inspect managed installation state; explicit initialization, binding, clean/reset/restore preview/apply export and archived work receipts.',

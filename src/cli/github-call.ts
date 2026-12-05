@@ -1,6 +1,6 @@
 import { assertProject } from '../config/project-identity.js';
 import * as fs from 'node:fs';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { renderDecision, renderUpdate } from './render-cli.js';
 import { callTool, createGithubTools } from '../tools/tools.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -8,7 +8,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 const toolCallPositionals = 2;
 const toolInputByteLimit = 65_536;
 
-import type { CliContext } from './cli-input.js';
+import type { CliContext } from './input.js';
 
 export function callGithubTool(context: CliContext) {
   const { values, positionals, name, output } = context;

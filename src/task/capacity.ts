@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
+import { githubPages, type ReadinessConfig } from '../pr/observation.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { unknownOwnership } from './state.js';
 

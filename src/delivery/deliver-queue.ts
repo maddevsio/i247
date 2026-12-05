@@ -11,7 +11,7 @@ import type { PublicationObservations } from '../pr/status.js';
 import { observeWithRetry } from './ci-retry.js';
 import { queueContext, type QueueContext } from './queue-context.js';
 import * as queueSelection from './queue-selection.js';
-import { readinessForIssue } from '../pr/pr-observation.js';
+import { readinessForIssue } from '../pr/observation.js';
 import { requireQueueCi } from './queue-readiness.js';
 import { runTaskVerb } from '../task/verbs.js';
 import { VerbRefusal } from '../model/verb-refusal.js';

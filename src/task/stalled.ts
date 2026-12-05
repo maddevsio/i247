@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { currentResult, type BodyState, type triageAction, type triageSchema } from '../publication/github-body.js';
 import { stalledThresholds, type stalledAdviceSchema, type FactoryConfig } from '../config/config.js';
 import { authorize, type Actor } from '../config/authorization.js';
-import type { ReadinessConfig } from '../pr/pr-observation.js';
+import type { ReadinessConfig } from '../pr/observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { stalledAdvice } from './stalled-advice.js';
 

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseDocument } from 'yaml';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { runCli } from '../../src/cli/cli.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { observedWorkflowStage, readWorkflow } from '../../src/config/workflow.js';

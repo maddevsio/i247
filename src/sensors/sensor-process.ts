@@ -1,10 +1,10 @@
-import type { GithubAccountingSnapshot } from '../github/github-accounting.js';
+import type { GithubAccountingSnapshot } from '../github/accounting.js';
 import type { WorkerBoard } from './thread-observation/current-roster.js';
 import { execFile, spawn } from 'node:child_process';
 import type { FactoryConfig } from '../config/config.js';
 import { defaultSensorTimeoutMs } from '../config/sensor-config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { selectedConfigSource } from '../config/config-source.js';
+import { selectedConfigSource } from '../config/source.js';
 
 type AcquisitionFailure = { status: 'pending/slow' | 'unavailable'; reason: string };
 type WorkerOutput = ({ data: unknown } | { failure: AcquisitionFailure } | { error: 'refused' | 'evaluation' }) & { cost: GithubAccountingSnapshot };
@@ -64,9 +64,9 @@ function groupWorker(args: string[], input: string, timeout: number, reply: Work
 /** A process boundary lets the deadline interrupt synchronous GitHub and command readers too. */
 export function sensorProcess(config: FactoryConfig, project: string, sensor: string, rawShared?: true, workerBoard?: WorkerBoard | null, role?: string, options?: { onCost?: (cost: GithubAccountingSnapshot) => void; signal?: AbortSignal; readOnly?: boolean }): Promise<unknown> {
   const module = new URL('./sense.js', import.meta.url);
-  const accounting = new URL('../github/github-accounting.js', import.meta.url);
+  const accounting = new URL('../github/accounting.js', import.meta.url);
   const refusal = new URL('../model/verb-refusal.js', import.meta.url);
-  const configSource = new URL('../config/config-source.js', import.meta.url);
+  const configSource = new URL('../config/source.js', import.meta.url);
   const script = `import { githubAccountingSnapshot, withGithubCommand } from ${JSON.stringify(accounting.href)};
     import { VerbRefusal } from ${JSON.stringify(refusal.href)};
     import { sense } from ${JSON.stringify(module.href)};

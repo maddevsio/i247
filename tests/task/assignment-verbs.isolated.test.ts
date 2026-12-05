@@ -1,8 +1,8 @@
 import { coreStore } from '../../src/config/state/core-store.js';
-import { githubAccountingSnapshot, withGithubCommand } from '../../src/github/github-accounting.js';
+import { githubAccountingSnapshot, withGithubCommand } from '../../src/github/accounting.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
-import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
+import { readinessForIssue, observePr } from '../../src/pr/observation.js';
 import { prStatus } from '../../src/pr/status.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -11,8 +11,8 @@ import * as fs from 'node:fs';
 import * as yaml from 'yaml';
 import { desiredScenario } from '../fixtures/operational-config-fixture.js';
 import { runCli } from '../../src/cli/cli.js';
-import * as configFile from '../../src/config/config-file.js';
-import * as graphql from '../../src/github/github-graphql.js';
+import * as configFile from '../../src/config/file.js';
+import * as graphql from '../../src/github/graphql.js';
 import * as released from '../../src/task/writer-release.js';
 import * as ownerTaskStatus from '../../src/task/status.js';
 
@@ -130,7 +130,7 @@ it('clears remerge re-check hints after publishing approval on the new head', ()
   expect(result.next).toContain('Accept');
 });
 it('includes selected launch hints and explicit notices while completing assignments', async () => {
-  const runtime = await import('../../src/throttle/throttle-runtime.js');
+  const runtime = await import('../../src/throttle/runtime.js');
   const candidate = { provider: 'opencode' as const, model: 'opencode-go/deepseek-v4.1-flash' };
   const launch = vi.spyOn(runtime, 'candidateLaunch').mockReturnValue({ candidate, reasons: ['codex below threshold until reset'], notice: null });
   expect(assign()).toMatchObject({ launch: { requestedProfile: verbState.f.config.roles.reviewer.profile, candidate, reason: asymmetric.stringContaining('codex below threshold until reset') },

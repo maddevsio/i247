@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { github, githubPages } from '../pr/pr-observation.js';
+import { github, githubPages } from '../pr/observation.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { nativeIssueSchema, nativeReference, type NativeIssue } from '../native/schema.js';
 import { assertNativeIdentity } from '../native/read.js';

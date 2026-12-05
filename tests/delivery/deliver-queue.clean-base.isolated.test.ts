@@ -4,7 +4,7 @@ import { deliverCandidate } from '../../src/delivery/delivery.js';
 import { expect, it, vi } from 'vitest';
 import * as ci from '../../src/ci/ci.js';
 import { cleanBaseCi, requireCarriedCi } from '../../src/ci/clean-base-ci.js';
-import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { observePr, readinessForIssue } from '../../src/pr/observation.js';
 import { candidateSha, nativeCiEvidence } from '../fixtures/fixture.js';
 
 

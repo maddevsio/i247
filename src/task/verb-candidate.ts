@@ -3,7 +3,7 @@ import { bindTaskCheckout } from './checkout.js';
 
 import { z } from 'zod';
 import { validateDecisionNotes } from '../publication/decisions.js';
-import { github } from '../pr/pr-observation.js';
+import { github } from '../pr/observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 import type { VerbContext } from './verb-context.js';

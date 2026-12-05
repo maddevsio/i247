@@ -7,7 +7,7 @@ import * as issueWriter from '../publication/issue-writer.js';
 import { end, readinessMarkdown, replaceReadiness, start } from './readiness-markdown.js';
 import { observePublication } from './candidate-observation.js';
 import { observeCi } from './ci-observation.js';
-import * as prObservation from './pr-observation.js';
+import * as prObservation from './observation.js';
 import { conciseProse } from './body-input.js';
 import { bodyProse } from './body-facts.js';
 import { readbackFacts, type PublicationObservations } from './publication-types.js';

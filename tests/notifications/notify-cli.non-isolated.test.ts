@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { notifyCli } from '../../src/notifications/notify-cli.js';
 import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
-import * as configFile from '../../src/config/config-file.js';
+import * as configFile from '../../src/config/file.js';
 import * as notifyOwner from '../../src/notifications/notify.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 

@@ -1,4 +1,4 @@
-import * as loader from '../../src/config/config-file.js';
+import * as loader from '../../src/config/file.js';
 import * as childProcess from 'node:child_process';
 import * as fixture from '../fixtures/fixture.js';
 import { recordDisplacedRun } from '../../src/ci/priority-retry.js';

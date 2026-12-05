@@ -8,7 +8,7 @@ import { runCli } from '../../src/cli/cli.js';
 import type { execFileSync } from 'node:child_process';
 import * as stateLabels from '../../src/pr/state-label.js';
 import { fixtureConfigFile } from '../fixtures/fixture.js';
-import * as observation from '../../src/pr/pr-observation.js';
+import * as observation from '../../src/pr/observation.js';
 import { writeFileSync } from 'node:fs';
 import { canonicalText, githubFixture } from '../fixtures/github-fixture.js';
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';

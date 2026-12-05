@@ -1,12 +1,12 @@
 import { observeInvocation } from '../state/guards.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { commandRegistrations } from '../commands/registry.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 import { requireSessionPlacement } from '../config/state/bindings.js';
 import { authorize } from '../config/authorization.js';
 
 import type { FactoryConfig } from '../config/config.js';
-import type { CliContext } from './cli-input.js';
+import type { CliContext } from './input.js';
 
 export function admitCliWriter(context: CliContext) {
   const { command, values } = context;

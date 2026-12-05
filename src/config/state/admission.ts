@@ -1,4 +1,4 @@
-import type { CoreState } from './state-schema.js';
+import type { CoreState } from './schema.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
 
 /** Process absence must be observed for every registered writer/guard; missing inventory is unknown. */

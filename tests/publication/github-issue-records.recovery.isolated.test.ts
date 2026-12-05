@@ -3,7 +3,7 @@ import { runCli } from '../../src/cli/cli.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { parseIssueEvent } from '../../src/publication/github-issue-event.js';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import * as graphql from '../../src/github/github-graphql.js';
+import * as graphql from '../../src/github/graphql.js';
 import { GithubRateLimit } from '../../src/github/process.js';
 import { withIssueInstallation } from '../../src/publication/installation-issue-state.js';
 import { requirements } from '../../src/publication/github-requirements.js';

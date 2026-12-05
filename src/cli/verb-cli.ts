@@ -4,7 +4,7 @@ import { progressQuiet } from '../platform/command-progress.js';
 import { checkoutCommands } from '../task/checkout.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { readFileSync } from 'node:fs';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { runTaskVerb } from '../task/verbs.js';
 
 export function runVerbCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void) {

@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import { authorize, type Actor } from '../config/authorization.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { coreStore } from '../config/state/core-store.js';
-import { coreStateSchema, type CoreState } from '../config/state/state-schema.js';
+import { coreStateSchema, type CoreState } from '../config/state/schema.js';
 import { processInstance } from '../platform/process-instance.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

@@ -4,11 +4,11 @@ import { throttleNow, throttlePolicy, throttleSnapshot } from '../fixtures/throt
 import { projectBoard } from '../../src/board/board.js';
 import { projectTaskFacts } from '../../src/task/status.js';
 import { taskFromIssue } from '../../src/task/observation.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { evaluateTeamAdvice, scheduledTeamAdvice } from '../../src/sensors/team-advice.js';
 import { projectThreadObservation } from '../../src/sensors/thread-observation/observation.js';
 import { snapshot } from './thread-observation/fixtures.js';
-import type { CoreState } from '../../src/config/state/state-schema.js';
+import type { CoreState } from '../../src/config/state/schema.js';
 import { sensorConfigSchema, teamAdviceSettings } from '../../src/config/sensor-config.js';
 import { augmentSenseReport, sense } from '../../src/sensors/sense.js';
 import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';

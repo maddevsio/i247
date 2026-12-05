@@ -16,7 +16,7 @@ import { readyDependents } from '../task/dependencies.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import * as githubProcess from '../github/process.js';
 import { z } from 'zod';
-import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, type ReadinessConfig } from '../pr/observation.js';
 import type { PublicationObservations } from '../pr/status.js';
 import { confirmPrCheck, prCheck, prStatus } from '../pr/status.js';
 

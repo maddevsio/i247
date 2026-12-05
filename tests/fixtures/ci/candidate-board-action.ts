@@ -1,7 +1,7 @@
 import { rowAction } from '../../../src/board/action.js';
 import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { readWorkflow } from '../../../src/config/workflow.js';
-import { readinessForIssue, type ReadinessConfig } from '../../../src/pr/pr-observation.js';
+import { readinessForIssue, type ReadinessConfig } from '../../../src/pr/observation.js';
 import type { projectTaskStatus } from '../../../src/task/status.js';
 import type { ciSnapshot } from '../../../src/ci/ci.js';
 

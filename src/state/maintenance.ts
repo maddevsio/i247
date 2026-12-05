@@ -6,8 +6,8 @@ import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { coreStore } from '../config/state/core-store.js';
 import { directoryHealth, type OwnedArea } from './directory-health.js';
-import { safePath, stateSibling } from '../config/state/state-path.js';
-import type { CoreState } from '../config/state/state-schema.js';
+import { safePath, stateSibling } from '../config/state/path.js';
+import type { CoreState } from '../config/state/schema.js';
 
 
 export function cleanState(config: FactoryConfig, apply: boolean, areas: OwnedArea[] = []) {

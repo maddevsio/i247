@@ -4,7 +4,7 @@ import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { humanDigest } from '../../src/notifications/human-digest.js';
 import { renderCapacity } from '../../src/capacity/render-capacity.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
-import type { CapacitySnapshot } from '../../src/capacity/capacity-schema.js';
+import type { CapacitySnapshot } from '../../src/capacity/schema.js';
 
 it('renders plain SUP provider groups and local window times from the same facts without granting paid continuation', () => {
   const message = digestFixture();

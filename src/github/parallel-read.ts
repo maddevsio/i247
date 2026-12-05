@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { withGithubRequest } from './limits.js';
-import { countGithubCall } from './github-accounting.js';
+import { countGithubCall } from './accounting.js';
 import { githubRequest } from './request.js';
 
 const parallelReadTimeoutMs = 35_000;

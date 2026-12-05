@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
-import { github, readinessForIssue } from '../pr/pr-observation.js';
+import { github, readinessForIssue } from '../pr/observation.js';
 import { taskCheckout } from './checkout.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

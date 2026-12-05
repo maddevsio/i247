@@ -2,7 +2,7 @@ import { issueProtocolState } from '../publication/github-issue-records.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { z } from 'zod';
 import { type BodyState } from '../publication/github-body.js';
-import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, type ReadinessConfig } from '../pr/observation.js';
 import { writeDeliveryState } from './github-delivery-record.js';
 import { verifyDeliveryFreshness } from './freshness.js';
 import type { DeliveryPull, DeliveryVerification } from './forge.js';

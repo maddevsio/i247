@@ -1,9 +1,9 @@
 import { githubNumberSchema } from '../model/github-number.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
-import { githubGraphqlRequest } from '../github/github-graphql.js';
+import { githubGraphqlRequest } from '../github/graphql.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
-import type { ReadinessConfig } from './pr-observation.js';
+import type { ReadinessConfig } from './observation.js';
 
 const page = { pageInfo: z.object({ hasNextPage: z.boolean().refine(value => !value, 'GraphQL label refresh exceeds the PR or label page limit; narrow the repository before retrying') }) };
 const schema = z.object({ repository: z.object({ label: z.object({ id: z.string() }).nullable(), pullRequests: z.object({ ...page, nodes: z.array(z.object({

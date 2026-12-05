@@ -1,11 +1,11 @@
 import { assertProject } from '../config/project-identity.js';
 import { readFileSync } from 'node:fs';
-import { loadConfig } from '../config/config-file.js';
+import { loadConfig } from '../config/file.js';
 import * as catalog from './catalog.js';
 import { projectAdrRoot } from './project.js';
 import { archiveAdr, newAdr, supersedeAdr } from './write.js';
 import { facts } from '../output/text.js';
-import type { CliContext } from '../cli/cli-input.js';
+import type { CliContext } from '../cli/input.js';
 import type { Adr } from './schema.js';
 
 export function runAdrCli(context: CliContext) {

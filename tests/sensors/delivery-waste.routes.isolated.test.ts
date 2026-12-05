@@ -7,8 +7,8 @@ import { runTaskVerb } from '../../src/task/verbs.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { humanDigest } from '../../src/notifications/human-digest.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
-import * as observation from '../../src/pr/pr-observation.js';
-import * as graphql from '../../src/github/github-graphql.js';
+import * as observation from '../../src/pr/observation.js';
+import * as graphql from '../../src/github/graphql.js';
 import * as api from '../../src/ci/api.js';
 import { sense } from '../../src/sensors/sense.js';
 

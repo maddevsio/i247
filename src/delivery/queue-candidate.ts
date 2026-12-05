@@ -1,6 +1,6 @@
-import { invocationConfigFlag } from '../config/config-source.js';
+import { invocationConfigFlag } from '../config/source.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
-import { liveBaseComparison, observePr, type ReadinessConfig } from '../pr/pr-observation.js';
+import { liveBaseComparison, observePr, type ReadinessConfig } from '../pr/observation.js';
 import { prStatus } from '../pr/status.js';
 import { prepareQueueMerge } from '../ci/queue-merge.js';
 import { VerbRefusal } from '../model/verb-refusal.js';

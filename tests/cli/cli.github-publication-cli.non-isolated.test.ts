@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import * as cli from '../../src/cli/cli.js';
 import * as commandReceipts from '../../src/cli/command-receipt.js';
-import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { observePr, readinessForIssue } from '../../src/pr/observation.js';
 import { prStatus } from '../../src/pr/status.js';
 import * as fixture from '../fixtures/fixture.js';
 import { taskUrl } from '../fixtures/github-fixture.js';

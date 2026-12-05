@@ -9,7 +9,7 @@ import { refusePendingPublication } from '../publication/github-body.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { githubExec as execFileSync } from '../github/process.js';
 import { z } from 'zod';
-import { github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, type ReadinessConfig } from '../pr/observation.js';
 
 const issueSchema = z.object({ number: githubNumberSchema, body: z.string().nullable(), state: z.enum(['open', 'closed']), labels: z.array(z.object({ name: z.string() })) });
 

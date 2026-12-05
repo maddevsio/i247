@@ -1,4 +1,4 @@
-import { invocationConfigFlag } from '../config/config-source.js';
+import { invocationConfigFlag } from '../config/source.js';
 import { stalledSignal } from './stalled.js';
 import { createHash } from 'node:crypto';
 import { retirePublications } from '../publication/state.js';

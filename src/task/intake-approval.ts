@@ -1,6 +1,6 @@
 import type { FactoryConfig } from '../config/config.js';
 import { z } from 'zod';
-import { githubGraphqlRequest } from '../github/github-graphql.js';
+import { githubGraphqlRequest } from '../github/graphql.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { requirements } from '../publication/github-requirements.js';
 import { taskLabelEqual } from '../config/policy.js';

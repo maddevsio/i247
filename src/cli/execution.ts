@@ -1,6 +1,6 @@
 import { authorize } from '../config/authorization.js';
-import { throttleCapacity } from '../throttle/throttle-runtime.js';
-import { loadConfig } from '../config/config-file.js';
+import { throttleCapacity } from '../throttle/runtime.js';
+import { loadConfig } from '../config/file.js';
 import * as cliOutput from './render-cli.js';
 import * as occupancy from '../ci/occupancy.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -8,7 +8,7 @@ import { requireReleasedWriter } from '../task/writer-release.js';
 import { consumeCapacityReset } from '../capacity/reset.js';
 import { runVerification } from '../quality/verification.js';
 
-import type { CliContext } from './cli-input.js';
+import type { CliContext } from './input.js';
 
 export function showCliCapacity(context: CliContext) {
   const { values, positionals, output } = context;

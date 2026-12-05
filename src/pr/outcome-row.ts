@@ -4,7 +4,7 @@ import { decisionCarryover } from '../config/decision-carryover.js';
 import { decisionsFor, resolvedDecision } from '../publication/decisions.js';
 import { currentResult } from '../publication/github-body.js';
 import { nativeResult } from './native-evidence.js';
-import type { PrObservation, ReadinessConfig } from './pr-observation.js';
+import type { PrObservation, ReadinessConfig } from './observation.js';
 
 export function outcomeRow(row: ReadinessConfig['outcomes'][number], config: ReadinessConfig, facts: PrObservation, verifiedCi?: ReturnType<typeof ciSnapshot> | null) {
   const metadata = facts.metadata;

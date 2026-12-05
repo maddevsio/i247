@@ -6,7 +6,7 @@ import { githubFixture, bodyTime } from '../fixtures/github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from '../fixtures/fixture.js';
 import { taskCandidate } from '../../src/task/candidate.js';
 import { resolvedDecision } from '../../src/publication/decisions.js';
-import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
+import { observePr, readinessForIssue } from '../../src/pr/observation.js';
 import { prStatus } from '../../src/pr/status.js';
 import { projectTaskStatus } from '../../src/task/status.js';
 import { renderTask } from '../../src/task/render-task-status.js';
@@ -106,7 +106,7 @@ function failGit() {
   });
 }
 it('shows current-head review and acceptance from the factory cwd even when carry-over Git fails', async () => {
-  const configFile = await import('../../src/config/config-file.js');
+  const configFile = await import('../../src/config/file.js');
   const { runGithubCommand } = await import('../../src/cli/github-cli.js');
   const temporary = temporaryDirectory('candidate-target-');
   onTestFinished(temporary.remove);

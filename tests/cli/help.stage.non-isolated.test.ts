@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import * as tracked from '../../src/config/tracked-config.js';
 import * as operational from '../../src/config/operational-store.js';
-import * as snapshots from '../../src/config/config-file.js';
+import * as snapshots from '../../src/config/file.js';
 import { runCli } from '../../src/cli/cli.js';
 import { cliHelp, helpCatalog } from '../../src/cli/help.js';
 import * as status from '../../src/task/status.js';

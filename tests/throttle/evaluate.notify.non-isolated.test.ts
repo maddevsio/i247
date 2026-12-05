@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { throttleSchema } from '../../src/config/throttle-schema.js';
 import { evaluateThrottle } from '../../src/throttle/evaluate.js';
 import { renderCapacity } from '../../src/capacity/render-capacity.js';
-import { requireThrottle, throttleCapacity, throttleQueueLimit, withThrottle } from '../../src/throttle/throttle-runtime.js';
+import { requireThrottle, throttleCapacity, throttleQueueLimit, withThrottle } from '../../src/throttle/runtime.js';
 import { throttleBucket, throttleNow, throttleScenario } from '../fixtures/throttle-fixture.js';
 
 it('defaults a crossed threshold to notice with no cap and retains its recovery boundary', () => {

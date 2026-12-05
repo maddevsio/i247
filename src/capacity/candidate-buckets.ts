@@ -2,7 +2,7 @@ import type { ThrottleConfig } from '../config/throttle-schema.js';
 import type { ThrottleBucket } from '../throttle/evaluate.js';
 import { aggregateThrottleWindows } from '../throttle/windows.js';
 import { providerBucket } from '../throttle/observation.js';
-import type { CapacitySnapshot } from './capacity-schema.js';
+import type { CapacitySnapshot } from './schema.js';
 
 type Quota = CapacitySnapshot['products'][number]['quota'];
 type Provider = NonNullable<ThrottleConfig['providers']['codex']>;

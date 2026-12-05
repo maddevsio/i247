@@ -1,4 +1,4 @@
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';

@@ -1,7 +1,7 @@
 import { run, verbState, data, configured, assign, review, decide } from '../fixtures/task-verb-fixture.js';
 import { expect, it, vi } from 'vitest';
 import { requirements } from '../../src/publication/github-requirements.js';
-import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
+import { readinessForIssue, observePr } from '../../src/pr/observation.js';
 import { prStatus, readinessMarkdown } from '../../src/pr/status.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { readWorkflow } from '../../src/config/workflow.js';

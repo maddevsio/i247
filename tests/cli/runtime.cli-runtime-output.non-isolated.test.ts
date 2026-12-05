@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import * as runtime from '../../src/runtime/harness-runtime.js';
 import { runCliRuntime } from '../../src/cli/runtime.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 
 afterEach(() => vi.restoreAllMocks());
 it.each(['harness-install', 'harness-rollback'])('%s keeps JSON stdout separate from runtime logs', command => {

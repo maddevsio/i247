@@ -1,7 +1,7 @@
 import { commandPhase } from '../platform/command-progress.js';
 import * as aliases from '../github/repository-alias.js';
 import { z } from 'zod';
-import { githubGraphqlRequest as observeGraphql } from '../github/github-graphql.js';
+import { githubGraphqlRequest as observeGraphql } from '../github/graphql.js';
 import { githubConnection } from '../github/graphql-pagination.js';
 import * as query from './query.js';
 import * as schema from './graphql-schema.js';

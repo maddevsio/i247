@@ -1,6 +1,6 @@
 import { ciActionableBrief } from '../ci/brief.js';
 import { ciSnapshot } from '../ci/ci.js';
-import type { PrObservation } from './pr-observation.js';
+import type { PrObservation } from './observation.js';
 
 
 

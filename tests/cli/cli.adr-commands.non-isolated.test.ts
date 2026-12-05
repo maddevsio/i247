@@ -10,7 +10,7 @@ import { validateAdrCatalog } from '../../src/adr/catalog.js';
 import { adrDirectory, adrRecord, saveAdr } from '../fixtures/adr-fixtures.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { runAdrCli } from '../../src/adr/cli.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
 import { z } from 'zod';
 import { adrSchema } from '../../src/adr/schema.js';

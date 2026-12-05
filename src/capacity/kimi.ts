@@ -1,4 +1,4 @@
-import { quotaWindowLimit, quotaWindowDurationLimitMinutes } from './capacity-schema.js';
+import { quotaWindowLimit, quotaWindowDurationLimitMinutes } from './schema.js';
 import { maxFourDigitEpochSeconds, millisecondsPerSecond, secondsPerMinute } from '../model/time-units.js';
 import { defaultPolicy } from '../config/policy.js';
 import { homedir } from 'node:os';
@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { quotaHistory } from './history.js';
 import * as usageIO from './io.js';
-import { failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './capacity-quota.js';
+import { failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './quota.js';
 
 const maxWindowSeconds = quotaWindowDurationLimitMinutes * secondsPerMinute;
 const providerUsedRatioLimit = 10;

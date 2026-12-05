@@ -1,7 +1,7 @@
 import * as githubProcess from '../github/process.js';
 import { z } from 'zod';
 import { retirePublications } from '../publication/state.js';
-import { github, githubPages, type ReadinessConfig } from '../pr/pr-observation.js';
+import { github, githubPages, type ReadinessConfig } from '../pr/observation.js';
 import type { PublicationObservations } from '../pr/status.js';
 export { deliverCandidate } from '../delivery/delivery.js';
 

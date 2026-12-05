@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
 import * as dependencies from '../../src/task/dependencies.js';
-import * as contracts from '../../src/pr/pr-observation.js';
+import * as contracts from '../../src/pr/observation.js';
 
 const statusCommands = z.object({ commands: z.array(z.object({ exit: z.int() })) });
 

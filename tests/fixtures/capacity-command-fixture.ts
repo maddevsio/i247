@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, vi, type MockInstance } from 'vitest';
 import * as githubProcess from '../../src/github/process.js';
-import * as observation from '../../src/pr/pr-observation.js';
-import * as graphql from '../../src/github/github-graphql.js';
+import * as observation from '../../src/pr/observation.js';
+import * as graphql from '../../src/github/graphql.js';
 import { configuration } from './fixture.js';
 
 export const observed = '2026-11-10T12:00:00Z';

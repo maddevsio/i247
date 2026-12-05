@@ -1,7 +1,7 @@
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { observedWorkflowStage, readWorkflow } from '../../src/config/workflow.js';
 import { runConfigCli } from '../../src/cli/config-cli.js';
-import { cliInput } from '../../src/cli/cli-input.js';
+import { cliInput } from '../../src/cli/input.js';
 import * as fs from 'node:fs';
 import * as paths from 'node:path';
 import * as yaml from 'yaml';

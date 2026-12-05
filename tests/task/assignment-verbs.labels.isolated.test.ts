@@ -1,6 +1,6 @@
 import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
 import { assignmentProposal } from '../fixtures/task-fields/labels-admission-fixture.js';
-import * as graphql from '../../src/github/github-graphql.js';
+import * as graphql from '../../src/github/graphql.js';
 import { expect, it, vi } from 'vitest';
 import { taskFieldsDriver } from '../../src/task-fields/driver.js';
 import * as githubProcess from '../../src/github/process.js';

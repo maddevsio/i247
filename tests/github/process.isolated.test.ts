@@ -1,7 +1,7 @@
 import { changeGithubLimits } from '../../src/github/limits-state.js';
 import { githubNativeParallelReads as runParallelReads } from '../../src/github/native.js';
 import { parallelGithubReads } from '../../src/github/parallel-read.js';
-import { withGithubCommand, commandAccounting } from '../../src/github/github-accounting.js';
+import { withGithubCommand, commandAccounting } from '../../src/github/accounting.js';
 import * as child from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
 import { githubCore, githubExec, githubSpawn, GithubRateLimit, rethrowGithubRateLimit } from '../../src/github/process.js';

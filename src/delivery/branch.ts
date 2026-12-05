@@ -1,6 +1,6 @@
 import * as githubProcess from '../github/process.js';
 import { z } from 'zod';
-import { github } from '../pr/pr-observation.js';
+import { github } from '../pr/observation.js';
 
 const branchSchema = z.object({ protected: z.boolean(), commit: z.object({ sha: z.string() }) });
 

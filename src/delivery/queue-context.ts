@@ -1,12 +1,12 @@
-import { selectedConfigSource } from '../config/config-source.js';
+import { selectedConfigSource } from '../config/source.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
 import { z } from 'zod';
-import { throttleQueueLimit } from '../throttle/throttle-runtime.js';
+import { throttleQueueLimit } from '../throttle/runtime.js';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { deliveryExecution } from '../config/delivery-config.js';
 import type { ProjectReadiness } from '../config/readiness.js';
-import { github, githubPages } from '../pr/pr-observation.js';
+import { github, githubPages } from '../pr/observation.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

@@ -8,7 +8,7 @@ import { repositoryAlias } from '../github/repository-alias.js';
 import { integrationFields, prIntegration } from '../pr/integration.js';
 import { z } from 'zod';
 import { ciSnapshot } from '../ci/ci.js';
-import { baseBehind, github, type ReadinessConfig } from '../pr/pr-observation.js';
+import { baseBehind, github, type ReadinessConfig } from '../pr/observation.js';
 import type { projectTaskStatus } from './status.js';
 import { decisionsFor } from '../publication/decisions.js';
 import { verdictText } from '../output/status-summary.js';

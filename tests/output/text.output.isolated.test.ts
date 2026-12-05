@@ -23,7 +23,7 @@ beforeEach(() => {
 });
 
 async function taskView(fixture: ReturnType<typeof githubFixture>) {
-  const observer = await import('../../src/pr/pr-observation.js');
+  const observer = await import('../../src/pr/observation.js');
   const settings = observer.readinessForIssue(fixture.config.githubReadiness!, 8);
   const status = (await import('../../src/task/status.js')).projectTaskStatus(settings, 8);
   const { renderTask } = await import('../../src/task/render-task-status.js');
@@ -105,7 +105,7 @@ it('keeps PR blockers and CI diagnostics plus their next actions when their fiel
   const long = 'Await independent evidence. '.repeat(200);
   const short = long.slice(0, 300) + '… (full: --format json)';
   const f = githubFixture();
-  const prObservation = await import('../../src/pr/pr-observation.js');
+  const prObservation = await import('../../src/pr/observation.js');
   const settings = prObservation.readinessForIssue(f.config.githubReadiness!, 8);
   const pr = (await import('../../src/pr/status.js')).prStatus(settings, prObservation.observePr(settings, 17));
   pr.rows[0].verdict = 'failed';

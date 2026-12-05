@@ -1,6 +1,6 @@
 import { assertBudget } from '../fixtures/github-budget.js';
 import * as github from '../../src/github/process.js';
-import * as graphql from '../../src/github/github-graphql.js';
+import * as graphql from '../../src/github/graphql.js';
 import { config, directory, execute, external } from '../fixtures/capacity-command-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';

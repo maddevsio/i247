@@ -4,7 +4,7 @@ import { publicationFacts, publicationSummary, pullDisposition } from './publica
 import { createHash } from 'node:crypto';
 import { ciNext, ciSnapshot } from '../ci/ci.js';
 import { prIntegration } from './integration.js';
-import type { PrObservation, ReadinessConfig } from './pr-observation.js';
+import type { PrObservation, ReadinessConfig } from './observation.js';
 import { outcomeRow } from './outcome-row.js';
 import { unmanagedPrSections } from './readiness-markdown.js';
 import { prStateLabel } from './state-label.js';

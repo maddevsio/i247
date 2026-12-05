@@ -5,7 +5,7 @@ import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { quotaHistory } from './history.js';
 import { quotaReset, quotaToken, readQuotaJson, readQuotaUsage } from './io.js';
-import { fullQuotaPercent, failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './capacity-quota.js';
+import { fullQuotaPercent, failedQuota, quotaReason, observedQuota, quotaWindow, QuotaFailure, type ProductQuota } from './quota.js';
 
 const quotaWindowMinutes = { rolling: 300, weekly: 10_080, monthly: null };
 

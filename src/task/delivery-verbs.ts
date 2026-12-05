@@ -1,7 +1,7 @@
-import { invocationConfigFlag } from '../config/config-source.js';
+import { invocationConfigFlag } from '../config/source.js';
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
-import { requireThrottle } from '../throttle/throttle-runtime.js';
+import { requireThrottle } from '../throttle/runtime.js';
 
 import { refusePendingPublication } from '../publication/github-body.js';
 import type { PublicationObservations } from '../pr/status.js';

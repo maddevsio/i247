@@ -3,7 +3,7 @@ import { requireGithubIdentity } from '../github/response-identity.js';
 import { boardCi, BoardCiObservationError } from '../board/ci.js';
 import { CiApiError } from '../ci/api.js';
 import { z } from 'zod';
-import * as observation from '../pr/pr-observation.js';
+import * as observation from '../pr/observation.js';
 import { ciSnapshot } from '../ci/ci.js';
 import type { PublicationObservations } from '../pr/publication-types.js';
 

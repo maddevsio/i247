@@ -1,7 +1,7 @@
 import * as fixture from '../fixtures/native-quota-fixture.js';
 import { expect, it } from 'vitest';
 import { collectCodex } from '../../src/capacity/codex.js';
-import { externalCapacitySchema } from '../../src/capacity/capacity-schema.js';
+import { externalCapacitySchema } from '../../src/capacity/schema.js';
 import { renderCapacity } from '../../src/capacity/render-capacity.js';
 
 function reply(extra: Record<string, unknown>) {

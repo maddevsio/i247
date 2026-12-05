@@ -1,8 +1,8 @@
 import { run, verbState, data } from '../fixtures/task-verb-fixture.js';
 import { prStatus } from '../../src/pr/readiness.js';
-import { observePr } from '../../src/pr/pr-observation.js';
+import { observePr } from '../../src/pr/observation.js';
 import { renderTask } from '../../src/task/render-task-status.js';
-import { readinessForIssue } from '../../src/pr/pr-observation.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import * as fs from 'node:fs';
 import { parse } from 'yaml';
 import { parseConfig } from '../../src/config/config.js';
