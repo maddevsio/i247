@@ -1,3 +1,4 @@
+import { runtimeStateDirectory } from '../config/local-ignore.js';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -14,7 +15,7 @@ const stateSchema = z.record(z.string(), receipt);
 export type ScheduleState = z.infer<typeof stateSchema>;
 
 export function scheduleStore(root: string, name: 'schedule' | 'notify' = 'schedule') {
-  const directory = join(root, '.state');
+  const directory = join(root, runtimeStateDirectory);
   const path = join(directory, `${name}.json`);
   const lock = join(directory, `${name}.lock`);
   mkdirSync(directory, { recursive: true });

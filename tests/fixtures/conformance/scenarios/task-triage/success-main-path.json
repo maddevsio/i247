@@ -66,10 +66,11 @@
     "git": [
       {
         "args": [
+          "--literal-pathspecs",
           "-C",
           "$ROOT",
-          "check-ignore",
-          "--quiet",
+          "ls-files",
+          "-z",
           "--",
           ".i247"
         ],
@@ -80,7 +81,20 @@
           "-C",
           "$ROOT",
           "check-ignore",
+          "--no-index",
           "--quiet",
+          "--",
+          ".i247/"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "--literal-pathspecs",
+          "-C",
+          "$ROOT",
+          "ls-files",
+          "-z",
           "--",
           ".i247"
         ],
@@ -91,7 +105,20 @@
           "-C",
           "$ROOT",
           "check-ignore",
+          "--no-index",
           "--quiet",
+          "--",
+          ".i247/"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "--literal-pathspecs",
+          "-C",
+          "$ROOT",
+          "ls-files",
+          "-z",
           "--",
           ".i247"
         ],
@@ -102,9 +129,34 @@
           "-C",
           "$ROOT",
           "check-ignore",
+          "--no-index",
           "--quiet",
           "--",
+          ".i247/"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "--literal-pathspecs",
+          "-C",
+          "$ROOT",
+          "ls-files",
+          "-z",
+          "--",
           ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--no-index",
+          "--quiet",
+          "--",
+          ".i247/"
         ],
         "stdout": ""
       }

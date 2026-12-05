@@ -48,11 +48,12 @@ check and the evidence that i247 reads. If exact-candidate support is missing,
 use the [factory workflow](../.github/workflows/check.yml) as a reference for a
 minimal adapter that preserves existing triggers, jobs and quality commands.
 
-Reproduce preflight refusals and test supported remedies. For an absent path
-refused by an ignore check, compare `git check-ignore -v --no-index` for the
-reported path and a representative nested path. If a directory-only pattern
-explains the difference, test a root-anchored pattern that matches both and rerun
-preflight. For a missing contract or permission, report the observed refusal,
+Run `i247 hello --format json` before the first write. The `localState`
+report lists configured state paths and flags missing ignore rules and tracked
+files. External paths have no suggested ignore pattern. Directory-only patterns
+such as `/.i247/` apply before the directory exists. Keep valid rules and include any missing patterns in the proposed
+bootstrap diff. Investigate tracked files separately.
+For a missing contract or permission, report the observed refusal,
 what still works and the smallest remedy or material decision. Continue unaffected setup.
 
 ## 3. Write and validate project configuration
