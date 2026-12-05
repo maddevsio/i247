@@ -54,6 +54,7 @@ function renderPreview(preview: NonNullable<PassResult['preview']>) {
   const { interval, digestBudget, sensors } = preview.effective;
   const timing = Object.entries({ interval, digestBudget, ...sensors }).map(([key, value]) =>
     `${key}=${value?.milliseconds == null ? 'unset' : `${value.milliseconds}ms`} (${value?.source ?? 'not applicable'})`);
+  if (preview.omittedSensors?.length) lines.push(`Omitted sensors: ${preview.omittedSensors.join(', ')}`);
   return [...lines, timing.join(' · '), renderSensorDiagnostics(preview.diagnostics ?? []).trimEnd()].filter(Boolean).join('\n') + '\n';
 }
 

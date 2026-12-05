@@ -206,12 +206,16 @@ async function prepareDueSnapshots(config: FactoryConfig, project: string, selec
   return failures;
 }
 
-function acquireDeclaration(config: FactoryConfig, project: string, settings: Schedule, roles: string[], context: AudienceContext) {
+async function acquireDeclaration(config: FactoryConfig, project: string, settings: Schedule, roles: string[], context: AudienceContext) {
   const sensors = settings.contents.sensors;
   const diagnostics = context.preview?.diagnostics;
   const options = { readOnly: context.preview !== undefined,
     diagnostics: diagnostics && ((entry: NonNullable<PreviewResult['diagnostics']>[number]) => { diagnostics.push(entry); }) };
-  if (settings.digestBudgetMs !== undefined) return collectSchedule(config, project, sensors, roles, { ...options, budgetMs: settings.digestBudgetMs });
+  if (settings.digestBudgetMs !== undefined) {
+    const { omittedSensors, ...report } = await collectSchedule(config, project, sensors, roles, { ...options, budgetMs: settings.digestBudgetMs });
+    if (context.preview && omittedSensors.length) context.preview.omittedSensors = omittedSensors;
+    return report;
+  }
   return observeSchedule(config, project, sensors, roles, context.observations, options);
 }
 

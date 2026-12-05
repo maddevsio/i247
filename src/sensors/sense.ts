@@ -107,7 +107,7 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
     if (!settings.command && !builtin) throw new VerbRefusal(`Sensor ${id} requires a command`);
     const schema = settings.command ? commandOutput : builtin!.schema;
     const timeout = settings.timeoutMs ?? defaultSensorTimeoutMs;
-    const measurement = measureSensor(acquisition?.diagnostics, Boolean(settings.command));
+    const measurement = measureSensor(acquisition?.diagnostics, Boolean(settings.command), Boolean(config.githubReadiness?.ciSource));
     const explicit = Boolean(sensor && !acquisition?.bounded);
     let data;
     try {

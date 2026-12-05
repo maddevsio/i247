@@ -81,6 +81,10 @@ export async function collectSchedule(config: FactoryConfig, project: string, se
     clearTimeout(timer);
     controller.abort();
   }
+  const omittedSensors = ids.filter(id => {
+    const report = retained.get(id);
+    return !report || report.sensors.some(sensor => sensor.status === 'pending/slow');
+  });
   for (const id of ids) {
     const entry = diagnostics.get(id);
     if (entry) options.diagnostics?.(entry.outcome === 'timeout' ? { ...entry, omitted: true } : entry);
@@ -88,6 +92,6 @@ export async function collectSchedule(config: FactoryConfig, project: string, se
       id, status: 'pending/slow', data: null, actNow: null, reason: 'Digest collection deadline elapsed',
     }, performance.now() - started), omitted: true });
   }
-  return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(),
+  return { version: 1, kind: 'sense', project, omittedSensors, observedAt: new Date().toISOString(),
     sensors: ids.flatMap(id => retained.get(id)?.sensors.filter(sensor => sensor.status !== 'pending/slow') ?? []) };
 }

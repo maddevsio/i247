@@ -130,6 +130,20 @@ it('exposes diagnostics through both owning CLI entry points', async () => {
     await expect(runCli(['schedule', 'run', ...args], output)).rejects.toThrow('require schedule run --id');
     await runCli(['schedule', 'run', '--id', 'digest', '--dry-run', '--config', path], output);
     expect(output.mock.lastCall?.[0]).toContain('digest/owner: would send');
+    read.mockImplementation(async (_active, _project, id) => {
+      if (id === 'lead-time') throw new worker.SensorAcquisitionFailure({ status: 'pending/slow', reason: 'Observation deadline' });
+      return { runsPerDelivery: 1 };
+    });
+    const focused = ['schedule', 'run', '--id', 'digest', '--dry-run', '--config', path, '--override', 'digestBudget=1s'];
+    await runCli(focused, output);
+    expect(output.mock.lastCall?.[0]).toContain('digest/owner: would send partial digest');
+    expect(output.mock.lastCall?.[0]).toContain('Omitted sensors: lead-time');
+    expect(output.mock.lastCall?.[0]).not.toContain('REST');
+    await runCli([...focused, '--format', 'json'], output);
+    const result: unknown = JSON.parse(output.mock.lastCall![0]);
+    expect(result).toMatchObject({ preview: { omittedSensors: ['lead-time'] }, messages: [{ role: 'owner', status: 'dry-run' }] });
+    expect(result).not.toHaveProperty('preview.diagnostics');
+    expect(existsSync(directory.path + '/.state')).toBe(false);
     config.notifications.channels.primary.events = ['message'];
     writeFileSync(path, JSON.stringify(config));
     await runCli(['schedule', 'run', '--id', 'digest', '--dry-run', '--config', path], output);

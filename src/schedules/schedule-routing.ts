@@ -48,7 +48,7 @@ export async function previewMessage(config: FactoryConfig, route: DigestRoute, 
     previewAudiences(preview, [message.role], result.quiet);
     return;
   }
-  const partial = preview.diagnostics?.some(entry => entry.omitted);
+  const partial = preview.omittedSensors?.length;
   previewAudiences(preview, [message.role], partial ? 'would send partial digest' : 'would send');
   return { ...proposal, ...result };
 }

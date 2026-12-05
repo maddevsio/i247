@@ -84,7 +84,7 @@ function effectiveValue(key: string, configured: number | undefined, overrides: 
 
 export type Preview = { id: string; force?: boolean; diagnostics?: boolean; override?: string };
 export type PreviewResult = { id: string; effective: ReturnType<typeof previewTiming>['effective'];
-  audiences: { role: string; reason: string }[]; diagnostics?: (SensorDiagnostic & { omitted?: true })[] };
+  omittedSensors?: string[]; audiences: { role: string; reason: string }[]; diagnostics?: (SensorDiagnostic & { omitted?: true })[] };
 
 export function selectPreview(config: FactoryConfig, work: [string, SensorSchedule][], preview: Preview) {
   const declaration = work.find(([id]) => id === preview.id);
