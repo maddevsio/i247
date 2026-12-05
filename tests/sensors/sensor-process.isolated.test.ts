@@ -140,3 +140,29 @@ it('signals the owned group at the configured deadline and reports timeout after
     await expect(read).rejects.toMatchObject({ code: 'ETIMEDOUT' });
   } finally { kill.mockRestore(); vi.useRealTimers(); }
 });
+
+it('reports measurements only from each sensor worker and leaves timed-out cost unknown', async () => {
+  const config = configuration();
+  const diagnostics = vi.fn<(entry: import('../../src/sensors/sensor-diagnostics.js').SensorDiagnostic) => void>();
+  vi.mocked(execFile).mockImplementation((...args: unknown[]) => {
+    const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void;
+    return { stdin: { end(payload: string) {
+      const { sensor } = JSON.parse(payload) as { sensor: string };
+      if (sensor === 'flow') {
+        callback(Object.assign(new Error('deadline'), { killed: true }), '', '');
+      } else {
+        const data = { status: 'partial', reason: 'Missing delivery evidence' };
+        const cost = { core: { calls: 2 }, graphql: { calls: 1, points: 'unknown' }, writes: 0 };
+        callback(null, JSON.stringify({ data, cost }), '');
+      }
+    } } } as never;
+  });
+  const options = { bounded: true, diagnostics } as const;
+  await Promise.all(['delivery-waste', 'flow'].map(id => sense(config, 'example', id, undefined, options)));
+  expect(diagnostics.mock.calls.map(([entry]) => entry)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 'delivery-waste', outcome: 'partial', reason: 'Missing delivery evidence',
+      github: { rest: 2, graphql: 1, writes: 0, points: 'unknown' } }),
+    expect.objectContaining({ id: 'flow', outcome: 'timeout', actNow: null,
+      github: { rest: 'unknown', graphql: 'unknown', writes: 'unknown', points: 'unknown' } }),
+  ]));
+});

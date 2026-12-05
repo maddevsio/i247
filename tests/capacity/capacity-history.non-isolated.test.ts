@@ -1,7 +1,8 @@
+import { withReadOnlyCapacity } from '../../src/capacity/capacity-observation-mode.js';
 import { z } from 'zod';
 import { capacityResultSchema } from '../../src/capacity/capacity-schema.js';
 import { quotaSandbox, resetQuotaSandbox } from '../fixtures/quota-fixture.js';
-import { chmodSync, renameSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, renameSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { quotaHistory } from '../../src/capacity/capacity-history.js';
@@ -102,4 +103,17 @@ it('recovers existing legacy quota history after rename without splitting the ca
   expect((await quotaHistory('claude', 'one', failure)).freshness).toBe('last_known');
   await quotaHistory('claude', 'one', collect);
   expect(readFileSync(join(directory, 'cache/project-24-7/capacity/claude.json'), 'utf8')).toContain('binding');
+});
+
+it('observes current and retained quota in read-only mode without creating or replacing history', async () => {
+  const preview = () => withReadOnlyCapacity(() => quotaHistory('claude', 'one', collect));
+  expect((await preview()).status).toBe('available');
+  expect(existsSync(path)).toBe(false);
+  await quotaHistory('claude', 'one', collect);
+  const initial = readFileSync(path, 'utf8');
+  vi.setSystemTime(now + 30);
+  await preview();
+  const retained = await withReadOnlyCapacity(() => quotaHistory('claude', 'one', failure));
+  expect(retained.freshness).toBe('last_known');
+  expect(readFileSync(path, 'utf8')).toBe(initial);
 });

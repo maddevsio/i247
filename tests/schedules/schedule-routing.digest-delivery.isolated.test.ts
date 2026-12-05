@@ -3,7 +3,7 @@ import { frame, http, reply, send } from '../fixtures/runtime/t3-transport.js';
 import { digestProjection, digestTransport } from '../fixtures/runtime/t3-digest-transport.js';
 import { testSchedule } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
-import { deliverT3Digest } from '../../src/runtime/t3-digest-delivery.js';
+import { deliverT3Digest, previewT3Digest } from '../../src/runtime/t3-digest-delivery.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 
 const active = { id: 'active-run', status: 'running', ordinal: 1, providerThreadId: 'provider-thread' };
@@ -185,4 +185,18 @@ it('refuses to write when the projection has ambiguous ownership or lacks pendin
   observe({ ...snapshot, runs: [...snapshot.runs, { ...snapshot.runs[1], id: 'second-pending' }] });
   await expect(pass(20, 3)).rejects.toThrow('delivery failed');
   expect(send).toHaveBeenCalledOnce();
+});
+
+it('uses the live queue plan for a read-only preview and suppresses identical pending text', async () => {
+  const { pass, observe, config } = deliveryFixture();
+  await pass(0, 1);
+  const queued = request(0);
+  observe(pending(queued));
+  const beforeDispatch = vi.fn();
+  const scope = JSON.stringify([config.root, config.id, 'quota']);
+  const proposal = { threadId: queued.threadId, scope, text: queued.text, steer: false, beforeDispatch, onQueueOnly: vi.fn() };
+  await expect(previewT3Digest(proposal)).resolves.toBeUndefined();
+  await expect(previewT3Digest({ ...proposal, text: 'changed digest' })).resolves.toBe('changed digest');
+  expect(send).toHaveBeenCalledOnce();
+  expect(beforeDispatch).not.toHaveBeenCalled();
 });

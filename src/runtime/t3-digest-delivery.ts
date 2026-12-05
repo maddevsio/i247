@@ -57,8 +57,8 @@ function digestCommand(thread: Projection, digest: Digest) {
   return command;
 }
 
-/** Observe once per eligible digest and issue at most one command against that observation. */
-export async function deliverT3Digest(digest: Digest) {
+async function withDigestCommand<T>(digest: Digest, scope: 'read' | readonly ['read', 'operate'],
+  apply: (command: ReturnType<typeof digestCommand>, origin: URL, token: string) => T | Promise<T>) {
   const { home, origin } = await discoverT3Reader();
   return withT3Session(home, async token => {
     const result = projection.safeParse(await boundedThread(origin, token, digest.threadId));
@@ -67,7 +67,17 @@ export async function deliverT3Digest(digest: Digest) {
     }
     const thread = result.data.projection;
     if (thread.thread.archivedAt || thread.thread.deletedAt) throw t3Refusal('THREAD_NOT_FOUND', 'the digest recipient is archived or deleted');
-    const command = digestCommand(thread, digest);
+    return apply(digestCommand(thread, digest), origin, token);
+  }, scope);
+}
+
+export function previewT3Digest(digest: Digest) {
+  return withDigestCommand(digest, 'read', command => command?.text);
+}
+
+/** Observe once per eligible digest and issue at most one command against that observation. */
+export function deliverT3Digest(digest: Digest) {
+  return withDigestCommand(digest, ['read', 'operate'], async (command, origin, token) => {
     if (!command) return 'unchanged' as const;
     const response = await t3OrchestrationRequest(origin, token, {
       tag: 'orchestration.dispatchCommand',
@@ -75,5 +85,5 @@ export async function deliverT3Digest(digest: Digest) {
     }, digest.beforeDispatch);
     if (!receipt.safeParse(response).success) throw t3Refusal('INCOMPATIBLE', 'invalid T3 message dispatch receipt');
     return { message: command.text };
-  }, ['read', 'operate']);
+  });
 }

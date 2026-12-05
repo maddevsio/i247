@@ -1,3 +1,4 @@
+import { measureSensor, type SensorDiagnostic } from './sensor-diagnostics.js';
 import type { WorkerBoard } from './thread-observation/current-roster.js';
 import { threadObservationForAudience } from './thread-observation/sensor.js';
 import { execFileSync } from 'node:child_process';
@@ -20,7 +21,7 @@ type AdviceSnapshots = Omit<Parameters<typeof evaluateTeamAdvice>[0], 'config' |
 type AdviceResult = ReturnType<typeof evaluateTeamAdvice>;
 type Acquisition = ({ shared: true; inline?: true; bounded?: never; workerBoard?: WorkerBoard | null }
   | { bounded: true; shared?: never; inline?: never }
-  | { inline: true; shared?: never; bounded?: never }) & { queueDeadline?: number };
+  | { inline: true; shared?: never; bounded?: never }) & { queueDeadline?: number; diagnostics?: (entry: SensorDiagnostic) => void; signal?: AbortSignal; readOnly?: boolean };
 
 /** Compose once from the caller's acquired cycle; absent snapshots never trigger retrieval. */
 export function augmentSenseReport<T extends object>(config: FactoryConfig, report: T, snapshots?: AdviceSnapshots, role?: string): T & { teamAdvice?: AdviceResult } {
@@ -67,7 +68,7 @@ function observationFailure(error: unknown, timeout: number, explicit: boolean) 
 function observationWorker(settings: SensorConfig, targeted: boolean, acquisition?: Acquisition) {
   const shared = acquisition?.shared;
   const boundedBuiltin = targeted && !settings.command && settings.timeoutMs !== undefined;
-  const useWorker = !acquisition?.inline && (!targeted || acquisition?.bounded || boundedBuiltin || shared && !settings.command);
+  const useWorker = !acquisition?.inline && (!targeted || acquisition?.signal || acquisition?.bounded || boundedBuiltin || shared && !settings.command);
   const rawShared: true | undefined = boundedBuiltin || shared ? true : undefined;
   return { useWorker, rawShared };
 }
@@ -77,6 +78,16 @@ function threadAcquisition(id: string, acquisition?: Acquisition, role?: string)
   const board = thread?.shared ? thread.workerBoard : undefined;
   const deadline = thread?.queueDeadline;
   return { board, deadline, inline: board !== undefined || deadline !== undefined || id === 'thread-observation' && Boolean(role) };
+}
+
+function readObservation(config: FactoryConfig, project: string, id: string, settings: SensorConfig, targeted: boolean,
+  role: string | undefined, acquisition: Acquisition | undefined, cost: ReturnType<typeof measureSensor>['cost']) {
+  const { useWorker, rawShared } = observationWorker(settings, targeted, acquisition);
+  const thread = threadAcquisition(id, acquisition, role);
+  if (useWorker) return sensorProcess(config, project, id, rawShared, thread.board, role, { onCost: cost, signal: acquisition?.signal, readOnly: acquisition?.readOnly });
+  if (settings.command) return commandData(settings.command, config.root, settings.timeoutMs ?? defaultSensorTimeoutMs);
+  if (thread.inline) return threadObservationSensor(config, project, thread.board, thread.deadline, role);
+  return builtinSensors[id as keyof typeof builtinSensors].read(config, project);
 }
 
 /** One observation per selected sensor; no schedules, writes or inferred missing values. */
@@ -91,24 +102,19 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
     if (!settings.command && !builtin) throw new VerbRefusal(`Sensor ${id} requires a command`);
     const schema = settings.command ? commandOutput : builtin!.schema;
     const timeout = settings.timeoutMs ?? defaultSensorTimeoutMs;
-    const { useWorker, rawShared } = observationWorker(settings, Boolean(sensor), acquisition);
-    const thread = threadAcquisition(id, acquisition, role);
+    const measurement = measureSensor(acquisition?.diagnostics, Boolean(settings.command));
+    const explicit = Boolean(sensor && !acquisition?.bounded);
     let data;
     try {
-      let observation: unknown;
-      if (useWorker) observation = await sensorProcess(config, project, id, rawShared, thread.board, role);
-      else if (settings.command) observation = commandData(settings.command, config.root, timeout);
-      else if (thread.inline) observation = await threadObservationSensor(config, project, thread.board, thread.deadline, role);
-      else observation = await builtin!.read(config, project);
-      data = schema.parse(observation);
+      data = schema.parse(await readObservation(config, project, id, settings, Boolean(sensor), role, acquisition, measurement.cost));
     } catch (error) {
-      return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, actNow: null, thresholds: [],
-        ...observationFailure(error, timeout, Boolean(sensor)) };
+      return measurement.finish({ id, audience: settings.audience, schema: z.toJSONSchema(schema), data: null, actNow: null, thresholds: [],
+        ...observationFailure(error, timeout, explicit) });
     }
     if (id === 'thread-observation' && !shared) data = commandOutput.parse(threadObservationForAudience(data, role));
     const thresholds = crossedThresholds(data, settings.thresholds);
     const belowThreshold = id === 'thread-observation' ? null : false;
-    return { id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0 ? true : belowThreshold, thresholds };
+    return measurement.finish({ id, audience: settings.audience, schema: z.toJSONSchema(schema), data, status: 'observed', actNow: thresholds.length > 0 ? true : belowThreshold, thresholds });
   }));
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
 }
