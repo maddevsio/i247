@@ -3,8 +3,8 @@ import * as ownerGithubUpdateFixture from '../fixtures/github-update-fixture.js'
 import { expect, it, vi } from 'vitest';
 import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installation.js';
 import * as ownerPrObservation from '../../src/pr/pr-observation.js';
-import * as ownerPrStatus from '../../src/pr/pr-status.js';
-import { projectTaskStatus } from '../../src/task/task-status.js';
+import * as ownerPrStatus from '../../src/pr/status.js';
+import { projectTaskStatus } from '../../src/task/status.js';
 import { parseIssueEvent } from '../../src/publication/github-issue-event.js';
 
 

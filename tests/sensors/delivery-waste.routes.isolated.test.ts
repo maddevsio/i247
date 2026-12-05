@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { actors, nativeCiEvidence } from '../fixtures/fixture.js';
 import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fixture.js';
 import { deliverySteps } from '../../src/delivery/delivery-step-log.js';
-import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { runTaskVerb } from '../../src/task/verbs.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { humanDigest } from '../../src/notifications/human-digest.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';

@@ -1,8 +1,8 @@
 import * as progress from '../platform/command-progress.js';
-import type { DeliveryForge } from './delivery-forge.js';
+import type { DeliveryForge } from './forge.js';
 import { githubDelivery } from './github-delivery.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
-import type { PublicationObservations } from '../pr/pr-status.js';
+import type { PublicationObservations } from '../pr/status.js';
 
 function readAfterWrite<T>(write: () => void, read: () => T, confirmed: (observed: T) => boolean): T {
   try {

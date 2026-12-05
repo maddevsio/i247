@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { stateInstallation } from '../fixtures/configuration/state-installation.js';
 import { importStateRecords } from '../../src/state/import.js';
-import { reconcileApplication } from '../../src/config/config-application.js';
+import { reconcileApplication } from '../../src/config/application.js';
 
 function observed() {
   const s = stateInstallation(), path = join(s.temp.path, 'source.json');

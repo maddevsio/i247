@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { join } from 'node:path';
 import * as checkout from '../../src/task/checkout.js';
-import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { runTaskVerb } from '../../src/task/verbs.js';
 import { githubFixture } from '../fixtures/github-fixture.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';

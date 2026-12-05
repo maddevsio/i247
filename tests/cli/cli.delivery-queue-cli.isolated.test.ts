@@ -55,7 +55,7 @@ it('preserves rate-limit refusals and validates priority configuration', async (
 
 it('records the exact real queue snapshot even in quiet mode, without an apply gate', async () => {
   const { applicationScenario } = await import('../fixtures/configuration/config-application.js');
-  const { applicationStore } = await import('../../src/config/config-application-store.js');
+  const { applicationStore } = await import('../../src/config/application-store.js');
   const s = applicationScenario();
   queueState.config = s.config;
   const args = ['deliver-queue', '--quiet', '--config', s.file, '--role', 'coordinator', '--session', 'bound', '--format', 'json'];

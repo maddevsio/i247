@@ -1,4 +1,4 @@
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { markdownLines } from '../cli/markdown-source.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { references } from './template.js';

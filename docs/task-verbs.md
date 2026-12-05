@@ -516,7 +516,7 @@ Each row accepts status `verified`, `in-progress` or `failed`, evidence links an
 remaining work / owner. Prefix `remaining` with `[gates]` only when the sole remaining work is current result, CI, review and acceptance. Publication verifies these marked pending rows once all required current outcome facts pass. Unmarked rows, including post-landing live measurements, remain unchanged. Verified rows require evidence. Unknown or duplicate AC IDs
 refuse. JSON requests use the same `ac-evidence` JSON string flag value.
 `githubReadiness.prBody.summaryLimit` and `notesLimit` bound worker prose in
-characters; the [publisher](../src/pr/pr-publication.ts) owns fallback limits
+characters; the [publisher](../src/pr/publication.ts) owns fallback limits
 and the [schema](../src/config/config.ts) owns bounds. Refusals name the limit.
 Full revision identifiers remain in machine evidence; PR presentation uses short IDs.
 

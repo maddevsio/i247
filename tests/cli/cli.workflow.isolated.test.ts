@@ -1,5 +1,5 @@
 import { run, verbState, data } from '../fixtures/task-verb-fixture.js';
-import { prStatus } from '../../src/pr/pr-readiness.js';
+import { prStatus } from '../../src/pr/readiness.js';
 import { observePr } from '../../src/pr/pr-observation.js';
 import { renderTask } from '../../src/task/render-task-status.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
@@ -27,7 +27,7 @@ function alternative() {
 import { expect, it, vi } from 'vitest';
 import * as carryover from '../../src/config/decision-carryover.js';
 import * as workflowApi from '../../src/config/workflow.js';
-import { projectTaskStatus } from '../../src/task/task-status.js';
+import { projectTaskStatus } from '../../src/task/status.js';
 import { taskCandidate } from '../../src/task/candidate.js';
 import * as decisions from '../../src/publication/decisions.js';
 

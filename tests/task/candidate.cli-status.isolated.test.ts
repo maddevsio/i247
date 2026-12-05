@@ -2,7 +2,7 @@ import * as githubFixtures from '../fixtures/github-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
-import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { runTaskVerb } from '../../src/task/verbs.js';
 import { testConfigFile } from '../fixtures/config-file.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';
 

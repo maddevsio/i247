@@ -8,7 +8,7 @@ import { configurationContext } from '../policy/config-application-context.js';
 import * as adrOwner from '../adr/project.js';
 import { briefingRules } from '../bootstrap/briefing-rules.js';
 import * as githubContext from './github-cli-context.js';
-import * as taskStatus from '../task/task-status.js';
+import * as taskStatus from '../task/status.js';
 import { renderBriefingSection } from '../bootstrap/render-briefing.js';
 import * as boardOwner from '../board/board.js';
 import { throttleBoard } from '../throttle/board.js';

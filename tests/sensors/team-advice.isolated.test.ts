@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { boardState, issue, owned } from '../fixtures/board-fixture.js';
 import { throttleNow, throttlePolicy, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 import { projectBoard } from '../../src/board/board.js';
-import { projectTaskFacts } from '../../src/task/task-status.js';
+import { projectTaskFacts } from '../../src/task/status.js';
 import { taskFromIssue } from '../../src/task/task-observation.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { evaluateTeamAdvice, scheduledTeamAdvice } from '../../src/sensors/team-advice.js';

@@ -3,8 +3,8 @@ import { boundHistory } from './github-history.js';
 import { issueResponse, type IssueResponse } from '../task/github-update-input.js';
 import { historyProtection } from '../runtime/history-protection.js';
 import { github, observePull, type ReadinessConfig } from '../pr/pr-observation.js';
-import type { PublicationObservations } from '../pr/pr-status.js';
-import { supersedePublications } from './publication-state.js';
+import type { PublicationObservations } from '../pr/status.js';
+import { supersedePublications } from './state.js';
 import { saveIssueFacts } from './installation-issue-state.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

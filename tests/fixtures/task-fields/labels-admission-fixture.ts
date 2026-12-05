@@ -1,4 +1,4 @@
-import { observeVerb } from '../../../src/task/task-verb-context.js';
+import { observeVerb } from '../../../src/task/verb-context.js';
 import { prepareVerbCandidate } from '../../../src/task/verb-candidate.js';
 import { verbReceipt } from '../../../src/task/verb-receipt.js';
 import { assignOperation } from '../../../src/task/assignment-verbs.js';

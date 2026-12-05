@@ -1,7 +1,7 @@
 import { prettyJson } from '../output/json.js';
 import { selectInstallation } from './installation.js';
 import { withConfigSnapshot } from '../config/config-file.js';
-import { runContext } from './cli-dispatch.js';
+import { runContext } from './dispatch.js';
 import * as help from './help.js';
 import { schemaDocument } from './command-schema.js';
 import { cliInput } from './cli-input.js';

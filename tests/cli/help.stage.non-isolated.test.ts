@@ -5,7 +5,7 @@ import * as operational from '../../src/config/operational-store.js';
 import * as snapshots from '../../src/config/config-file.js';
 import { runCli } from '../../src/cli/cli.js';
 import { cliHelp, helpCatalog } from '../../src/cli/help.js';
-import * as status from '../../src/task/task-status.js';
+import * as status from '../../src/task/status.js';
 import * as candidate from '../../src/task/candidate.js';
 import { configuration, scopedConfigFile } from '../fixtures/fixture.js';
 

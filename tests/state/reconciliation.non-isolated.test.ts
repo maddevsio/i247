@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { stateInstallation, stoppedInstallation } from '../fixtures/configuration/state-installation.js';
 import { reconcileExternal, resolveObligation } from '../../src/state/reconciliation.js';
 import { requireStopped } from '../../src/config/state/admission.js';
-import { reconcileApplication } from '../../src/config/config-application.js';
+import { reconcileApplication } from '../../src/config/application.js';
 
 it('refuses missing state, unknown external reconciliation and outstanding actual notification receipts', () => {
   const missing = stateInstallation();

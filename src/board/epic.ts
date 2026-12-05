@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { boardIssue } from './board-graphql-schema.js';
+import type { boardIssue } from './graphql-schema.js';
 import { taskLabelEqual } from '../config/policy.js';
 
 export function epicAction(issue: z.infer<typeof boardIssue>, issues: z.infer<typeof boardIssue>[], planning: string) {

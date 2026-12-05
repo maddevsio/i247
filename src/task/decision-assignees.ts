@@ -1,4 +1,4 @@
-import type { projectTaskStatus } from './task-status.js';
+import type { projectTaskStatus } from './status.js';
 
 type Status = Pick<ReturnType<typeof projectTaskStatus>, 'issue' | 'cycle' | 'decisionAssignments'>;
 

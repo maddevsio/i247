@@ -7,7 +7,7 @@ import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { githubPages } from '../pr/pr-observation.js';
-import { ciCollection } from '../ci/ci-collection.js';
+import { ciCollection } from '../ci/collection.js';
 import { ciRunsSchema, type CiRun } from '../ci/ci-evidence.js';
 import { leadTimeFacts } from './lead-time-facts.js';
 import { median } from './timing-summary.js';

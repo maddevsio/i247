@@ -1,5 +1,5 @@
 import { configCommandFlag } from '../config/config-source.js';
-import type { projectTaskStatus } from './task-status.js';
+import type { projectTaskStatus } from './status.js';
 
 type Status = Pick<ReturnType<typeof projectTaskStatus>, 'issue' | 'bodyVersion' | 'cycle' | 'nativeState' | 'phase' | 'owner' | 'reason' | 'next' | 'trigger' | 'url' | 'sourceRefs' | 'execution' | 'progress' | 'decisions' | 'advisory' | 'reported'>;
 

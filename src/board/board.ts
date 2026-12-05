@@ -1,7 +1,7 @@
 import { intakeStatus } from '../task/intake-approval.js';
-import { admissionRefusal } from '../task/task-state.js';
+import { admissionRefusal } from '../task/state.js';
 import { selectedConfigSource } from '../config/config-source.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { readWorkflow, workflowStages } from '../config/workflow.js';
 import { observeBoard } from './observation.js';
 import { boardRow } from './row.js';

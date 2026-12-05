@@ -1,8 +1,8 @@
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import * as crypto from 'node:crypto';
 import { z } from 'zod';
-import { boardPull } from '../board/board-graphql-schema.js';
-import { githubCompleteConnection as connection } from '../github/github-graphql-pagination.js';
+import { boardPull } from '../board/graphql-schema.js';
+import { githubCompleteConnection as connection } from '../github/graphql-pagination.js';
 import { requirementsText } from '../cli/markdown-source.js';
 import type { PrObservation, ReadinessConfig } from '../pr/pr-observation.js';
 const review = z.object({ url: z.string(), state: z.string(), author: z.object({ login: z.string() }), commit: z.object({ oid: z.string() }) });

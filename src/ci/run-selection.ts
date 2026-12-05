@@ -1,6 +1,6 @@
 import { mergeResultTitle } from './ci-merge-result.js';
 import { z } from 'zod';
-import { ciCollection } from './ci-collection.js';
+import { ciCollection } from './collection.js';
 import { ciRunsSchema, ciResult, runSchema } from './ci-evidence.js';
 import { inspectRun, type RunObservation } from './run-observation.js';
 

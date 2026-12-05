@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
 import { nativeValueSelection, nativeCost, nativeIssueSchema, type NativeIssue } from './schema.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { githubGraphqlPages } from '../github/github-graphql-pagination.js';
+import { githubGraphqlPages } from '../github/graphql-pagination.js';
 
 const reference = 'id number url state';
 const value = nativeValueSelection;

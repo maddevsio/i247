@@ -1,6 +1,6 @@
 import { deliveryWorkflowFixture } from '../fixtures/config-fixture.js';
 import { applicationScenario } from '../fixtures/configuration/config-application.js';
-import { consumeDeliveryConfiguration } from '../../src/delivery/delivery-config-consumption.js';
+import { consumeDeliveryConfiguration } from '../../src/delivery/config-consumption.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { policyNotices } from '../../src/policy/turn-notices.js';
 import { withQuietProgress } from '../../src/platform/command-progress.js';

@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { githubFixture } from '../fixtures/github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from '../fixtures/fixture.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
-import { confirmPrCheck, observeCi, publishReadiness, prCheck } from '../../src/pr/pr-status.js';
+import { confirmPrCheck, observeCi, publishReadiness, prCheck } from '../../src/pr/status.js';
 
 afterEach(() => vi.restoreAllMocks());
 

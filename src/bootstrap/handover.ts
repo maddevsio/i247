@@ -6,7 +6,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { githubPages } from '../pr/pr-observation.js';
 import { taskCandidate } from '../task/candidate.js';
 import { readinessForIssue } from '../pr/pr-observation.js';
-import { projectTaskStatus } from '../task/task-status.js';
+import { projectTaskStatus } from '../task/status.js';
 import { operatingRules } from './operating-rules.js';
 
 /** Rebuild the inventory from recorded facts, without private conversational state. */

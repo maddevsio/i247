@@ -1,7 +1,7 @@
 import { fixtureCpus } from './cpu-fixture.js';
 import fs from 'node:fs';
 import { afterEach, assert, expect, it, vi } from 'vitest';
-import { runContext } from '../../src/cli/cli-dispatch.js';
+import { runContext } from '../../src/cli/dispatch.js';
 import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
 import { withActionSensors } from '../../src/sensors/action-sensors.js';
 import * as trackedConfig from '../../src/config/tracked-config.js';
@@ -10,7 +10,7 @@ import * as verbs from '../../src/cli/verb-cli.js';
 import os from 'node:os';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { configuration } from '../fixtures/config-fixture.js';
-import * as admission from '../../src/cli/cli-admission.js';
+import * as admission from '../../src/cli/admission.js';
 import { mockSharedSensorWorker, scheduleFixture } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 

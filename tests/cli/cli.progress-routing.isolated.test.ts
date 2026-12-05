@@ -10,7 +10,7 @@ import * as read from '../../src/cli/cli-read.ts';
 import { performance } from 'node:perf_hooks';
 import * as queue from '../../src/cli/delivery-queue.ts';
 import * as runtime from '../../src/cli/runtime.ts';
-import * as admission from '../../src/cli/cli-admission.ts';
+import * as admission from '../../src/cli/admission.ts';
 import * as throttle from '../../src/throttle/command.ts';
 
 vi.mock('../../src/cli/ci.ts', () => ({ showCliCi: vi.fn(), dispatchCliCi: vi.fn() }));

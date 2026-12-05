@@ -9,7 +9,7 @@ import { dispatchContractGuidance } from '../ci/dispatch-contract.js';
 import { ciOccupancyReport } from '../ci/occupancy.js';
 import { commandPhase, progressQuiet } from '../platform/command-progress.js';
 import { requireCliOptions, type CliContext } from './cli-input.js';
-import * as ciBrief from '../ci/ci-brief.js';
+import * as ciBrief from '../ci/brief.js';
 import * as ciWait from '../ci/ci-wait.js';
 import * as ci from '../ci/ci.js';
 import { loadConfig } from '../config/config-file.js';

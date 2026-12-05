@@ -25,7 +25,7 @@ beforeEach(() => {
 async function taskView(fixture: ReturnType<typeof githubFixture>) {
   const observer = await import('../../src/pr/pr-observation.js');
   const settings = observer.readinessForIssue(fixture.config.githubReadiness!, 8);
-  const status = (await import('../../src/task/task-status.js')).projectTaskStatus(settings, 8);
+  const status = (await import('../../src/task/status.js')).projectTaskStatus(settings, 8);
   const { renderTask } = await import('../../src/task/render-task-status.js');
   return { observer, settings, status, renderTask };
 }
@@ -107,7 +107,7 @@ it('keeps PR blockers and CI diagnostics plus their next actions when their fiel
   const f = githubFixture();
   const prObservation = await import('../../src/pr/pr-observation.js');
   const settings = prObservation.readinessForIssue(f.config.githubReadiness!, 8);
-  const pr = (await import('../../src/pr/pr-status.js')).prStatus(settings, prObservation.observePr(settings, 17));
+  const pr = (await import('../../src/pr/status.js')).prStatus(settings, prObservation.observePr(settings, 17));
   pr.rows[0].verdict = 'failed';
   pr.rows[0].status = '❌ failed ' + long;
   pr.rows[0].next = long;
@@ -118,7 +118,7 @@ it('keeps PR blockers and CI diagnostics plus their next actions when their fiel
   expect(output.trim().split('\n').at(-1)).toBe('next: ' + short);
   const snapshot = { ...nativeCiEvidence(), status: 'failure' as const };
   const next = (await import('../../src/ci/ci.js')).ciNext(snapshot, 'feature', '17');
-  const brief = { ...(await import('../../src/ci/ci-brief.js')).ciActionableBrief(snapshot, next), diagnostic: long, next: long };
+  const brief = { ...(await import('../../src/ci/brief.js')).ciActionableBrief(snapshot, next), diagnostic: long, next: long };
   const ci = (await import('../../src/ci/render-ci-status.js')).renderCi({ ...snapshot, brief, next });
   expect(ci).toContain('diagnostic: ' + long);
   expect(ci.trim().split('\n').at(-1)).toBe('next: ' + short);
@@ -147,7 +147,7 @@ it('renders deterministic aliases for canonical, historical and reviewer identit
   expect(linked).toContain(`thread: t3-thread://v2/environment-id/${encodeURIComponent(worker)}`);
   expect(linked.trim().split('\n').at(-1)).toMatch(/^next:/);
   expect(status.assignment!.sessionId).toBe(worker);
-  const pr = (await import('../../src/pr/pr-status.js')).prStatus(settings, observer.observePr(settings, 17));
+  const pr = (await import('../../src/pr/status.js')).prStatus(settings, observer.observePr(settings, 17));
   pr.rows[0].verdict = 'blocked';
   pr.rows[0].owner = `reviewer / ${reviewer}`; pr.next = `${worker} waits for ${reviewer}; historical-thread stopped`;
   const rendered = (await import('../../src/pr/render-pr-status.js')).renderPr(pr, state);
@@ -198,9 +198,9 @@ it('does not invent a thread link for an unbound owner and renders unassigned PR
   const { observer: observation, settings, status, renderTask: render } = await taskView(f);
   expect(render(status, { project: 'example', config: 'config.yaml', environmentId: 'env' })).not.toContain('thread:');
   state.assignment = null; f.setState(state);
-  const unassigned = (await import('../../src/task/task-status.js')).projectTaskStatus(settings, 8);
+  const unassigned = (await import('../../src/task/status.js')).projectTaskStatus(settings, 8);
   expect(render(unassigned, { project: 'example', config: 'config.yaml' })).toContain('owner Unassigned');
-  const pr = (await import('../../src/pr/pr-status.js')).prStatus(settings, observation.observePr(settings, 17));
+  const pr = (await import('../../src/pr/status.js')).prStatus(settings, observation.observePr(settings, 17));
   expect((await import('../../src/pr/render-pr-status.js')).renderPr(pr, state)).toContain('Unknown — no current canonical owner');
 });
 
@@ -232,7 +232,7 @@ it('shows every quota window on one provider line with concise duration, reset a
 it('keeps verdict distinctions and configured criterion labels without claiming unobserved task CI', async () => {
   const { verdictText } = await import('../../src/output/status-summary.js');
   const { renderPr } = await import('../../src/pr/render-pr-status.js');
-  const { prStatus } = await import('../../src/pr/pr-status.js');
+  const { prStatus } = await import('../../src/pr/status.js');
   expect(['passed', 'failed', 'unknown', 'blocked', 'pending'].map(verdictText)).toEqual(['✅', '❌', '❔ missing', '❔ blocked', '❔ pending']);
   const f = githubFixture();
   const { settings: config, status, renderTask, observer } = await taskView(f);

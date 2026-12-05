@@ -1,5 +1,5 @@
 import type { FactoryConfig } from '../../config/config.js';
-import { consumeDeliveryConfiguration } from '../../delivery/delivery-config-consumption.js';
+import { consumeDeliveryConfiguration } from '../../delivery/config-consumption.js';
 
 /** Evidence collection cannot become an activation gate for existing queue execution. */
 export function deliveryConfigReceipt(config: FactoryConfig, project: string) {

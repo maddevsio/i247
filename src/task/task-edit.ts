@@ -1,7 +1,7 @@
 import { githubNumberSchema } from '../model/github-number.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { configCommandFlag } from '../config/config-source.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { ensureLabel, requireLabelsPublication } from '../task-fields/labels-write.js';
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import * as nativeTasks from './native.js';
@@ -14,9 +14,9 @@ import { github, readinessForIssue, verifyBodyWriter } from '../pr/pr-observatio
 import * as commandLifecycle from '../cli/command-receipt.js';
 import * as bodyState from '../publication/github-body.js';
 import { requestedPriority as requestedTaskPriority } from '../config/task-priority.js';
-import { taskState as parseTaskState } from './task-state.js';
+import { taskState as parseTaskState } from './state.js';
 import { loadConfig as loadFactoryConfig } from '../config/config-file.js';
-import { supersedePublications } from '../publication/publication-state.js';
+import { supersedePublications } from '../publication/state.js';
 import * as template from './template.js';
 import * as provenance from './provenance.js';
 import { VerbRefusal } from '../model/verb-refusal.js';

@@ -2,10 +2,10 @@ import { run, verbState, data, configured, assign, review, decide } from '../fix
 import { expect, it, vi } from 'vitest';
 import { requirements } from '../../src/publication/github-requirements.js';
 import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
-import { prStatus, readinessMarkdown } from '../../src/pr/pr-status.js';
+import { prStatus, readinessMarkdown } from '../../src/pr/status.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { readWorkflow } from '../../src/config/workflow.js';
-import { projectTaskStatus } from '../../src/task/task-status.js';
+import { projectTaskStatus } from '../../src/task/status.js';
 import { taskCandidate } from '../../src/task/candidate.js';
 import * as carryover from '../../src/config/decision-carryover.js';
 import { requireEarlierDecisions } from '../../src/publication/decisions.js';

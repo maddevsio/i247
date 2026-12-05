@@ -1,5 +1,5 @@
 import { Kind, parse, visit } from 'graphql';
-import { graphqlBudget } from '../../src/github/github-query-budget.js';
+import { graphqlBudget } from '../../src/github/query-budget.js';
 
 /** Source-owned queries are linted by tests rather than rejected while doing factory work. */
 export function lintOwnedQuery(query: string) {

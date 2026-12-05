@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { PublicationObservations } from '../pr/pr-status.js';
+import type { PublicationObservations } from '../pr/status.js';
 import { issueRequirements } from './task-observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 

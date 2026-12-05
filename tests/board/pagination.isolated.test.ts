@@ -2,7 +2,7 @@ import { boardState, issue, pull, native } from '../fixtures/board-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { githubPage } from '../../src/github/github-graphql-pagination.js';
+import { githubPage } from '../../src/github/graphql-pagination.js';
 import { projectBoard } from '../../src/board/board.js';
 import { graphqlIssue, completePage } from '../fixtures/board-graphql-fixture.js';
 import { nativeTaskFixture, nativePage } from '../fixtures/native-fixture.js';

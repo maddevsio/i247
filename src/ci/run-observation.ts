@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ciCollection } from './ci-collection.js';
+import { ciCollection } from './collection.js';
 import { ciApi } from './ci-api.js';
 import { ciJobsSchema, ciResult, runSchema, sha, type CiEvidence, type CiInput, type CiJob } from './ci-evidence.js';
 import { mergeInputRefusal, requiredJobResult, runIdentityRefusal } from './run-verdict.js';

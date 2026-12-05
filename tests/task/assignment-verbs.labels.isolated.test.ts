@@ -2,7 +2,7 @@ import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
 import { assignmentProposal } from '../fixtures/task-fields/labels-admission-fixture.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import { expect, it, vi } from 'vitest';
-import { taskFieldsDriver } from '../../src/task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../../src/task-fields/driver.js';
 import * as githubProcess from '../../src/github/github-process.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));

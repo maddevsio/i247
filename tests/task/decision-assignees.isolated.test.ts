@@ -1,7 +1,7 @@
 import { assign, configured, review, run, verbState, data } from '../fixtures/task-verb-fixture.js';
 import { expect, it } from 'vitest';
 import * as pr from '../../src/pr/pr-observation.js';
-import * as tasks from '../../src/task/task-status.js';
+import * as tasks from '../../src/task/status.js';
 import { taskCandidate } from '../../src/task/candidate.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import * as workflowModel from '../../src/config/workflow.js';

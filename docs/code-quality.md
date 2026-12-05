@@ -111,8 +111,8 @@ in #167 are:
 | Entry point | Extracted responsibilities |
 | --- | --- |
 | `github-update.ts` | Input schemas, mutation preparation, ownership, progress, decisions and publication; body migration/write helpers retain persistence and readback |
-| `pr-status.ts` | Native evidence, outcome rows, readiness, Markdown and guarded publication |
-| `task-verbs.ts` | Assignment, worker and delivery families; shared context, receipt, operation and publication boundaries |
+| `src/pr/status.ts` | Native evidence, outcome rows, readiness, Markdown and guarded publication |
+| `src/task/verbs.ts` | Assignment, worker and delivery families; shared context, receipt, operation and publication boundaries |
 | `cli.ts` | Input parsing, admission, read commands, execution, CI and delivery queue; GitHub command parsing/publication stay beside their owners |
 | `ci.ts` | API observations, run selection, verdicts and evidence |
 | `deliver-queue.ts` | Context, selection, candidate observation and readiness |

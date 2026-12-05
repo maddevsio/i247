@@ -2,12 +2,12 @@ import { mergeParentCount } from '../model/git-identity.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { ciIdentityTitle } from '../ci/ci-identity.js';
 import { z } from 'zod';
-import { boardSuiteFields } from '../board/board-query.js';
+import { boardSuiteFields } from '../board/query.js';
 import { boardCi } from '../board/board-ci.js';
 import { mergeResultRef } from './merge-result.js';
 import { mergeResultTitle } from '../ci/ci-merge-result.js';
-import { githubCompleteConnection as connection, githubConnection } from '../github/github-graphql-pagination.js';
-import { parallelGithubReads } from '../github/github-parallel-read.js';
+import { githubCompleteConnection as connection, githubConnection } from '../github/graphql-pagination.js';
+import { parallelGithubReads } from '../github/parallel-read.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { ReadinessConfig } from '../pr/pr-observation.js';
 

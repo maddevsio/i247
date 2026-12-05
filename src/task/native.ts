@@ -1,5 +1,5 @@
 import { admissionLabel } from './edit-state.js';
-import { taskFieldsDriver, type TaskFieldsDriver, type TaskFieldsIntent } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver, type TaskFieldsDriver, type TaskFieldsIntent } from '../task-fields/driver.js';
 import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import { readFileSync } from 'node:fs';

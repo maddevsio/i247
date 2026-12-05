@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { runGithubCommand } from '../../src/cli/github-cli.js';
 import * as configFile from '../../src/config/config-file.js';
-import { prCheck, publishReadiness } from '../../src/pr/pr-status.js';
+import { prCheck, publishReadiness } from '../../src/pr/status.js';
 import { githubFixture } from '../fixtures/github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from '../fixtures/fixture.js';
 

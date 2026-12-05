@@ -2,7 +2,7 @@ import { rowAction } from '../../../src/board/action.js';
 import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { readWorkflow } from '../../../src/config/workflow.js';
 import { readinessForIssue, type ReadinessConfig } from '../../../src/pr/pr-observation.js';
-import type { projectTaskStatus } from '../../../src/task/task-status.js';
+import type { projectTaskStatus } from '../../../src/task/status.js';
 import type { ciSnapshot } from '../../../src/ci/ci.js';
 
 export function matrixBoardAction(candidate: { config: ReadinessConfig; status: ReturnType<typeof projectTaskStatus> }, evidence: ReturnType<typeof ciSnapshot>, pull: unknown) {

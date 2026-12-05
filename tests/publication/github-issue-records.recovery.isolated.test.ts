@@ -8,7 +8,7 @@ import { GithubRateLimit } from '../../src/github/github-process.js';
 import { withIssueInstallation } from '../../src/publication/installation-issue-state.js';
 import { requirements } from '../../src/publication/github-requirements.js';
 import { updateGithubTask } from '../../src/task/github-update.js';
-import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { runTaskVerb } from '../../src/task/verbs.js';
 import { actors } from '../fixtures/fixture.js';
 import { canonicalState, canonicalText, githubFixture } from '../fixtures/github-fixture.js';
 

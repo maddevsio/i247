@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { runTaskVerb } from '../../src/task/task-verbs.js';
+import { runTaskVerb } from '../../src/task/verbs.js';
 import { runCli } from '../../src/cli/cli.js';
 import { githubFixture } from '../fixtures/github-fixture.js';
 import { actors, candidateSha, fixtureConfigFile } from '../fixtures/fixture.js';

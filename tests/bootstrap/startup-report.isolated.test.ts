@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
 import { registerBinding, sessionBindingKey } from '../../src/config/state/bindings.js';
-import * as status from '../../src/task/task-status.js';
+import * as status from '../../src/task/status.js';
 import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
 
 const headings = ['Project and role context', 'Role rules', 'Workflow route', 'Checks and next action'];

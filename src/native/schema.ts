@@ -1,6 +1,6 @@
 import { githubNumberSchema } from '../model/github-number.js';
 import { z } from 'zod';
-import { githubConnection } from '../github/github-graphql-pagination.js';
+import { githubConnection } from '../github/graphql-pagination.js';
 
 export const nativeReference = z.object({ id: z.string().min(1), number: githubNumberSchema, url: z.url(), state: z.enum(['OPEN', 'CLOSED']) });
 export const nativeConnection = githubConnection;

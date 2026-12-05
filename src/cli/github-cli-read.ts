@@ -8,10 +8,10 @@ import { matchedAdrs } from '../adr/project.js';
 import * as prOutput from '../pr/render-pr-status.js';
 import * as taskOutput from '../task/render-task-status.js';
 import { observePr } from '../pr/pr-observation.js';
-import { observeCi, prStatus } from '../pr/pr-status.js';
+import { observeCi, prStatus } from '../pr/status.js';
 import { downloadAttachments } from '../task/attachments.js';
 import { taskCandidate } from '../task/candidate.js';
-import { projectTaskStatus } from '../task/task-status.js';
+import { projectTaskStatus } from '../task/status.js';
 import { taskStatusStart } from '../task/delegate-start.js';
 
 import type { GithubCliContext, GithubPrHandler } from './github-cli-context.js';

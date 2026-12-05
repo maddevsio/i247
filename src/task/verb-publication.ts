@@ -1,19 +1,19 @@
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import { releaseTaskCheckouts } from './checkout.js';
-import { triageNotification } from './task-stalled.js';
+import { triageNotification } from './stalled.js';
 import { z } from 'zod';
 import { currentDecision } from '../publication/github-body.js';
 import { finishGithubCommand, recordGithubDecision, updateGithubTask } from './github-update.js';
 import { github, verifyBodyWriter } from '../pr/pr-observation.js';
-import { prStatus, type PublicationObservations } from '../pr/pr-status.js';
+import { prStatus, type PublicationObservations } from '../pr/status.js';
 import { publishReviewComment } from '../cli/verb-publication.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { assignmentHandoff } from './assignment-verbs.js';
 
 const refusalExitCode = 2;
 
-import type { OwnedVerbInput } from './task-verb-input.js';
+import type { OwnedVerbInput } from './verb-input.js';
 import type { ReceiptContext } from './verb-receipt.js';
 
 function retryComment(context: ReceiptContext, observations: PublicationObservations) {

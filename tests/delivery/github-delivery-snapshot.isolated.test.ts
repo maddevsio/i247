@@ -11,8 +11,8 @@ import * as bulkCi from '../../src/board/board-ci.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
 import { deliverySnapshotQuery, githubDeliverySnapshot } from '../../src/delivery/github-delivery-snapshot.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
-import { prStatus } from '../../src/pr/pr-readiness.js';
-import { graphqlBudget } from '../../src/github/github-query-budget.js';
+import { prStatus } from '../../src/pr/readiness.js';
+import { graphqlBudget } from '../../src/github/query-budget.js';
 import { commandAccounting, withGithubCommand } from '../../src/github/github-accounting.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));

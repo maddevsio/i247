@@ -6,8 +6,8 @@ import { validateDecisionNotes } from '../publication/decisions.js';
 import { github } from '../pr/pr-observation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-import type { VerbContext } from './task-verb-context.js';
-import { hash, positive, type OwnedVerbInput } from './task-verb-input.js';
+import type { VerbContext } from './verb-context.js';
+import { hash, positive, type OwnedVerbInput } from './verb-input.js';
 
 export function prepareVerbCandidate(context: VerbContext, input: OwnedVerbInput, checkout?: string, progress?: (message: string) => void) {
   const { decision, actor, settings, candidateFacts } = context;

@@ -1,7 +1,7 @@
 import { githubReadTimeoutMs, githubRichResponseByteLimit } from './transport-limits.js';
 import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { graphqlBudget, prepareGraphqlQuery } from './github-query-budget.js';
+import { graphqlBudget, prepareGraphqlQuery } from './query-budget.js';
 import { recordGraphqlCost, recordGraphqlBudget } from './github-accounting.js';
 import { githubExec, githubQuota } from './github-process.js';
 

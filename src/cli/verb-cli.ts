@@ -1,11 +1,11 @@
 import { recordStartedSession } from '../task/session-binding.js';
-import { deliverWithCi } from '../task/task-delivery-ci.js';
+import { deliverWithCi } from '../task/delivery-ci.js';
 import { progressQuiet } from '../platform/command-progress.js';
 import { checkoutCommands } from '../task/checkout.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from '../config/config-file.js';
-import { runTaskVerb } from '../task/task-verbs.js';
+import { runTaskVerb } from '../task/verbs.js';
 
 export function runVerbCommand(command: string, values: Record<string, string | undefined>, positionals: string[], write: (value: string) => void) {
   const input = meaningInput(command, values, positionals);

@@ -1,17 +1,17 @@
 import type { CiJob } from '../ci/ci-evidence.js';
 import type { Actor } from '../config/authorization.js';
-import { ciActionableBrief } from '../ci/ci-brief.js';
+import { ciActionableBrief } from '../ci/brief.js';
 import { ciNext } from '../ci/ci.js';
 import * as issueWriter from '../publication/issue-writer.js';
 import { observeCheckedPr } from './candidate-observation.js';
 import { observeCi } from './ci-observation.js';
 import type { PrObservation, ReadinessConfig } from './pr-observation.js';
 import { github, observePull } from './pr-observation.js';
-import type { PublicationObservations } from './pr-publication-types.js';
-import { readbackFacts } from './pr-publication-types.js';
-import { publishWithJobs, samePull } from './pr-publication.js';
+import type { PublicationObservations } from './publication-types.js';
+import { readbackFacts } from './publication-types.js';
+import { publishWithJobs, samePull } from './publication.js';
 import { readinessMarkdown, replaceReadiness, UnmanagedPrSections } from './pr-readiness-markdown.js';
-import { prStatus } from './pr-readiness.js';
+import { prStatus } from './readiness.js';
 export const unmanagedSectionRefusal = Symbol('unmanagedSectionRefusal');
 
 export function prCheck(config: ReadinessConfig, number: number, expectedHead?: string, observations?: PublicationObservations, actor?: Actor) {

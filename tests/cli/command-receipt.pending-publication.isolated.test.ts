@@ -2,7 +2,7 @@ import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installati
 import { commandReceipt, finishCommand, refuseUnfinishedCommand } from '../../src/cli/command-receipt.js';
 import { expect, it, vi } from 'vitest';
 import { refusePendingPublication } from '../../src/publication/github-body.js';
-import { retirePublications, supersedePublications } from '../../src/publication/publication-state.js';
+import { retirePublications, supersedePublications } from '../../src/publication/state.js';
 import { canonicalState, githubFixture, pendingPublicationState } from '../fixtures/github-fixture.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';

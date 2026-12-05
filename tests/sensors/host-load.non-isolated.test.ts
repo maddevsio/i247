@@ -9,7 +9,7 @@ import { configuration } from '../fixtures/config-fixture.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { hostLoadBrief, hostLoadHumanBrief } from '../../src/sensors/host-load.js';
 import * as cpu from '../../src/sensors/host-cpu.js';
-import { configReference } from '../../src/config/config-reference.js';
+import { configReference } from '../../src/config/reference.js';
 
 beforeEach(() => vi.spyOn(fs, 'statfsSync').mockReturnValue({ bsize: 4096, blocks: 100, bavail: 20, bfree: 30, files: 1, ffree: 1, type: 1 }));
 afterEach(() => vi.restoreAllMocks());

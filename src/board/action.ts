@@ -4,7 +4,7 @@ import type { FactoryConfig } from '../config/config.js';
 import type { Task, BoardFacts } from './row.js';
 import type { prIntegration } from '../pr/integration.js';
 import type { readinessForIssue, observePull as readPull } from '../pr/pr-observation.js';
-import type { prStatus } from '../pr/pr-status.js';
+import type { prStatus } from '../pr/status.js';
 import { submissionRoles, planningRoles, deliveryRoles } from './action-roles.js';
 import { decisionsFor } from '../publication/decisions.js';
 import { taskLabelEqual } from '../config/policy.js';

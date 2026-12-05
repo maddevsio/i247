@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { issueRequirements } from '../../src/task/task-observation.js';
 import { requirements } from '../../src/publication/github-requirements.js';
 import { canonicalState } from '../fixtures/github-fixture.js';
-import * as projection from '../../src/task/task-status.js';
+import * as projection from '../../src/task/status.js';
 
 function ownedTask() {
   const state = canonicalState();

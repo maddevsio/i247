@@ -3,8 +3,8 @@ import { coreStore } from '../../src/config/state/core-store.js';
 import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installation.js';
 import { expect, it } from 'vitest';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
-import { prCheck, prStatus, publishReadiness, readinessMarkdown } from '../../src/pr/pr-status.js';
-import { projectTaskStatus } from '../../src/task/task-status.js';
+import { prCheck, prStatus, publishReadiness, readinessMarkdown } from '../../src/pr/status.js';
+import { projectTaskStatus } from '../../src/task/status.js';
 
 function legacyRecords() {
 const fields = { schemaVersion: 1, owner: 'legacy-worker', workCycle: 1 };

@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
-import * as briefs from '../../src/ci/ci-brief.js';
+import * as briefs from '../../src/ci/brief.js';
 import * as ci from '../../src/ci/ci.js';
 import { failedCiStep, failedStepTail, reportCiFailure } from '../../src/ci/step-failure.js';
 import * as accounting from '../../src/github/github-accounting.js';

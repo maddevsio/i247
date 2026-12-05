@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { expect, it, vi } from 'vitest';
 import * as briefingCli from '../../src/cli/cli.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import * as task from '../../src/task/task-status.js';
+import * as task from '../../src/task/status.js';
 import { writeFileSync } from 'node:fs';
 import * as adr from '../../src/adr/project.js';
 import { join } from 'node:path';

@@ -1,4 +1,4 @@
-import { knownConfigPath } from './config-reference.js';
+import { knownConfigPath } from './reference.js';
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { parseDocument } from 'yaml';

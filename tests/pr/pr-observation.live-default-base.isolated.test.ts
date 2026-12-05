@@ -2,7 +2,7 @@ import { data, deliveryCandidate, verbState } from '../fixtures/task-verb-fixtur
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
-import { prCheck, prStatus } from '../../src/pr/pr-status.js';
+import { prCheck, prStatus } from '../../src/pr/status.js';
 import { deliverCandidate } from '../../src/cli/verb-publication.js';
 
 it('uses the live default tip for status, check and delivery despite an unchanged PR snapshot', () => {

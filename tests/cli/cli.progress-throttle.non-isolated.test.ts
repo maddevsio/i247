@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
-import * as admission from '../../src/cli/cli-admission.js';
+import * as admission from '../../src/cli/admission.js';
 import * as configFile from '../../src/config/config-file.js';
 import * as verbs from '../../src/cli/verb-cli.js';
 import { throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';

@@ -1,5 +1,5 @@
 import { renderSensorAlerts, type sensorAlerts } from '../sensors/sensor-alerts.js';
-import { stalledHint, stalledReactionLine } from '../task/task-stalled.js';
+import { stalledHint, stalledReactionLine } from '../task/stalled.js';
 import type { projectBoard } from './board.js';
 import { throttleLines } from '../throttle/output.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';

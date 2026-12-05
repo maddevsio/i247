@@ -6,7 +6,7 @@ import { beforeEach, vi } from 'vitest';
 import { readTrackedConfig as loadConfig } from '../../src/config/tracked-config.js';
 import { readinessForIssue } from '../../src/pr/pr-observation.js';
 import { observeTask } from '../../src/task/task-observation.js';
-import { taskStatus } from '../../src/task/task-status.js';
+import { taskStatus } from '../../src/task/status.js';
 import { githubGraphqlInputSchema, readGithubInput } from './input/github-request.js';
 import { testConfigFile } from './config-file.js';
 import { issueInstallation } from './github-update/issue-installation.js';

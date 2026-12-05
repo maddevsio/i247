@@ -4,13 +4,13 @@ import * as ci from '../../src/ci/ci.js';
 import { writeFileSync } from 'node:fs';
 import { configuration, nativeCiEvidence } from '../fixtures/fixture.js';
 import * as observation from '../../src/pr/pr-observation.js';
-import * as status from '../../src/task/task-status.js';
+import * as status from '../../src/task/status.js';
 import { runCli } from '../../src/cli/cli.js';
 import { stringify } from 'yaml';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 vi.mock('../../src/pr/pr-observation.js', async original => ({ ...await original<typeof observation>(), github: vi.fn(), githubPages: vi.fn() }));
 vi.spyOn(ci, 'ciSnapshot').mockImplementation(() => nativeCiEvidence());
-vi.mock('../../src/task/task-status.js', async original => ({ ...await original<typeof status>(), projectTaskStatus: vi.fn() }));
+vi.mock('../../src/task/status.js', async original => ({ ...await original<typeof status>(), projectTaskStatus: vi.fn() }));
 it.each(['i247', 'project-24-7'])('rebuilds open-task inventory with %s evidence, bindings and current PR head', repository => {
   const config = configuration();
   vi.mocked(observation.githubPages).mockReturnValue([{ number: 1 }, { number: 2, pull_request: {} }]);

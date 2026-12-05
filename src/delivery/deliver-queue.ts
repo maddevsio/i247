@@ -4,19 +4,19 @@ import * as queueCiOwner from '../ci/queue-ci.js';
 import type { Actor } from '../config/authorization.js';
 import { ciSnapshot } from '../ci/ci.js';
 import type { FactoryConfig } from '../config/config.js';
-import { deliverBatchQueue } from './delivery-queue-batch.js';
+import { deliverBatchQueue } from './queue-batch.js';
 import { deliveryStep, startDeliveryAttempt, type DeliveryStep } from './delivery-step-log.js';
 import { GithubRateLimit } from '../github/github-process.js';
-import type { PublicationObservations } from '../pr/pr-status.js';
-import { observeWithRetry } from './delivery-ci-retry.js';
-import { queueContext, type QueueContext } from './delivery-queue-context.js';
-import * as queueSelection from './delivery-queue-selection.js';
+import type { PublicationObservations } from '../pr/status.js';
+import { observeWithRetry } from './ci-retry.js';
+import { queueContext, type QueueContext } from './queue-context.js';
+import * as queueSelection from './queue-selection.js';
 import { readinessForIssue } from '../pr/pr-observation.js';
-import { requireQueueCi } from './delivery-queue-readiness.js';
-import { runTaskVerb } from '../task/task-verbs.js';
+import { requireQueueCi } from './queue-readiness.js';
+import { runTaskVerb } from '../task/verbs.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { withDeliveryMarker } from './delivery-marker.js';
-import * as queuePreparation from './delivery-queue-candidate.js';
+import * as queuePreparation from './queue-candidate.js';
 
 type QueueCandidate = queueSelection.QueueCandidate;
 

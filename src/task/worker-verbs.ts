@@ -2,11 +2,11 @@ import { acceptanceCriteria, conciseProse } from '../pr/body-input.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { defaultPrProseLimits } from '../config/pr-prose-limits.js';
-import type { PublicationObservations } from '../pr/pr-status.js';
+import type { PublicationObservations } from '../pr/status.js';
 
 const acceptanceReasonLimit = 500;
 
-import type { OwnedVerbInput } from './task-verb-input.js';
+import type { OwnedVerbInput } from './verb-input.js';
 import type { ReceiptContext } from './verb-receipt.js';
 import { taskHeadings } from '../config/task-headings.js';
 

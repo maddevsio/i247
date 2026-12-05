@@ -1,7 +1,7 @@
 import { abbreviateCommitSha } from '../model/git-identity.js';
 import type { BodyState } from '../publication/github-body.js';
 import { aliasText } from '../bootstrap/render-agent-identity.js';
-import type { prStatus } from './pr-status.js';
+import type { prStatus } from './status.js';
 import { text } from '../output/text.js';
 import { verdictText } from '../output/status-summary.js';
 export function renderPr(status: ReturnType<typeof prStatus>, metadata: BodyState | null): string {

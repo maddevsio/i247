@@ -2,7 +2,7 @@ import { assign, configured, data, decide, review, run, verbState } from '../fix
 import { expect, it } from 'vitest';
 import { requirements } from '../../src/publication/github-requirements.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
-import { prStatus } from '../../src/pr/pr-status.js';
+import { prStatus } from '../../src/pr/status.js';
 
 it('publishes issue readiness through results, decisions, delivery and later proof without changing requirements', () => {
   configured(false).delivery.freshness = 'merge-result';

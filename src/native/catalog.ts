@@ -1,4 +1,4 @@
-import { githubGraphqlPages } from '../github/github-graphql-pagination.js';
+import { githubGraphqlPages } from '../github/graphql-pagination.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/github-graphql.js';
 import { nativeConnection, nativeCost } from './schema.js';

@@ -9,7 +9,7 @@ import { importStateRecords } from '../../src/state/import.js';
 import { restoreState } from '../../src/state/recovery.js';
 import { resolveObligation } from '../../src/state/reconciliation.js';
 import { finishSnapshot } from '../../src/state/snapshot.js';
-import { reconcileApplication } from '../../src/config/config-application.js';
+import { reconcileApplication } from '../../src/config/application.js';
 
 const area = { name: 'owned', validate: (value: unknown) => value !== null && typeof value === 'object', disposable: () => false };
 

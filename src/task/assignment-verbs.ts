@@ -1,9 +1,9 @@
 import { isoHourMinute } from '../model/time-units.js';
-import { taskFieldsDriver } from '../task-fields/task-fields-driver.js';
+import { taskFieldsDriver } from '../task-fields/driver.js';
 import { releaseTaskCheckouts } from './checkout.js';
 import { requireWorkflowRole } from '../publication/workflow-admission.js';
 import { requireDecisionAssignment } from './github-decision-assignment.js';
-import type { VerbContext } from './task-verb-context.js';
+import type { VerbContext } from './verb-context.js';
 import { githubGraphqlQuota } from '../github/github-graphql.js';
 import { currentTaskExecution, delegateStart } from './delegate-start.js';
 import type { BodyState } from '../publication/github-body.js';
@@ -13,7 +13,7 @@ import type { FactoryConfig } from '../config/config.js';
 import * as githubProcess from '../github/github-process.js';
 import { GithubReserve, VerbRefusal } from '../model/verb-refusal.js';
 
-import type { OwnedVerbInput } from './task-verb-input.js';
+import type { OwnedVerbInput } from './verb-input.js';
 import type { ReceiptContext } from './verb-receipt.js';
 
 type AssignmentInput = Extract<OwnedVerbInput, { command: 'task-assign' }>;

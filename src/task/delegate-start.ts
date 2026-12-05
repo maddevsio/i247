@@ -5,7 +5,7 @@ import { checkBindingPlacement, requireSessionPlacement, sessionBindingKey } fro
 import { readT3Thread } from '../runtime/t3-thread.js';
 import { quote } from '../onboarding/process.js';
 import type { BodyState } from '../publication/github-body.js';
-import type { projectTaskStatus } from './task-status.js';
+import type { projectTaskStatus } from './status.js';
 
 type Assignment = NonNullable<BodyState['assignment']>;
 const delegateThread = z.object({ thread: z.object({ threadId: z.string(), parentThreadId: z.string().min(1), relationshipToParent: z.literal('subagent') }) });

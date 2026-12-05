@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ciCollection } from './ci-collection.js';
+import { ciCollection } from './collection.js';
 import { ciApi } from './ci-api.js';
 import { ciRunsSchema, ciResult, sha, type CiEvidence, type CiInput, type CiRun } from './ci-evidence.js';
 

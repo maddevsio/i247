@@ -7,8 +7,8 @@ import { candidateSha, previousSha, nativeCiEvidence } from '../fixtures/fixture
 import { taskCandidate } from '../../src/task/candidate.js';
 import { resolvedDecision } from '../../src/publication/decisions.js';
 import { observePr, readinessForIssue } from '../../src/pr/pr-observation.js';
-import { prStatus } from '../../src/pr/pr-status.js';
-import { projectTaskStatus } from '../../src/task/task-status.js';
+import { prStatus } from '../../src/pr/status.js';
+import { projectTaskStatus } from '../../src/task/status.js';
 import { renderTask } from '../../src/task/render-task-status.js';
 import { deliverCandidate } from '../../src/cli/verb-publication.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));

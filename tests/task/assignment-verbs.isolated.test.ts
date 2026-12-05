@@ -3,7 +3,7 @@ import { githubAccountingSnapshot, withGithubCommand } from '../../src/github/gi
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { assign, configured, data, review, run, verbState } from '../fixtures/task-verb-fixture.js';
 import { readinessForIssue, observePr } from '../../src/pr/pr-observation.js';
-import { prStatus } from '../../src/pr/pr-status.js';
+import { prStatus } from '../../src/pr/status.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import * as githubProcess from '../../src/github/github-process.js';
@@ -14,7 +14,7 @@ import { runCli } from '../../src/cli/cli.js';
 import * as configFile from '../../src/config/config-file.js';
 import * as graphql from '../../src/github/github-graphql.js';
 import * as released from '../../src/task/writer-release.js';
-import * as ownerTaskStatus from '../../src/task/task-status.js';
+import * as ownerTaskStatus from '../../src/task/status.js';
 
 it('assigns and releases through an alternative role with explicit operation permissions', () => {
   const config = verbState.f.config;
