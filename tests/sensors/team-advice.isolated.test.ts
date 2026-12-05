@@ -14,7 +14,7 @@ import { augmentSenseReport, sense } from '../../src/sensors/sense.js';
 import { scheduleComparison } from '../../src/schedules/schedule-comparison.js';
 import { renderBoard } from '../../src/board/render-board.js';
 import { parseConfig } from '../../src/config/config.js';
-import { validateConfigReferences } from '../../src/config/config-validation.js';
+import { validateConfigReferences } from '../../src/config/validation.js';
 
 type Input = Parameters<typeof evaluateTeamAdvice>[0];
 const at = new Date(throttleNow).toISOString();

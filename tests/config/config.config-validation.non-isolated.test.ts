@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import type { FactoryConfig } from '../../src/config/config.js';
 import * as ownerConfig from '../../src/config/config.js';
 import { configuration } from '../fixtures/config-fixture.js';
-import { resolveScheduleDeclarations } from '../../src/config/config-validation.js';
+import { resolveScheduleDeclarations } from '../../src/config/validation.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { ConfigValidationError } from '../../src/config/diagnostics.js';
 import { schedulePair } from '../fixtures/schedule-fixture.js';

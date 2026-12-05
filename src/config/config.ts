@@ -16,7 +16,7 @@ import {
   operationalDeliveryStrategySchema,
 } from './delivery-config.js';
 import { policiesSchema } from './policy-config.js';
-import { resolveExecutionTopology, validateConfigReferences } from './config-validation.js';
+import { resolveExecutionTopology, validateConfigReferences } from './validation.js';
 import { executionTopologySchema, rolePlacement } from './execution-topology/schema.js';
 import { normalizeConfigDurations } from './durations.js';
 import { z } from 'zod';

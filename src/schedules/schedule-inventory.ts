@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { ScheduleDeclaration } from '../config/schedule-config.js';
-import { resolveScheduleDeclarations } from '../config/config-validation.js';
+import { resolveScheduleDeclarations } from '../config/validation.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { CoreState } from '../config/state/state-schema.js';
 import type { resolveBinding } from '../config/state/bindings.js';
