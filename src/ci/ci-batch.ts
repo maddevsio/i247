@@ -1,3 +1,4 @@
+import { queueStatePath, requireIgnoredStateDirectory } from '../config/local-ignore.js';
 import { abbreviateCommitSha } from '../model/git-identity.js';
 import { retryDisplacedRuns } from './ci-priority-retry.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -6,7 +7,7 @@ import { batchPrs, candidateTitle } from './ci-identity.js';
 import { admitThrottleCi } from '../throttle/throttle-ci.js';
 import * as writers from '../publication/issue-writer.js';
 import type { QueueContext } from '../delivery/delivery-queue-context.js';
-import { resolve, join } from 'node:path';
+import { join } from 'node:path';
 import { waitForCi } from './ci-wait.js';
 import { admitCiDispatch, cancelPriorityRuns } from './ci-priority.js';
 import * as native from '../github/github-process.js';
@@ -27,7 +28,8 @@ export async function batchCi(context: QueueContext, batch: BatchCandidate, whil
       admitThrottleCi(config, projectId, member.pr, member.head, initial);
     }
     writers.withIssueWriter(initial.repository, batch.members[0].pr, () => {
-      const directory = resolve(project.root, project.delivery.queue.stateDirectory);
+      const directory = queueStatePath(project.root, project.delivery.queue);
+      requireIgnoredStateDirectory(project.root, directory);
       mkdirSync(directory, { recursive: true });
       try { writeFileSync(join(directory, `${batch.merge}.batch-dispatch`), JSON.stringify(batch), { flag: 'wx', mode: 0o600, flush: true }); }
       catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') return; throw error; }

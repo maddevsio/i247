@@ -1,6 +1,5 @@
-import { resolve } from 'node:path';
 import { configSchema, type FactoryConfig } from '../config/config.js';
-import { inspectIgnore, localPath, runtimeStateDirectory } from '../config/local-ignore.js';
+import { inspectIgnore, localPath, queueStatePath, runtimeStateDirectory, runtimeStatePath } from '../config/local-ignore.js';
 import { stateLocation, stateSibling } from '../config/state/state-path.js';
 import { operationalFilePath } from '../config/operational-store.js';
 
@@ -18,14 +17,15 @@ export function inspectLocalState(path: string, root: string, config: LocalConfi
   root, state: configSchema.in.shape.state.parse(undefined), delivery: configSchema.in.shape.delivery.parse(undefined),
 }): LocalStateEntry[] {
   const managed = stateLocation(config);
-  const runtime = resolve(config.root, runtimeStateDirectory);
+  const runtime = runtimeStatePath(config.root);
   const paths = [
     { root: managed.root, path: managed.directory, directory: true },
     { root: managed.root, path: stateSibling(config, 'snapshot'), directory: true },
     { root: managed.root, path: stateSibling(config, 'recovery-original'), directory: true },
     { root: config.root, path: runtime, directory: true },
   ];
-  const queue = resolve(config.root, config.delivery.queue.stateDirectory);
+  if (managed.root !== config.root) paths.push({ root: managed.root, path: runtimeStatePath(managed.root), directory: true });
+  const queue = queueStatePath(config.root, config.delivery.queue);
   if (localPath(runtime, queue) === undefined) paths.push({ root: config.root, path: queue, directory: true });
   if (config.operational?.driver === 'file') {
     const file = operationalFilePath(path, config.operational.path);

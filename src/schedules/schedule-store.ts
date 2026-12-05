@@ -1,4 +1,4 @@
-import { runtimeStateDirectory } from '../config/local-ignore.js';
+import { requireIgnoredStateDirectory, runtimeStatePath } from '../config/local-ignore.js';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -15,18 +15,23 @@ const stateSchema = z.record(z.string(), receipt);
 export type ScheduleState = z.infer<typeof stateSchema>;
 
 export function scheduleStore(root: string, name: 'schedule' | 'notify' = 'schedule') {
-  const directory = join(root, runtimeStateDirectory);
+  const directory = runtimeStatePath(root);
   const path = join(directory, `${name}.json`);
   const lock = join(directory, `${name}.lock`);
-  mkdirSync(directory, { recursive: true });
+  const prepare = () => {
+    requireIgnoredStateDirectory(root, directory);
+    mkdirSync(directory, { recursive: true });
+  };
   return {
     lock() {
+      prepare();
       try { mkdirSync(lock); }
       catch { throw new VerbRefusal(`Schedule overlap: inspect ${lock} and retry explicitly`); }
     },
     release() { rmdirSync(lock); },
     read(): ScheduleState { return existsSync(path) ? stateSchema.parse(JSON.parse(readFileSync(path, 'utf8'))) : {}; },
     save(state: ScheduleState) {
+      prepare();
       writeFileSync(`${path}.tmp`, JSON.stringify(state) + '\n', { mode: 0o600 });
       renameSync(`${path}.tmp`, path);
     },

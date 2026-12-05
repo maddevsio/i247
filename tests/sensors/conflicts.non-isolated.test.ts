@@ -48,6 +48,7 @@ function conflictFixture() {
   const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
   onTestFinished(() => clock.mockRestore());
   const merge = history(directory.path);
+  writeFileSync(join(directory.path, '.git', 'info', 'exclude'), '/.state/\n');
   merge(8, ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'old.ts']);
   merge(6, ['a.ts', 'c.ts', 'b.ts', 'd.ts']);
   merge(2, ['a.ts', 'c.ts', 'b.ts']);
