@@ -26,6 +26,7 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   const after = before.merged ? forge.pull() : readAfterWrite(() => forge.merge(before.head.sha), forge.pull, merged);
   if (!merged(after)) throw new Error('Merge readback failed or candidate changed; inspect and retry deliver');
   const verification = settings.delivery.freshness === 'merge-result' ? forge.verification(after) : null;
+  forge.confirmed?.(after, verification);
   progress.commandPhase('issue-close');
   const issueClosed = (issue: ReturnType<DeliveryForge['issue']>) => issue.state === 'closed';
   const closed = issueClosed(forge.issue()) ? forge.issue() : readAfterWrite(forge.close, forge.issue, issueClosed);

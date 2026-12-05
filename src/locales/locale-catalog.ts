@@ -1,6 +1,7 @@
 import { format } from 'node:util';
 import { millisecondsPerSecond } from '../model/time-units.js';
 import { defaultLocale, localeEntries, type LocaleEntry } from './locale-entries.js';
+import { deliveryWasteBrief } from '../sensors/delivery-waste-brief.js';
 
 type LocaleMessages = LocaleEntry['messages'];
 type LocaleFormatters = LocaleEntry['formatters'];
@@ -79,7 +80,7 @@ function digestMetricsMessages(copy: LocaleMessages['digestMetrics']['labels'], 
   return {
     delivery(data: Record<string, unknown> | null) {
       const { runsPerDelivery, baseMoveReruns } = data ?? {};
-      return `${copy.delivery}\n${copy.attempts}: ${metric(runsPerDelivery)} · ${copy.reruns}: ${metric(baseMoveReruns)}`;
+      return `${copy.delivery}\n${copy.attempts}: ${metric(runsPerDelivery)} · ${copy.reruns}: ${metric(baseMoveReruns)}\n${deliveryWasteBrief(data ?? {}, copy.timing, unknown)}`;
     },
     messages(data: Record<string, unknown> | null) {
       const { inbound, noIntent, duplicateFyi, perHour } = data ?? {};
