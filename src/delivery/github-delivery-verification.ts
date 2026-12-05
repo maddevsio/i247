@@ -14,8 +14,9 @@ const issueBody = (settings: ReadinessConfig) => issueBodySchema.parse(github(`r
 
 /** The saved observed base survives uncertain merge execution and later base movement. */
 export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head: string, batchFreshness?: (head: string) => { base: string; merge: string; batch?: { candidate: string; run: string; position: number } }) {
-  const candidate: ReturnType<NonNullable<typeof batchFreshness>> | undefined = batchFreshness ? batchFreshness(head) : verifyDeliveryFreshness(settings, pr, head);
-  if (!candidate) return;
+  const observed = batchFreshness ? { ...batchFreshness(head), ci: null } : { ...verifyDeliveryFreshness(settings, pr, head), batch: undefined };
+  const candidate = { ...observed, observedAt: new Date().toISOString() };
+  if (!candidate.merge) return candidate;
   writeDeliveryState(settings, issueBody(settings), (state, at) => {
     const saved = state.deliveryVerification;
     if (saved?.pr === pr && saved.head === head && saved.expectedBase === candidate.base && saved.testedMerge === candidate.merge && saved.status === 'pending') return false;
@@ -23,6 +24,7 @@ export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head
       batch: candidate.batch, mergeCommit: null, actualParent: null, status: 'pending', warning: null, at };
     return true;
   });
+  return candidate;
 }
 
 /** Detection after the irreversible merge is not a base-SHA compare-and-swap guard. */
