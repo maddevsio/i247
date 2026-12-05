@@ -55,7 +55,7 @@ fixing that assertion, the final scratch recheck ran:
 npx vitest run --coverage=false tests/main.black-box-smoke.isolated.test.ts \
   tests/cli/github-inventory.transport-boundary.non-isolated.test.ts \
   tests/cli/cli.adr-task-context.non-isolated.test.ts tests/config/config-cli.check.test.ts \
-  tests/ci/ci-wait.isolated.test.ts
+  tests/ci/wait.isolated.test.ts
 ```
 
 All 5 files / 36 tests passed with the new verb, ADR and schema/config key present.
