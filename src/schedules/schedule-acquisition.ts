@@ -16,7 +16,7 @@ function selectedSensors(config: FactoryConfig, sensors: string[], roles: string
     if (audience.length && !roles.some(role => audience.includes(role))) return false;
     if (id !== 'thread-observation') return true;
     const standalone = observationAudience(config, audience);
-    return roles.some(role => standalone.includes(role) || rosterEnabled && role === 'owner');
+    return roles.some(role => standalone.includes(role));
   });
   const thread = ids.indexOf('thread-observation'), board = ids.indexOf('board');
   if (rosterEnabled && thread >= 0 && board > thread) {

@@ -5,7 +5,6 @@ import { stateInstallation } from '../../fixtures/configuration/state-installati
 import { registerBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
 import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
 import { threadObservationForAudience, threadObservationSensor } from '../../../src/sensors/thread-observation/sensor.js';
-import { activeWorkerCount } from '../../../src/notifications/worker-digest.js';
 
 vi.mock('node:child_process', { spy: true });
 
@@ -54,12 +53,9 @@ it('observes only verified current assignments from the supplied board, with one
       { subjectRole: 'coordinator' }, { subjectRole: 'implementer', issue: 793, actionable: false },
     ] });
     expect(timeouts).toEqual([100, 90]);
-    expect(activeWorkerCount(config, facts, Date.now())).toBe(1);
-    expect(activeWorkerCount(config, await threadObservationSensor(config, config.id, { tasks: [] }), Date.now())).toBe(0);
     for (const snapshot of [null, { tasks: [row(795, 'missing')] }]) {
       const missing = await threadObservationSensor(config, config.id, snapshot);
       expect(missing).toMatchObject({ rosterComplete: false });
-      expect(activeWorkerCount(config, missing, Date.now())).toBeNull();
     }
 
     const key = sessionBindingKey(role, 'current', '793');
@@ -69,7 +65,6 @@ it('observes only verified current assignments from the supplied board, with one
     const stale = await threadObservationSensor(config, config.id, board);
     expect(execute).toHaveBeenCalledOnce();
     expect(stale).toMatchObject({ rosterComplete: false, subjects: [{ subjectRole: 'coordinator' }] });
-    expect(activeWorkerCount(config, stale, Date.now())).toBeNull();
 
     // An older receipt can still pass placement validation by session, but a wrong key is not a current binding.
     store.update((state, save) => {

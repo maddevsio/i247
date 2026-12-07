@@ -1,5 +1,5 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -137,32 +137,3 @@ it('excludes a second foreground writer, then restarts the same CLI after Ctrl+C
   expect(s.store.read()!.guards[`process:${unknownPid}`]).toBeUndefined();
   await afterKill.finish('SIGINT');
 }, 25000);
-
-it('releases a standalone pass receipt so the next CLI can send one unchanged owner digest', () => {
-  const s = scheduleInstallation(), delivered = s.temp.path + '/delivered';
-  const transport = t3ProcessEnvironment(s.temp.path, delivered);
-  s.config.notifications = undefined;
-  s.config.sensors = { reading: { enabled: true, audience: [], thresholds: [], waitingMinutes: 20,
-    command: [process.execPath, '-e', 'console.log(JSON.stringify({ value: 1 }))'] } };
-  s.config.scheduling = schedulingSchema.parse({
-    command: ['t3'],
-    threads: { owner: 'owner-actual' },
-    schedules: { 'owner-digest': { backend: 'i247', owner: 'coordinator', audience: ['owner'], timing: { kind: 'interval', intervalSeconds: 3600 },
-      contents: { kind: 'sensors', sensors: ['reading'], condition: 'changed' } } },
-  });
-  writeFileSync(s.file, JSON.stringify(s.config));
-  registerBinding(s.config, 'owner', 'owner-actual', 'Fixture host readback');
-  const run = (...flags: string[]): unknown => JSON.parse(execFileSync(process.execPath,
-    ['--import', 'tsx', 'src/main.ts', 'schedule', 'run', '--config', s.file, '--format', 'json', '--quiet', ...flags],
-    { env: transport, encoding: 'utf8', timeout: 10000 }));
-  expect(run()).toMatchObject({ messages: [{ role: 'owner', status: 'sent' }] });
-  const [receipt] = Object.values(s.store.read()!.schedules!);
-  expect(receipt).toMatchObject({ enabled: false, nextRunAt: null, source: 'Actual foreground i247 schedule pass release',
-    lastAttempt: { result: 'success' } });
-  expect(schedulerLockState(s.config)).toBe('free');
-  expect(run('--send-owner-now')).toMatchObject({ messages: [{ role: 'owner', status: 'sent' }] });
-  expect(run()).toMatchObject({ messages: [] });
-  const deliveries = readFileSync(delivered, 'utf8').trim().split('\n');
-  expect(deliveries).toHaveLength(2);
-  expect(deliveries[1]).toBe(deliveries[0]);
-}, 20000);

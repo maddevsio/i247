@@ -30,8 +30,7 @@ it('reports real BEFORE/AFTER consistently and preserves direct next-load and ac
   s.config.topology.actors = { ...s.config.topology.actors, shipper: { placement: 'standalone' } };
   s.config.workflow!.stages.delivery.owner = { roles: ['shipper'] };
   s.config.scheduling!.threads.shipper = 'delivery-thread';
-  delete s.config.notifications; s.persist();
-  expect(s.config.notifications).toBeUndefined();
+  s.persist();
   const send = vi.fn<ReturnType<typeof driver.t3CliDriver>['send']>(); vi.spyOn(driver, 't3CliDriver').mockReturnValue({ send });
   const a = consumeDeliveryConfiguration(s.config, 'example');
   withConfigSnapshot(() => {

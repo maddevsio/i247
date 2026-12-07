@@ -126,7 +126,6 @@ operational hints outside the main guidance module.
 | [handover.ts:13](../src/bootstrap/handover.ts#L13) | handover requires project GitHub readiness'… | handover-config | check | turn | #636 | at-delivery: verb/stage/event needs current binding, result or prerequisite facts |
 | [handover.ts:21](../src/bootstrap/handover.ts#L21) | Task inventory: i247 board. Use handover read --i… | handover-inventory | context | turn | #636 | at-delivery: verb/stage/event needs current binding, result or prerequisite facts |
 | [handover.ts:26](../src/bootstrap/handover.ts#L26) | #${task.issue} ${task.phase}; summary: ${task.summary}; owner: ${task.ow… | handover-inventory | context | turn | #636 | at-delivery: verb/stage/event needs current binding, result or prerequisite facts |
-| [session-alias.ts:21](../src/bootstrap/session-alias.ts#L21) | Multiple active assignments for this role/session; reconcile sender iden… | sender-identity | check | turn | #642 | at-delivery: verb/stage/event needs current binding, result or prerequisite facts |
 | [workflow-guidance.ts:8](../src/bootstrap/workflow-guidance.ts#L8) | Assign only when task-status shows no pending publication. '… | pending-publication | check | briefing,turn | #630 | at-delivery: verb/stage/event needs current binding, result or prerequisite facts |
 | [workflow-guidance.ts:11](../src/bootstrap/workflow-guidance.ts#L11) | Configured decisions in prerequisite order: ${decisions.map(([name, poli… | workflow-sequence | context | briefing,stage-entry | #636 | start: briefing renders session/config guidance; invalidate after relevant changes |
 | [workflow-guidance.ts:13](../src/bootstrap/workflow-guidance.ts#L13) | Workflow starts at ${model.initial}.  … | workflow-sequence | context | briefing,stage-entry | #636 | start: briefing renders session/config guidance; invalidate after relevant changes |
@@ -206,7 +205,6 @@ Host-load remains a pending addition described below. #571 landed as
 | policy.ciWaitInitialMs / ciWaitMaxMs; ci runners/precedence/localCheck | ci-operation | rule | turn(ci-status,ci-dispatch),stage-entry | #632 | start: briefing renders session/config guidance; invalidate after relevant changes |
 | stalled ageHours/ownReturns/externalReturns | stalled-triage | sensor | turn(board,task-status),event | #636 | periodic: threshold schedule catches independently changing or aging state |
 | verification.quality target/timeoutMs | exact-quality-gate | check | turn(verify),stage-entry | #633 | at-delivery: verb/stage/event needs current binding, result or prerequisite facts |
-| notifications.channels.owner-telegram events/driver/secret-file references | owner-notification | context | schedule,event | #642 | start: briefing renders session/config guidance; invalidate after relevant changes |
 | scheduling command/alias/threads | schedule-routing | context | schedule | #644; sender labels grant no authority | start: briefing renders session/config guidance; invalidate after relevant changes |
 
 Configuration workflows stay the source for their texts: project overrides do

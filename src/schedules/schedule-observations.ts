@@ -155,7 +155,7 @@ export function recordRunnerObservation(config: FactoryConfig, id: string, setti
       observedAt: new Date(execution.now).toISOString(), source: runnerPassSource, availability: 'observed',
       enabled: execution.enabled, nextRunAt: execution.nextRunAt, ownerSession: resolveBinding(config, settings.owner).threadId ?? null,
       recipients: Object.fromEntries(settings.audience.flatMap(role => {
-        const thread = role === 'owner' ? 'owner' : resolveBinding(config, role).threadId;
+        const thread = resolveBinding(config, role).threadId;
         return thread ? [[role, thread]] : [];
       })), acceptedRevision: effectiveScheduleRevision(config, settings), timing: settings.timing, contents: settings.contents,
       lastAttempt,

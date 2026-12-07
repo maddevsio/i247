@@ -3,7 +3,7 @@ import type { CapacitySnapshot } from '../capacity/schema.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
 import { localeMessages } from '../locales/locale-catalog.js';
 
-type Display = { language: string; timezone: string; includeLastKnown: boolean };
+type Display = { language: string; timezone: string };
 
 type Data = CapacitySnapshot & { throttling?: Record<string, ThrottleStatus | undefined> };
 
@@ -35,9 +35,7 @@ function unavailableProduct(product: Data['products'][number], display: Display)
   const state = copy.missing[quota.status as 'unknown' | 'unavailable'];
   const last = quota.freshness === 'last_known' ? ` · ${copy.lastKnown} ${quota.age_seconds === null ? '' : `(${quota.age_seconds}s)`}` : '';
   const reason = quotaUnavailableReason(quota.reason, advice.quota);
-  const guidance = display.includeLastKnown ? '' : `. ${advice.decide}`;
-  return [`${product.product}: ${state}${last}${reason ? ` · ${reason}` : ''}${guidance}`,
-    ...(display.includeLastKnown && quota.freshness === 'last_known' ? capacityQuotaDetails(quota, display) : [])];
+  return [`${product.product}: ${state}${last}${reason ? ` · ${reason}` : ''}. ${advice.decide}`];
 }
 
 function monthlyExhaustion(product: Data['products'][number], status: ReturnType<typeof capacityProductStatus>) {
@@ -61,12 +59,12 @@ function detailedProduct(data: Data, product: Data['products'][number], policy: 
   return [summary, ...capacityQuotaDetails(quota, display, monthly)];
 }
 
-function detailedLines(data: Data, project: string, language: string, selectedTimezone: string | undefined, includeLastKnown: boolean) {
+function detailedLines(data: Data, project: string, language: string, selectedTimezone: string | undefined) {
   const timezone = selectedTimezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const copy = localeMessages(language).capacity;
   const lines = [`${copy.heading} · ${project} · ${timezone}`];
   if (data.freshness !== 'fresh') lines.push(`${copy.observation}: ${copy.freshness[data.freshness]}`);
-  for (const product of data.products) lines.push(...detailedProduct(data, product, data.throttling?.[project], { language, timezone, includeLastKnown }));
+  for (const product of data.products) lines.push(...detailedProduct(data, product, data.throttling?.[project], { language, timezone }));
   return lines;
 }
 
@@ -79,13 +77,13 @@ function compactProduct(data: Data, product: Data['products'][number], policy: T
 }
 
 /** Render quota facts for the selected audience. */
-export function capacityLines(data: Data, project: string, language: string, timezone?: string, detailed: boolean | 'human' = false) {
+export function capacityLines(data: Data, project: string, language: string, timezone?: string, detailed = false) {
   const copy = localeMessages(language).capacity;
   const policy = data.throttling?.[project];
   const { heading } = copy;
-  const lines = detailed ? detailedLines(data, project, language, timezone, detailed === 'human')
+  const lines = detailed ? detailedLines(data, project, language, timezone)
     : [timezone ? `${heading} · ${timezone}` : heading, ...data.products.map(product => compactProduct(data, product, policy, {
-      language, timezone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, includeLastKnown: false,
+      language, timezone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     }))];
   if (policy && policy.mode !== 'normal') lines.push(`${copy.policy}: ${policy.mode}`);
   if (data.github?.status === 'low' || data.githubGraphql?.status === 'low') lines.push(copy.githubBudgetLow);

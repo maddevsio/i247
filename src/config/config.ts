@@ -1,6 +1,5 @@
 import { githubNumberSchema } from '../model/github-number.js';
 import { taskSectionsSchema } from './task-headings.js';
-import { notificationsSchema } from './notification-config.js';
 import { schedulingSchema } from './schedule-config.js';
 import communicationSchema from './communication.js';
 import { workflowSchema } from './workflow-schema.js';
@@ -137,7 +136,6 @@ export const configSchema = z.strictObject({
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
     scheduling: schedulingSchema.optional(),
-    notifications: notificationsSchema.optional(),
     sensors: z.record(identifier, sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
     workflow: workflowSchema.optional(),
     tasks: z.strictObject({ driver: z.enum(['native', 'labels']).default('native').describe('Task metadata implementation.'), types: z.array(text).min(1).default(['Task', 'Feature', 'Bug', 'Epic']).describe('Issue type names for the labels driver.'), maxActive: z.int().positive().optional().meta({ operational: true }), stall: stalledThresholds.prefault({}) }).prefault({}).describe('Task driver, labels type names, active implementer ceiling and stall thresholds.'),

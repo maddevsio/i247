@@ -1,3 +1,4 @@
+import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import { expect, it, vi } from 'vitest';
 import { frame, http, reply, send } from '../fixtures/runtime/t3-transport.js';
 import { previewMessage } from '../../src/schedules/schedule-routing.js';
@@ -17,9 +18,9 @@ function deliveryFixture() {
   if (schedule.backend !== 'i247') throw new Error('Expected the fixture digest schedule');
   schedule.audience = ['supervisor'];
   digestTransport();
-  const pass = (seconds: number, value: number, sendOwnerNow = false) => {
+  const pass = (seconds: number, value: number) => {
     set(value);
-    return runSchedules(config, 'example', false, { now: () => seconds * 1000, sendOwnerNow });
+    return runSchedules(config, 'example', false, { now: () => seconds * 1000 });
   };
   const observe = (snapshot: object, threadId?: string) => {
     reply.thread = id => Response.json({ projection: digestProjection(id, threadId === undefined || id === threadId ? snapshot : {}) });
@@ -62,13 +63,16 @@ it('edits only its pending run and queues a new digest after drain', async () =>
   expect(http.mock.calls.filter(([url]) => url.pathname.endsWith('/bounded'))).toHaveLength(3);
 });
 
-it('observes but leaves an identical pending digest untouched on an immediate owner pass', async () => {
-  const { pass, observe } = ownerDeliveryFixture();
+it('preserves an identical pending T3 digest after the local comparison receipt is lost', async () => {
+  const { config, pass, observe } = deliveryFixture();
   await pass(0, 1);
   observe(pending(request(0)));
-  expect((await pass(10, 1, true)).messages).toEqual([]);
+  scheduleStore(config.root).save({});
+
+  expect((await pass(10, 1)).messages).toEqual([]);
   expect(send).toHaveBeenCalledOnce();
   expect(http.mock.calls.filter(([url]) => url.pathname.endsWith('/bounded'))).toHaveLength(2);
+  expect(Object.values(scheduleStore(config.root).read())).toMatchObject([{ failed: false }]);
 });
 
 it.each(['starts before edit', 'loses edit acknowledgement', 'receives an unrelated rejection', 'receives a different run rejection',
@@ -167,7 +171,7 @@ it('edits the ordinary slot for a queue-only urgent fallback and leaves the iden
     await expect(previewT3Digest({ ...proposal, text: 'updated digest' })).resolves.toBe('URGENT: updated digest');
     expect(beforeDispatch).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledTimes(2);
-    expect((await pass(20, 5, true)).messages).toEqual([]);
+    expect((await pass(20, 5)).messages).toEqual([]);
     expect(send).toHaveBeenCalledTimes(2);
     expect(notice.mock.calls.filter(([line]) => String(line).includes('only supports queue'))).toHaveLength(1);
   } finally { notice.mockRestore(); }
@@ -209,11 +213,11 @@ it('uses the live queue plan for a read-only preview and suppresses identical pe
   await expect(previewT3Digest(proposal)).resolves.toBeUndefined();
   await expect(previewT3Digest({ ...proposal, text: 'changed digest' })).resolves.toBe('changed digest');
   const preview = selectPreview(config, [['quota', config.scheduling!.schedules.quota as SensorSchedule]], { id: 'quota' }).preview;
-  const route = { id: 'quota', role: 'supervisor', active: false, steer: false };
+  const route = { id: 'quota', role: 'supervisor', steer: false };
   const message = { role: route.role, threadId: queued.threadId, message: queued.text };
-  await expect(previewMessage(config, route, message, undefined, undefined, preview)).resolves.toBeUndefined();
+  await expect(previewMessage(config, route, message, undefined, preview)).resolves.toBeUndefined();
   expect(preview.audiences.at(-1)?.reason).toBe('digest already queued');
-  await expect(previewMessage(config, route, { ...message, message: 'changed digest' }, undefined, undefined, preview))
+  await expect(previewMessage(config, route, { ...message, message: 'changed digest' }, undefined, preview))
     .resolves.toMatchObject({ message: 'changed digest' });
   expect(send).toHaveBeenCalledOnce();
   expect(beforeDispatch).not.toHaveBeenCalled();
