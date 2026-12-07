@@ -212,7 +212,7 @@ it('covers an intermediate batch prefix only inside the verified factory merge c
   try {
     const execute = fixture(settings);
     expect(mainPushEvidence(env, execute)).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
-    expect(execute).toHaveBeenCalledTimes(6);
+    expect(execute).toHaveBeenCalledTimes(5);
     expect(log).toHaveBeenCalledWith('Covered by batch candidate https://github.com/owner/repo/actions/runs/123/attempts/2');
     for (const invalid of [factoryCommit(base, tree, commit),
       { ...factoryCommit(head, tree, commit), commit: { message: 'ordinary merge', tree: { sha: tree } } },
@@ -226,4 +226,70 @@ it.each(['success', 'skipped'])('requires full conformance before reusing merge 
   const jobs = { jobs: [{ ...job, steps: [step, { ...conformance, conclusion }] }] };
   const result = mainPushEvidence(env, fixture({ jobs }));
   expect(result).toBe(conclusion === 'success' ? 'https://github.com/owner/repo/actions/runs/123/attempts/2' : null);
+});
+
+it('checks the first page before fetching older runs and skips a repeated attempt', () => {
+  const path = 'repos/owner/repo/actions/workflows/check.yml/runs?event=workflow_dispatch&status=success&per_page=10&page=';
+  const earlier = { ...run, id: 456 };
+  const execute = fixture({
+    [path + '1']: { workflow_runs: [earlier, ...Array.from({ length: 9 }, () => ({ ...run, display_title: 'ordinary' }))] },
+    [path + '2']: { workflow_runs: [earlier, run] },
+    'repos/owner/repo/actions/runs/456/attempts/2/jobs': { jobs: [] },
+  });
+  expect(mainPushEvidence(env, execute)).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
+  expect(execute.mock.calls.slice(1).map(([, args]) => args[1])).toEqual([
+    path + '1', 'repos/owner/repo/actions/runs/456/attempts/2/jobs', path + '2',
+    'repos/owner/repo/actions/runs/123/attempts/2/jobs', `repos/owner/repo/commits/${merge}`,
+  ]);
+});
+
+it('applies configured timeouts and explains invalid values and timed out calls', () => {
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  const execute = vi.fn(() => ({
+    status: null, stdout: '', error: Object.assign(new Error(), { code: 'ETIMEDOUT' }),
+  }));
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  try {
+    const configured = { ...env, CI_MAIN_PUSH_CALL_TIMEOUT_MS: '200', CI_MAIN_PUSH_SEARCH_TIMEOUT_MS: '100' };
+    expect(mainPushEvidence(configured, execute)).toBeNull();
+    expect(execute).toHaveBeenLastCalledWith('git', expect.any(Array), 100);
+    expect(log).toHaveBeenCalledWith('Main push full checks: per-call timeout');
+    execute.mockClear();
+    for (const invalid of [
+      { CI_MAIN_PUSH_CALL_TIMEOUT_MS: 'abc' },
+      { CI_MAIN_PUSH_CALL_TIMEOUT_MS: '0' },
+      { CI_MAIN_PUSH_SEARCH_TIMEOUT_MS: '45001' },
+    ]) {
+      expect(mainPushEvidence({ ...configured, ...invalid }, execute)).toBeNull();
+    }
+    expect(execute).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith('Main push full checks: invalid timeout configuration (expected integer 1–45000 ms)');
+    clock.mockReturnValueOnce(0).mockReturnValue(100);
+    expect(mainPushEvidence(configured, execute)).toBeNull();
+    expect(log).toHaveBeenCalledWith('Main push full checks: search timeout');
+    expect(execute).not.toHaveBeenCalled();
+  } finally { clock.mockRestore(); log.mockRestore(); }
+});
+
+it('reports a per-call timeout when fetching a candidate tree', () => {
+  const execute = fixture({ pulls: [] });
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    expect(mainPushEvidence(env, (command, args) => args.at(-1)?.endsWith(`/commits/${merge}`)
+      ? { status: null, stdout: '', error: Object.assign(new Error(), { code: 'ETIMEDOUT' }) }
+      : execute(command, args))).toBeNull();
+    expect(log).toHaveBeenCalledWith('Main push full checks: per-call timeout');
+  } finally { log.mockRestore(); }
+});
+
+it('distinguishes malformed API evidence from a search with no verified match', () => {
+  const execute = fixture({ runs: { workflow_runs: [] } });
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    expect(mainPushEvidence({ ...env, CI_MAIN_PUSH_CALL_TIMEOUT_MS: '', CI_MAIN_PUSH_SEARCH_TIMEOUT_MS: '' }, execute)).toBeNull();
+    expect(log).toHaveBeenCalledWith('Main push full checks: no matching verified run');
+    expect(mainPushEvidence(env, (command, args) => command === 'gh'
+      ? { status: 0, stdout: 'not JSON' } : execute(command, args))).toBeNull();
+    expect(log).toHaveBeenCalledWith('Main push full checks: unavailable API or commit evidence');
+  } finally { log.mockRestore(); }
 });
