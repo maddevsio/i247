@@ -53,7 +53,7 @@ Cycle edge cuts (each row covers all observed SCC-internal outgoing edges from t
 | findings → cli, config, github, pr, task | finding is a task slice |
 | github → adr, board, bootstrap, ci, cli, config, delivery, output, pr, publication, runtime, task, throttle | githubtransport; policy/publication extracted above transport |
 | native → cli, config, github, task | native uses GitHub transport and model only |
-| notifications → bootstrap, cli, config, schedules | notifications receives transport/process ports |
+| notifications → bootstrap, cli, config, schedules | Historical edges from the retired messenger transport |
 | output → board, bootstrap, capacity, ci, cli, config, github, pr, sensors, task, throttle | output renders model DTOs only |
 | pr → ci, cli, config, github, publication | pr reads policy + evidence, never task/board |
 | publication → cli, config, github, pr, runtime, task | publication uses state/transport ports; no domain decisions |
@@ -87,9 +87,8 @@ client installation. See the [runtime contract](harness-runtime.md).
 | pr | 4 | ci, publication | pr | pr-status, pr-status-update, pr-check |
 | board | 5 | task, pr, capacity | board | board, briefing |
 | delivery | 5 | task, pr | delivery | deliver, task-deliver, deliver-queue |
-| notifications | 2 | platform | notifications | notify |
 | sensors | 6 | board, delivery | sensors | sense |
-| schedules | 7 | sensors, notifications | schedules | schedule |
+| schedules | 7 | sensors | schedules | schedule |
 | existing #536 completion | 8 | all batch slices, then serialized Node removal | final integration | all migrated verbs |
 | existing #623 — LAST wave | 9 | #536 and every batch slice | installed distribution + onboarding | init, start, --version; root config discovery |
 The executable `cmd/i247` is the composition root, logically above all slices; its scaffolding is owned by wave 0 rather than imported by domains. Build-time discovery generates an untracked aggregator from each `internal/<pkg>/register.go` plus package-local readiness descriptors. The wave-0 generator owns that mechanism and rejects duplicate verbs; later PRs never edit an import list or central registry. Go has no runtime source discovery: this is generation before compilation, not dynamic Go imports.
@@ -113,7 +112,6 @@ Ownership uses literal file paths and recursive directory prefixes (trailing sla
 | `internal/pr/`, `tests/fixtures/conformance/scenarios/pr-status/`, `tests/fixtures/conformance/scenarios/pr-status-update/`, `tests/fixtures/conformance/scenarios/pr-check/` | pr |
 | `internal/board/`, `tests/fixtures/conformance/scenarios/board/`, `tests/fixtures/conformance/scenarios/briefing/` | board |
 | `internal/delivery/`, `tests/fixtures/conformance/scenarios/deliver/`, `tests/fixtures/conformance/scenarios/task-deliver/`, `tests/fixtures/conformance/scenarios/deliver-queue/` | delivery |
-| `internal/notifications/`, `tests/fixtures/conformance/scenarios/notify/` | notifications |
 | `internal/sensors/`, `tests/fixtures/conformance/scenarios/sense/` | sensors |
 | `internal/schedules/`, `tests/fixtures/conformance/scenarios/schedule/` | schedules |
 All shared test helpers, shared fixture blobs, module/lockfiles, launcher registry/generator, CI workflow and Makefile remain wave-0-owned throughout migration. Later dependency requests are queued to that owner and serialized before the requesting slice; never edit go.mod/go.sum in parallel. Prefer standard library dependencies; predeclare approved tools/libraries in wave 0. New verb fixtures stay under their owned scenario directories. Existing shared fixture blobs are read-only to later waves.
@@ -121,7 +119,7 @@ Wave 8 completes #536 with Node removal as a serialized integration step after e
 
 ## LAST wave 9: existing #623 (depends on #536 and every slice; absorbs #589)
 
-This is the final migration task, after all slices and #536 completion. Reference existing issue #623; do not create another task for this scope. Its native depends set must include #536 AND all 15 migration slices: foundation, platform, native, publication, ci, runtime, capacity, local, task, pr, board, delivery, notifications, sensors and schedules. These are direct edges, not only the transitive edge through #536. `finalWave.depends` records #536 plus the in-batch ids; the supervisor resolves those ids to native issue numbers and updates existing #623 after publishing the drafts. No new #623 request is created.
+This is the final migration task, after all slices and #536 completion. Reference existing issue #623; do not create another task for this scope. Its native depends set must include #536 AND all 14 migration slices: foundation, platform, native, publication, ci, runtime, capacity, local, task, pr, board, delivery, sensors and schedules. These are direct edges, not only the transitive edge through #536. `finalWave.depends` records #536 plus the in-batch ids; the supervisor resolves those ids to native issue numbers and updates existing #623 after publishing the drafts. No new #623 request is created.
 
 - Ship one Go binary for linux/darwin/windows × amd64/arm64 on GitHub releases, with an install one-liner; if release distribution is blocked, document the blocker and ship clone plus the planned Make `install` target as the fallback. Both routes install `i247` on PATH and prove the planned version flag on a clean machine/container.
 - Commit `i247.yaml` at each target repository’s root. Move i247’s own operational config to its root and update all callers/references. Preserve cwd-upwards discovery and the explicit `--config` override designed in the earlier waves.
@@ -208,7 +206,6 @@ Before any switch, retain existing scenarios unchanged, add these named behavior
 | deliver (delivery) | refusal: unknown payload field; retry: uncertain publication then same-command retry; success: main path | Expected-head refusal, fresh base/merge CI, OAuth workflow scope, merge-then-close recovery and branch lease. |
 | task-deliver (delivery) | refusal: unknown payload field; retry: stale readiness publication then same-command retry; success: main path | Alias parity with deliver including fresh merge CI, close retry and cleanup partial failure. |
 | deliver-queue (delivery) | refusal: unknown payload field; retry: uncertain readiness publication is observed on queue retry; success: main path | Queue ordering, blocked candidate skipping, moved base, unknown merge outcome and repeat resume. |
-| notify (notifications) | refusal: missing required selectors; success: owner delivery schema | Disabled/missing driver, delivery failure/unknown outcome, selector authorization and exact payload. |
 | sense (sensors) | refusal: unknown sensor; success: existing conflict sensor | Every built-in plus argv adapter, unknown observations, thresholds/audience and failed subprocess. |
 | schedule (schedules) | refusal: missing scheduling configuration; success: dry-run threshold digest | run/loop and restart/dedup, due-time clock boundaries, failed T3 delivery, quiet/threshold behavior; service install/uninstall contract needs owner scope confirmation. |
 The #536 owner comment asks for kardianos/service install/uninstall instead of Node keep-alive one-liners (cron only if needed). The schedules draft carries the requirement, but service installation is new behavior: supervisor must bound platform/privilege/service tests before implementation; it is not silently added to the TS parity baseline.

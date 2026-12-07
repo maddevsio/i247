@@ -8,7 +8,6 @@ import { bindScheduleObservation, pendingScheduleObligation, recordRunnerObserva
 import { persistedLimits, type ScheduleObservation } from '../../src/config/state/schema.js';
 import { InvalidCoreRecord, preserveRecoveryEvidence, readCoreRecord } from '../../src/config/state/core-record.js';
 import { writeFileSync } from 'node:fs';
-import { notificationsSchema } from '../../src/config/notification-config.js';
 
 const at = '2026-11-17T17:00:00Z', now = Date.parse(at);
 function scenario(backend: 't3' | 'i247' = 't3') {
@@ -146,20 +145,4 @@ it('retains valid scheduler evidence when another core section is corrupt withou
   expect(target.schedules).toEqual(original.schedules);
   expect(target.pending).toEqual(original.pending);
   expect(scheduleStatus(s.config, now).healthy).toBe(false);
-});
-
-it('records unresolved owner/recipient facts as unknown while preserving the existing owner notification route', () => {
-  const s = builtinScenario(), { settings } = s;
-  settings.audience = ['owner', 'supervisor'];
-  s.config.notifications = notificationsSchema.parse({ channels: { owner: { driver: 'telegram', tokenEnv: 'TOKEN_REF', chatIdEnv: 'CHAT_REF', events: ['schedule-digest'] } } });
-  s.store.update((state, save) => { state!.bindings.coordinator.status = 'stale'; state!.bindings.supervisor.status = 'stale'; save(state!); });
-  recordRunnerObservation(s.config, 'wake', settings, { now, enabled: true, nextRunAt: null });
-  expect(Object.values(s.store.read()!.schedules!)[0]).toMatchObject({ ownerSession: null, recipients: { owner: 'owner' } });
-  expect(scheduleStatus(s.config, now).healthy).toBe(false);
-  const before = s.store.read();
-  const probe = vi.spyOn(processes, 'processInstance').mockReturnValue({ state: 'unknown' });
-  try {
-    expect(() => recordRunnerObservation(s.config, 'wake', settings, { now, enabled: true, nextRunAt: null })).toThrow('instance unavailable');
-    expect(s.store.read()).toEqual(before);
-  } finally { probe.mockRestore(); }
 });

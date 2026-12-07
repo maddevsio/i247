@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { FactoryConfig } from '../config/config.js';
 import type { ScheduleDeclaration } from '../config/schedule-config.js';
 
-type Inputs = Pick<FactoryConfig, 'scheduling' | 'sensors' | 'context' | 'language' | 'roles' | 'notifications' | 'capacity' | 'policy'>;
+type Inputs = Pick<FactoryConfig, 'scheduling' | 'sensors' | 'context' | 'language' | 'roles' | 'capacity' | 'policy'>;
 
 function sensorInputs(settings: NonNullable<Inputs['sensors']>[string] | undefined) {
   if (!settings) return null;
@@ -11,17 +11,13 @@ function sensorInputs(settings: NonNullable<Inputs['sensors']>[string] | undefin
 }
 
 function i247Inputs(config: Inputs, entry: Extract<ScheduleDeclaration, { backend: 'i247' }>) {
-  const channels = config.notifications?.channels ?? {};
-  const notifyOwner = entry.audience.includes('owner') && Object.keys(channels).length > 0;
   const supervision = entry.audience.flatMap(role => {
     const settings = config.roles[role];
     return settings?.permissions.includes('supervision.read') ? [[role, settings.alias ?? role, settings.language ?? config.language]] : [];
   });
   return {
     alias: config.scheduling?.alias,
-    command: !notifyOwner || entry.audience.some(role => role !== 'owner') ? config.scheduling?.command : undefined,
-    notification: notifyOwner ? { channels, language: config.roles.supervisor?.language ?? config.language } : undefined,
-    timezone: supervision.length ? Object.values(channels).find(channel => channel.timezone)?.timezone : undefined,
+    command: config.scheduling?.command,
     supervision,
     assignmentActors: supervision.length ? Object.entries(config.roles).filter(([, role]) => role.permissions.includes('task.assign'))
       .map(([id, role]) => role.alias ?? id) : undefined,

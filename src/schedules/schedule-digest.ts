@@ -8,10 +8,9 @@ type Report = Awaited<ReturnType<typeof sense>>;
 
 export function audienceDigest(config: FactoryConfig, role: string, report: Report, detailed: boolean) {
   const language = config.roles[role]?.language ?? config.language;
-  const timezone = Object.values(config.notifications?.channels ?? {}).find(channel => channel.timezone)?.timezone;
   const thresholds = Object.fromEntries(report.sensors.map(sensor => [sensor.id, config.sensors?.[sensor.id]?.thresholds ?? []]));
   const context = role === 'owner' ? undefined : { thresholds };
-  const text = compactDigest(report, detailed, language, detailed || context ? timezone : undefined, context);
+  const text = compactDigest(report, detailed, language, undefined, context);
   const noBoard = detailed && report.sensors.some(sensor => sensor.id === 'capacity') && !report.sensors.some(sensor => sensor.id === 'board');
   return noBoard ? `${text}\n\n${localeMessages(language).noBoard}` : text;
 }

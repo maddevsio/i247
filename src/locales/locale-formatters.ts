@@ -1,11 +1,6 @@
-export function localeFormatters(language: string) {
-  const metrics = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
+export function localeFormatters() {
   return {
     resetTime,
-    metric: (value: number) => metrics.format(value),
-    number: (value: number, digits: number) => new Intl.NumberFormat(language, {
-      minimumFractionDigits: digits, maximumFractionDigits: digits,
-    }).format(value),
   };
 }
 

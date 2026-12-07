@@ -206,7 +206,6 @@ Host-load remains a pending addition described below. #571 landed as
 | policy.ciWaitInitialMs / ciWaitMaxMs; ci runners/precedence/localCheck | ci-operation | rule | turn(ci-status,ci-dispatch),stage-entry | #632 | start: briefing renders session/config guidance; invalidate after relevant changes |
 | stalled ageHours/ownReturns/externalReturns | stalled-triage | sensor | turn(board,task-status),event | #636 | periodic: threshold schedule catches independently changing or aging state |
 | verification.quality target/timeoutMs | exact-quality-gate | check | turn(verify),stage-entry | #633 | at-delivery: verb/stage/event needs current binding, result or prerequisite facts |
-| notifications.channels.owner-telegram events/driver/secret-file references | owner-notification | context | schedule,event | #642 | start: briefing renders session/config guidance; invalidate after relevant changes |
 | scheduling command/alias/threads | schedule-routing | context | schedule | #644; sender labels grant no authority | start: briefing renders session/config guidance; invalidate after relevant changes |
 
 Configuration workflows stay the source for their texts: project overrides do

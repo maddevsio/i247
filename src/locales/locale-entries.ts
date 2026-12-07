@@ -13,7 +13,7 @@ const russianDay: Record<Intl.LDMLPluralRule, string> = {
 
 export const defaultLocale: LocaleEntry = {
   messages: english,
-  formatters: localeFormatters('en'),
+  formatters: localeFormatters(),
   conflictDays: days => `Conflicts over ${days} ${days === 1 ? 'day' : 'days'}`,
 };
 
@@ -21,7 +21,7 @@ export const localeEntries: ReadonlyMap<string, LocaleEntry> = new Map([
   ['en', defaultLocale],
   ['ru', {
     messages: russian,
-    formatters: localeFormatters('ru'),
+    formatters: localeFormatters(),
     conflictDays: days => `Конфликты за ${days} ${russianDay[russianPlural.select(days)]}`,
   }],
 ]);

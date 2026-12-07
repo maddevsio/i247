@@ -746,41 +746,6 @@
       }
     },
     {
-      "id": "notifications",
-      "wave": 2,
-      "depends": [
-        "platform"
-      ],
-      "packages": [
-        "notifications"
-      ],
-      "verbs": [
-        "notify"
-      ],
-      "ownedPaths": [
-        "internal/notifications/",
-        "tests/fixtures/conformance/scenarios/notify/"
-      ],
-      "conformance": {
-        "notify": {
-          "existing": [
-            "refusal: missing required selectors",
-            "success: owner delivery schema"
-          ],
-          "required": "Disabled/missing driver, delivery failure/unknown outcome, selector authorization and exact payload."
-        }
-      },
-      "request": {
-        "project": "i247",
-        "title": "Go migration: notifications (wave 2)",
-        "state": "backlog",
-        "priority": "high",
-        "type": "Task",
-        "parent": "#536",
-        "text": "## Problem / goal\n\nPort notify after the listed prerequisites. Parent #536; plan #613.\n\n## In scope\n\n- All public calls target installed i247 on PATH; source-checkout paths and runtime directories are not the Go invocation contract.\n- Own only: internal/notifications/, tests/fixtures/conformance/scenarios/notify/.\n- Implement packages notifications; package-local register.go for complete verbs.\n- Run unchanged recorded conformance scenarios plus the per-verb gaps in docs/go-migration.md.\n\nRequired black-box tests before dispatch:\n\n- notify: retain refusal: missing required selectors; success: owner delivery schema. Add: Disabled/missing driver, delivery failure/unknown outcome, selector authorization and exact payload.\n\n## Out of scope\n\n- Behavior changes, peer-owned files, shared root/dependency/fixture edits after wave 0.\n\n## Acceptance criteria\n\n- [ ] **AC-01** \u2014 Complete vertical slices pass recorded TS and Go black-box scenarios, including all required per-verb gaps in this batch; exact outputs, effects, refusals and retries agree. Shared-only packages pass hermetic unit contracts.\n- [ ] **AC-02** \u2014 Imports point only to lower dependency levels; owned paths respected; record CLI and test timings.\n- [ ] **AC-03** \u2014 make quick and CI check green on the head SHA; independent review\n"
-      }
-    },
-    {
       "id": "sensors",
       "wave": 6,
       "depends": [
@@ -820,8 +785,7 @@
       "id": "schedules",
       "wave": 7,
       "depends": [
-        "sensors",
-        "notifications"
+        "sensors"
       ],
       "packages": [
         "schedules"
@@ -869,7 +833,6 @@
       "pr",
       "board",
       "delivery",
-      "notifications",
       "sensors",
       "schedules"
     ],
@@ -892,7 +855,6 @@
       "pr",
       "board",
       "delivery",
-      "notifications",
       "sensors",
       "schedules"
     ],

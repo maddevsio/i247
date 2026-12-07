@@ -17,9 +17,9 @@ function deliveryFixture() {
   if (schedule.backend !== 'i247') throw new Error('Expected the fixture digest schedule');
   schedule.audience = ['supervisor'];
   digestTransport();
-  const pass = (seconds: number, value: number, sendOwnerNow = false) => {
+  const pass = (seconds: number, value: number) => {
     set(value);
-    return runSchedules(config, 'example', false, { now: () => seconds * 1000, sendOwnerNow });
+    return runSchedules(config, 'example', false, { now: () => seconds * 1000 });
   };
   const observe = (snapshot: object, threadId?: string) => {
     reply.thread = id => Response.json({ projection: digestProjection(id, threadId === undefined || id === threadId ? snapshot : {}) });
@@ -60,15 +60,6 @@ it('edits only its pending run and queues a new digest after drain', async () =>
   expect(request(2)).toMatchObject({ type: 'message.dispatch', dispatchMode: { type: 'queue_after_active' } });
   expect(request(2).messageId).not.toBe(initial.messageId);
   expect(http.mock.calls.filter(([url]) => url.pathname.endsWith('/bounded'))).toHaveLength(3);
-});
-
-it('observes but leaves an identical pending digest untouched on an immediate owner pass', async () => {
-  const { pass, observe } = ownerDeliveryFixture();
-  await pass(0, 1);
-  observe(pending(request(0)));
-  expect((await pass(10, 1, true)).messages).toEqual([]);
-  expect(send).toHaveBeenCalledOnce();
-  expect(http.mock.calls.filter(([url]) => url.pathname.endsWith('/bounded'))).toHaveLength(2);
 });
 
 it.each(['starts before edit', 'loses edit acknowledgement', 'receives an unrelated rejection', 'receives a different run rejection',
@@ -167,7 +158,7 @@ it('edits the ordinary slot for a queue-only urgent fallback and leaves the iden
     await expect(previewT3Digest({ ...proposal, text: 'updated digest' })).resolves.toBe('URGENT: updated digest');
     expect(beforeDispatch).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledTimes(2);
-    expect((await pass(20, 5, true)).messages).toEqual([]);
+    expect((await pass(20, 5)).messages).toEqual([]);
     expect(send).toHaveBeenCalledTimes(2);
     expect(notice.mock.calls.filter(([line]) => String(line).includes('only supports queue'))).toHaveLength(1);
   } finally { notice.mockRestore(); }

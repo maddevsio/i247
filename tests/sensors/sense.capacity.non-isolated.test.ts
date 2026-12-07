@@ -23,7 +23,6 @@ function quotaScenario() {
   quota.audience = ['supervisor'];
   quota.contents.sensors = ['capacity'];
   config.roles.supervisor.language = 'en';
-  config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], tokenEnv: 'UNUSED', chatIdEnv: 'UNUSED', timezone: 'UTC' } } };
   config.sensors = { capacity: sensorConfigSchema.parse({ audience }) };
   const factory = readTrackedConfig('i247.yaml');
   config.capacity.throttle = factory.capacity.throttle;

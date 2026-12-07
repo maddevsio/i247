@@ -42,9 +42,8 @@ function previewOptions(command: string, values: CliContext['values']) {
     override: typeof values.override === 'string' ? values.override : undefined };
 }
 
-function runOptions(values: CliContext['values']) {
+function validateRunOptions(values: CliContext['values']) {
   if (values['tick-seconds'] !== undefined) throw new VerbRefusal('--tick-seconds requires schedule loop');
-  return { sendOwnerNow: values['send-owner-now'] === true };
 }
 
 type PassResult = Awaited<ReturnType<typeof runSchedules>>;
@@ -58,18 +57,13 @@ function renderPreview(preview: NonNullable<PassResult['preview']>) {
   return [...lines, timing.join(' · '), renderSensorDiagnostics(preview.diagnostics ?? []).trimEnd()].filter(Boolean).join('\n') + '\n';
 }
 
-function previewMessageText(row: PassResult['messages'][number]) {
-  const destinations = row.destinations;
-  return destinations ? destinations.map(item => `${item.channel}\n${item.message}\n`).join('') : row.message + '\n';
-}
-
 function reportPass(output: CliContext['output'], result: PassResult, block = '') {
   const preview = result.preview ? renderPreview(result.preview) : '';
   let blocked: string | undefined;
   if ('blocked' in result) blocked = result.blocked;
   if ('stopped' in result) blocked = 'Project stopped';
   const status = result.preview && blocked ? `${blocked}\n` : '';
-  output(result, () => block + status + preview + result.messages.map(row => `${row.status} · ${row.role} · ${row.threadId}\n${previewMessageText(row)}`).join(''));
+  output(result, () => block + status + preview + result.messages.map(row => `${row.status} · ${row.role} · ${row.threadId}\n${row.message}\n`).join(''));
 }
 
 function runLoopCli(config: FactoryConfig, project: string, values: CliContext['values'], output: CliContext['output']) {
@@ -81,7 +75,6 @@ function runLoopCli(config: FactoryConfig, project: string, values: CliContext['
 
 export async function runScheduleCli({ values, positionals, output }: CliContext) {
   if (!values.config || !values.project || positionals.length !== schedulePositionals || !['run', 'loop', 'status', 'bind', 'apply'].includes(positionals[1])) throw new VerbRefusal('schedule run|loop|status|bind|apply requires config and project');
-  if (values['send-owner-now'] && positionals[1] !== 'run') throw new VerbRefusal('--send-owner-now requires schedule run');
   const preview = previewOptions(positionals[1], values);
   const config = loadConfig(values.config);
   if (positionals[1] === 'apply') return applyT3ScheduleCli(config, values, output);
@@ -98,7 +91,8 @@ export async function runScheduleCli({ values, positionals, output }: CliContext
     return;
   }
   if (positionals[1] === 'loop') return runLoopCli(config, values.project, values, output);
-  reportPass(output, await runSchedules(config, values.project, values['dry-run'] === true, { ...runOptions(values), preview }));
+  validateRunOptions(values);
+  reportPass(output, await runSchedules(config, values.project, values['dry-run'] === true, { preview }));
 }
 
 function schedulerBrief() {

@@ -88,7 +88,7 @@ it.each([
 });
 
 
-it('preserves the existing i247 owner destination without inventing a role or allowing a T3 notification recipient', () => {
+it('preserves the existing i247 owner destination without inventing a role or allowing an unregistered external timer audience', () => {
   const config = configuration();
   const digest = { backend: 'i247', owner: 'coordinator', audience: ['owner'],
     timing: { kind: 'interval', intervalSeconds: 60 }, contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } };
@@ -96,7 +96,10 @@ it('preserves the existing i247 owner destination without inventing a role or al
   expect(ownerConfig.parseConfig(config).scheduling!.schedules.digest.audience).toEqual(['owner']);
   expect(Object.hasOwn(config.topology.actors, 'owner')).toBe(false);
   expect(() => resolveScheduleDeclarations(config, { wakeup: { ...digest, backend: 't3', contents: { kind: 'prompt', prompt: 'Observe.' } } })).toThrow('Unknown schedule audience role');
-  delete config.notifications;
   delete config.scheduling.threads.owner;
   expect(() => resolveScheduleDeclarations(config, { digest })).toThrow('Unknown schedule audience role');
+});
+
+it('rejects removed notification settings through normal configuration validation', () => {
+  expect(() => ownerConfig.parseConfig({ ...configuration(), notifications: { channels: {} } })).toThrow('notifications');
 });

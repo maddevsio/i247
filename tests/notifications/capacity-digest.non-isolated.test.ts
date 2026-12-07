@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
 import { capacityLines } from '../../src/notifications/capacity-digest.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
-import { humanDigest } from '../../src/notifications/human-digest.js';
 import { renderCapacity } from '../../src/capacity/render-capacity.js';
 import { digestFixture } from '../fixtures/digest-fixture.js';
 import type { CapacitySnapshot } from '../../src/capacity/schema.js';
@@ -28,7 +27,6 @@ it('renders plain SUP provider groups and local window times from the same facts
   expect(detailed).not.toMatch(/codex: unavailable|недоступен|продолжение|<b>|⚠️|9220|71%/);
   expect(renderCapacity(data)).toContain('credits 125.5');
   expect(compactDigest(message.digest!)).not.toMatch(/Пул|125.5|34%|resets:/);
-  expect(humanDigest(message, 'en')).toContain('125.5');
   expect(data).toEqual(before);
 });
 
@@ -72,7 +70,7 @@ it('retains a configured timezone in the legacy compact capacity heading', () =>
     .toEqual(capacityLines(data, 'fixture', 'ru', 'America/New_York', true));
 });
 
-it('identifies the OpenCode Go monthly limit and reset in both role feeds and Telegram', () => {
+it('identifies the OpenCode Go monthly limit and reset in both T3 role feeds', () => {
   const message = digestFixture();
   const report = message.digest!;
   const data = report.sensors[0].data as CapacitySnapshot;
@@ -85,16 +83,13 @@ it('identifies the OpenCode Go monthly limit and reset in both role feeds and Te
 
   const sup = compactDigest(report, true, 'en', 'UTC');
   const crd = compactDigest(report, false, 'en', 'UTC', { thresholds: {} });
-  const telegram = humanDigest(message, 'en', 'UTC');
-  for (const rendered of [sup, crd, telegram]) {
+  for (const rendered of [sup, crd]) {
     expect(rendered).toContain('opencode: monthly quota exhausted (0%) · reset 01.12 00:00 GMT+0');
     expect(rendered.match(/\b0%/g)).toHaveLength(1);
     expect(rendered.match(/01.12 00:00 GMT\+0/g)).toHaveLength(1);
   }
-  for (const rendered of [sup, telegram]) {
-    expect(rendered).toContain('5h: remaining 100%');
-    expect(rendered).toContain('7d: remaining 22%');
-  }
+  expect(sup).toContain('5h: remaining 100%');
+  expect(sup).toContain('7d: remaining 22%');
   const monthly = data.products[0].quota.pools[0].windows[2];
   monthly.resets_at = null;
   expect(compactDigest(report, false, 'en', 'UTC')).toContain('monthly quota exhausted (0%) · reset unknown');

@@ -1,62 +1,26 @@
 {
   "common": {
     "unknown": "unknown",
-    "of": "of",
-    "digest": {
-      "title": "Digest",
-      "host": "Host",
-      "workers": "Workers\nActive: %s",
-      "workersPartial": "Workers\nActive: at least %s; unknown states: %s",
-      "workersUnavailable": "incomplete data"
-    },
     "conflicts": {
       "top": "top %s",
       "none": "no conflicts"
     },
-    "noBoard": "Board: No new data.",
-    "host": {
-      "load": "Load over 5m: %s on %s CPU",
-      "diskFree": "Disk: free",
-      "diskSpace": "GB"
-    }
+    "noBoard": "Board: No new data."
   },
-  "digestMetrics": {
-    "labels": {
-      "delivery": "Deliveries",
-      "attempts": "CI attempts per delivery",
-      "reruns": "Base-change reruns",
-      "timing": {
-        "decidedToMerged": "decided→merged", "decidedToStart": "decided→start", "greenToMerged": "green→merged",
-        "batch": "batch", "median": "median", "max": "max", "notApplicable": "not applicable"
-      },
-      "messages": "CRD messages",
-      "inbound": "Inbound",
-      "noIntent": "Unrecognized intent",
-      "duplicates": "Duplicate fyi",
-      "perHour": "Inbound in the last hour"
-    }
+  "deliveryTiming": {
+    "decidedToMerged": "decided→merged",
+    "decidedToStart": "decided→start",
+    "greenToMerged": "green→merged",
+    "batch": "batch",
+    "median": "median",
+    "max": "max",
+    "notApplicable": "not applicable"
   },
   "board": {
     "compactStages": {},
     "compact": {
       "heading": "open tasks",
       "counts": "ready=%s; waiting=%s; backlog=%s; open PRs=%s"
-    },
-    "human": {
-      "title": "Tasks",
-      "incomplete": "Norm: incomplete data",
-      "counts": "Ready: %s · In progress: %s · Backlog: %s",
-      "over": "⚠ Over norm",
-      "within": "Within norm",
-      "unknownAge": "Age unknown",
-      "stages": {
-        "implementation": "Implementation",
-        "review": "Review",
-        "delivery": "Delivery",
-        "done": "Done"
-      },
-      "elapsed": "%sh %sm",
-      "step": "step: %s · working %s against 1h norm"
     }
   },
   "quota": {

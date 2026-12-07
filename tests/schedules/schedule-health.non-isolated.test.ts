@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
 import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
-import { notificationsSchema } from '../../src/config/notification-config.js';
 import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
 import { registerBinding, resolveBinding } from '../../src/config/state/bindings.js';
 import { scheduleInventory, type ScheduleObservation } from '../../src/schedules/schedule-inventory.js';
@@ -73,26 +72,6 @@ it.each(['unresolved-recipient', 'unknown-clock'] as const)('keeps %s unknown in
   const s = scenario('t3');
   if (reason === 'unresolved-recipient') delete s.bindings.coordinator;
   expect(scheduleHealth(s.project(), reason === 'unknown-clock' ? NaN : now)).toMatchObject({ healthy: false, schedules: [{ status: 'unknown' }] });
-});
-
-it('projects the existing owner notification route without fabricating an owner thread or observing credentials', () => {
-  const s = scenario('i247');
-  s.config.notifications = notificationsSchema.parse({ channels: { owner: {
-    driver: 'telegram', tokenEnv: 'TOKEN_REFERENCE', chatIdEnv: 'CHAT_REFERENCE', events: ['schedule-digest'],
-  } } });
-  s.declaration.audience = ['owner'];
-  const writer = { pid: Number(s.observation.schedulerId) };
-  const current = { ...s.observation, recipients: { owner: 'owner' }, obligationId: 'owner-notification' };
-  const result = scheduleHealth(s.project([current]), now, writer);
-  expect(result).toMatchObject({ actNow: false, schedules: [{ status: 'active' }] });
-  expect(result.schedules[0].recipients).toMatchObject([{ role: 'owner', route: 'notification', threadId: null }]);
-  expect(Object.hasOwn(s.config.topology.actors, 'owner')).toBe(false);
-  const unavailable = scheduleHealth(s.project([{ ...current, availability: 'unavailable' }]), now, writer);
-  expect(unavailable.schedules[0]).toMatchObject({ status: 'unavailable', action: false });
-  const failure = { ...current, lastAttempt: { at, result: 'failed' as const }, nextRunAt: null };
-  const history = { ...s.observation, schedulerId: '955555555', observedAt: '2026-11-16T17:00:00Z' };
-  const stopped = scheduleHealth(s.project([history, failure]), now);
-  expect(stopped.schedules[0]).toMatchObject({ status: 'failed', reason: 'Execution or delivery failed · inspect the last attempt' });
 });
 
 it('distinguishes T3 retirement, duplicates and unresolved history without resolving obligations', () => {

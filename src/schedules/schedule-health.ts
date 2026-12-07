@@ -108,9 +108,9 @@ function enabledHealth(inventory: ScheduleInventory, row: Row, observed: Schedul
 
 function bindingHealth(row: Row, observed: ScheduleObservation, confirmed: boolean) {
   const bindings = [row.owner, ...row.recipients];
-  if (bindings.some(binding => binding.route === 'session' && (!binding.threadId || !binding.stateAvailable))) return finding('unknown', true, 'Current owner/recipient session is unresolved; observe and register it before delivery');
+  if (bindings.some(binding => !binding.threadId || !binding.stateAvailable)) return finding('unknown', true, 'Current owner/recipient session is unresolved; observe and register it before delivery');
   const obsoleteRecipient = row.recipients.some(binding => (confirmed || Object.hasOwn(observed.recipients, binding.role))
-    && observed.recipients[binding.role] !== (binding.route === 'notification' ? 'owner' : binding.threadId));
+    && observed.recipients[binding.role] !== binding.threadId);
   if (bindings.some(binding => binding.mismatch || binding.stale)
     || observed.ownerSession !== row.owner.threadId || obsoleteRecipient) {
     return finding('obsolete-recipient', true, 'Observed owner or recipient differs from current pin/runtime binding; rebind explicitly');

@@ -1,15 +1,15 @@
 ---
 id: messenger-owner-notifications
 title: Messenger owner notification channels
-status: accepted
-date: '2026-11-15'
+status: deprecated
+date: 2026-11-15
 tags:
-- roles
-- configuration
-- language-neutral
+  - roles
+  - configuration
+  - language-neutral
 decided_by: Approved issue scope; implementation PRs cited below
 issues:
-- https://github.com/maddevsio/i247/issues/560
+  - https://github.com/maddevsio/i247/issues/560
 supersedes: []
 superseded_by: null
 ---

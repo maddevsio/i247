@@ -1,7 +1,7 @@
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { expect, it, vi } from 'vitest';
 import { boardState, issue, owned, pull } from '../fixtures/board-fixture.js';
-import { boardSensor, boardBrief, boardHumanBrief } from '../../src/sensors/board-summary.js';
+import { boardSensor, boardBrief } from '../../src/sensors/board-summary.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { sense, renderSense } from '../../src/sensors/sense.js';
 import { checkpointState } from '../fixtures/github-fixture.js';
@@ -82,6 +82,4 @@ it('counts only evidenced work stages while readiness labels remain independent'
   expect(data).toMatchObject({ tasks: 8, ready: 5, waiting: 2, backlog: 1, stages });
   expect(renderBoard(board)).toContain('#13 Task 13 Title');
   expect(renderBoard(board)).toContain('stage: review');
-  expect(boardHumanBrief(data, 'en')).toContain('Ready: 2 · In progress: 4 · Backlog: 2');
-  expect(boardHumanBrief(data, 'en')).not.toContain('may overlap');
 });

@@ -220,81 +220,11 @@ failure before dispatch or a matching authorization denial can be retried on
 the next due pass. An unconfirmed dispatch remains in digest memory across
 reconnects and restarts.
 
-## Owner messenger notifications
-
-Owner schedules can deliver through `notifications.channels`
-without a T3 thread mapping. Other audiences retain their existing T3 delivery.
-For example (the credential value stays outside configuration):
-
-```yaml
-notifications:
-  channels:
-    owner-telegram:
-      driver: telegram
-      chatIdEnv: I247_TELEGRAM_CHAT
-      tokenEnv: I247_TELEGRAM_TOKEN
-      events: [schedule-digest, sensor-alert, message]
-      timezone: Europe/Moscow # optional; defaults to host timezone
-      format: human # optional; Telegram default, or compact
-```
-
-Choose exactly one credential reference: `tokenEnv` names an environment variable, or
-`tokenFile` names a UTF-8 file containing the credential (surrounding whitespace
-is trimmed). For example, replace the `tokenEnv` line with
-`tokenFile: ~/.config/i247/telegram.token`. A `~/` prefix expands through
-`os.homedir()` for the invoking user; other paths are used as supplied.
-The chat ID is personal data: use exactly one `chatIdEnv` or `chatIdFile`
-reference, never an inline `target`. For example, replace `chatIdEnv` with
-`chatIdFile: ~/.config/i247/telegram.chat`. Chat files use the same home expansion,
-whitespace trimming and sanitized errors as credential files.
-Provide both values through your operational secret tooling. Never place its value in config, command arguments,
-fixtures or the repository. The driver calls [Telegram Bot API sendMessage](https://core.telegram.org/bots/api#sendmessage).
-It has no inbound reply handler. Telegram defaults to escaped HTML human digests;
-`format: compact` preserves the existing agent text without HTML parsing. T3
-threads use terse compact sections, one per sensor with one capacity line per
-provider. Both layouts separate sections with blank lines. Human labels follow `roles.supervisor.language`,
-falling back to the project language (Russian and English labels are supported).
-Reset times use the channel `timezone` or the host timezone. Each provider has
-one line: green for available quota, yellow at 10% or less, red for exhausted
-or disallowed usage, grey for unknown quota. All windows and remaining
-percentages are shown. GitHub budgets appear only when their status is low;
-the action line appears only when a sensor requests action.
-
-Configure a schedule with `audience: [owner]` and the desired sensors. A changed
-or rising-threshold digest uses the channel layout. Channels
-selecting `sensor-alert` receive owner digests containing an act-now crossing;
-a channel selecting both events receives one message for that pass. Sensor
-`audience` filtering applies before delivery. `sense` remains read-only.
-
-`i247 notify --role supervisor --session actual-thread-id
---to owner --text 'Operator attention requested'` sends an explicit message with
-the configured role alias. The prefix resolves active canonical assignments by
-trusted role/session and uses the canonical assignment owner, or the configured role
-alias when no task is assigned. No message payload supplies an alias.
-
-The trusted startup role controls human contact:
-`human: none` (including an omitted rule) refuses before saving intent or sending;
-`human: inform` and `human: ask` permit this outbound notification.
-
-Scheduled delivery saves intent in `.state/schedule.json`; explicit `notify` uses
-`.state/notify.json` and its own lock so a foreground scheduler does not block it.
-Both save intent before sending. Scheduled digests retry at the next due interval
-after an uncertain send, with a duplicate-delivery notice. Explicit `notify`
-messages are not automatically retried: inspect the recipient and saved record,
-then explicitly reset that record before retrying. When several
-channels are configured, earlier channels may already have received the message.
-Telegram errors are sanitized so transport URLs and response bodies cannot expose
-credentials. Long messages rejected by Telegram remain an explicit delivery
-failure; the driver itself performs no splitting or retries. Scheduled delivery
-uses the next-interval retry policy described above.
-
 ## i247 deployment
 
-The tracked `i247.yaml` owns the quota digest (900 seconds, changed
-observations) and supervisor act-now alerts (900 seconds, threshold crossings).
-The coordinator turn-rate and message-load sensors use `t3` from PATH.
-The enabled act-now schedule selects delivery-waste. The SUP and CRD quota
-digests show queue pressure from their existing thread observations.
+The tracked `i247.yaml` declares a supervisor digest every 900 seconds and a
+coordinator digest every 300 seconds. Both send when their selected observations
+change. Both include queue pressure from their existing thread observations.
 `sensors.thread-observation.threadObservation.queueWarningAt` starts at five
 pending messages per recipient. A complete observation at or above that count
 adds a delivery advisory, which clears once the observed count drops below it.
@@ -314,18 +244,10 @@ The tracked `schedule-health` sensor uses the same status projection and natural
 digest path. Its `unknown` and `actionable` numeric thresholds route to supervisor
 and coordinator; workers are excluded by the configured audience.
 
-A dry run shows a supervisor alert only when a configured sensor threshold is
-crossed; silence below threshold is expected. It does not prove live delivery.
+A dry run renders due digests using the same audience and threshold rules as
+the scheduler. A focused dry run can show timing, acquisition diagnostics and
+why the digest would be sent or suppressed.
 
-
-The tracked owner Telegram channel uses only `tokenFile` and `chatIdFile`
-references. `schedule run --send-owner-now` selects the single enabled i247 interval
-schedule whose only recipient is `owner`. The i247 `owner-feed` schedule combines `capacity`, `host-load`, `board`,
-`delivery-waste` and `message-load` into one owner message. The `quotas` schedule retains capacity and host-load for T3
-supervisor/coordinator audiences.
-Installed acceptance requires the supervisor's actual runtime and natural-digest
-readback after delivery. Fixture tests and dry runs never read either operational
-credential file and do not establish live delivery.
 
 ## Upgrade from a configuration with startup-friction
 

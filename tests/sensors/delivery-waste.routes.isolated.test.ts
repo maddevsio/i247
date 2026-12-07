@@ -5,8 +5,6 @@ import { batchTransport, interceptBatchCi } from '../fixtures/delivery-batch-fix
 import { deliverySteps } from '../../src/delivery/step-log.js';
 import { runTaskVerb } from '../../src/task/verbs.js';
 import { compactDigest } from '../../src/notifications/compact-digest.js';
-import { humanDigest } from '../../src/notifications/human-digest.js';
-import { digestFixture } from '../fixtures/digest-fixture.js';
 import * as observation from '../../src/pr/observation.js';
 import * as graphql from '../../src/github/graphql.js';
 import * as api from '../../src/ci/api.js';
@@ -38,7 +36,7 @@ async function report(at: Map<number, string>) {
   return sense(config, 'example', 'delivery-waste');
 }
 
-it.each(['direct', 'serial', 'batch'])('measures observed green CI through %s delivery and both digest renderers', async route => {
+it.each(['direct', 'serial', 'batch'])('measures observed green CI through %s delivery and the compact digest', async route => {
   const members = route === 'batch' ? [1, 2] : [1];
   const batch = route === 'batch' ? batchTransport() : undefined;
   if (batch) interceptBatchCi(snapshot => snapshot.status === 'no-run'
@@ -65,7 +63,6 @@ it.each(['direct', 'serial', 'batch'])('measures observed green CI through %s de
     batchScope: route === 'batch' ? 'batch' : 'not-applicable' });
   const timing = `green→merged median 2m (${members.length}/${members.length})`;
   expect(compactDigest(digest)).toContain(timing);
-  expect(humanDigest({ ...digestFixture(), digest }, 'en', 'UTC')).toContain(timing);
   expect(compactDigest(digest)).toContain(route === 'batch' ? 'batch median 2 (2/2)' : 'batch not applicable');
 });
 
