@@ -146,3 +146,26 @@ it('retains valid scheduler evidence when another core section is corrupt withou
   expect(target.pending).toEqual(original.pending);
   expect(scheduleStatus(s.config, now).healthy).toBe(false);
 });
+
+it('records the actual pinned T3 recipient and omits unresolved sessions from runner receipts', () => {
+  const s = builtinScenario(), { settings } = s;
+  settings.audience = ['owner', 'supervisor'];
+  s.config.scheduling!.threads.owner = 'owner-thread';
+  const probe = vi.spyOn(processes, 'processInstance').mockReturnValue({ state: 'running', identity: 'controlled-instance' });
+  onTestFinished(() => probe.mockRestore());
+  s.store.update((state, save) => {
+    state!.bindings.coordinator.status = 'stale';
+    state!.bindings.supervisor.status = 'stale';
+    save(state!);
+  });
+  const record = () => recordRunnerObservation(s.config, 'wake', settings, { now, enabled: true, nextRunAt: null });
+  record();
+  const [receipt] = Object.values(s.store.read()!.schedules!);
+  expect(receipt.ownerSession).toBeNull();
+  expect(receipt.recipients).toEqual({ owner: 'owner-thread' });
+
+  const before = s.store.read();
+  probe.mockReturnValue({ state: 'unknown' });
+  expect(record).toThrow('instance unavailable');
+  expect(s.store.read()).toEqual(before);
+});

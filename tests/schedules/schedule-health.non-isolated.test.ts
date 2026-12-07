@@ -74,6 +74,22 @@ it.each(['unresolved-recipient', 'unknown-clock'] as const)('keeps %s unknown in
   expect(scheduleHealth(s.project(), reason === 'unknown-clock' ? NaN : now)).toMatchObject({ healthy: false, schedules: [{ status: 'unknown' }] });
 });
 
+it('classifies built-in receipts for a bound T3 audience and retains the latest failure after the writer exits', () => {
+  const s = scenario('i247');
+  const writer = { pid: Number(s.observation.schedulerId) };
+  const current = { ...s.observation, obligationId: 'outstanding-obligation' };
+  expect(scheduleHealth(s.project([current]), now, writer).schedules[0]).toMatchObject({ status: 'active', action: false });
+
+  const unavailable = { ...current, availability: 'unavailable' as const };
+  expect(scheduleHealth(s.project([unavailable]), now, writer).schedules[0]).toMatchObject({ status: 'unavailable', action: false });
+
+  const failure = { ...current, lastAttempt: { at, result: 'failed' as const }, nextRunAt: null };
+  const older = { ...s.observation, schedulerId: '955555555', observedAt: '2026-11-16T17:00:00Z' };
+  expect(scheduleHealth(s.project([older, failure]), now).schedules[0]).toMatchObject({
+    status: 'failed', reason: 'Execution or delivery failed · inspect the last attempt',
+  });
+});
+
 it('distinguishes T3 retirement, duplicates and unresolved history without resolving obligations', () => {
   const backend = 't3';
   const s = scenario(backend);

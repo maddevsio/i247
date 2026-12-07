@@ -1,3 +1,4 @@
+import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import { expect, it, vi } from 'vitest';
 import { frame, http, reply, send } from '../fixtures/runtime/t3-transport.js';
 import { previewMessage } from '../../src/schedules/schedule-routing.js';
@@ -60,6 +61,18 @@ it('edits only its pending run and queues a new digest after drain', async () =>
   expect(request(2)).toMatchObject({ type: 'message.dispatch', dispatchMode: { type: 'queue_after_active' } });
   expect(request(2).messageId).not.toBe(initial.messageId);
   expect(http.mock.calls.filter(([url]) => url.pathname.endsWith('/bounded'))).toHaveLength(3);
+});
+
+it('preserves an identical pending T3 digest after the local comparison receipt is lost', async () => {
+  const { config, pass, observe } = deliveryFixture();
+  await pass(0, 1);
+  observe(pending(request(0)));
+  scheduleStore(config.root).save({});
+
+  expect((await pass(10, 1)).messages).toEqual([]);
+  expect(send).toHaveBeenCalledOnce();
+  expect(http.mock.calls.filter(([url]) => url.pathname.endsWith('/bounded'))).toHaveLength(2);
+  expect(Object.values(scheduleStore(config.root).read())).toMatchObject([{ failed: false }]);
 });
 
 it.each(['starts before edit', 'loses edit acknowledgement', 'receives an unrelated rejection', 'receives a different run rejection',
