@@ -44,11 +44,7 @@ it('refuses a backlog edit while a different task-edit receipt is unresolved', (
 
 it.each([true, false])('edits never-assigned native creation metadata with input=%s', async header => {
   const s = editing();
-  const state = s.f.state();
-  state.assignment = null;
-  state.binding = null;
-  state.progress = null;
-  s.f.setState(state);
+  clearAssignment(s);
   files.writeFileSync(s.input, header ? template : template.slice(template.indexOf('## ')));
   await s.run(['--format', 'json']);
   expect(s.f.state().assignment).toBeNull();
@@ -140,3 +136,66 @@ it('leaves unrelated label capitalization untouched while completing a native Pr
   await s.run(['--priority', 'medium']);
   expect(s.f.state().requests).toHaveLength(requests);
 });
+
+it('keeps an edit in the same second as trusted READY out of assignment', async () => {
+  const s = editing();
+  clearAssignment(s);
+  s.f.config.githubReadiness!.trustedApprovers = ['maintainer'];
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  const time = '2026-12-07T09:59:58Z';
+  let labelTime = time;
+  const task = s.f.issues.get(8)!;
+  const graphql = githubGraphql.githubGraphqlRequest;
+  vi.spyOn(githubGraphql, 'githubGraphqlRequest').mockImplementation((query, ...args) => {
+    if (!query.includes('lastEditedAt')) return graphql(query, ...args);
+    return { repository: { issue: { body: task.body, state: 'OPEN', lastEditedAt: time, timelineItems: {
+      pageInfo: { hasPreviousPage: false, startCursor: null },
+      nodes: [{ __typename: 'LabeledEvent', createdAt: labelTime, label: { name: 'ready' }, actor: { login: 'maintainer' } }],
+    } } } };
+  });
+  const assign = () => s.run(['--target-role', 'implementer', '--target-session', 'worker', '--format', 'json'],
+    ['task-assign', '--config', s.path, '--role', 'coordinator', '--session', 'root', '--issue', '8']);
+
+  const backlogArgs = s.args.map((arg, index) => index === s.args.indexOf('--state') + 1 ? 'backlog' : arg);
+  await s.run(['--dry-run', '--format', 'json'], backlogArgs);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['backlog'], state: { to: 'backlog' } });
+  await s.run(['--format', 'json']);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({
+    labels: [], state: { to: 'untriaged' }, next: 'Ask a trusted maintainer to reapply ready after the latest issue edit.',
+  });
+  expect(task.labels).toEqual([]);
+  expect(() => assign()).toThrow(/ready/i);
+  await s.run(['--format', 'json']);
+  expect(task.labels).toEqual([]);
+  task.labels = [{ name: 'ready' }];
+  expect(() => assign()).toThrow('after the latest issue edit');
+  await s.run(['--format', 'json']);
+  expect(task.labels).toEqual([]);
+
+  const dependencies = s.f.native.issues.get(8)!.blockedBy;
+  dependencies.nodes = [s.f.native.issues.get(11)!];
+  await s.run(['--format', 'json']);
+  const waiting = 'open dependencies. Ask a trusted maintainer to reapply ready after the latest issue edit.';
+  expect(task.labels).toEqual([{ name: 'waiting' }]);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({
+    labels: ['waiting'], state: { to: 'waiting', reason: waiting }, next: waiting,
+  });
+  expect(() => assign()).toThrow(/waiting|ready|dependenc/i);
+  dependencies.nodes = [];
+
+  labelTime = '2026-12-07T10:01:59Z';
+  task.labels = [{ name: 'ready' }];
+  await s.run(['--format', 'json']);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({
+    labels: ['ready'], state: { to: 'ready' }, next: 'Coordinator may assign task #8',
+  });
+  await assign();
+});
+
+function clearAssignment(s: ReturnType<typeof editing>) {
+  const state = s.f.state();
+  state.assignment = null;
+  state.binding = null;
+  state.progress = null;
+  s.f.setState(state);
+}
