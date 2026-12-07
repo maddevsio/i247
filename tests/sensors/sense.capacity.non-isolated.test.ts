@@ -1,3 +1,4 @@
+import { resetTime } from '../../src/capacity/render-capacity.js';
 import { assert, expect, it, vi } from 'vitest';
 import * as capacity from '../../src/capacity/capacity.js';
 import { failedQuota, observedQuota, quotaWindow } from '../../src/capacity/quota.js';
@@ -59,7 +60,8 @@ it('reports the same exhausted OpenCode 7d observation to both roles and the due
     expect(sent).toHaveLength(1);
     expect(sent[0].digest!.sensors[0].data).toMatchObject(snapshot);
     expect(sent[0].message).toContain('opencode: ordinary quota limited');
-    expect(sent[0].message).toContain('7d: remaining 0% · reset 20.11 00:00 GMT+0');
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(sent[0].message).toContain(`7d: remaining 0% · reset ${resetTime(weeklyReset, { language: 'en', timezone })}`);
     expect(selectCandidate(config, 'implementer', snapshot, throttleNow)?.candidate?.provider).toBe('opencode');
     await runSchedules(config, config.id, false, { ...options, now: () => throttleNow + 10000 });
     expect(sent).toHaveLength(1);
