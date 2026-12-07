@@ -22,10 +22,23 @@ Linux and macOS are supported natively. Use WSL on Windows.
 
 ## Start with one task
 
-Clone this repository and run `make install`. Keep the checkout available to
-the installed launcher. To select a different directory on PATH, use
-`make install BINDIR=/your/bin`. From the target repository root, run
-`i247 hello` and follow its next action. Use `i247 diagnostics` to check
+Install from the i247 source checkout:
+
+```sh
+git clone https://github.com/maddevsio/i247.git
+cd i247
+make install
+i247 --version
+```
+
+By default, `make install` uses the first writable directory on `PATH`.
+To select a directory explicitly, run `make install BINDIR="$HOME/.local/bin"`
+and add it to the current shell with `export PATH="$HOME/.local/bin:$PATH"`.
+The installed `i247` launcher is a symlink into the source checkout, so keep
+that checkout at its installed path.
+
+Change to the root of the target Git repository you want i247 to manage.
+Run `i247 hello` there and follow its next action. Use `i247 diagnostics` to check
 readiness. The onboarding guide takes one approved issue through assignment,
 independent review, exact-candidate CI and verified delivery.
 [Quick start](docs/start.md) · [Operator onboarding](docs/onboarding.md)
