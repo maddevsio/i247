@@ -16,7 +16,7 @@ it('renders compact host facts for humans while preserving operational and detai
   expect(text).not.toMatch(/могут пересекаться|811448418304|983349346304|8830|2026-11-16T22:26/);
   expect(compactDigest(message.digest!)).not.toMatch(/CPU|811448418304|сброс|reset:/);
   const detailed = renderSense(message.digest!);
-  for (const raw of ['/path/to/project-24-7', '811448418304 B', '983349346304 B', '8830 ms',
+  for (const raw of ['/example/workspace/project', '811448418304 B', '983349346304 B', '8830 ms',
     '2026-11-16T22:26:13.514Z']) expect(detailed).toContain(raw);
   expect(JSON.stringify(message)).toBe(original);
 });

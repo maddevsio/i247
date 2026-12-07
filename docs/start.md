@@ -25,9 +25,20 @@ Review artifact language (default `en`) and verify available provider profiles.
 Run `i247 config check` for offline validation; add `--native` for the native
 Priority catalog check. Use `--config PATH` to select an installation explicitly.
 For optional thread context observation, identify the local T3 telemetry database and
-verify it is readable and compatible before setting
-`sensors.thread-observation.threadObservation.contextSourcePath` for that installation.
-Do not copy another host’s path; an absent or incompatible source remains unknown.
+verify it is readable and compatible, and set
+`sensors.thread-observation.threadObservation.contextSourcePath` in that
+installation's configuration file:
+
+```yaml
+sensors:
+  thread-observation:
+    threadObservation:
+      contextSourcePath: /path/to/local/telemetry.sqlite
+```
+
+Use the actual database path on your machine. Leave the setting unset if you
+do not use this telemetry. Thread context is reported as unknown when the
+source is absent or incompatible.
 
 `init` defaults personal repositories to `tasks.driver: labels` and
 organization repositories to `tasks.driver: native`. Use the labels driver if
