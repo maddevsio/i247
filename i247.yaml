@@ -198,7 +198,7 @@ sensors:
   thread-observation:
     timeout: 30s
     enabled: true
-    audience: [ supervisor, coordinator, owner ]
+    audience: [ supervisor, coordinator ]
     threadObservation:
       workerRoles: [ implementer ]
       queueWarningAt: 5
@@ -229,7 +229,6 @@ sensors:
     audience:
       - supervisor
       - coordinator
-      - owner
     thresholds: [ { path: runsPerDelivery, above: 2 } ]
   coordinator-turn-rate:
     timeout: 30s
@@ -239,7 +238,6 @@ sensors:
     at: [ board ]
     audience:
       - supervisor
-      - owner
   board:
     timeout: 30s
   capacity:
@@ -253,13 +251,6 @@ sensors:
   local-findings:
     timeout: 30s
 
-notifications:
-  channels:
-    owner-telegram:
-      driver: telegram
-      tokenFile: ~/.config/i247/telegram.token
-      chatIdFile: ~/.config/i247/telegram.chat
-      events: [ schedule-digest, sensor-alert, message ]
 scheduling:
   command: [ t3 ]
   threads: {}
@@ -311,23 +302,6 @@ scheduling:
           For this recurring tick, read i247 briefing --role coordinator for current role rules.
           Check i247 board and reconcile worker replies, review and CI.
           Choose permitted work within known capacity and yield when waiting.
-    owner-feed:
-      backend: i247
-      owner: coordinator
-      enabled: true
-      timing:
-        kind: interval
-        intervalSeconds: 900
-      audience:
-        - owner
-      contents:
-        kind: sensors
-        sensors:
-          - capacity
-          - host-load
-          - board
-          - thread-observation
-        condition: changed
 supervision: { featureFreeze: false }
 supervisor: {}
 deliveryAuthority:
