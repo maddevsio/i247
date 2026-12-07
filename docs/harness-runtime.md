@@ -99,9 +99,9 @@ new layout. For this one-time migration, first update the clean primary checkout
 to the merged `origin/main` and run the source update target from that checkout:
 
 ```sh
-cd /media/blitz/hdd/development/project-24-7
-make update-from-source CONFIG=/media/blitz/hdd/development/project-24-7/i247.yaml \
-  RUNTIME=/home/blitz/.local/share/project-24-7/runtime REF=origin/main
+cd /path/to/i247
+make update-from-source CONFIG="$PWD/i247.yaml" \
+  RUNTIME=/path/to/installed/runtime REF=origin/main
 ```
 
 This is an operator migration step after merge, not a development verification
