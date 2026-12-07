@@ -20,9 +20,7 @@ while agents carry the work through a visible, repeatable process.
 
 Linux and macOS are supported natively. Use WSL on Windows.
 
-## Start with one task
-
-Install from the i247 source checkout:
+## Install from source
 
 ```sh
 git clone https://github.com/maddevsio/i247.git
@@ -37,9 +35,17 @@ and add it to the current shell with `export PATH="$HOME/.local/bin:$PATH"`.
 The installed `i247` launcher is a symlink into the source checkout, so keep
 that checkout at its installed path.
 
-Change to the root of the target Git repository you want i247 to manage.
-Run `i247 hello` there and follow its next action. Use `i247 diagnostics` to check
-readiness. The onboarding guide takes one approved issue through assignment,
+## Set up a project
+
+Leave the i247 source checkout and change to the root of the target Git
+repository you want i247 to manage. Run:
+
+```sh
+i247 hello
+```
+
+Follow the next action it prints. Use `i247 diagnostics` to check readiness.
+The onboarding guide takes one approved issue through assignment,
 independent review, exact-candidate CI and verified delivery.
 [Quick start](docs/start.md) · [Operator onboarding](docs/onboarding.md)
 
