@@ -3,11 +3,24 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { managedSection } from '../cli/markdown-structure.ts';
 
-const pushLookupBudgetMs = 10_000;
 const pushLookupMaxCalls = 8;
-const pushLookupCallTimeoutMs = 3_000;
+const pageSize = 10;
+const unavailableEvidence = 'unavailable API or commit evidence';
+const defaultSearchTimeoutMs = 10_000;
+const maxSearchTimeoutMs = 45_000;
+const defaultCallTimeoutMs = 3_000;
+const maxCallTimeoutMs = 30_000;
 
-type Execute = (command: string, args: string[], timeoutMs: number) => { status: number | null; stdout: string };
+function lookupTimeout(value: string | undefined, fallback: number, maximum: number): number {
+  if (!value) return fallback;
+  const timeout = Number(value);
+  if (!/^\d+$/.test(value) || timeout < 1 || timeout > maximum) {
+    throw new LookupFailure(`invalid timeout configuration (expected integer 1–${maximum} ms)`);
+  }
+  return timeout;
+}
+
+type Execute = (command: string, args: string[], timeoutMs: number) => { status: number | null; stdout: string; error?: NodeJS.ErrnoException };
 type Verification = { pr: number; head: string; expectedBase: string; testedMerge: string; mergeCommit: string;
   status: string; actualTree: string; testedTree: string };
 
@@ -21,34 +34,88 @@ export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (com
   spawnSync(command, args, { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL',
     stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 4194304 })): string | null {
   if (env.GITHUB_EVENT_NAME !== 'push' || env.GITHUB_REF_NAME !== 'main') return null;
+  const started = performance.now();
+  let calls = 0;
+  let reason = 'no matching verified run';
   try {
-    // Bound the whole historical search, not just each individual gh invocation.
-    const deadline = performance.now() + pushLookupBudgetMs;
-    let calls = 0;
+    const budget = lookupTimeout(env.CI_MAIN_PUSH_SEARCH_TIMEOUT_MS, defaultSearchTimeoutMs, maxSearchTimeoutMs);
+    const callTimeout = lookupTimeout(env.CI_MAIN_PUSH_CALL_TIMEOUT_MS, defaultCallTimeoutMs, maxCallTimeoutMs);
     const run = (command: string, args: string[]) => {
-      const remaining = Math.floor(deadline - performance.now());
-      if (++calls > pushLookupMaxCalls || remaining <= 0) throw new Error('Main push lookup budget exhausted');
-      const result = execute(command, args, Math.min(pushLookupCallTimeoutMs, remaining));
-      if (result.status !== 0 || performance.now() >= deadline) throw new Error('Main push evidence unavailable');
+      const callStarted = performance.now();
+      const remaining = Math.floor(budget - (callStarted - started));
+      if (remaining <= 0) throw new LookupFailure('search timeout');
+      if (calls >= pushLookupMaxCalls) throw new LookupFailure('call budget exhausted');
+      calls++;
+      const result = execute(command, args, Math.min(callTimeout, remaining));
+      const ended = performance.now();
+      console.log(`Main push lookup ${calls} (${command} ${args.at(-1)}): ${Math.round(ended - callStarted)} ms`);
+      if (ended - started >= budget) throw new LookupFailure('search timeout');
+      if (result.error?.code === 'ETIMEDOUT') {
+        reason = 'per-call timeout';
+        throw new LookupFailure(reason);
+      }
+      if (result.status !== 0) throw new LookupFailure(unavailableEvidence);
       return result.stdout.trim();
     };
-    const api: Api = path => JSON.parse(run('gh', ['api', path]));
+    const cache = new Map<string, unknown>();
+    const api: Api = path => {
+      if (!cache.has(path)) {
+        try {
+          cache.set(path, JSON.parse(run('gh', ['api', path])));
+        } catch (error) {
+          cache.set(path, error instanceof LookupFailure ? error : new LookupFailure(unavailableEvidence));
+        }
+      }
+      const value = cache.get(path);
+      if (value instanceof LookupFailure) throw value;
+      return value;
+    };
     const root = `repos/${env.GITHUB_REPOSITORY}`;
     const tree = run('git', ['show', '-s', '--format=%T', env.GITHUB_SHA!]);
-    if (!/^[a-f0-9]{40}$/.test(tree)) return null;
-    const candidates = greenMerges(api, root, env.GITHUB_REPOSITORY!, tree);
-    return candidates.find(candidate => candidate.tree === tree)?.link
-      ?? deliveryFallback(api, root, env.GITHUB_SHA!, tree, candidates);
-  } catch { /* Missing, malformed or inaccessible evidence keeps full verification. */ }
+    if (!/^[a-f0-9]{40}$/.test(tree)) throw new LookupFailure(unavailableEvidence);
+    const link = greenMerges(api, root, env.GITHUB_REPOSITORY!, tree, env.GITHUB_SHA!);
+    if (link) return link;
+  } catch (error) {
+    const failure = error instanceof LookupFailure ? error.message : unavailableEvidence;
+    if (failure !== unavailableEvidence || reason !== 'per-call timeout') reason = failure;
+  } finally {
+    console.log(`Main push lookup finished in ${Math.round(performance.now() - started)} ms (${calls} calls)`);
+  }
+  console.log(`Main push full checks: ${reason}`);
   return null;
 }
 
-function greenMerges(api: Api, root: string, repository: string, tree: string): GreenMerge[] {
-  const runs = api(`${root}/actions/workflows/check.yml/runs?event=workflow_dispatch&status=success&per_page=100`) as {
-    workflow_runs: CandidateRun[] };
+class LookupFailure extends Error {}
+
+function greenMerges(api: Api, root: string, repository: string, tree: string, commit: string): string | null {
+  const seen = new Set<string>();
+  let unavailable = false;
+  for (let page = 1; ; page++) {
+    const runs = api(`${root}/actions/workflows/check.yml/runs?event=workflow_dispatch&status=success&per_page=${pageSize}&page=${page}`) as {
+      workflow_runs: CandidateRun[] };
+    const candidates = pageCandidates(api, root, repository, tree, runs.workflow_runs, seen);
+    const direct = candidates.find(candidate => candidate.tree === tree);
+    if (direct) return direct.link;
+    const missing = candidates.filter(candidate => candidate.tree === null);
+    unavailable ||= missing.length > 0;
+    if (missing.some(candidate => candidate.pr)) {
+      const recorded = deliveryFallback(api, root, commit, tree, candidates);
+      if (recorded) return recorded;
+    }
+    if (runs.workflow_runs.length < pageSize) {
+      if (unavailable) throw new LookupFailure(unavailableEvidence);
+      return null;
+    }
+  }
+}
+
+function pageCandidates(api: Api, root: string, repository: string, tree: string, runs: CandidateRun[], seen: Set<string>): GreenMerge[] {
   const result: GreenMerge[] = [];
-  for (const run of runs.workflow_runs) {
+  for (const run of runs) {
     if (run.conclusion !== 'success' || !/^(PR #[1-9][0-9]* · merge |i247\/batch\/)/.test(run.display_title)) continue;
+    const identity = `${run.id}/attempts/${run.run_attempt}`;
+    if (seen.has(identity)) continue;
+    seen.add(identity);
     const jobs = api(`${root}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`) as { jobs: Job[] };
     for (const job of jobs.jobs.filter(job => job.name === 'check' && job.conclusion === 'success')) {
       // Selective candidate checks do not represent a full main-push pass.
@@ -100,7 +167,10 @@ function observedTree(api: Api, root: string, merge: string): string | null {
   try {
     const commit = api(`${root}/commits/${merge}`) as { sha: string; commit: { tree: { sha: string } } };
     return commit.sha === merge && /^[a-f0-9]{40}$/.test(commit.commit.tree.sha) ? commit.commit.tree.sha : null;
-  } catch { return null; }
+  } catch (error) {
+    if (error instanceof LookupFailure && (error.message === 'search timeout' || error.message === 'call budget exhausted')) throw error;
+    return null;
+  }
 }
 
 function deliveryFallback(api: Api, root: string, commit: string, tree: string, candidates: GreenMerge[]): string | null {
