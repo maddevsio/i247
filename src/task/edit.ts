@@ -85,10 +85,12 @@ function observeEdit(context: ReturnType<typeof editInputs>) {
   const { intent, ready, changes: nativeChanges } = nativeTasks.prepareTaskNative(project, values, number);
   const label = editStates.admissionLabel(project.policy, requestedState, ready);
   if (original.labels.some(l => taskLabelEqual(l.name, project.policy.taskBacklogLabel)) && requestedState === 'auto') authorize(context.config, actor, 'task.backlog');
-  const labels = [...original.labels.map(l => l.name).filter(name => ![project.policy.taskReadyLabel, project.policy.taskWaitingLabel, project.policy.taskBacklogLabel].some(configured => taskLabelEqual(name, configured))), label];
+  const proposedLabels = [...original.labels.map(l => l.name).filter(name => ![project.policy.taskReadyLabel, project.policy.taskWaitingLabel, project.policy.taskBacklogLabel].some(configured => taskLabelEqual(name, configured))), label];
   const body = values.text || values['input-file'] || values['found-in'] ? retainIssueMarkup(original.body, requirements) : original.body;
+  const approvalGuidance = editStates.trustedEditGuidance(project, original, body, requestedState);
+  const labels = editStates.withholdUnapprovedReady(proposedLabels, project.policy.taskReadyLabel, approvalGuidance);
   const existingRequirements = observedRequirements(original.body, settings.taskSections)?.snapshot;
-  return { ...context, endpoint, readIssue, original, state, existingRequirements, requirements, labels, body, intent, nativeChanges, previousState };
+  return { ...context, endpoint, readIssue, original, state, existingRequirements, requirements, labels, body, intent, nativeChanges, previousState, approvalGuidance };
 }
 
 function editText(values: ReturnType<typeof editInputs>['values'], fallback: () => string): string {
@@ -156,7 +158,8 @@ function completeEdit(edit: ReturnType<typeof prepareEdit>) {
     }
     if (issueProtocolState(settings, latest)?.version !== edit.state.version) throw new VerbRefusal('Issue facts changed before edit completion; inspect before retry');
   }
-  const labels = nativeTasks.taskAdmissionLabels(edit.project, edit.number, latest.labels, edit.requestedState, publication.native);
+  const proposedLabels = nativeTasks.taskAdmissionLabels(edit.project, edit.number, latest.labels, edit.requestedState, publication.native);
+  const labels = editStates.withholdUnapprovedReady(proposedLabels, edit.project.policy.taskReadyLabel, edit.approvalGuidance);
   if (latest.body !== body || normalizedLabels(latest.labels.map(label => label.name)) !== normalizedLabels(labels)) github(endpoint, { body, labels });
   const after = readIssue();
   if (after.body !== body || normalizedLabels(after.labels.map(label => label.name)) !== normalizedLabels(labels)) {
@@ -170,8 +173,9 @@ function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: 
   let edit = observeEdit(context);
   if (!context.values['dry-run']) edit = completeEdit(prepareEdit(edit));
   const { state, body, labels, values, number } = edit;
-  const result = editStates.editStateResult(edit.previousState, labels, edit.project.policy);
-  const next = state?.assignment ? `Owner must run i247 task-reconcile${configCommandFlag(String(values.config))} --role <owner-role> --session <assigned-thread> --issue ${number}` : `Coordinator may assign task #${number}`;
+  const result = editStates.editStateResult(edit.previousState, labels, edit.project.policy, edit.approvalGuidance);
+  const admissionNext = result.to === 'ready' ? `Coordinator may assign task #${number}` : result.reason;
+  const next = state?.assignment ? `Owner must run i247 task-reconcile${configCommandFlag(String(values.config))} --role <owner-role> --session <assigned-thread> --issue ${number}` : admissionNext;
   write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, native: nativeTasks.taskNativeKey(edit.intent), changes: edit.nativeChanges, state: result, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\nstate: ${result.from} -> ${result.to}: ${result.reason}\n${body}\nnext: ${next}\n`);
 }
 
