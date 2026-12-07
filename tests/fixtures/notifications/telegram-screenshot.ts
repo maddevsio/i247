@@ -27,7 +27,7 @@ export function telegramScreenshot() {
   ] } } });
   report.sensors = [template,
     { ...template, id: 'host-load', data: { load5: 4.4, cpus: 8, cpuPercent: 61, cpuIntervalMs: 8830, disk: {
-      path: '/media/blitz/hdd/development/project-24-7', availableBytes: 811448418304, totalBytes: 983349346304,
+      path: '/example/workspace/project', availableBytes: 811448418304, totalBytes: 983349346304,
       availablePercent: 82.5, observedAt: report.observedAt,
     } } as never },
     { ...template, id: 'board', data: { tasks: 25, actionable: 2, openPrs: 2,
