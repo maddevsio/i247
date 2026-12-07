@@ -21,7 +21,7 @@ it('runs the workflow short-pass command before install/build and exposes proces
     const evidenceUrl = 'https://github.com/owner/repo/actions/runs/123/attempts/1';
     for (const testedTree of [tree, base, null]) {
       const responses = {
-        'repos/owner/repo/actions/workflows/check.yml/runs?event=workflow_dispatch&status=success&per_page=100':
+        'repos/owner/repo/actions/workflows/check.yml/runs?event=workflow_dispatch&status=success&per_page=10&page=1':
           { workflow_runs: [{ id: 123, run_attempt: 1, display_title: 'PR #10 · merge aaaaaaa', conclusion: 'success' }] },
         'repos/owner/repo/actions/runs/123/attempts/1/jobs':
           { jobs: [{ name: 'check', conclusion: 'success', steps: [{ name: claim, conclusion: 'success' }, { name: 'Run conformance matrix', conclusion: 'success' }] }] },

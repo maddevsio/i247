@@ -229,3 +229,20 @@ gh variable set CI_RUNS_ON --repo OWNER/REPO --body '["linux","i247-ci"]'
 Required CI evidence uses
 only the configured `requiredChecks` (`check` here); optional jobs may remain
 queued, be skipped or be cancelled without blocking delivery.
+
+## Main-push evidence lookup
+
+The check workflow searches successful workflow dispatches in pages of 10 and
+stops after eight subprocess calls, including the local tree read. Set these
+GitHub Actions configuration variables at repository or organization level to
+tune the lookup:
+
+| Variable | Default | Accepted integer milliseconds |
+| --- | ---: | ---: |
+| `CI_MAIN_PUSH_CALL_TIMEOUT_MS` | 3000 | 1–30000 |
+| `CI_MAIN_PUSH_SEARCH_TIMEOUT_MS` | 10000 | 1–45000 |
+
+A blank variable uses its default. Each call is capped by the remaining search
+time. Invalid values run the full checks and log a configuration diagnostic.
+The lookup logs subprocess timings, the total elapsed time and the fallback
+reason when it cannot verify reuse.
