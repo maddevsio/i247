@@ -1,11 +1,18 @@
-import { data, mergeCalls, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { data, deliveryCandidate, mergeCalls, run, verbState } from '../fixtures/task-verb-fixture.js';
 import * as child from 'node:child_process';
 import { parseIssueEvent } from '../../src/publication/github-issue-event.js';
 import { expect, it, vi } from 'vitest';
-import { mergeResultCandidate } from '../fixtures/delivery/merge-result.js';
+import { wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
 
 const nearBodyLimit = 65_000;
-const candidate = () => mergeResultCandidate(vi.mocked(child.execFileSync));
+function candidate() {
+  const f = verbState.f;
+  f.config.roles.coordinator.permissions.push('delivery.execute');
+  deliveryCandidate();
+  f.config.delivery = { ...f.config.delivery, freshness: 'merge-result' };
+  f.config.githubReadiness!.delivery = { freshness: 'merge-result' };
+  return wireMergeCandidate(f, vi.mocked(child.execFileSync));
+}
 
 function padDescription(issue: { body: string }) {
   issue.body = 'Background. ' + 'x'.repeat(nearBodyLimit - Buffer.byteLength(issue.body) - 14) + '\n\n' + issue.body;
