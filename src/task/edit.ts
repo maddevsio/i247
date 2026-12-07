@@ -174,7 +174,7 @@ function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: 
   if (!context.values['dry-run']) edit = completeEdit(prepareEdit(edit));
   const { state, body, labels, values, number } = edit;
   const result = editStates.editStateResult(edit.previousState, labels, edit.project.policy, edit.approvalGuidance);
-  const admissionNext = result.to === 'untriaged' ? result.reason : `Coordinator may assign task #${number}`;
+  const admissionNext = result.to === 'ready' ? `Coordinator may assign task #${number}` : result.reason;
   const next = state?.assignment ? `Owner must run i247 task-reconcile${configCommandFlag(String(values.config))} --role <owner-role> --session <assigned-thread> --issue ${number}` : admissionNext;
   write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, native: nativeTasks.taskNativeKey(edit.intent), changes: edit.nativeChanges, state: result, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\nstate: ${result.from} -> ${result.to}: ${result.reason}\n${body}\nnext: ${next}\n`);
 }

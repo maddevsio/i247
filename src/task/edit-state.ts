@@ -19,7 +19,8 @@ export function editStateResult(from: string, labels: string[], policy: FactoryC
   if (ready) return { from, to: 'ready', reason: 'all dependencies closed' };
   const waiting = labels.some(name => taskLabelEqual(name, policy.taskWaitingLabel));
   if (!waiting && approvalGuidance) return { from, to: 'untriaged', reason: approvalGuidance };
-  return { from, to: 'waiting', reason: 'open dependencies' };
+  const reason = approvalGuidance ? `open dependencies. ${approvalGuidance}` : 'open dependencies';
+  return { from, to: 'waiting', reason };
 }
 
 export function admissionLabel(policy: FactoryConfig['policy'], requestedState: string, ready: boolean): string {

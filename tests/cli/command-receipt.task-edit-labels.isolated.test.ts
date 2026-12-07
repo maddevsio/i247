@@ -172,6 +172,17 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
   await s.run(['--format', 'json']);
   expect(task.labels).toEqual([]);
 
+  const dependencies = s.f.native.issues.get(8)!.blockedBy;
+  dependencies.nodes = [s.f.native.issues.get(11)!];
+  await s.run(['--format', 'json']);
+  const waiting = 'open dependencies. Ask a trusted maintainer to reapply ready after the latest issue edit.';
+  expect(task.labels).toEqual([{ name: 'waiting' }]);
+  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({
+    labels: ['waiting'], state: { to: 'waiting', reason: waiting }, next: waiting,
+  });
+  expect(() => assign()).toThrow(/waiting|ready|dependenc/i);
+  dependencies.nodes = [];
+
   labelTime = '2026-12-07T10:01:59Z';
   task.labels = [{ name: 'ready' }];
   await s.run(['--format', 'json']);
