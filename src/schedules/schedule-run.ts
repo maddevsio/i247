@@ -110,7 +110,7 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const message = { role, threadId, capacityDetail, message: `${config.scheduling!.alias} ${project} · ${id}\n${data}` };
   const steer = settings.steerWhen === 'urgent' ? urgent : settings.delivery === 'steer';
   const route = { id, role, steer };
-  if (dryRun) return previewMessage(config, route, message, report, context.driver, context.preview);
+  if (dryRun) return previewMessage(config, route, message, context.driver, context.preview);
   const receipt = state[key];
   const sender = scheduleDriver(config, route, () => {
     receipt.dispatchUnconfirmed = true;

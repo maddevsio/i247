@@ -14,25 +14,20 @@ function digestScope(config: FactoryConfig, id: string) {
   return JSON.stringify([config.root, config.id, id]);
 }
 
-async function previewScheduleRoute(config: FactoryConfig, route: DigestRoute, digest: DigestMessage, override?: SendDriver) {
-  if (override) return { message: override.format?.(digest) ?? digest.message };
-  const message = await previewT3Digest({ threadId: digest.threadId, text: digest.message, scope: digestScope(config, route.id),
-    steer: route.steer });
-  return message === undefined ? { quiet: 'digest already queued' } : { message };
-}
-
 export async function previewMessage(config: FactoryConfig, route: DigestRoute, message: DigestMessage,
-  report: DigestMessage['digest'], driver?: SendDriver, preview?: PreviewResult) {
+  driver?: SendDriver, preview?: PreviewResult) {
   const proposal = { ...message, status: 'dry-run' as const };
   if (!preview) return proposal;
-  const result = await previewScheduleRoute(config, route, { ...message, digest: report }, driver);
-  if (result.message === undefined) {
-    previewAudiences(preview, [message.role], result.quiet);
+  const text = driver ? message.message : await previewT3Digest({
+    threadId: message.threadId, text: message.message, scope: digestScope(config, route.id), steer: route.steer,
+  });
+  if (text === undefined) {
+    previewAudiences(preview, [message.role], 'digest already queued');
     return;
   }
   const partial = preview.omittedSensors?.length;
   previewAudiences(preview, [message.role], partial ? 'would send partial digest' : 'would send');
-  return { ...proposal, ...result };
+  return { ...proposal, message: text };
 }
 
 export function scheduleDriver(config: FactoryConfig, route: DigestRoute, beforeDispatch: () => void, override?: SendDriver): SendDriver {

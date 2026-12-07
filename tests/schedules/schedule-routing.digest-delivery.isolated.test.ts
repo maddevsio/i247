@@ -200,11 +200,11 @@ it('uses the live queue plan for a read-only preview and suppresses identical pe
   await expect(previewT3Digest(proposal)).resolves.toBeUndefined();
   await expect(previewT3Digest({ ...proposal, text: 'changed digest' })).resolves.toBe('changed digest');
   const preview = selectPreview(config, [['quota', config.scheduling!.schedules.quota as SensorSchedule]], { id: 'quota' }).preview;
-  const route = { id: 'quota', role: 'supervisor', active: false, steer: false };
+  const route = { id: 'quota', role: 'supervisor', steer: false };
   const message = { role: route.role, threadId: queued.threadId, message: queued.text };
-  await expect(previewMessage(config, route, message, undefined, undefined, preview)).resolves.toBeUndefined();
+  await expect(previewMessage(config, route, message, undefined, preview)).resolves.toBeUndefined();
   expect(preview.audiences.at(-1)?.reason).toBe('digest already queued');
-  await expect(previewMessage(config, route, { ...message, message: 'changed digest' }, undefined, undefined, preview))
+  await expect(previewMessage(config, route, { ...message, message: 'changed digest' }, undefined, preview))
     .resolves.toMatchObject({ message: 'changed digest' });
   expect(send).toHaveBeenCalledOnce();
   expect(beforeDispatch).not.toHaveBeenCalled();
