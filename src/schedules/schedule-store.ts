@@ -14,10 +14,10 @@ const receipt = z.strictObject({ at: z.number(), data: z.string(), active: z.boo
 const stateSchema = z.record(z.string(), receipt);
 export type ScheduleState = z.infer<typeof stateSchema>;
 
-export function scheduleStore(root: string, name: 'schedule' | 'notify' = 'schedule') {
+export function scheduleStore(root: string) {
   const directory = runtimeStatePath(root);
-  const path = join(directory, `${name}.json`);
-  const lock = join(directory, `${name}.lock`);
+  const path = join(directory, 'schedule.json');
+  const lock = join(directory, 'schedule.lock');
   const prepare = () => {
     requireIgnoredStateDirectory(root, directory);
     mkdirSync(directory, { recursive: true });

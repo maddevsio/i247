@@ -16,7 +16,7 @@ export type ScheduleInventoryContext = Readonly<{
   observations: readonly ScheduleObservation[];
   availability: 'observed' | 'unavailable';
 }>;
-type Config = Pick<FactoryConfig, 'id' | 'roles' | 'topology' | 'context' | 'notifications' | 'scheduling' | 'sensors' | 'capacity' | 'policy' | 'language'>;
+type Config = Pick<FactoryConfig, 'id' | 'roles' | 'topology' | 'context' | 'scheduling' | 'sensors' | 'capacity' | 'policy' | 'language'>;
 
 /** Accept the existing topology, binding resolver results and core observations without reading or writing them. */
 export function scheduleInventory(config: Config, declarations: unknown, context: ScheduleInventoryContext) {
@@ -34,7 +34,7 @@ export function scheduleInventory(config: Config, declarations: unknown, context
       const expected = expectedScheduleState(core, entry.enabled, completed, mandatory);
       return { id, desired: entry, expected, mandatory, expectedRevision: effectiveScheduleRevision(config, entry),
         owner: bindingFor(entry.owner, context.bindings),
-        recipients: entry.audience.map(role => bindingFor(role, context.bindings, entry.backend === 'i247' && Object.keys(config.notifications?.channels ?? {}).length > 0)),
+        recipients: entry.audience.map(role => bindingFor(role, context.bindings)),
         observations: observations.map(value => publicObservation(value, entry.audience)), procedure: procedure(entry, config),
       };
     }) };
@@ -66,9 +66,7 @@ function publicContents(contents: NonNullable<ScheduleObservation['contents']>):
   return { kind: 'sensors', sensors: [...contents.sensors], condition: contents.condition };
 }
 
-function bindingFor(role: string, bindings: ScheduleInventoryContext['bindings'], ownerChannel = false) {
-  if (role === 'owner' && ownerChannel) return { role, route: 'notification', threadId: null,
-    provenance: 'config-notification', mismatch: false, stale: false, stateAvailable: true };
+function bindingFor(role: string, bindings: ScheduleInventoryContext['bindings']) {
   const binding = Object.hasOwn(bindings, role) ? bindings[role] : undefined;
   return { role, route: 'session', threadId: binding?.threadId ?? null, provenance: binding?.provenance ?? 'unresolved',
     mismatch: binding?.mismatch ?? false, stale: binding?.registered?.status === 'stale',

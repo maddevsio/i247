@@ -22,7 +22,6 @@ it('projects selected credits continuation into SUP detail while retaining CRD a
     load: sensorConfigSchema.parse({ command: [process.execPath, '-e', 'console.log(JSON.stringify({ value: 1 }))'] }),
   };
   config.scheduling!.threads.owner = 'owner-thread';
-  config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], tokenEnv: 'UNUSED', chatIdEnv: 'UNUSED', timezone: 'Europe/Moscow' } } };
   config.scheduling!.schedules.quota = scheduleDeclarationSchema.parse({ backend: 'i247', owner: 'coordinator',
     timing: { kind: 'interval', intervalSeconds: 10 }, audience: ['supervisor', 'coordinator', 'owner'],
     contents: { kind: 'sensors', sensors: ['capacity', 'load'], condition: 'changed' } });
@@ -37,7 +36,7 @@ it('projects selected credits continuation into SUP detail while retaining CRD a
     expect(sent[0].message).not.toContain('Политика разрешает продолжение за кредиты.');
     expect(sent[0].message).toContain('Кредиты 101');
     expect(sent[0].message).toContain('Банк RESET: 2');
-    expect(sent[0].message).toContain('Ресурсы · example · Europe/Moscow');
+    expect(sent[0].message).toContain(`Ресурсы · example · ${Intl.DateTimeFormat().resolvedOptions().timeZone}`);
     for (const message of sent.slice(1)) {
       expect(message.message).toContain('codex: credits continuation');
       expect(message.message).not.toContain('credits 101');

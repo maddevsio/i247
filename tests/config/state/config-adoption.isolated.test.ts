@@ -26,8 +26,6 @@ it('adopts removal of the old sensor and its overlay without changing retained s
   const { config, file, store, temp } = stateInstallation();
   const overlay = join(temp.path, 'parameters.yaml');
   config.operational = { driver: 'file', path: overlay };
-  config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], timezone: 'UTC',
-    tokenEnv: 'UNUSED_TOKEN', chatIdEnv: 'UNUSED_CHAT' } } };
   config.sensors = {
     'startup-friction': sensorConfigSchema.parse({ thresholds: [{ path: 'maxGroupMessages', above: 30 }] }),
     'delivery-waste': sensorConfigSchema.parse({ audience: ['supervisor', 'coordinator', 'owner'], thresholds: [{ path: 'runsPerDelivery', above: 2 }] }),
@@ -35,7 +33,7 @@ it('adopts removal of the old sensor and its overlay without changing retained s
   };
   const sensors = ['startup-friction', 'delivery-waste', 'message-load'];
   const timing = { kind: 'interval', intervalSeconds: 900 };
-  config.scheduling = schedulingSchema.parse({ command: ['t3'], schedules: {
+  config.scheduling = schedulingSchema.parse({ command: ['t3'], threads: { owner: 'owner-thread' }, schedules: {
     'act-now': { backend: 'i247', owner: 'coordinator', enabled: true, audience: ['supervisor', 'owner'],
       timing, contents: { kind: 'sensors', sensors, condition: 'threshold' } },
     'owner-digest': { backend: 'i247', owner: 'coordinator', enabled: true, audience: ['owner'],

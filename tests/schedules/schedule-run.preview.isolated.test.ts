@@ -1,7 +1,8 @@
+import { digestTransport } from '../fixtures/runtime/t3-digest-transport.js';
 import { collectSchedule } from '../../src/schedules/schedule-acquisition.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { boardDigestData } from '../fixtures/digest-fixture.js';
-import { workerNow, workerSubject } from '../fixtures/notifications/worker-fixture.js';
+
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { expect, it, vi } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -112,10 +113,7 @@ it('exposes diagnostics through both owning CLI entry points', async () => {
   const { config, directory } = previewFixture();
   const read = vi.spyOn(worker, 'sensorProcess').mockResolvedValue({ status: 'unknown' });
   config.context = {};
-  config.scheduling!.schedules.digest.audience = ['owner'];
-  config.notifications = { channels: {
-    primary: { driver: 'telegram', events: ['schedule-digest'], format: 'compact', tokenEnv: 'UNUSED', chatIdEnv: 'UNUSED' },
-  } };
+  digestTransport();
   const path = directory.path + '/factory.json';
   writeFileSync(path, JSON.stringify(config));
   const output = vi.fn<(text: string) => void>();
@@ -126,65 +124,25 @@ it('exposes diagnostics through both owning CLI entry points', async () => {
     expect(read.mock.lastCall?.[6]?.readOnly).toBe(true);
     await runCli(['schedule', 'run', '--id', 'digest', '--dry-run', '--override', 'interval=20s', ...args], output);
     expect(output.mock.lastCall?.[0]).toContain('interval=20000ms (override)');
-    expect(output.mock.lastCall?.[0]).toContain('digest/owner: would send');
+    expect(output.mock.lastCall?.[0]).toContain('digest/supervisor: would send');
     await expect(runCli(['schedule', 'run', ...args], output)).rejects.toThrow('require schedule run --id');
     await runCli(['schedule', 'run', '--id', 'digest', '--dry-run', '--config', path], output);
-    expect(output.mock.lastCall?.[0]).toContain('digest/owner: would send');
+    expect(output.mock.lastCall?.[0]).toContain('digest/supervisor: would send');
     read.mockImplementation(async (_active, _project, id) => {
       if (id === 'lead-time') throw new worker.SensorAcquisitionFailure({ status: 'pending/slow', reason: 'Observation deadline' });
       return { runsPerDelivery: 1 };
     });
     const focused = ['schedule', 'run', '--id', 'digest', '--dry-run', '--config', path, '--override', 'digestBudget=1s'];
     await runCli(focused, output);
-    expect(output.mock.lastCall?.[0]).toContain('digest/owner: would send partial digest');
+    expect(output.mock.lastCall?.[0]).toContain('digest/supervisor: would send partial digest');
     expect(output.mock.lastCall?.[0]).toContain('Omitted sensors: lead-time');
     expect(output.mock.lastCall?.[0]).not.toContain('REST');
     await runCli([...focused, '--format', 'json'], output);
     const result: unknown = JSON.parse(output.mock.lastCall![0]);
-    expect(result).toMatchObject({ preview: { omittedSensors: ['lead-time'] }, messages: [{ role: 'owner', status: 'dry-run' }] });
+    expect(result).toMatchObject({ preview: { omittedSensors: ['lead-time'] }, messages: [{ role: 'supervisor', status: 'dry-run' }] });
     expect(result).not.toHaveProperty('preview.diagnostics');
     expect(existsSync(directory.path + '/.state')).toBe(false);
-    config.notifications.channels.primary.events = ['message'];
-    writeFileSync(path, JSON.stringify(config));
-    await runCli(['schedule', 'run', '--id', 'digest', '--dry-run', '--config', path], output);
-    expect(output.mock.lastCall?.[0]).toContain('no notification channel subscribes');
   } finally { read.mockRestore(); }
-});
-
-it('renders owner channel text from the same known roster and suppresses unchanged follow-up', async () => {
-  const { config, send } = previewFixture();
-  vi.useFakeTimers().setSystemTime(workerNow);
-  const schedule = config.scheduling!.schedules.digest;
-  if (schedule.backend !== 'i247') throw new Error('Expected test sensor schedule');
-  schedule.audience = ['owner'];
-  delete config.roles.supervisor.language;
-  config.language = 'en';
-  schedule.contents.sensors = ['board', 'thread-observation'];
-  config.notifications = { channels: {
-    primary: { driver: 'telegram', events: ['schedule-digest'], tokenEnv: 'UNUSED', chatIdEnv: 'UNUSED' },
-  } };
-  config.sensors!['thread-observation'] = sensorConfigSchema.parse({
-    threadObservation: { workerRoles: ['implementer', 'reviewer'] },
-  });
-  const subjects = [workerSubject('implementer', 'active'), workerSubject('implementer', 'completed', false),
-    workerSubject('reviewer', 'reviewed', false), workerSubject('implementer', 'unknown', true, 1)];
-  const read = vi.spyOn(worker, 'sensorProcess').mockImplementation(async (_config, _project, id) =>
-    id === 'board' ? boardDigestData() : { status: 'partial', subjects, rosterComplete: true });
-  const now = () => workerNow;
-  const preview = { id: 'digest', force: true };
-  try {
-    const proposed = await runSchedules(config, config.id, true, { now, preview });
-    expect(proposed.messages[0].activeWorkers).toEqual({ confirmedActive: 1, unknownStates: 1 });
-    expect(proposed.messages[0].destinations?.[0].message).toContain('Active: at least 1; unknown states: 1');
-    const sent = await runSchedules(config, config.id, false, { now, driver: { send } });
-    expect(sent.messages[0].activeWorkers).toEqual(proposed.messages[0].activeWorkers);
-    const quiet = await runSchedules(config, config.id, true, { now, preview });
-    expect(quiet.preview?.audiences[0].reason).toBe('digest unchanged');
-    expect(send).toHaveBeenCalledOnce();
-    subjects.shift();
-    const incomplete = await runSchedules(config, config.id, true, { now, preview });
-    expect(incomplete.messages[0].activeWorkers).toEqual({ confirmedActive: 0, unknownStates: 1 });
-  } finally { vi.useRealTimers(); read.mockRestore(); }
 });
 
 it('reports recovery and STOP, then recognizes a completed one-shot without reopening it', async () => {
@@ -193,6 +151,7 @@ it('reports recovery and STOP, then recognizes a completed one-shot without reop
   const store = coreStore(config);
   store.initialize();
   config.context = {};
+  digestTransport();
   config.scheduling!.schedules.digest.timing = { kind: 'once', at: new Date(now()).toISOString() };
   const file = directory.path + '/factory.json';
   writeFileSync(file, JSON.stringify(config));
@@ -219,7 +178,7 @@ it('reports recovery and STOP, then recognizes a completed one-shot without reop
 it('gives roster observation completed board evidence and leaves board-dependent work unstarted after the digest deadline', async () => {
   const { config } = previewFixture();
   config.sensors = {
-    'thread-observation': sensorConfigSchema.parse({ threadObservation: { workerRoles: ['implementer'] } }),
+    'thread-observation': sensorConfigSchema.parse({ audience: ['supervisor'], threadObservation: { workerRoles: ['implementer'] } }),
     'lead-time': sensorConfigSchema.parse({ enabled: false }),
   };
   const roster = vi.fn();
@@ -238,7 +197,7 @@ it('gives roster observation completed board evidence and leaves board-dependent
   });
   vi.useFakeTimers();
   const sensors = ['board', 'thread-observation', 'lead-time'];
-  const collect = (budgetMs: number) => collectSchedule(config, config.id, sensors, ['owner'], { budgetMs, diagnostics });
+  const collect = (budgetMs: number) => collectSchedule(config, config.id, sensors, ['supervisor'], { budgetMs, diagnostics });
   try {
     const short = collect(1);
     await vi.advanceTimersByTimeAsync(1);

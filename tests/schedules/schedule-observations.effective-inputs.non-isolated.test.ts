@@ -1,5 +1,4 @@
 import { expect, it, onTestFinished } from 'vitest';
-import { notificationsSchema } from '../../src/config/notification-config.js';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
@@ -13,11 +12,8 @@ const now = Date.parse('2026-11-17T17:00:00Z');
 function installation() {
   const s = scheduleInstallation();
   s.config.sensors = { capacity: sensorConfigSchema.parse({ timeoutMs: 1000 }) };
-  s.config.notifications = notificationsSchema.parse({ channels: { operator: {
-    driver: 'telegram', tokenEnv: 'TEST_TELEGRAM_TOKEN', chatIdEnv: 'TEST_TELEGRAM_CHAT', events: ['schedule-digest'],
-  } } });
   const common = { backend: 'i247', owner: 'coordinator' };
-  s.config.scheduling = schedulingSchema.parse({ command: ['t3'], schedules: Object.fromEntries([
+  s.config.scheduling = schedulingSchema.parse({ command: ['t3'], threads: { owner: 'owner-thread' }, schedules: Object.fromEntries([
     ['schedule-health', 'supervisor', 'schedule-health', 900], ['flow', 'coordinator', 'flow', 300],
     ['quotas', 'supervisor', 'capacity', 900], ['owner-digest', 'owner', 'board', 900], ['act-now', 'supervisor', 'message-load', 900],
   ].map(([id, role, sensor, intervalSeconds]) => [id, { ...common, audience: [role],

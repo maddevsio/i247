@@ -35,24 +35,20 @@ it('dry-runs tracked i247 digest routes and alerts at the remaining act-now thre
   try {
     const pass = () => runSchedules(config, 'i247', true, { driver: { send }, now: () => 0 });
     const quiet = await pass();
-    expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'coordinator', 'owner']);
-    const [sup, , ownerDigest] = quiet.messages.map(row => row.message);
+    expect(quiet.messages.map(row => row.role)).toEqual(['supervisor', 'coordinator']);
+    const [sup] = quiet.messages.map(row => row.message);
     expect(sup).toContain('automation] i247 · sup-feed');
     expect(sup).not.toContain('Thread ');
     expect(sup).not.toContain('Controlled standalone observation; context unknown');
     expect(sup).not.toContain('board:');
-    expect(ownerDigest).not.toContain('thread-observation:');
-    expect(ownerDigest).toContain('i247 · owner-feed');
-    expect(ownerDigest).toContain('board: open tasks=7');
     expect(sup).not.toMatch(/^delivery-waste: .*act-now=yes$/m);
     runsPerDelivery = 3;
-    const messages = (await pass()).messages.filter(row => row.role !== 'owner');
+    const messages = (await pass()).messages;
     expect(messages.map(row => row.role)).toEqual(['supervisor', 'coordinator']);
     for (const { message } of messages) {
       expect(message).toMatch(/^delivery-waste: .*act-now=yes$/m);
       expect(message).not.toContain('message-load:');
     }
-    expect(config.notifications!.channels['owner-telegram']).toMatchObject({ tokenFile: '~/.config/i247/telegram.token', chatIdFile: '~/.config/i247/telegram.chat' });
     expect(send).not.toHaveBeenCalled();
     expect(existsSync(directory.path + '/.state/schedule.json')).toBe(false);
   } finally { directory.remove(); }

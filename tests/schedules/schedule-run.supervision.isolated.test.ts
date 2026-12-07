@@ -13,7 +13,6 @@ import { boardSensor } from '../../src/sensors/board-summary.js';
 import * as githubGraphql from '../../src/github/graphql.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { throttleSnapshot } from '../fixtures/throttle-fixture.js';
-import { humanDigest } from '../../src/notifications/human-digest.js';
 import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
 
 function capacityObservation(now: number, remaining: number, resetSeconds: number) {
@@ -43,7 +42,6 @@ it('prepares due acquisitions once and delivers explicitly selected stalled/quot
   const selected = config.scheduling!.schedules['sup-feed'].contents;
   assert(selected.kind === 'sensors'); selected.sensors.push('board');
   config.roles.supervisor.alias = 'sup'; config.roles.coordinator.alias = 'crd';
-  config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], timezone: 'Europe/Moscow', tokenEnv: 'UNUSED', chatIdEnv: 'UNUSED' } } };
   boardState.issues = [issue(7, owned(7))];
   const capacity = capacityObservation(now, 0, 3600);
   const calls: string[] = [], sent: DigestMessage[] = [], readBoard = boardSensor.read;
@@ -64,10 +62,6 @@ it('prepares due acquisitions once and delivers explicitly selected stalled/quot
     expect(quota.message).toContain('#7');
     expect(quota.message).not.toContain('работа заблокирована');
     expect(quota.digest!.sensors.map(sensor => sensor.id)).toContain('board');
-    const owner = sent.find(message => message.role === 'owner')!;
-    expect(owner.threadId).toBe('owner'); expect(owner.activeWorkers).toBeNull();
-    expect(humanDigest(owner, 'ru', 'Europe/Moscow')).toContain('Воркеры');
-    expect(humanDigest(owner, 'ru', 'Europe/Moscow')).not.toMatch(/адресат:|Доказательство:|Требуется действие/);
     const count = sent.length; calls.length = 0;
     await pass(now + 1000); expect(calls).toEqual([]); expect(sent).toHaveLength(count);
     await pass(now + 900000); expect(sent).toHaveLength(count); expect(board).toHaveBeenCalledTimes(2);

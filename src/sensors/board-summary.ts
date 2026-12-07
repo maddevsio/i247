@@ -1,4 +1,3 @@
-import { millisecondsPerHour, millisecondsPerMinute, minutesPerHour } from '../model/time-units.js';
 import { z } from 'zod';
 import { boardStageCounts, projectBoard } from '../board/board.js';
 import { taskLabelEqual } from '../config/policy.js';
@@ -53,41 +52,4 @@ export function boardBrief(data: z.infer<typeof schema>, language = 'en') {
   const stages = Object.entries(data.stages).map(([stage, count]) => `${copy.stages[stage] ?? stage}=${count}`).join(' ');
   const advice = stalledBrief(data);
   return `${copy.heading(data.tasks)}; ${stages}\n${copy.counts(data.ready, data.waiting, data.backlog, data.openPrs)}${advice ? `\n${advice}` : ''}`;
-}
-
-type HumanTask = ReturnType<typeof projectBoard>['tasks'][number];
-type BoardMessages = ReturnType<typeof localeMessages>['board']['human'];
-
-function taskAge(task: HumanTask, now: number | undefined) {
-  const elapsed = task.startedAt && now !== undefined ? now - Date.parse(task.startedAt) : NaN;
-  return Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : null;
-}
-
-function elapsedWork(age: number, copy: BoardMessages) {
-  const hours = Math.floor(age / millisecondsPerHour);
-  const minutes = Math.floor(age / millisecondsPerMinute) % minutesPerHour;
-  return copy.elapsed(hours, minutes);
-}
-
-function normLines(tasks: HumanTask[], copy: BoardMessages, now: number | undefined) {
-  const rows = tasks.map(task => ({ task, age: taskAge(task, now) }));
-  const over = rows.filter(row => row.age !== null && row.age > millisecondsPerHour);
-  const unknown = rows.filter(row => row.age === null).length;
-  const within = rows.length - over.length - unknown;
-  const status = over.length ? `${copy.over}: ${copy.ratio(over.length, rows.length)}` : `${copy.within}: ${copy.ratio(within, rows.length)}`;
-  const names: Record<string, string> = copy.stages;
-  return [status, ...over.map(({ task, age }) => `#${task.issue} · ${copy.step(names[task.stage!] ?? task.stage!, elapsedWork(age!, copy))}`),
-    ...(unknown ? [`${copy.unknownAge}: ${copy.ratio(unknown, rows.length)}`] : [])];
-}
-
-/** Unique owning board rows, including CI/review/delivery; triage never resets original work age. */
-export function boardHumanBrief(data: z.infer<typeof schema>, language = 'en', now?: number) {
-  const copy = localeMessages(language).board.human;
-  const board = data.snapshot as ReturnType<typeof projectBoard> | undefined;
-  const tasks = Array.isArray(board?.tasks) ? [...new Map(board.tasks.map(task => [task.issue, task])).values()] : null;
-  if (tasks === null) return [copy.title, copy.counts(copy.unknown, copy.unknown, copy.unknown), copy.incomplete].join('\n');
-  const active = tasks.filter(task => Boolean(task.stage));
-  const ready = tasks.filter(task => !task.stage && task.facts.advisory.admission.state === 'yes').length;
-  const backlog = tasks.length - active.length - ready;
-  return [copy.title, copy.counts(ready, active.length, backlog), ...normLines(active, copy, now)].join('\n');
 }

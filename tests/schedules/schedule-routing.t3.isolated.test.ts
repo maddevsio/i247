@@ -47,12 +47,12 @@ it('retains a lost acknowledgement across passes and sends a changed digest afte
   scheduling.schedules = { 'owner-digest': { ...scheduling.schedules.quota, audience: ['owner'] } };
   digestTransport();
   send.mockImplementationOnce((_request, socket) => socket.dispatchEvent(new Event('close')));
-  const pass = (time: number, sendOwnerNow = false) => runSchedules(config, 'example', false, { now: () => time, sendOwnerNow });
+  const pass = (time: number) => runSchedules(config, 'example', false, { now: () => time });
   try {
     await expect(pass(0)).rejects.toThrow('T3 delivery acknowledgement unavailable');
     expect(Object.values(scheduleStore(config.root).read())[0]).toMatchObject({ failed: true, dispatchUnconfirmed: true });
     await runtime('http://127.0.0.1:3884');
-    expect((await pass(10000, true)).messages).toEqual([]);
+    expect((await pass(10000)).messages).toEqual([]);
     expect(send).toHaveBeenCalledOnce();
     set(5);
     expect((await pass(20000)).messages).toMatchObject([{ status: 'sent', message: asymmetric.stringContaining('load: value=5') }]);

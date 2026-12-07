@@ -45,8 +45,8 @@ it('runs configured schedules through flags and JSON, rendering only messages', 
     await assertBudget('schedule command digest', () => runCli(['schedule', 'run', '--config', path], vi.fn()));
     expect(send).toHaveBeenCalledOnce();
 
-    await expect(runCli(['schedule', 'status', '--config', path, '--send-owner-now'], vi.fn())).rejects.toThrow('--send-owner-now requires schedule run');
-    await expect(runCli(['schedule', 'run', '--config', path, '--send-owner-now'], vi.fn())).rejects.toThrow('Immediate owner digest requires');
+    expect(() => runCli(['schedule', 'run', '--config', path, '--send-owner-now'], vi.fn())).toThrow('send-owner-now');
+    expect(() => runCli(['notify', '--config', path], vi.fn())).toThrow('Unknown command');
     await expect(runCli(['schedule', 'run', '--config', path, '--tick-seconds', '2'], vi.fn())).rejects.toThrow('--tick-seconds requires schedule loop');
     for (const tick of ['0', '-1', '0.5', '1000000']) {
       expect(() => runCli(['schedule', 'loop', '--config', path, '--tick-seconds', tick], vi.fn())).toThrow();

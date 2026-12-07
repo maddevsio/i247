@@ -1,7 +1,9 @@
 import { durationBrief } from './duration-brief.js';
 import english from '../locales/en.json' with { type: 'json' };
 
-export function deliveryWasteBrief(data: Record<string, unknown>, copy = english.digestMetrics.labels.timing, unknown = 'unknown') {
+export function deliveryWasteBrief(data: Record<string, unknown>) {
+  const copy = english.deliveryTiming;
+  const unknown = 'unknown';
   const metric = (value: unknown, format: (value: number) => string) => typeof value === 'number' ? format(value) : unknown;
   const coverage = (count: unknown) => typeof count === 'number' && typeof data.deliveredPrs === 'number' ? ` (${count}/${data.deliveredPrs})` : '';
   const line = (label: string, middle: unknown, max: unknown, samples: unknown, format: (value: number) => string) => {

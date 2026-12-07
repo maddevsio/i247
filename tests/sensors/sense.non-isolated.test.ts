@@ -13,8 +13,6 @@ import { compactDigest } from '../../src/notifications/compact-digest.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { desiredRevision } from '../../src/config/state/config-adoption.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
-import { runSchedules } from '../../src/schedules/schedule-run.js';
-import { readTelegramBody } from '../fixtures/notifications/telegram-request.js';
 
 it('ports the existing observation owners and exposes schemas', async () => {
   const [capacity, board, conflicts] = await Promise.all([import('../../src/throttle/runtime.js'), import('../../src/board/board.js'), import('../../src/quality/conflict-hotspots.js')]);
@@ -171,37 +169,4 @@ it('renders the direct automatic host signal only when its configured load thres
     expect(below.sensors[0]).toMatchObject({ actNow: false, thresholds: [] });
     expect(renderSense(below, true)).toBe('');
   } finally { read.mockRestore(); }
-});
-
-it('keeps internal counters out of the tracked owner feed Telegram payload', async () => {
-  const { config } = scheduleInstallation();
-  const tracked = readTrackedConfig('i247.yaml');
-  config.sensors = tracked.sensors;
-  config.scheduling = { ...tracked.scheduling!, schedules: { 'owner-feed': tracked.scheduling!.schedules['owner-feed'] } };
-  config.notifications = { channels: { owner: { driver: 'telegram', events: ['schedule-digest'], timezone: 'UTC',
-    tokenEnv: 'I247_TEST_DIGEST_TOKEN', chatIdEnv: 'I247_TEST_DIGEST_CHAT' } } };
-  const readings: Record<string, unknown> = {
-    'delivery-waste': { runsPerDelivery: 1 },
-    'message-load': { inbound: 7, byIntent: { act: 2 }, noIntent: 0, duplicateFyi: 0, perHour: null },
-  };
-  const acquire = vi.spyOn(processes, 'sensorProcess').mockImplementation(async (_config, _project, id) => {
-    if (Object.hasOwn(readings, id)) return readings[id];
-    throw new processes.SensorAcquisitionFailure({ status: 'unavailable', reason: 'Controlled source unavailable' });
-  });
-  const http = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ ok: true }));
-  vi.stubEnv('I247_TEST_DIGEST_TOKEN', 'fixture-token');
-  vi.stubEnv('I247_TEST_DIGEST_CHAT', 'fixture-chat');
-  try {
-    const report = await runSchedules(config, config.id, false, { now: () => Date.parse('2026-11-19T06:10:00Z') });
-    expect(report.messages.map(({ role, status }) => [role, status])).toEqual([['owner', 'sent']]);
-    expect(http).toHaveBeenCalledOnce();
-    const { text, parse_mode } = readTelegramBody(http.mock.calls[0][1]);
-    expect(parse_mode).toBe('HTML');
-    expect(text).not.toContain('<b>Поставки</b>');
-    expect(text).not.toContain('<b>Сообщения CRD</b>');
-  } finally {
-    acquire.mockRestore();
-    http.mockRestore();
-    vi.unstubAllEnvs();
-  }
 });

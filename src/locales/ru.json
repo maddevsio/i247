@@ -1,40 +1,20 @@
 {
   "common": {
     "unknown": "неизвестно",
-    "of": "из",
-    "digest": {
-      "title": "Сводка",
-      "host": "Хост",
-      "workers": "Воркеры\nАктивные: %s",
-      "workersPartial": "Воркеры\nАктивные: не менее %s; статус неизвестен: %s",
-      "workersUnavailable": "нет полных данных"
-    },
     "conflicts": {
       "top": "топ-%s",
       "none": "нет конфликтов"
     },
-    "noBoard": "Задачи: новых данных нет.",
-    "host": {
-      "load": "Нагрузка за 5 мин: %s на %s CPU",
-      "diskFree": "Диск: свободно",
-      "diskSpace": "ГБ"
-    }
+    "noBoard": "Задачи: новых данных нет."
   },
-  "digestMetrics": {
-    "labels": {
-      "delivery": "Поставки",
-      "attempts": "Попытки CI на поставку",
-      "reruns": "Повторы при смене базы",
-      "timing": {
-        "decidedToMerged": "решение→слияние", "decidedToStart": "решение→старт", "greenToMerged": "успешная CI→слияние",
-        "batch": "пакет", "median": "медиана", "max": "максимум", "notApplicable": "не применимо"
-      },
-      "messages": "Сообщения CRD",
-      "inbound": "Входящие",
-      "noIntent": "Без распознанного типа",
-      "duplicates": "Повторные fyi",
-      "perHour": "Входящих за час"
-    }
+  "deliveryTiming": {
+    "decidedToMerged": "решение→слияние",
+    "decidedToStart": "решение→старт",
+    "greenToMerged": "успешная CI→слияние",
+    "batch": "пакет",
+    "median": "медиана",
+    "max": "максимум",
+    "notApplicable": "не применимо"
   },
   "board": {
     "compactStages": {
@@ -46,22 +26,6 @@
     "compact": {
       "heading": "Открытые задачи",
       "counts": "Готовы=%s; ожидают=%s; бэклог=%s; открытые PR=%s"
-    },
-    "human": {
-      "title": "Задачи",
-      "incomplete": "Норма: нет полных данных",
-      "counts": "Готовы к работе: %s · В работе: %s · Бэклог: %s",
-      "over": "⚠ Дольше нормы",
-      "within": "В пределах нормы",
-      "unknownAge": "Возраст неизвестен",
-      "stages": {
-        "implementation": "Разработка",
-        "review": "Ревью",
-        "delivery": "Доставка",
-        "done": "Завершено"
-      },
-      "elapsed": "%s ч %s мин",
-      "step": "шаг: %s · в работе %s при норме 1 ч"
     }
   },
   "quota": {

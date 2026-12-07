@@ -1,13 +1,11 @@
 import { format } from 'node:util';
 import { millisecondsPerSecond } from '../model/time-units.js';
 import { defaultLocale, localeEntries, type LocaleEntry } from './locale-entries.js';
-import { deliveryWasteBrief } from '../sensors/delivery-waste-brief.js';
 
 type LocaleMessages = LocaleEntry['messages'];
-type LocaleFormatters = LocaleEntry['formatters'];
 
 function buildLocale({ messages, formatters, conflictDays }: LocaleEntry) {
-  const { unknown, of, digest, conflicts, noBoard, host } = messages.common;
+  const { unknown, conflicts, noBoard } = messages.common;
   const { quotaAdvice, quotaAdviceStyles, remedy, board, thread } = messages;
   return {
     quota: { ...messages.quota, unknown },
@@ -27,14 +25,6 @@ function buildLocale({ messages, formatters, conflictDays }: LocaleEntry) {
         reset: (name: string) => format(remedy.reset, name),
       },
     },
-    digest: {
-      title: digest.title,
-      host: digest.host,
-      workersPartial: (active: number, unknown: number) => format(digest.workersPartial, active, unknown),
-      workers: (active: number | null | undefined) => format(digest.workers, active ?? digest.workersUnavailable),
-      quotas: messages.advice.headings.quotas,
-      metrics: digestMetricsMessages(messages.digestMetrics.labels, formatters, unknown),
-    },
     conflicts: { none: conflicts.none, window: conflictDays, top: (count: number) => format(conflicts.top, count) },
     threads: {
       ...thread,
@@ -43,50 +33,18 @@ function buildLocale({ messages, formatters, conflictDays }: LocaleEntry) {
       threshold: (value: number) => format(thread.threshold, value),
     },
     noBoard,
-    board: boardMessages(board, unknown, of),
-    host: {
-      ...host,
-      unknown,
-      number: formatters.number,
-      load: (value: string, cpus: number) => format(host.load, value, cpus),
-      diskSpace: (available: string, total: string) => `${available} ${of} ${total} ${host.diskSpace}`,
-    },
+    board: boardMessages(board),
     resetTime: formatters.resetTime,
   };
 }
 
-function boardMessages(board: LocaleMessages['board'], unknown: string, of: string) {
-  const { compact, human } = board;
+function boardMessages(board: LocaleMessages['board']) {
+  const { compact } = board;
   return {
     compact: {
       stages: board.compactStages,
       heading: (tasks: number) => `${compact.heading}=${tasks}`,
       counts: (ready: number, waiting: number, backlog: number, openPrs: number) => format(compact.counts, ready, waiting, backlog, openPrs),
-    },
-    human: {
-      ...human,
-      unknown,
-      stages: { ...human.stages, ci: 'CI' },
-      counts: (ready: number | string, active: number | string, backlog: number | string) => format(human.counts, ready, active, backlog),
-      elapsed: (hours: number, minutes: number) => format(human.elapsed, hours, minutes),
-      step: (stage: string, elapsed: string) => format(human.step, stage, elapsed),
-      ratio: (count: number, total: number) => `${count} ${of} ${total}`,
-    },
-  };
-}
-
-function digestMetricsMessages(copy: LocaleMessages['digestMetrics']['labels'], formatters: LocaleFormatters, unknown: string) {
-  const metric = (value: unknown) => typeof value === 'number' ? formatters.metric(value) : unknown;
-  return {
-    delivery(data: Record<string, unknown> | null) {
-      const { runsPerDelivery, baseMoveReruns } = data ?? {};
-      return `${copy.delivery}\n${copy.attempts}: ${metric(runsPerDelivery)} · ${copy.reruns}: ${metric(baseMoveReruns)}\n${deliveryWasteBrief(data ?? {}, copy.timing, unknown)}`;
-    },
-    messages(data: Record<string, unknown> | null) {
-      const { inbound, noIntent, duplicateFyi, perHour } = data ?? {};
-      const fields = [`${copy.inbound}: ${metric(inbound)}`, `${copy.noIntent}: ${metric(noIntent)}`, `${copy.duplicates}: ${metric(duplicateFyi)}`];
-      if (typeof perHour === 'number') fields.push(`${copy.perHour}: ${formatters.metric(perHour)}`);
-      return `${copy.messages}\n${fields.join(' · ')}`;
     },
   };
 }

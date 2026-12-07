@@ -34,7 +34,7 @@ function reference<T>(items: Record<string, T>, key: string, label: string, path
 }
 
 /** Schedule consumers share the canonical schema, actors and reference diagnostics. No runtime effects. */
-export function resolveScheduleDeclarations(config: Pick<FactoryConfig, 'roles' | 'topology' | 'context' | 'scheduling' | 'notifications'>, input: unknown) {
+export function resolveScheduleDeclarations(config: Pick<FactoryConfig, 'roles' | 'topology' | 'context' | 'scheduling'>, input: unknown) {
   const parsed = scheduleDeclarationsSchema.safeParse(input);
   if (!parsed.success) {
     const error = schemaConfigError(parsed.error, scheduleDeclarationsSchema, input);
@@ -46,7 +46,7 @@ export function resolveScheduleDeclarations(config: Pick<FactoryConfig, 'roles' 
     reference(graph.actors, entry.owner, 'schedule owner role', `${path}.owner`);
     entry.audience.forEach((role, index) => {
       const ownerRoute = role === 'owner' && entry.backend === 'i247'
-        && (config.scheduling?.threads.owner || Object.keys(config.notifications?.channels ?? {}).length);
+        && config.scheduling?.threads.owner;
       if (!ownerRoute) reference(graph.actors, role, 'schedule audience role', `${path}.audience[${index}]`);
     });
     if (entry.backend === 't3' && entry.contents.kind === 'context') {

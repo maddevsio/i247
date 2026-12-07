@@ -6,7 +6,6 @@ import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { builtinSensors } from '../../src/sensors/builtin-sensors.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
-import { humanDigest } from '../../src/notifications/human-digest.js';
 import type { DigestMessage } from '../../src/schedules/schedule-driver.js';
 import { mockSharedSensorWorker, scheduleInstallation } from '../fixtures/schedule-fixture.js';
 import { boardDigestData } from '../fixtures/digest-fixture.js';
@@ -48,8 +47,6 @@ it('keeps quotas independent and shares one board-backed roster between the role
     expect(lookup.mock.calls.filter(([, args]) => Array.isArray(args) && args[2] === 'current')).toHaveLength(1);
     expect(messages[0].message).not.toContain('implementer #793');
     expect(messages[1].message).toContain('implementer #793 · работает · очередь не измерена');
-    expect(messages[2].activeWorkers).toBe(1);
-    expect(humanDigest(messages[2], 'en', 'UTC')).toContain('<b>Workers</b>\nActive: 1');
     expect((await runSchedules(config, config.id, false, { driver, now: () => 1000 })).messages).toEqual([]);
     expect(board).toHaveBeenCalledTimes(2);
   } finally { board.mockRestore(); lookup.mockRestore(); }

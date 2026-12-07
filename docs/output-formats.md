@@ -24,5 +24,4 @@ values.
 
 The state command family, `config status`, and `config apply` print human-readable
 text by default. Use `--format json` for structured inventories, adoption facts
-and operation results. Telegram supports HTML message formatting for scheduled
-digests.
+and operation results.

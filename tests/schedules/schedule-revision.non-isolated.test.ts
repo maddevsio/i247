@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
 import { effectiveScheduleRevision } from '../../src/schedules/schedule-revision.js';
-import { notificationsSchema } from '../../src/config/notification-config.js';
 import { scheduleFixture } from '../fixtures/schedule-fixture.js';
 
 it('keeps the same revision for role and briefing settings unused by a compact schedule', () => {
@@ -29,9 +28,6 @@ it('keeps confirmation when explicit delivery defaults match the project default
     const schedule = config.scheduling!.schedules.quota;
     const role = config.roles.supervisor;
     schedule.audience = ['supervisor', 'owner'];
-    config.notifications = notificationsSchema.parse({ channels: { owner: {
-      driver: 'telegram', tokenEnv: 'TOKEN_REFERENCE', chatIdEnv: 'CHAT_REFERENCE', events: ['schedule-digest'],
-    } } });
     delete role.alias;
     delete role.language;
     const fallback = effectiveScheduleRevision(config, schedule);
