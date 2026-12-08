@@ -127,7 +127,7 @@ it.each(['passed', 'failed', 'missing', 'wrong attempt'] as const)('summarizes %
   expect(runCiPhase('branch-metrics', env)).toBe(true);
   expect(runCiPhase('summary', { ...env, EXPECTED_MERGE: '', GITHUB_SHA: merge, I247_PARALLEL_REPORT_DIR: directory })).toBe(scenario === 'passed');
   expect(report().stages.find(stage => stage.name === 'conformance')).toMatchObject({
-    status: scenario === 'passed' ? 'passed' : scenario === 'failed' ? 'failed' : 'unknown',
+    status: { passed: 'passed', failed: 'failed', missing: 'unknown', 'wrong attempt': 'unknown' }[scenario],
     duration_ms: scenario === 'passed' || scenario === 'failed' ? 1 : null,
   });
 });
