@@ -60,7 +60,7 @@ permissions:
   issues: read
 jobs:
   check:
-    runs-on: ${{ fromJSON(inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(github.event.repository.private == false && '["ubuntu-latest"]' || inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
     # Bound shared-runner occupancy when a step hangs.
     timeout-minutes: 20
     outputs:
