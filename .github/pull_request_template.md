@@ -2,7 +2,14 @@
 
 Describe the problem and resulting behavior in one or two sentences.
 
-Closes #N
+Link a related issue, if any. Use `Closes #N` if merging this PR should close it.
+
+## Verification
+
+List the commands you ran and their results.
+
+The sections below are for i247-managed PRs. Outside contributors can remove
+them. Maintainers coordinate review, full CI and product acceptance.
 
 ## Readiness
 

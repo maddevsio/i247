@@ -68,12 +68,16 @@ Use `i247 <verb> --help` or `--schema` for command inputs and
 
 ## Contribute
 
-Read the [agent instructions](AGENTS.md) and [repository quality guide](docs/code-quality.md).
-Run `make setup` and `make quick` from a contributor checkout, then open a
-feature-branch PR with the issue and verification evidence. Report a bug or
-propose a change in the [public issue tracker](https://github.com/maddevsio/i247/issues).
-Include the expected result, observed behavior and relevant command output with
-credentials removed.
+Use [GitHub Issues](https://github.com/maddevsio/i247/issues) to report a
+problem or propose a change. Include the expected result, what happened, and
+relevant command output with credentials removed.
+
+To submit a change, follow the [repository quality guide](docs/code-quality.md),
+run `make setup` and `make quick`, and open a PR from your branch. Link the issue
+if there is one and list the checks you ran and their results. Maintainers
+coordinate independent review, full CI and product acceptance where required.
+
+Agents assigned through i247 follow the [agent instructions](AGENTS.md).
 
 ## License
 
