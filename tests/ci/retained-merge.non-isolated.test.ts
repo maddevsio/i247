@@ -293,3 +293,33 @@ it('uses at most five REST reads for a pinned merge-result poll', () => {
   expect(ciSnapshot(f.config, { ...f.request, run: '42', merge: { merge, base } })).toMatchObject({ status: 'success' });
   expect(f.read.mock.calls).toHaveLength(4);
 });
+
+it.each(['success', 'timeout'] as const)('waits for delayed exact-attempt step evidence until %s', async outcome => {
+  vi.useFakeTimers();
+  const f = fixture();
+  const summary = f.jobs[0].steps!.at(-1)!;
+  summary.status = 'in_progress';
+  summary.conclusion = null;
+  const pending = f.observe();
+  expect(pending).toMatchObject({ status: 'pending', reason: 'required_step_evidence_pending' });
+  expect(ciNext(pending, 'feature', '17').command).toBeNull();
+  const waiting = waitForCi(f.config, f.request, vi.fn(), { initial: pending, intervalMs: 10, timeoutMs: 30 });
+  if (outcome === 'success') {
+    summary.status = 'completed';
+    summary.conclusion = 'success';
+  }
+  await vi.advanceTimersByTimeAsync(30);
+  expect(await waiting).toMatchObject({
+    status: outcome === 'success' ? 'success' : 'unavailable',
+    reason: outcome === 'success' ? 'all_jobs_succeeded' : 'wait_timeout',
+    run: { id: 42, run_attempt: 1 },
+  });
+});
+
+it('rejects a terminal incompatible plan even with another step pending', () => {
+  const f = fixture();
+  const [, plan, structure] = f.jobs[0].steps!;
+  plan.conclusion = 'failure';
+  structure.conclusion = null;
+  expect(f.observe()).toMatchObject({ status: 'unavailable', reason: 'incompatible_check_plan' });
+});

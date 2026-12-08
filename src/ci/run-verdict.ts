@@ -21,7 +21,11 @@ export function requiredJobResult(evidence: CiEvidence, run: CiRun, collection: 
   if (jobs.some(job => job.conclusion === 'timed_out')) return finish('failure', 'timed_out');
   if (jobs.some(job => job.conclusion === 'cancelled')) return finish('cancelled', 'cancelled');
   if (jobs.some(job => job.conclusion !== 'success' || job.completed_at === null)) return finish('failure', 'unsuccessful_conclusion');
-  if (factoryMergePlanRequired(evidence) && !jobs.some(job => job.name === 'check' && mergePlanStepsPassed(job.steps ?? []))) return finish('unavailable', 'incompatible_check_plan');
+  if (factoryMergePlanRequired(evidence)) {
+    const plan = mergePlanStepStatus(jobs.find(job => job.name === 'check')?.steps ?? []);
+    if (plan === 'pending') return finish('pending', 'required_step_evidence_pending');
+    if (plan === 'incompatible') return finish('unavailable', 'incompatible_check_plan');
+  }
   return finish('success', 'all_jobs_succeeded');
  }
 
@@ -31,11 +35,12 @@ function factoryMergePlanRequired(evidence: CiEvidence) {
 }
 
 /** The factory summary verifies the plan before Actions can certify the job. */
-function mergePlanStepsPassed(steps: NonNullable<CiJob['steps']>) {
-  return ['Plan required checks', 'Check repository structure', 'Generated check summary'].every(name => {
-    const matches = steps.filter(step => step.name === name);
-    return matches.length === 1 && matches[0].status === 'completed' && matches[0].conclusion === 'success';
-  });
+function mergePlanStepStatus(steps: NonNullable<CiJob['steps']>) {
+  const observations = ['Plan required checks', 'Check repository structure', 'Generated check summary']
+    .map(name => steps.filter(step => step.name === name));
+  if (observations.some(matches => matches.length !== 1
+    || matches[0].status === 'completed' && matches[0].conclusion !== null && matches[0].conclusion !== 'success')) return 'incompatible';
+  return observations.some(([step]) => step.status !== 'completed' || step.conclusion === null) ? 'pending' : 'passed';
 }
 
 function matchesMergeRun(run: CiRun, input: CiInput, tested: string, base: string | null) {

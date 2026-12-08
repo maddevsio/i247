@@ -296,3 +296,16 @@ it('distinguishes malformed API evidence from a search with no verified match', 
     expect(log).toHaveBeenCalledWith('Main push full checks: unavailable API or commit evidence');
   } finally { log.mockRestore(); }
 });
+
+it.each([true, false])('refreshes delayed conformance evidence on the same attempt (settled: %s)', settled => {
+  const pending = { jobs: [{ ...job, steps: [step, { ...conformance, conclusion: null }] }] };
+  const execute = fixture({ jobs: { jobs: [job] } });
+  const path = 'repos/owner/repo/actions/runs/123/attempts/2/jobs';
+  let reads = 0;
+  const result = mainPushEvidence(env, (command, args) => {
+    if (args.at(-1) === path && (++reads === 1 || !settled)) return { status: 0, stdout: JSON.stringify(pending) };
+    return execute(command, args);
+  });
+  expect(reads).toBe(2);
+  expect(result).toBe(settled ? 'https://github.com/owner/repo/actions/runs/123/attempts/2' : null);
+});
