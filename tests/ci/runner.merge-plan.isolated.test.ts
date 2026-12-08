@@ -1,7 +1,7 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runCiPhase } from '../../src/ci/runner.js';
 import { runCiPlan } from '../../src/ci/plan-runner.js';
@@ -100,4 +100,34 @@ it('refuses planning after candidate identity verification fails', () => {
   });
   expect(runCiPhase('identity', env)).toBe(false);
   expect(() => runCiPlan(env)).toThrow('CI plan requires verified candidate identity');
+});
+
+it.each(['passed', 'failed', 'missing', 'wrong attempt'] as const)('summarizes %s parallel evidence from the exact attempt', scenario => {
+  planConfigChange();
+  const entry = report();
+  const complete = entry.expected_stages.map(name => ({
+    name, status: 'passed' as const, duration_ms: 1, diagnostic: null, metrics: {},
+  }));
+  const planned = entry.stages.find(stage => stage.name === 'plan')!;
+  const names = ['tests', 'build', 'smoke', 'launcher', 'conformance'];
+  entry.stages = complete.filter(stage => !names.includes(stage.name)).map(stage => stage.name === 'plan' ? planned : stage);
+  const directory = join(temporary.path, `branches-${scenario}`);
+  for (const branch of ['tests', 'conformance']) {
+    const target = join(directory, branch);
+    mkdirSync(target, { recursive: true });
+    if (scenario === 'missing' && branch === 'conformance') continue;
+    const stages = complete.filter(stage => names.includes(stage.name) && (stage.name === 'conformance') === (branch === 'conformance'))
+      .map(stage => scenario === 'failed' && stage.name === 'conformance' ? { ...stage, status: 'failed', diagnostic: 'matrix failed' } : stage);
+    writeFileSync(join(target, 'ci-result.json'), JSON.stringify({
+      ...entry, attempt: scenario === 'wrong attempt' && branch === 'conformance' ? '2' : entry.attempt,
+      stages: [planned, ...stages],
+    }));
+  }
+  writeFileSync(path, JSON.stringify(entry));
+  expect(runCiPhase('branch-metrics', env)).toBe(true);
+  expect(runCiPhase('summary', { ...env, EXPECTED_MERGE: '', GITHUB_SHA: merge, I247_PARALLEL_REPORT_DIR: directory })).toBe(scenario === 'passed');
+  expect(report().stages.find(stage => stage.name === 'conformance')).toMatchObject({
+    status: scenario === 'passed' ? 'passed' : scenario === 'failed' ? 'failed' : 'unknown',
+    duration_ms: scenario === 'passed' || scenario === 'failed' ? 1 : null,
+  });
 });

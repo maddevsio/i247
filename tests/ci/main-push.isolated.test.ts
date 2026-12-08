@@ -293,3 +293,8 @@ it('distinguishes malformed API evidence from a search with no verified match', 
     expect(log).toHaveBeenCalledWith('Main push full checks: unavailable API or commit evidence');
   } finally { log.mockRestore(); }
 });
+
+it('short-passes a matching tree with conformance on a separate successful job', () => {
+  const jobs = { jobs: [{ ...job, steps: [step] }, { name: 'conformance', conclusion: 'success', steps: [conformance] }] };
+  expect(mainPushEvidence(env, fixture({ jobs }))).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
+});
