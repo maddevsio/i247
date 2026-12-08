@@ -33,6 +33,11 @@ export function runCiPhase(phase: string, env = process.env, script = () => (JSO
     persist(result);
     return stage.status === 'passed';
   }
+  if (phase === 'branch-metrics') {
+    collectMetrics(result, directory);
+    persist(result);
+    return true;
+  }
   if (phase === 'summary') return summarizeCheck(result, script(), env, persist);
   // A candidate can run on the previous main workflow, which still calls this phase.
   if (phase === 'typecheck' && !result.expected_stages.includes(phase)) return true;
@@ -56,7 +61,7 @@ function readParallelEvidence(entry: CheckResult, env: NodeJS.ProcessEnv): Check
 
 function summarizeCheck(result: CheckResult, script: string, env: NodeJS.ProcessEnv, persist: (value: CheckResult) => void) {
   const workflow = [...readFileSync('.github/workflows/check.yml', 'utf8').matchAll(/\bmake ci-check PHASE=([a-z-]+)/g)]
-    .map(match => match[1]).filter(name => !['summary', 'health-summary'].includes(name));
+    .map(match => match[1]).filter(name => !['summary', 'health-summary', 'branch-metrics'].includes(name));
   const gates = gateCommands(script);
   const phases = ['identity', 'plan', 'install', ...gates, 'smoke', 'launcher', 'conformance'];
   if (JSON.stringify(workflow) !== JSON.stringify(phases)) throw new Error('Workflow gate stages do not match CI summary stages');
