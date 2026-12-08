@@ -1,10 +1,12 @@
-# Issue 779: one-shot known predecessor handoff
+# Legacy scheduler migration from PID-only guards
 
-SUP only, after guarded delivery and root's completed-writer SAFE boundary.
-This task artifact has no automatic caller or registered command. Keep scheduler
-launchers quiescent from capture through the single replacement start. Do not
-reuse this procedure for an unknown process, another installation or an empty
-abandoned lock. A refusal requires inspection; do not edit state to bypass it.
+Historical runbook for the one-time migration in
+[#779](https://github.com/maddevsio/i247/issues/779). For regular restarts and
+recovery, see [the current scheduler guide](../external-schedules.md).
+This procedure applies only to the known legacy predecessor and its original
+installation, with verified operator authorization. Keep other launchers
+quiescent until the replacement starts. An unknown process, ambiguous exit
+or refused handoff requires investigation before any state change.
 
 Use the verified delivered release containing `src/schedules/issue-779-handoff.ts`.
 Its compiled helper is `dist/schedules/issue-779-handoff.js`. Existing core-state
@@ -18,7 +20,8 @@ From a reviewed source checkout, the equivalent manual entry is
    provenance must already be bound; this helper does not repair or adopt it.
 2. SUP gracefully stops that exact predecessor. Obtain its controlling parent's
    or service's actual EXIT 0 receipt and confirm normal lock release. A missing
-   PID/stat alone is UNKNOWN, not an exit receipt. Never remove `schedule.lock`.
+   PID/stat alone is UNKNOWN, not an exit receipt. Leave release of the
+   legacy `schedule.lock` to the predecessor.
 3. Snapshot final receipts AFTER confirmed EXIT, allowing the active pass to
    finish after the pre-STOP capture. Retire these final readbacks through
    existing `schedule bind`, using each receipt's
