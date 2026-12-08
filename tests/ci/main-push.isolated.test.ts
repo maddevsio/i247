@@ -38,8 +38,11 @@ function fixture(overrides: Record<string, unknown> = {}) {
   return execute;
 }
 afterEach(() => vi.clearAllMocks());
-it('short-passes the green merge tree before delivery evidence exists', () => {
-  const execute = fixture({ issue: body(undefined), pulls: [] });
+it.each([
+  { jobs: [job] },
+  { jobs: [{ ...job, steps: [step] }, { name: 'conformance', conclusion: 'success', steps: [conformance] }] },
+])('short-passes the green merge tree before delivery evidence exists (%#)', jobs => {
+  const execute = fixture({ issue: body(undefined), pulls: [], jobs });
   expect(mainPushEvidence(env, execute)).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
   expect(execute.mock.calls.at(-1)?.[1]).toEqual(['api', `repos/owner/repo/commits/${merge}`]);
 });
@@ -292,9 +295,4 @@ it('distinguishes malformed API evidence from a search with no verified match', 
       ? { status: 0, stdout: 'not JSON' } : execute(command, args))).toBeNull();
     expect(log).toHaveBeenCalledWith('Main push full checks: unavailable API or commit evidence');
   } finally { log.mockRestore(); }
-});
-
-it('short-passes a matching tree with conformance on a separate successful job', () => {
-  const jobs = { jobs: [{ ...job, steps: [step] }, { name: 'conformance', conclusion: 'success', steps: [conformance] }] };
-  expect(mainPushEvidence(env, fixture({ jobs }))).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
 });
