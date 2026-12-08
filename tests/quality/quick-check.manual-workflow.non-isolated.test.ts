@@ -59,7 +59,7 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   expect(steps.filter(step => gates.some(name => step.run === `make ci-check PHASE=${name}`)).map(step => step.run)).toEqual(gates.map(name => `make ci-check PHASE=${name}`));
   expect(install.if).toBe("steps.delivered.outputs.shortpass != 'true'");
   for (const name of gates) expect(steps.find(step => step.run === `make ci-check PHASE=${name}`)?.if).toBe(['organisation', 'adr'].includes(name) ? "steps.delivered.outputs.shortpass != 'true'" : "steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')");
-  expect(workflow.jobs.tests.steps.find(step => step.run === 'make ci-check PHASE=tests')!.env).toEqual({ VITEST_MAX_WORKERS: '2' });
+  expect(workflow.jobs.tests.steps.find(step => step.run === 'make ci-check PHASE=tests')!.env).toEqual({ VITEST_MAX_WORKERS: "${{ github.event.repository.private == false && '3' || '2' }}" });
   expect(install.run).toContain('NPM_CONFIG_CACHE="$CACHE_ROOT" NPM_CONFIG_PREFER_OFFLINE=true make ci-check PHASE=install');
   expect(install.run).not.toContain('npm ci --cache');
   expect(install.run?.match(/make ci-check PHASE=install/g)).toHaveLength(1);

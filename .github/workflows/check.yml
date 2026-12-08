@@ -323,7 +323,7 @@ jobs:
           NODE
       - name: Run tests with full coverage
         env:
-          VITEST_MAX_WORKERS: '2'
+          VITEST_MAX_WORKERS: ${{ github.event.repository.private == false && '3' || '2' }}
         run: make ci-check PHASE=tests
       - name: Build CLI
         run: make ci-check PHASE=build

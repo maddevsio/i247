@@ -179,7 +179,8 @@ Vitest runs locally and in CI, including `make check`, default to one
 quarter of the available CPUs, rounded down with a minimum of one worker. Set
 `VITEST_MAX_WORKERS` to override this cap; runs print the selected value in one
 line. The cap is defined only in `vitest.config.ts`. The hosted unit step explicitly
-sets two workers on the observed two-CPU runner; other phases retain the default.
+sets three workers on public GitHub-hosted Ubuntu and two on private runners;
+other phases retain the default.
 Forks remain the default because executable/runtime tests require process-level
 working-directory changes. See the [suite review](test-suite-review.md) for
 measurements.
