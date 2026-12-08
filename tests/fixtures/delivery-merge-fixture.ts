@@ -1,4 +1,4 @@
-import liveRun from './workflow-run-live.json' with { type: 'json' };
+import syntheticRun from './workflow-run-synthetic.json' with { type: 'json' };
 import * as child from 'node:child_process';
 import { vi } from 'vitest';
 import { githubFixture } from './github-fixture.js';
@@ -21,8 +21,8 @@ export function prepareConcurrent(onBase = false, short = true) {
   // Real GitHub shape: custom refs are invisible and the potential merge can have an old base.
   Object.assign(pull, { potentialMergeCommit: { oid: 'c'.repeat(40), parents: page([{ oid: 'e'.repeat(40) }, { oid: f.pull.head.sha }]) } });
   const suites = pull.commits.nodes[0].commit.checkSuites;
-  // Preserve the live event and metadata; substitute only fixture-bound identities.
-  Object.assign(suites.nodes[0].workflowRun, structuredClone(liveRun.workflowRun), { displayTitle: mergeResultTitle('17', retainedMerge, f.pull.head.sha, f.pull.base.sha, short), url: 'https://github.com/maddevsio/i247/actions/runs/42' });
+  // Preserve the workflow response shape and bind its run identity to the test candidate.
+  Object.assign(suites.nodes[0].workflowRun, structuredClone(syntheticRun.workflowRun), { displayTitle: mergeResultTitle('17', retainedMerge, f.pull.head.sha, f.pull.base.sha, short), url: 'https://github.com/example/fixture-repo/actions/runs/42' });
   if (onBase) { Object.assign(data.repository.defaultBranchRef.target, { checkSuites: suites }); pull.commits.nodes[0].commit.checkSuites = page([]); }
   const evidence = nativeCiEvidence();
   const name = `Verify candidate identity · ${mergeResultTitle('17', retainedMerge, f.pull.head.sha, f.pull.base.sha, false)}`;

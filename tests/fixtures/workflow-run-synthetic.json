@@ -1,0 +1,18 @@
+{
+  "repository": "example/fixture-repo",
+  "base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "workflowRun": {
+    "displayTitle": "PR #17 · merge ddddddd · head aaaaaaa · base bbbbbbb · Checks · ordinary",
+    "url": "https://github.com/example/fixture-repo/actions/runs/42",
+    "event": "workflow_dispatch",
+    "runAttempt": 1,
+    "createdAt": "2025-01-01T12:00:00Z",
+    "updatedAt": "2025-01-01T12:03:00Z",
+    "file": {
+      "path": ".github/workflows/check.yml"
+    },
+    "workflow": {
+      "name": "Check"
+    }
+  }
+}
