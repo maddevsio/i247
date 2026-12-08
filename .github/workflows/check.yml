@@ -309,7 +309,18 @@ jobs:
           name: ci-entry-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}
       - name: Install locked dependencies for tests
-        run: npm ci
+        timeout-minutes: 5
+        env:
+          NAPI_RS_FORCE_WASI: error
+        run: |
+          set -euo pipefail
+          npm ci
+          node --input-type=module <<'NODE'
+          import { mkdirSync, writeFileSync } from 'node:fs';
+          import { lockHash } from './scripts/build/launcher-state.mjs';
+          mkdirSync('.state', { recursive: true });
+          writeFileSync('.state/dependencies-installed.json', JSON.stringify(lockHash(process.cwd())));
+          NODE
       - name: Run tests with full coverage
         env:
           VITEST_MAX_WORKERS: '2'
