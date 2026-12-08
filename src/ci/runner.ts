@@ -19,10 +19,7 @@ export function runCiPhase(phase: string, env = process.env, script = () => (JSO
   const base: CheckResult = { version: 1, sha: env.EXPECTED_MERGE || env.GITHUB_SHA!, run: env.GITHUB_RUN_ID!, attempt: env.GITHUB_RUN_ATTEMPT!,
     expected_stages: expectedStages(script(), env), ref: env.GITHUB_REF_NAME!, pr: '', stages: [],
     links: [`https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/attempts/${env.GITHUB_RUN_ATTEMPT}`] };
-  let result = base;
-  if (phase !== 'identity') {
-    try { result = parseCheckResult(JSON.parse(readFileSync(reportPath, 'utf8')), base) ?? base; } catch { /* Early failure: explicit unknowns below. */ }
-  }
+  const result = readPhaseResult(phase, reportPath, base);
   const persist = (value: CheckResult) => persistCheck(reportPath, value);
   if (phase === 'identity') return verifyCiIdentity(result, env, persist);
   if (plannedSkip(result, phase) && phase !== 'organisation') return true;
@@ -44,6 +41,15 @@ export function runCiPhase(phase: string, env = process.env, script = () => (JSO
   const commands = phaseCommands(phase, script(), directory, result.expected_stages)
     .filter(command => !plannedSkip(result, command.name));
   return executeStages(result, commands, persist, (command, args) => observeCommand(command, args, env));
+}
+
+function readPhaseResult(phase: string, path: string, base: CheckResult): CheckResult {
+  if (phase === 'identity') return base;
+  try {
+    return parseCheckResult(JSON.parse(readFileSync(path, 'utf8')), base) ?? base;
+  } catch {
+    return base;
+  }
 }
 
 function readParallelEvidence(entry: CheckResult, env: NodeJS.ProcessEnv): CheckResult {
