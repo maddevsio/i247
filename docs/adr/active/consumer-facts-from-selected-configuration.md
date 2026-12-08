@@ -13,7 +13,8 @@ superseded_by: null
 ## Context
 
 - An installation targeting a different repository may configure its own role names, context documents, and findings inventory.
-- A portability check found that briefing guidance could still emit the default supervisor role, issue numbers from the self-hosted installation, and relative paths to product documentation absent from the target checkout.
+- A portability check found that briefing guidance could still emit the default supervisor role and issue numbers from the self-hosted installation.
+- It could also link to relative product-document paths absent from the target checkout.
 - The [principles](../../principles.md) require fixing the owning source rather than adding a second interface.
 - Amendment — extends [operating policy versus protocol constants](operating-policy-and-protocol.md) with selected-project facts.
 - Regression — [the consumer smoke](../../../tests/bootstrap/bootstrap.consumer-portability.non-isolated.test.ts) covers renamed roles and another repo.
