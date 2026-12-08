@@ -113,10 +113,12 @@ Ordinary merge runs verify the checked-out merge, ordered parents and recomputed
 tree against their dispatched `expected_merge` / `expected_base` tuple, so a
 later base movement does not fail identity. Candidate runs additionally require
 the dispatched base to remain the current target branch tip.
-The shipped workflow chooses the JSON label array in `CI_CANDIDATE_RUNS_ON` for
+For private repositories, the shipped workflow chooses the JSON label array in `CI_CANDIDATE_RUNS_ON` for
 that lane and `CI_RUNS_ON` for ordinary dispatches and main pushes. Without the
 candidate variable it falls back to `CI_RUNS_ON`, then `ubuntu-latest`, preserving
-existing installations. Reservation requires configuring disjoint matching pools;
+existing installations. Public repositories using the shipped workflow always
+run on GitHub-hosted `ubuntu-latest`, including when runner variables remain
+from a private installation. Reservation requires configuring disjoint matching pools;
 a shared label alone does not reserve capacity.
 
 For example, give your ordinary pool the custom label `example-ordinary`
@@ -196,7 +198,7 @@ commit. See the [delivery freshness decision](adr/active/validate-delivery-fresh
   repository variable `CI_RUNS_ON` (a JSON array), defaulting to GitHub-hosted
   `ubuntu-latest`; see [manual CI](manual-ci.md).
 
-For self-hosted CI, set `CI_RUNS_ON` to the JSON array of labels on your
+For self-hosted CI in a private repository, set `CI_RUNS_ON` to the JSON array of labels on your
 runner. See [reserved delivery runner lane](#reserved-delivery-runner-lane)
 for an example with separate pools.
 

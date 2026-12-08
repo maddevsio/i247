@@ -45,7 +45,7 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   expect(workflow['run-name']).not.toContain('github.sha');
   expect(workflow['run-name']).toContain('PR #{0}');
   const steps = workflow.jobs.check.steps;
-  expect(workflow.jobs.check['runs-on']).toBe("${{ fromJSON(inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '[\"ubuntu-latest\"]') }}");
+  expect(workflow.jobs.check['runs-on']).toBe("${{ fromJSON(github.event.repository.private == false && '[\"ubuntu-latest\"]' || inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '[\"ubuntu-latest\"]') }}");
   expect(steps[0].with?.ref).toBe("${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}");
   expect(workflow.on.workflow_dispatch.inputs.expected_merge.type).toBe('string');
   expect(workflow.on.workflow_dispatch.inputs.expected_base.type).toBe('string');
@@ -149,13 +149,17 @@ it('selects disjoint configured runner pools for delivery and ordinary dispatche
   expect(workflow.on.workflow_dispatch.inputs.runner_lane).toMatchObject({ type: 'choice', options: ['ordinary', 'candidate'], default: 'ordinary' });
   expect(workflow.jobs.check.env.RUNNER_LANE).toBe('${{ inputs.runner_lane }}');
   const expression = workflow.jobs.check['runs-on'].slice(3, -2).replace('fromJSON', 'JSON.parse');
-  const select = workflowExpression(expression, 'inputs', 'vars');
+  const selectRunner = workflowExpression(expression, 'inputs', 'vars', 'github');
+  const select = (inputs: object, vars: object, isPrivate = true) =>
+    selectRunner(inputs, vars, { event: { repository: { private: isPrivate } } });
   const vars = { CI_RUNS_ON: '["self-hosted","ordinary"]', CI_CANDIDATE_RUNS_ON: '["self-hosted","candidate"]' };
   expect(select({ runner_lane: 'candidate' }, vars)).toEqual(['self-hosted', 'candidate']);
   expect(select({ runner_lane: 'ordinary' }, vars)).toEqual(['self-hosted', 'ordinary']);
   expect(select({}, vars)).toEqual(['self-hosted', 'ordinary']);
   expect(select({ runner_lane: 'candidate' }, { CI_RUNS_ON: vars.CI_RUNS_ON })).toEqual(['self-hosted', 'ordinary']);
   expect(select({}, {})).toEqual(['ubuntu-latest']);
+  expect(select({ runner_lane: 'candidate' }, vars, false)).toEqual(['ubuntu-latest']);
+  expect(select({}, vars, false)).toEqual(['ubuntu-latest']);
 });
 
 

@@ -225,7 +225,11 @@ Use `i247 help --role implementer` for role-relevant tools and stage guidance,
 or `i247 help --all` for the full catalog. Add `--issue N` to
 show only the current workflow stage’s verbs for that role, with a one-line reason. `command-help` requires an explicit role.
 Task creation requires explicit `--state auto|backlog` (`ready` remains an alias for `auto`).
-The [CLI audit](cli-audit-442.md) records retained defaults and remaining parity work.
+Task editing also requires an explicit state. Use `--state auto` to recompute
+readiness from the current task facts or `--state backlog` to return the task to
+the backlog. For automation, check `i247 <verb> --help` for supported input
+modes and `i247 <verb> --schema` for request fields. Markdown input is available
+only where the command registers a body field.
 
 Commands print compact text by default; use `--format json` for complete machine-readable facts.
 `--format brief` and `--format markdown` are text aliases. `briefing` replaces the former bootstrap command.
