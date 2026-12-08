@@ -58,25 +58,27 @@ permissions:
   contents: read
   pull-requests: read
   issues: read
+env:
+  RUNNER_LANE: ${{ inputs.runner_lane }}
+  MERGE_SHORT_SHA: ${{ inputs.merge_short_sha }}
+  BASE_SHORT_SHA: ${{ inputs.base_short_sha }}
+  EXPECTED_MERGE: ${{ inputs.expected_merge }}
+  EXPECTED_BASE: ${{ inputs.expected_base }}
+  EXPECTED_SHA: ${{ inputs.expected_sha }}
+  CANDIDATE_SHORT_SHA: ${{ inputs.candidate_short_sha }}
+  CANDIDATE_REF: ${{ inputs.candidate_ref }}
+  CANDIDATE_PR: ${{ inputs.candidate_pr }}
+  CANDIDATE_BATCH: ${{ inputs.candidate_batch }}
+  GH_TOKEN: ${{ github.token }}
 jobs:
-  check:
+  entry:
     runs-on: ${{ fromJSON(github.event.repository.private == false && '["ubuntu-latest"]' || inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
-    # Bound shared-runner occupancy when a step hangs.
     timeout-minutes: 20
     outputs:
       coverage-source: ${{ steps.delivered.outputs.coverage_source }}
-    env:
-      RUNNER_LANE: ${{ inputs.runner_lane }}
-      MERGE_SHORT_SHA: ${{ inputs.merge_short_sha }}
-      BASE_SHORT_SHA: ${{ inputs.base_short_sha }}
-      EXPECTED_MERGE: ${{ inputs.expected_merge }}
-      EXPECTED_BASE: ${{ inputs.expected_base }}
-      EXPECTED_SHA: ${{ inputs.expected_sha }}
-      CANDIDATE_SHORT_SHA: ${{ inputs.candidate_short_sha }}
-      CANDIDATE_REF: ${{ inputs.candidate_ref }}
-      CANDIDATE_PR: ${{ inputs.candidate_pr }}
-      CANDIDATE_BATCH: ${{ inputs.candidate_batch }}
-      GH_TOKEN: ${{ github.token }}
+      shortpass: ${{ steps.delivered.outputs.shortpass }}
+      selective: ${{ steps.plan.outputs.selective }}
+      conformance: ${{ steps.plan.outputs.conformance }}
     steps:
       # Network setup must release the shared runner promptly when hung.
       - name: Check out candidate source
@@ -228,27 +230,6 @@ jobs:
       - name: Enforce code quality limits
         if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
         run: make ci-check PHASE=healthgate
-      - name: Run tests with full coverage
-        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
-        env:
-          VITEST_MAX_WORKERS: '2'
-        run: make ci-check PHASE=tests
-      - name: Build CLI
-        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
-        run: make ci-check PHASE=build
-      - name: Verify built CLI smoke in full test results
-        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')
-        run: make ci-check PHASE=smoke
-      - name: Launcher and offline package smoke
-        if: steps.delivered.outputs.shortpass != 'true' && (success() && steps.plan.outputs.selective != 'true')
-        env:
-          NPM_CONFIG_CACHE: ${{ steps.local.outputs.root }}
-        run: make ci-check PHASE=launcher
-      - name: Run conformance matrix
-        if: steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.conformance == 'true')
-        # Explicit exact-head dispatch is the factory's delivery-candidate run.
-        # The plan records docs/ADR skips; main pushes always select the matrix.
-        run: make ci-check PHASE=conformance
       - name: Stage content backup after gates
         if: steps.delivered.outputs.shortpass != 'true' && (success() && steps.cloud.outputs.cache-hit != 'true')
         shell: bash
@@ -265,36 +246,23 @@ jobs:
         with:
           path: ${{ runner.temp }}/i247-npm-cloud/_cacache
           key: ${{ steps.local.outputs.key }}
-      - name: Generated check summary
-        if: steps.delivered.outputs.shortpass != 'true' && (always())
-        run: make ci-check PHASE=summary
       - name: Report source health and complexity
         if: steps.delivered.outputs.shortpass != 'true' && (always() && steps.install.outcome == 'success' && steps.plan.outputs.selective != 'true')
         continue-on-error: true
         run: make ci-check PHASE=health-summary
-      - name: Retain structured result
-        timeout-minutes: 5
-        if: steps.delivered.outputs.shortpass != 'true' && (always())
+      - name: Collect entry metrics
+        if: steps.delivered.outputs.shortpass != 'true' && always()
+        run: make ci-check PHASE=branch-metrics
+      - name: Retain entry evidence
+        if: steps.delivered.outputs.shortpass != 'true' && always()
         uses: actions/upload-artifact@v4
+        timeout-minutes: 5
         with:
-          name: ci-result-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ci-entry-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/ci-result.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
-      - name: Retain check log
-        timeout-minutes: 5
-        if: steps.delivered.outputs.shortpass != 'true' && (always())
-        uses: actions/upload-artifact@v4
-        with:
-          name: check-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/install.log
-            ${{ runner.temp }}/check.log
-            ${{ runner.temp }}/test-progress.json
-            dist/npm-cache-scenarios.json
-            ${{ runner.temp }}/i247-health-${{ github.run_id }}-${{ github.run_attempt }}/
-          if-no-files-found: ignore
-          retention-days: 7
+
       - name: Clean launcher package and report free disk
         if: always()
         shell: bash
@@ -308,6 +276,240 @@ jobs:
           rm -rf -- "$HOME/.cache/project-24-7/npm-content-v1"
           if test -n "${I247_PACKAGE_TEMP:-}"; then rm -rf -- "$I247_PACKAGE_TEMP"; fi
           df -Pk "$RUNNER_TEMP" | awk 'NR == 2 { printf "::notice::Free disk after checks on %s = %s KiB\n", ENVIRON["RUNNER_NAME"], $4 }'
+  tests:
+    needs: entry
+    if: ${{ needs.entry.result == 'success' && needs.entry.outputs.shortpass != 'true' && needs.entry.outputs.selective != 'true' }}
+    runs-on: ${{ fromJSON(github.event.repository.private == false && '["ubuntu-latest"]' || inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
+    timeout-minutes: 20
+    steps:
+      # Network setup must release the shared runner promptly when hung.
+      - name: Check out candidate source
+        uses: actions/checkout@v4
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}
+          fetch-depth: 0
+      - name: Fetch exact merge result
+        if: inputs.expected_merge != ''
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_MERGE" =~ ^[a-f0-9]{40}$ ]]
+          git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"
+          git checkout --detach "$EXPECTED_MERGE"
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        timeout-minutes: 5
+        with:
+          node-version: '22'
+      - name: Restore entry report
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-entry-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: Install locked dependencies for tests
+        timeout-minutes: 5
+        env:
+          NAPI_RS_FORCE_WASI: error
+        run: |
+          set -euo pipefail
+          npm ci
+          node --input-type=module <<'NODE'
+          import { mkdirSync, writeFileSync } from 'node:fs';
+          import { lockHash } from './scripts/build/launcher-state.mjs';
+          mkdirSync('.state', { recursive: true });
+          writeFileSync('.state/dependencies-installed.json', JSON.stringify(lockHash(process.cwd())));
+          NODE
+      - name: Run tests with full coverage
+        env:
+          VITEST_MAX_WORKERS: ${{ github.event.repository.private == false && '3' || '2' }}
+        run: make ci-check PHASE=tests
+      - name: Build CLI
+        run: make ci-check PHASE=build
+      - name: Verify built CLI smoke in full test results
+        run: make ci-check PHASE=smoke
+      - name: Launcher and offline package smoke
+        env:
+          NPM_CONFIG_CACHE: ${{ runner.temp }}/i247-npm-tests
+        run: make ci-check PHASE=launcher
+      - name: Collect branch metrics
+        if: always()
+        run: make ci-check PHASE=branch-metrics
+      - name: Retain tests evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        timeout-minutes: 5
+        with:
+          name: ci-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-result.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Stage test log and timing
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/test-diagnostics"
+          mkdir -p "$archive/_temp" "$archive/dist"
+          for file in check.log test-progress.json; do
+            if test -f "$RUNNER_TEMP/$file"; then cp "$RUNNER_TEMP/$file" "$archive/_temp/"; fi
+          done
+          if test -f dist/npm-cache-scenarios.json; then cp dist/npm-cache-scenarios.json "$archive/dist/"; fi
+      - name: Retain test log and timing
+        timeout-minutes: 5
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/test-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Clean launcher package
+        if: always()
+        run: |
+          if test -n "${I247_PACKAGE_TEMP:-}"; then rm -rf -- "$I247_PACKAGE_TEMP"; fi
+
+  conformance:
+    needs: entry
+    if: ${{ needs.entry.result == 'success' && needs.entry.outputs.shortpass != 'true' && needs.entry.outputs.conformance == 'true' }}
+    runs-on: ${{ fromJSON(github.event.repository.private == false && '["ubuntu-latest"]' || inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
+    timeout-minutes: 20
+    steps:
+      # Network setup must release the shared runner promptly when hung.
+      - name: Check out candidate source
+        uses: actions/checkout@v4
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}
+          fetch-depth: 0
+      - name: Fetch exact merge result
+        if: inputs.expected_merge != ''
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_MERGE" =~ ^[a-f0-9]{40}$ ]]
+          git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"
+          git checkout --detach "$EXPECTED_MERGE"
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        timeout-minutes: 5
+        with:
+          node-version: '22'
+      - name: Restore entry report
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-entry-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: Install locked dependencies for conformance
+        run: npm ci
+      - name: Run conformance matrix
+        # Explicit exact-head dispatch is the factory's delivery-candidate run.
+        # The plan records docs/ADR skips; main pushes always select the matrix.
+        run: make ci-check PHASE=conformance
+      - name: Collect branch metrics
+        if: always()
+        run: make ci-check PHASE=branch-metrics
+      - name: Retain conformance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        timeout-minutes: 5
+        with:
+          name: ci-conformance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-result.json
+          if-no-files-found: error
+          retention-days: 7
+
+  check:
+    needs: [entry, tests, conformance]
+    if: always()
+    runs-on: ${{ fromJSON(github.event.repository.private == false && '["ubuntu-latest"]' || inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
+    timeout-minutes: 10
+    outputs:
+      coverage-source: ${{ needs.entry.outputs.coverage-source }}
+    steps:
+      - name: Reuse delivered tree verification
+        if: needs.entry.result == 'success' && needs.entry.outputs.shortpass == 'true'
+        run: echo 'Reused verified delivered tree.'
+      # Network setup must release the shared runner promptly when hung.
+      - name: Check out candidate source
+        if: needs.entry.outputs.shortpass != 'true'
+        uses: actions/checkout@v4
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}
+          fetch-depth: 0
+      - name: Fetch exact merge result
+        if: needs.entry.outputs.shortpass != 'true' && inputs.expected_merge != ''
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_MERGE" =~ ^[a-f0-9]{40}$ ]]
+          git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"
+          git checkout --detach "$EXPECTED_MERGE"
+      - name: Set up Node.js 22
+        if: needs.entry.outputs.shortpass != 'true'
+        uses: actions/setup-node@v4
+        timeout-minutes: 5
+        with:
+          node-version: '22'
+      - name: "${{ inputs.candidate_batch && format('Verify candidate identity · Batch PR {0}', inputs.candidate_batch) || inputs.expected_merge && format('Verify candidate identity · PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base) || 'Verify candidate identity' }}"
+        if: needs.entry.outputs.shortpass != 'true'
+        timeout-minutes: 5
+        run: make ci-check PHASE=identity
+      - name: Restore entry report
+        if: needs.entry.outputs.shortpass != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-entry-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: Restore test report
+        if: always() && (needs.tests.result == 'success' || needs.tests.result == 'failure')
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/branches/tests
+      - name: Restore conformance report
+        if: always() && (needs.conformance.result == 'success' || needs.conformance.result == 'failure')
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-conformance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/branches/conformance
+      - name: Plan required checks
+        if: needs.entry.result == 'success' && needs.entry.outputs.shortpass != 'true'
+        run: test -s "$RUNNER_TEMP/ci-result.json"
+      - name: Check repository structure
+        if: needs.entry.result == 'success' && needs.entry.outputs.shortpass != 'true'
+        run: test -s "$RUNNER_TEMP/ci-result.json"
+      - name: Generated check summary
+        if: always() && needs.entry.outputs.shortpass != 'true'
+        env:
+          I247_PARALLEL_REPORT_DIR: ${{ runner.temp }}/branches
+        run: make ci-check PHASE=summary
+      - name: Verify successful required jobs
+        if: always()
+        env:
+          ENTRY_RESULT: ${{ needs.entry.result }}
+          TESTS_RESULT: ${{ needs.tests.result }}
+          CONFORMANCE_RESULT: ${{ needs.conformance.result }}
+          SELECTIVE: ${{ needs.entry.outputs.selective }}
+          CONFORMANCE_REQUIRED: ${{ needs.entry.outputs.conformance }}
+          SHORTPASS: ${{ needs.entry.outputs.shortpass }}
+        run: |
+          test "$ENTRY_RESULT" = success
+          if test "$SHORTPASS" != true && test "$SELECTIVE" != true; then test "$TESTS_RESULT" = success; fi
+          if test "$SHORTPASS" != true && test "$CONFORMANCE_REQUIRED" = true; then test "$CONFORMANCE_RESULT" = success; fi
+      - name: Retain structured result
+        timeout-minutes: 5
+        if: needs.entry.outputs.shortpass != 'true' && (always())
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-result-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-result.json
+          if-no-files-found: warn
+          retention-days: 7
 
   coverage-report:
     needs: check

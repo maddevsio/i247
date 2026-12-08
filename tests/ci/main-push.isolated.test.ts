@@ -38,8 +38,11 @@ function fixture(overrides: Record<string, unknown> = {}) {
   return execute;
 }
 afterEach(() => vi.clearAllMocks());
-it('short-passes the green merge tree before delivery evidence exists', () => {
-  const execute = fixture({ issue: body(undefined), pulls: [] });
+it.each([
+  { jobs: [job] },
+  { jobs: [{ ...job, steps: [step] }, { name: 'conformance', conclusion: 'success', steps: [conformance] }] },
+])('short-passes the green merge tree before delivery evidence exists (%#)', jobs => {
+  const execute = fixture({ issue: body(undefined), pulls: [], jobs });
   expect(mainPushEvidence(env, execute)).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
   expect(execute.mock.calls.at(-1)?.[1]).toEqual(['api', `repos/owner/repo/commits/${merge}`]);
 });
@@ -127,7 +130,7 @@ it('publishes the workflow decision and reused verification link', () => {
 });
 it('keeps identity position and excludes all expensive steps on a short pass', () => {
   const workflow = readFileSync('.github/workflows/check.yml', 'utf8');
-  const steps = workflow.split(/^ {2}coverage-report:/m)[0]!.split(/^ {6}- /m).slice(1);
+  const steps = workflow.split(/^ {2}tests:/m)[0]!.split(/^ {6}- /m).slice(1);
   expect(steps[3]).toContain('Verify candidate identity');
   expect(steps[4]).toContain('name: Validate candidate workflows');
   expect(steps[4]).toContain('"$tool/actionlint" -shellcheck= .github/workflows/*.yml');
