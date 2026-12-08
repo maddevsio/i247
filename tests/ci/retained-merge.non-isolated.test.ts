@@ -273,7 +273,7 @@ it('uses at most five REST reads for a pinned merge-result poll', () => {
   expect(f.read.mock.calls).toHaveLength(4);
 });
 
-it.each(['success', 'timeout'] as const)('waits for delayed exact-attempt step evidence until %s', async outcome => {
+it.each(['success', 'timeout', 'rerun'] as const)('waits for delayed exact-attempt step evidence until %s', async outcome => {
   vi.useFakeTimers();
   const f = fixture();
   const summary = f.jobs[0].steps!.at(-1)!;
@@ -283,14 +283,18 @@ it.each(['success', 'timeout'] as const)('waits for delayed exact-attempt step e
   expect(pending).toMatchObject({ status: 'pending', reason: 'required_step_evidence_pending' });
   expect(ciNext(pending, 'feature', '17').command).toBeNull();
   const waiting = waitForCi(f.config, f.request, vi.fn(), { initial: pending, intervalMs: 10, timeoutMs: 30 });
-  if (outcome === 'success') {
+  if (outcome !== 'timeout') {
     summary.status = 'completed';
     summary.conclusion = 'success';
+  }
+  if (outcome === 'rerun') {
+    f.run.run_attempt = 2;
+    f.jobs[0].run_attempt = 2;
   }
   await vi.advanceTimersByTimeAsync(30);
   expect(await waiting).toMatchObject({
     status: outcome === 'success' ? 'success' : 'unavailable',
-    reason: outcome === 'success' ? 'all_jobs_succeeded' : 'wait_timeout',
+    reason: { success: 'all_jobs_succeeded', timeout: 'wait_timeout', rerun: 'required_step_attempt_changed' }[outcome],
     run: { id: 42, run_attempt: 1 },
   });
 });

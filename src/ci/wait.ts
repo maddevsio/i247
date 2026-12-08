@@ -21,6 +21,7 @@ export async function waitForCi(
   let snapshot = observe(options.initial ?? ciSnapshot(config, request));
   let selected = { ...request };
   const reported = new Set<string>();
+  let delayedAttempt: number | undefined;
   for (;;) {
     if (notifyStarted(snapshot, options.onStarted, options.untilStarted)) return snapshot;
     reportRun(snapshot, reported, options.onRun);
@@ -40,8 +41,19 @@ export async function waitForCi(
     finally { commandWaiting(null); }
     if (Date.now() >= deadline) continue;
     interval = options.intervalMs ?? Math.min(interval * pollBackoffFactor, policy.ciWaitMaxMs);
-    snapshot = observe(ciSnapshot(config, selected));
+    delayedAttempt ??= delayedStepAttempt(snapshot);
+    const next = observe(ciSnapshot(config, selected));
+    if (attemptChanged(delayedAttempt, next)) return { ...snapshot, status: 'unavailable' as const, reason: 'required_step_attempt_changed' };
+    snapshot = next;
   }
+}
+
+function delayedStepAttempt(snapshot: ReturnType<typeof ciSnapshot>) {
+  return snapshot.reason === 'required_step_evidence_pending' ? snapshot.run?.run_attempt : undefined;
+}
+
+function attemptChanged(attempt: number | undefined, snapshot: ReturnType<typeof ciSnapshot>) {
+  return attempt !== undefined && snapshot.run !== null && snapshot.run.run_attempt !== attempt;
 }
 
 function reportCiWait(snapshot: ReturnType<typeof ciSnapshot>) {
