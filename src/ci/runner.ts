@@ -61,13 +61,14 @@ function readParallelEvidence(entry: CheckResult, env: NodeJS.ProcessEnv): Check
 
 function summarizeCheck(result: CheckResult, script: string, env: NodeJS.ProcessEnv, persist: (value: CheckResult) => void) {
   const workflow = [...readFileSync('.github/workflows/check.yml', 'utf8').matchAll(/\bmake ci-check PHASE=([a-z-]+)/g)]
-    .map(match => match[1]).filter(name => !['summary', 'health-summary', 'branch-metrics'].includes(name));
+    .map(match => match[1]).filter((name, index, all) => !['summary', 'health-summary', 'branch-metrics'].includes(name)
+      && (name !== 'identity' || all.indexOf(name) === index));
   const gates = gateCommands(script);
   const phases = ['identity', 'plan', 'install', ...gates, 'smoke', 'launcher', 'conformance'];
   if (JSON.stringify(workflow) !== JSON.stringify(phases)) throw new Error('Workflow gate stages do not match CI summary stages');
   const expected = ['identity', 'plan', 'install', 'configuration', ...gates, 'smoke', 'launcher', 'conformance'];
   const reportMatchesWorkflow = JSON.stringify(result.expected_stages) === JSON.stringify(expected);
-  collectMetrics(result, env.RUNNER_TEMP!);
+  if (!env.I247_PARALLEL_REPORT_DIR) collectMetrics(result, env.RUNNER_TEMP!);
   result = readParallelEvidence(result, env);
   result.expected_stages = expected;
   for (const name of result.expected_stages) {

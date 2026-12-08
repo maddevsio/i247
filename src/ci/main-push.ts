@@ -119,7 +119,8 @@ function pageCandidates(api: Api, root: string, repository: string, tree: string
     const jobs = api(`${root}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`) as { jobs: Job[] };
     for (const job of jobs.jobs.filter(job => job.name === 'check' && job.conclusion === 'success')) {
       // Selective candidate checks do not represent a full main-push pass.
-      if (!job.steps.some(step => step.name === 'Run conformance matrix' && step.conclusion === 'success')) continue;
+      if (![job, ...jobs.jobs.filter(branch => branch.name === 'conformance' && branch.conclusion === 'success')]
+        .some(branch => branch.steps.some(step => step.name === 'Run conformance matrix' && step.conclusion === 'success'))) continue;
       for (const step of job.steps) {
         const claim = candidateClaim(run, step.name);
         if (step.conclusion !== 'success' || !claim) continue;

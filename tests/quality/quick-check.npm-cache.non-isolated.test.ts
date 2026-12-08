@@ -10,9 +10,9 @@ import { expect, it } from 'vitest';
 
 const execute = promisify(execFile);
 const workflow = parse(await files.readFile('.github/workflows/check.yml', 'utf8')) as {
-  jobs: { check: { steps: { name?: string; run?: string; if?: string; uses?: string; with?: Record<string, string> }[] } };
+  jobs: { entry: { steps: { name?: string; run?: string; if?: string; uses?: string; with?: Record<string, string> }[] } };
 };
-const steps = workflow.jobs.check.steps;
+const steps = workflow.jobs.entry.steps;
 const command = (name: string) => steps.find(step => step.name === name)!.run!;
 
 it('executes the shipped cache scripts with real locked npm installs, refetch and failed-install invalidation', async () => {
