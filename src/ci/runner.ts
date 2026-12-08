@@ -9,6 +9,7 @@ import { markdownCodeBlock } from '../quality/check-markdown.ts';
 import { configurationPaths } from './plan-paths.ts';
 import { verifiedMergePlan } from './plan-evidence.ts';
 import { verifyCandidate } from './ci-identity.ts';
+import { integrateBranchEvidence } from './parallel-evidence.ts';
 
 /** Phase adapter keeps cache/install policy in the workflow; all phases share one report. */
 export function runCiPhase(phase: string, env = process.env, script = () => (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: { check: string } }).scripts.check): boolean {
@@ -40,6 +41,19 @@ export function runCiPhase(phase: string, env = process.env, script = () => (JSO
   return executeStages(result, commands, persist, (command, args) => observeCommand(command, args, env));
 }
 
+function readParallelEvidence(entry: CheckResult, env: NodeJS.ProcessEnv): CheckResult {
+  if (!env.I247_PARALLEL_REPORT_DIR) return entry;
+  let result = entry;
+  for (const branch of ['tests', 'conformance'] as const) {
+    try {
+      const file = join(env.I247_PARALLEL_REPORT_DIR, branch, 'ci-result.json');
+      const evidence: unknown = JSON.parse(readFileSync(file, 'utf8'));
+      result = integrateBranchEvidence(result, branch, evidence) ?? result;
+    } catch { /* The summary marks missing required evidence as unknown. */ }
+  }
+  return result;
+}
+
 function summarizeCheck(result: CheckResult, script: string, env: NodeJS.ProcessEnv, persist: (value: CheckResult) => void) {
   const workflow = [...readFileSync('.github/workflows/check.yml', 'utf8').matchAll(/\bmake ci-check PHASE=([a-z-]+)/g)]
     .map(match => match[1]).filter(name => !['summary', 'health-summary'].includes(name));
@@ -48,19 +62,22 @@ function summarizeCheck(result: CheckResult, script: string, env: NodeJS.Process
   if (JSON.stringify(workflow) !== JSON.stringify(phases)) throw new Error('Workflow gate stages do not match CI summary stages');
   const expected = ['identity', 'plan', 'install', 'configuration', ...gates, 'smoke', 'launcher', 'conformance'];
   const reportMatchesWorkflow = JSON.stringify(result.expected_stages) === JSON.stringify(expected);
+  collectMetrics(result, env.RUNNER_TEMP!);
+  result = readParallelEvidence(result, env);
   result.expected_stages = expected;
   for (const name of result.expected_stages) {
     if (!result.stages.some(stage => stage.name === name)) result.stages.push({ name, status: 'unknown', duration_ms: null, diagnostic: null, metrics: {} });
   }
   result.stages.sort((a, b) => expected.indexOf(a.name) - expected.indexOf(b.name));
   if (result.stages.some(stage => !expected.includes(stage.name))) throw new Error('Unexpected CI summary stage');
-  const verified = !env.EXPECTED_MERGE || reportMatchesWorkflow && verifiedMergePlan(result, env, expected);
+  const verified = env.EXPECTED_MERGE
+    ? reportMatchesWorkflow && verifiedMergePlan(result, env, expected)
+    : !env.I247_PARALLEL_REPORT_DIR || checkBrief(result).status === 'success';
   if (!verified && !result.stages.some(stage => stage.status === 'failed')) {
     const plan = result.stages.find(stage => stage.name === 'plan')!;
     plan.status = 'failed';
     plan.diagnostic = 'Required check plan evidence is incomplete or incompatible with the exact merge';
   }
-  collectMetrics(result, env.RUNNER_TEMP!);
   persist(result);
   appendFileSync(env.GITHUB_STEP_SUMMARY!, ciSummary(result, env));
   return verified;
