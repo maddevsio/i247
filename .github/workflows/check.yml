@@ -345,6 +345,18 @@ jobs:
           path: ${{ runner.temp }}/ci-result.json
           if-no-files-found: error
           retention-days: 7
+      - name: Retain test log and timing
+        timeout-minutes: 5
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/check.log
+            ${{ runner.temp }}/test-progress.json
+            dist/npm-cache-scenarios.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Clean launcher package
         if: always()
         run: |
