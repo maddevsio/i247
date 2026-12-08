@@ -345,16 +345,24 @@ jobs:
           path: ${{ runner.temp }}/ci-result.json
           if-no-files-found: error
           retention-days: 7
+      - name: Stage test log and timing
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/test-diagnostics"
+          mkdir -p "$archive/_temp" "$archive/dist"
+          for file in check.log test-progress.json; do
+            if test -f "$RUNNER_TEMP/$file"; then cp "$RUNNER_TEMP/$file" "$archive/_temp/"; fi
+          done
+          if test -f dist/npm-cache-scenarios.json; then cp dist/npm-cache-scenarios.json "$archive/dist/"; fi
       - name: Retain test log and timing
         timeout-minutes: 5
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: check-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/check.log
-            ${{ runner.temp }}/test-progress.json
-            dist/npm-cache-scenarios.json
+          path: ${{ runner.temp }}/test-diagnostics/
           if-no-files-found: ignore
           retention-days: 7
       - name: Clean launcher package
