@@ -27,7 +27,7 @@ type Verification = { pr: number; head: string; expectedBase: string; testedMerg
 type Api = (path: string, refresh?: boolean) => unknown;
 type GreenMerge = { pr?: number; head?: string; base?: string; merge: string; link: string; tree: string | null };
 type CandidateRun = { id: number; run_attempt: number; display_title: string; conclusion: string; head_branch?: string; head_sha?: string };
-type Job = { name: string; conclusion: string; steps: { name: string; conclusion: string | null; status?: string }[] };
+type Job = { name: string; conclusion: string; steps: { name: string; conclusion: string | null }[] };
 
 /** The green run exists before delivery; missing commit observations can reuse recorded delivery evidence. */
 export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (command, args, timeoutMs) =>
