@@ -127,7 +127,7 @@ it('publishes the workflow decision and reused verification link', () => {
 });
 it('keeps identity position and excludes all expensive steps on a short pass', () => {
   const workflow = readFileSync('.github/workflows/check.yml', 'utf8');
-  const steps = workflow.split(/^ {2}coverage-report:/m)[0]!.split(/^ {6}- /m).slice(1);
+  const steps = workflow.split(/^ {2}tests:/m)[0]!.split(/^ {6}- /m).slice(1);
   expect(steps[3]).toContain('Verify candidate identity');
   expect(steps[4]).toContain('name: Validate candidate workflows');
   expect(steps[4]).toContain('"$tool/actionlint" -shellcheck= .github/workflows/*.yml');
