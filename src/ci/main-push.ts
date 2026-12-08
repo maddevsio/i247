@@ -24,10 +24,10 @@ type Execute = (command: string, args: string[], timeoutMs: number) => { status:
 type Verification = { pr: number; head: string; expectedBase: string; testedMerge: string; mergeCommit: string;
   status: string; actualTree: string; testedTree: string };
 
-type Api = (path: string) => unknown;
+type Api = (path: string, refresh?: boolean) => unknown;
 type GreenMerge = { pr?: number; head?: string; base?: string; merge: string; link: string; tree: string | null };
 type CandidateRun = { id: number; run_attempt: number; display_title: string; conclusion: string; head_branch?: string; head_sha?: string };
-type Job = { name: string; conclusion: string; steps: { name: string; conclusion: string }[] };
+type Job = { name: string; conclusion: string; steps: { name: string; conclusion: string | null }[] };
 
 /** The green run exists before delivery; missing commit observations can reuse recorded delivery evidence. */
 export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (command, args, timeoutMs) =>
@@ -58,8 +58,8 @@ export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (com
       return result.stdout.trim();
     };
     const cache = new Map<string, unknown>();
-    const api: Api = path => {
-      if (!cache.has(path)) {
+    const api: Api = (path, refresh) => {
+      if (refresh || !cache.has(path)) {
         try {
           cache.set(path, JSON.parse(run('gh', ['api', path])));
         } catch (error) {
@@ -116,7 +116,7 @@ function pageCandidates(api: Api, root: string, repository: string, tree: string
     const identity = `${run.id}/attempts/${run.run_attempt}`;
     if (seen.has(identity)) continue;
     seen.add(identity);
-    const jobs = api(`${root}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`) as { jobs: Job[] };
+    const jobs = attemptJobs(api, `${root}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`, run);
     for (const job of jobs.jobs.filter(job => job.name === 'check' && job.conclusion === 'success')) {
       // Selective candidate checks do not represent a full main-push pass.
       if (![job, ...jobs.jobs.filter(branch => branch.name === 'conformance' && branch.conclusion === 'success')]
@@ -136,6 +136,14 @@ function pageCandidates(api: Api, root: string, repository: string, tree: string
     }
   }
   return result;
+}
+
+function attemptJobs(api: Api, path: string, run: CandidateRun): { jobs: Job[] } {
+  const observed = api(path) as { jobs: Job[] };
+  const incomplete = observed.jobs.some(job => (job.name === 'check' || job.name === 'conformance')
+    && job.conclusion === 'success' && job.steps.some(step => step.conclusion === null
+      && (step.name === 'Run conformance matrix' || candidateClaim(run, step.name) !== null)));
+  return incomplete ? api(path, true) as { jobs: Job[] } : observed;
 }
 
 /** Only factory merge prefixes belong to the verified batch; the pre-batch base does not. */

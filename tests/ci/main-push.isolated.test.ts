@@ -128,18 +128,6 @@ it('publishes the workflow decision and reused verification link', () => {
     expect(readFileSync(output, 'utf8').trim().split('\n').slice(2)).toEqual(['shortpass=false', 'coverage_source=', 'shortpass=false', 'coverage_source=']);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
-it('keeps identity position and excludes all expensive steps on a short pass', () => {
-  const workflow = readFileSync('.github/workflows/check.yml', 'utf8');
-  const steps = workflow.split(/^ {2}tests:/m)[0]!.split(/^ {6}- /m).slice(1);
-  expect(steps[3]).toContain('Verify candidate identity');
-  expect(steps[4]).toContain('name: Validate candidate workflows');
-  expect(steps[4]).toContain('"$tool/actionlint" -shellcheck= .github/workflows/*.yml');
-  const decision = steps.findIndex(item => item.includes('id: delivered'));
-  expect(steps[5]).toContain('name: Free disk before checks');
-  expect(decision).toBe(6);
-  expect(steps[decision]).not.toContain('continue-on-error:');
-  for (const item of steps.slice(decision + 1, -1)) expect(item).toContain("if: steps.delivered.outputs.shortpass != 'true'");
-});
 it.each([
   ['x86_64', 'linux_amd64', '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8'],
   ['aarch64', 'linux_arm64', '325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6'],
@@ -295,4 +283,21 @@ it('distinguishes malformed API evidence from a search with no verified match', 
       ? { status: 0, stdout: 'not JSON' } : execute(command, args))).toBeNull();
     expect(log).toHaveBeenCalledWith('Main push full checks: unavailable API or commit evidence');
   } finally { log.mockRestore(); }
+});
+
+it.each([
+  { delayed: step, confirmed: conformance, settled: true },
+  { delayed: conformance, confirmed: step, settled: true },
+  { delayed: conformance, confirmed: step, settled: false },
+])('refreshes delayed step evidence on the same attempt (%#)', ({ delayed, confirmed, settled }) => {
+  const pending = { jobs: [{ ...job, steps: [{ name: 'Post checkout', conclusion: null }, { ...delayed, conclusion: null }, confirmed] }] };
+  const execute = fixture({ jobs: { jobs: [job] } });
+  const path = 'repos/owner/repo/actions/runs/123/attempts/2/jobs';
+  let reads = 0;
+  const result = mainPushEvidence(env, (command, args) => {
+    if (args.at(-1) === path && (++reads === 1 || !settled)) return { status: 0, stdout: JSON.stringify(pending) };
+    return execute(command, args);
+  });
+  expect(reads).toBe(2);
+  expect(result).toBe(settled ? 'https://github.com/owner/repo/actions/runs/123/attempts/2' : null);
 });

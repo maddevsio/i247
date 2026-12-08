@@ -1,11 +1,10 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import type { CiRun, CiJob } from '../../src/ci/evidence.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import * as api from '../../src/ci/api.js';
 import { ciSnapshot, ciNext } from '../../src/ci/ci.js';
 import { waitForCi } from '../../src/ci/wait.js';
 import { mergeResultTitle } from '../../src/ci/merge-result.js';
-import { configuration, nativeCiEvidence, candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
+import { candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 import { dispatchCliCi, showCliCi } from '../../src/cli/ci.js';
 import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
 import * as configFile from '../../src/config/file.js';
@@ -16,28 +15,8 @@ import * as queue from '../../src/ci/queue-ci.js';
 
 import { mergeCheckSteps } from '../fixtures/ci-evidence.js';
 
-const merge = 'c'.repeat(40), moved = 'd'.repeat(40);
-function fixture() {
-  const config = configuration();
-  config.githubReadiness!.delivery = { freshness: 'merge-result' };
-  const native = nativeCiEvidence();
-  const run: CiRun = { ...native.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, head, base) as string | undefined };
-  const runs = [run];
-  const jobs: CiJob[] = native.jobs.map(job => ({ ...job, steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, head, base, false)}`, status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()] }));
-  const pull = { state: 'open', mergeable: true, head: { sha: head }, base: { ref: 'main', sha: base }, merge_commit_sha: merge };
-  const branch = { commit: { sha: moved } };
-  const commit = { sha: merge, parents: [{ sha: base }, { sha: head }] };
-  const singles = new Map<string, unknown>([[`/commits/${head}`, { commit: { committer: { date: run.created_at } } }], ['/pulls/17', pull], ['/branches/main', branch], [`/commits/${merge}`, commit], ['/runs/42', run]]);
-  const read = vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
-    for (const [suffix, value] of singles) if (endpoint.endsWith(suffix)) return value;
-    if (endpoint.includes('/matching-refs/')) return [];
-    if (endpoint.includes('/runs?')) return { total_count: runs.length, workflow_runs: runs };
-    if (endpoint.includes('/jobs?')) return { total_count: jobs.length, jobs };
-    throw new Error(endpoint);
-  });
-  const request = { project: 'example', sha: head, pr: '17', allowPreviousBase: true };
-  return { config, run, runs, jobs, pull, branch, commit, read, request, observe: () => ciSnapshot(config, request) };
-}
+import { retainedMergeFixture as fixture, merge, moved } from '../fixtures/retained-merge.js';
+
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
 it('retains a full-tuple green for the unchanged head while delivery still requires the live base', () => {
@@ -292,4 +271,45 @@ it('uses at most five REST reads for a pinned merge-result poll', () => {
   const f = fixture();
   expect(ciSnapshot(f.config, { ...f.request, run: '42', merge: { merge, base } })).toMatchObject({ status: 'success' });
   expect(f.read.mock.calls).toHaveLength(4);
+});
+
+it.each(['success', 'timeout', 'rerun'] as const)('waits for delayed exact-attempt step evidence until %s', async outcome => {
+  vi.useFakeTimers();
+  const f = fixture();
+  const summary = f.jobs[0].steps!.at(-1)!;
+  summary.status = 'in_progress';
+  summary.conclusion = null;
+  const pending = f.observe();
+  expect(pending).toMatchObject({ status: 'pending', reason: 'required_step_evidence_pending' });
+  expect(ciNext(pending, 'feature', '17').command).toBeNull();
+  const waiting = waitForCi(f.config, f.request, vi.fn(), { initial: pending, intervalMs: 10, timeoutMs: 30 });
+  if (outcome !== 'timeout') {
+    summary.status = 'completed';
+    summary.conclusion = 'success';
+  }
+  if (outcome === 'rerun') {
+    f.run.run_attempt = 2;
+    f.jobs[0].run_attempt = 2;
+  }
+  await vi.advanceTimersByTimeAsync(30);
+  expect(await waiting).toMatchObject({
+    status: outcome === 'success' ? 'success' : 'unavailable',
+    reason: { success: 'all_jobs_succeeded', timeout: 'wait_timeout', rerun: 'required_step_attempt_changed' }[outcome],
+    run: { id: 42, run_attempt: 1 },
+  });
+});
+
+it('rejects a terminal incompatible plan even with another step pending', () => {
+  const f = fixture();
+  const [, plan, structure] = f.jobs[0].steps!;
+  plan.conclusion = 'failure';
+  structure.conclusion = null;
+  expect(f.observe()).toMatchObject({ status: 'unavailable', reason: 'incompatible_check_plan' });
+});
+
+it('refuses a completed check whose required step list is absent', () => {
+  const f = fixture();
+  f.run.display_title = mergeResultTitle('17', merge, head, base, false);
+  delete f.jobs[0].steps;
+  expect(f.observe()).toMatchObject({ status: 'unavailable', reason: 'incompatible_check_plan' });
 });
