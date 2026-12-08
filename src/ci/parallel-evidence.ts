@@ -19,7 +19,8 @@ export function integrateBranchEvidence(
     || !sameMetrics(entryPlan.metrics, branchPlan.metrics)) return null;
   const names: readonly string[] = branchStages[branch];
   const stages = report.stages.filter(stage => names.includes(stage.name));
-  if (stages.length !== names.length || entry.stages.some(stage => names.includes(stage.name))) return null;
+  if (entry.stages.some(stage => names.includes(stage.name))) return null;
+  if (stages.length !== names.length && !stages.some(stage => stage.status === 'failed')) return null;
   return { ...entry, stages: [...entry.stages, ...stages] };
 }
 

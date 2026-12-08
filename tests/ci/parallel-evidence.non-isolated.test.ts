@@ -22,3 +22,9 @@ it('rejects missing, mismatched and duplicate branch evidence', () => {
   ]) expect(integrateBranchEvidence(entry, 'conformance', invalid)).toBeNull();
   expect(integrateBranchEvidence(report, 'conformance', report)).toBeNull();
 });
+
+it('retains a coverage failure when later test-job stages did not run', () => {
+  const failedTests = { ...conformance, name: 'tests', diagnostic: 'coverage threshold not met', metrics: { lines: 99 } };
+  expect(integrateBranchEvidence(entry, 'tests', { ...report, stages: [plan, failedTests] })?.stages).toEqual([plan, failedTests]);
+  expect(integrateBranchEvidence(entry, 'tests', { ...report, stages: [plan, { ...failedTests, status: 'passed' }] })).toBeNull();
+});
