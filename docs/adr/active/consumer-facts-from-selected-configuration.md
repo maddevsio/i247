@@ -5,25 +5,22 @@ status: "accepted"
 date: "2026-11-16"
 tags: ["configuration", "roles", language-neutral]
 decided_by: "Owner through issue 723"
-issues: ["https://github.com/maddevsio/i247/issues/723", "https://github.com/maddevsio/i247/issues/722", "https://github.com/maddevsio/i247/issues/145"]
+issues: ["https://github.com/maddevsio/i247/issues/723", "https://github.com/maddevsio/i247/issues/722"]
 supersedes: []
 superseded_by: null
 ---
 
 ## Context
 
-- Finding [#145](https://github.com/maddevsio/i247/issues/145) records a consumer project.
-- Its configured role, repository, context documents and findings inventory differ from this installation.
-- Its briefing rendered `--role supervisor`, finding #147, this repository's issue #148 and relative product-document paths.
-- Internal delivery continues; only the external release is blocked.
-- The evidence is targeted, not a certification of every consumer path.
+- An installation targeting a different repository may configure its own role names, context documents, and findings inventory.
+- A portability check found that briefing guidance could still emit the default supervisor role, issue numbers from the self-hosted installation, and relative paths to product documentation absent from the target checkout.
 - The [principles](../../principles.md) require fixing the owning source rather than adding a second interface.
 - Amendment — extends [operating policy versus protocol constants](operating-policy-and-protocol.md) with selected-project facts.
 - Regression — [the consumer smoke](../../../tests/bootstrap/bootstrap.consumer-portability.non-isolated.test.ts) covers renamed roles and another repo.
 
-- Audit — `src/delivery/github-delivery-verification.ts` warning names issue #148; it must use the selected finding inventory.
+- Audit — `src/delivery/github-delivery-verification.ts` warning used a fixed issue number; it must use the selected finding inventory.
 - Audit — `src/config/supervisor-guidance.ts` start, cold-start and finding commands name `supervisor`; they must use the configured role id.
-- Audit — `src/config/supervisor-guidance.ts` appends to finding #147; discovery must use the board and finding inventory.
+- Audit — `src/config/supervisor-guidance.ts` used a fixed finding number; discovery must use the board and finding inventory.
 - Audit — `src/config/supervisor-guidance.ts` names relative `docs/preflight.md` and `docs/task-verbs.md`; product docs need canonical links.
 - Audit — `src/bootstrap/guidance.ts` and `src/bootstrap/communication.ts` name relative product documents; they need canonical links.
 - Retained — [repository alias](../../../src/github/repository-alias.ts) for `maddevsio/project-24-7` and `project-24-7:` markers.
