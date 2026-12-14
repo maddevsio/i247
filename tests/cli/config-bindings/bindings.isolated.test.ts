@@ -121,6 +121,30 @@ it('includes available Priority options, missing labels and branch proposal with
   expect(text).toContain(sha);
 });
 
+it('distinguishes a disabled role with an allowed replacement from one that still needs a decision', async () => {
+  const config = fixture('claude');
+  config.profiles.replacement = { provider: 'codex', model: 'model' };
+  config.roles.supervisor.candidates = ['replacement'];
+  github(config);
+  providerQuotas(failedQuota('timeout'), failedQuota('account_disabled'));
+  const result: unknown = JSON.parse(await check(config));
+  expect(result).toMatchObject({ valid: false, bindings: expect.arrayContaining([
+    expect.objectContaining({ path: 'roles.supervisor.profile', reason: 'account_disabled' }),
+    expect.objectContaining({ path: 'roles.supervisor.candidates[0]', kind: 'profile', status: 'confirmed', required: false }),
+    expect.objectContaining({ path: 'roles.supervisor.candidates[0]', kind: 'quota', status: 'unknown', detail: 'timeout' }),
+    expect.objectContaining({ path: 'roles.coordinator.profile', reason: 'account_disabled' }),
+  ]) as unknown });
+  expect(result).not.toMatchObject({ bindings: expect.arrayContaining([
+    expect.objectContaining({ path: 'roles.coordinator.candidates[0]' }),
+  ]) as unknown });
+  config.roles.supervisor.profile = 'replacement';
+  const revised: unknown = JSON.parse(await check(config));
+  expect(revised).toMatchObject({ valid: false, bindings: expect.arrayContaining([
+    expect.objectContaining({ path: 'roles.supervisor.profile', kind: 'profile', status: 'confirmed' }),
+    expect.objectContaining({ path: 'roles.coordinator.profile', reason: 'account_disabled' }),
+  ]) as unknown });
+});
+
 it('reports timeouts as unknown and keeps confirmed exhausted quota', async () => {
   const config = fixture();
   config.tasks.driver = 'labels';

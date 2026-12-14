@@ -62,17 +62,25 @@ Reuse and validate an existing configuration. For a new installation, draft it
 from the target scratch checkout:
 
 ```sh
-i247 init --defaults
-i247 config check
-i247 briefing --role coordinator
+i247 init --draft
 ```
 
-Review the generated `i247.yaml`. Init detects the repository and publishing
+Review the generated YAML. Init detects the repository and publishing
 login, suggests a workflow and lists its jobs. It uses the target's README as
 entry context. Verify the default branch, match the suggested jobs to the verified
 gate and check the artifact language and profiles available in T3. For an explicit
 installation, pass `--config /absolute/path/to/i247.yaml`
-throughout. Paths in the config resolve relative to the selected file.
+throughout. Paths in the config resolve relative to the selected file, so keep
+the same directory layout when validating a draft in scratch space.
+
+Use the current host catalog to identify profiles for the roles in the template.
+Run `i247 config check --config /path/to/draft.yaml --bindings --format json`
+to check candidates and GitHub bindings. For an existing installation, start
+with the current assignments. If a provider is unavailable and policy permits a
+replacement, verify the replacement through the same bindings check and include
+the reassignment in the draft. Preserve independent implementation and review.
+An unknown quota is a caveat. In an empty repository, continue verifying profiles
+and report a missing first commit if it blocks delivery branch creation.
 
 Use the labels driver for personal repositories or where native issue fields
 are unavailable. For the native driver, map each configured priority to the
@@ -81,9 +89,14 @@ The [bootstrap example](../i247.bootstrap.yaml) and [complete examples](../examp
 show current configuration options, including a project that requires product
 acceptance. Confirm the desired gates and role owners before launch.
 
-Show the owner the proposed diff or a file-by-file preview with reasons. Open
-the bootstrap PR only after the owner confirms the proposal. If the existing
-setup passes verification as-is, report the result and skip the PR.
+Show the owner the draft, proposed changes, pending writes and caveats together.
+For a missing named branch, include the default-branch SHA returned as
+`suggestedBase.sha`. For a material blocker, state what you tried, what is ready
+and which decision is needed. Ask once for approval of the complete plan,
+allowing the owner to override selections. After approval, apply the agreed
+configuration and GitHub writes, then rerun `i247 config check --bindings` on the
+resulting installation and report the outcome. If the existing setup passes
+verification as-is, report the result and skip the PR.
 
 The owner merges any bootstrap PR through the target's authorized process and
 authorizes the scope and permitted delivery actions. Review the
