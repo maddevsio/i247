@@ -138,7 +138,10 @@ async function checkInvocation(scenario: Scenario, expected: Scenario['expected'
       const byKey = (left: { key: string }, right: { key: string }) => left.key.localeCompare(right.key);
       expect(operationalOutput.parse(output).values.sort(byKey)).toEqual(operationalRows(reference.stdout, fixture, overrides).sort(byKey));
     }
-  } else expect(expected.exit).not.toBe(0);
+  } else {
+    expect(expected.exit).not.toBe(0);
+    expect(expected.output, 'Expected structured JSON on stdout').toBeUndefined();
+  }
 }
 
 export function binaryVerbs() {
