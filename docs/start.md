@@ -22,9 +22,11 @@ Verify exact-candidate dispatch and SHA validation. Prepare a minimal adapter if
 the existing workflow needs one.
 
 Review artifact language (default `en`) and verify available provider profiles.
-Run `i247 config check` for offline validation; add `--native` for the native
-Priority catalog check. Use `--config PATH` to select an installation explicitly.
-For optional thread context observation, identify the local T3 telemetry database and
+Run `i247 config check` for offline validation and add `--bindings` to
+confirm [external bindings](interfaces.md#configuration-validation).
+Use `--config PATH` to select an installation explicitly.
+
+For optional thread context observation, identify the local T3 telemetry database,
 verify it is readable and compatible, and set
 `sensors.thread-observation.threadObservation.contextSourcePath` in that
 installation's configuration file:

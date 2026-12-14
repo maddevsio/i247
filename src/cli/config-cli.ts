@@ -2,7 +2,6 @@ import { observeDeliveryTarget } from '../github/delivery-target.js';
 import { github } from '../pr/observation.js';
 import { assertProject } from '../config/project-identity.js';
 import { acceptConfiguration, adoptionReport } from '../config/state/config-adoption.js';
-import { taskFieldsDriver } from '../task-fields/driver.js';
 import { bootstrapLabels } from '../bootstrap/config-labels.js';
 import type { FactoryConfig } from '../config/config.js';
 import { renderConfigReference } from '../output/config-reference-output.js';
@@ -17,11 +16,11 @@ import {
   parseOperationalValue,
 } from '../config/operational-values.js';
 import { deliveryExecution } from '../config/delivery-config.js';
-import { ConfigValidationError, configProblem } from '../config/diagnostics.js';
 import { authorize } from '../config/authorization.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
 import { scheduleStatus } from '../schedules/schedule-observations.js';
 import { renderScheduleHealth } from '../schedules/schedule-health.js';
+import { checkLocalConfig } from './config-check.js';
 import { renderConfigAdoption } from './config-adoption-text.js';
 
 export function runConfigCli(context: CliContext) {
@@ -30,8 +29,8 @@ export function runConfigCli(context: CliContext) {
   if (!values.config) throw new VerbRefusal('config requires --config');
   if (positionals[1] === 'apply') return applyConfig(context, configForApply(values));
   if (positionals[1] === 'status') return configStatus(values.config, values.project, output);
+  if (positionals[1] === 'check') return checkLocalConfig(values.config, output);
   if (positionals[1] === 'delivery-target') return showDeliveryTarget(values.config, output);
-  if (positionals[1] === 'check') { checkConfig(values.config, output, values.native === true); return; }
   const config = readTrackedConfig(values.config);
   const id = values.project!;
   assertProject(config, id);
@@ -94,27 +93,6 @@ function authorizeOperationalWriter(config: FactoryConfig, values: CliContext['v
   authorize(config, actor, 'config.operational');
   requireReleasedWriter(config.githubReadiness?.testFixture === true, values.config!, 'desired-config');
   if (adoptionReport(config).stateStatus === 'available') acceptConfiguration(config, 'cli');
-}
-
-function checkConfig(path: string, output: CliContext['output'], native: boolean) {
-  try {
-    const config = readTrackedConfig(path);
-    const project = native ? config : undefined;
-    const catalog = project?.githubReadiness ? taskFieldsDriver(project).catalog(project.githubReadiness.repository) : null;
-    if (catalog) {
-      for (const [index, [, option]] of Object.entries(taskFieldsDriver(project!).priorityOptions(project!.priorities)).entries()) {
-        if (catalog.field.options.filter(item => item.name === option).length !== 1) {
-          configProblem(`priorities[${index}].option`, `Native Priority option ${option} missing or ambiguous`, `Available options: ${catalog.field.options.map(item => item.name).join(', ')}`, catalog.field.options.map(item => item.name));
-        }
-      }
-    }
-    const options = catalog?.field.options.map(item => item.name);
-    output({ valid: true, problems: [], options }, () => `Config valid: ${path}\n${options ? 'Native Priority options: ' + options.join(', ') + '\n' : ''}`);
-  } catch (error) {
-    if (!(error instanceof ConfigValidationError)) throw error;
-    output({ valid: false, problems: error.problems }, () => `${error.message}\n`);
-    process.exitCode = 2;
-  }
 }
 
 function configStatus(path: string, id: string | undefined, output: CliContext['output']) {

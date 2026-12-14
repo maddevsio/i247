@@ -31,7 +31,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', async
       else if (['id', 'replacement-id'].includes(key)) value = '0007';
       else if (key === 'config') value = fixtureFile.path;
       else if (key === 'verdict' && entry.name === 'decide') value = 'accept';
-      else if (['quiet', 'wait', 'dry-run', 'force', 'diagnostics', 'apply', 'retry', 'inventory', 'defaults', 'native'].includes(key)) value = true;
+      else if (['quiet', 'wait', 'dry-run', 'force', 'diagnostics', 'apply', 'retry', 'inventory', 'defaults', 'bindings'].includes(key)) value = true;
       else if (['issue', 'pr', 'row', 'max', 'run', 'tick-seconds'].includes(key)) value = '1';
       else if (key === 'verdict' && entry.name === 'review') value = 'approve';
       else if (key === 'format') value = 'json';
@@ -39,7 +39,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', async
       return [key, value];
     }));
     if (entry.name === 'adr') for (const key of ['id', 'replacement-id', 'tag', 'status']) delete sample[key];
-    if (entry.name === 'config') delete sample.native;
+    if (entry.name === 'config') delete sample.bindings;
     const { role, session, ...body } = sample;
     const identity = { ...(role ? { role } : {}), ...(session ? { session } : {}) };
     const request = jsonFileFixture(body);

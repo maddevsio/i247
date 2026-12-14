@@ -76,7 +76,7 @@ throughout. Paths in the config resolve relative to the selected file.
 
 Use the labels driver for personal repositories or where native issue fields
 are unavailable. For the native driver, map each configured priority to the
-organization's exact native Priority option and run `i247 config check --native`.
+organization's exact native Priority option and run `i247 config check --bindings`.
 The [bootstrap example](../i247.bootstrap.yaml) and [complete examples](../examples/config/README.md)
 show current configuration options, including a project that requires product
 acceptance. Confirm the desired gates and role owners before launch.

@@ -1,0 +1,58 @@
+import type { CliContext } from '../input.js';
+import { readConfigForCheck } from '../config-check.js';
+import type { FactoryConfig } from '../../config/config.js';
+import { githubBindings } from './github-bindings.js';
+import { profileBindings } from './profile-bindings.js';
+
+export type Binding = {
+  kind: 'branch' | 'label' | 'priority' | 'profile' | 'quota';
+  path: string;
+  value: string;
+  status: 'confirmed' | 'missing' | 'incompatible' | 'unknown';
+  reason: string;
+  resolvedBranch?: string;
+  source?: string;
+  suggestedBase?: { branch: string; sha: string };
+  options?: string[];
+  remainingPercent?: number;
+  detail?: string;
+  provider?: string;
+  model?: string;
+  catalogStatus?: 'confirmed' | 'missing' | 'unknown';
+  required?: false;
+};
+
+const invalidBindings = 2;
+const unconfirmedBindings = 3;
+
+/** The same read-only entry point accepts an already validated draft. */
+async function checkBindings(config: FactoryConfig) {
+  const bindings = [...githubBindings(config), ...await profileBindings(config)];
+  const required = bindings.filter(row => row.kind !== 'quota' && row.required !== false && row.status !== 'confirmed');
+  const exitCode = bindingExitCode(required);
+  const problems = required.map(row => ({
+    path: row.path,
+    problem: row.detail ?? `${row.value}: ${row.reason}`,
+    expected: `A confirmed ${row.kind} binding`,
+    example: row.options ?? row.value,
+  }));
+  return { valid: exitCode === 0, problems, bindings, exitCode };
+}
+
+function bindingExitCode(required: Binding[]) {
+  if (required.some(row => row.status !== 'unknown')) return invalidBindings;
+  return required.length > 0 ? unconfirmedBindings : 0;
+}
+
+export async function reportBindings(path: string, output: CliContext['output']) {
+  const config = readConfigForCheck(path, output);
+  if (!config) return;
+  const { exitCode, ...report } = await checkBindings(config);
+  output(report, () => [
+    `Config bindings: ${path}`,
+    ...report.bindings.map(({ path, value, status, reason, ...details }) =>
+      `${path} (${value}): ${status} · ${reason} ${JSON.stringify(details)}`),
+    ...report.problems.map(({ problem }) => problem),
+  ].join('\n') + '\n');
+  if (exitCode !== 0) process.exitCode = exitCode;
+}

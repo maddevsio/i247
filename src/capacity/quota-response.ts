@@ -17,7 +17,7 @@ export function quotaResponse(response: IncomingMessage, request: () => ClientRe
   response.on('end', () => {
     const status = response.statusCode;
     if (status !== httpStatus.ok) {
-      reject(new QuotaFailure(quotaFailureReason(status)));
+      reject(new QuotaFailure(quotaFailureReason(status, Buffer.concat(chunks).toString('utf8'))));
       return;
     }
     try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
@@ -25,12 +25,19 @@ export function quotaResponse(response: IncomingMessage, request: () => ClientRe
   });
 }
 
-function quotaFailureReason(status: number | undefined) {
+function quotaFailureReason(status: number | undefined, body: string) {
   switch (status) {
     case httpStatus.unauthorized: return 'provider_unauthorized';
-    case httpStatus.forbidden: return 'provider_forbidden';
+    case httpStatus.forbidden: return disabledAccount(body) ? 'account_disabled' : 'provider_forbidden';
     case httpStatus.tooManyRequests: return 'provider_rate_limited';
     case undefined:
     default: return 'provider_error';
   }
+}
+
+function disabledAccount(body: string) {
+  try {
+    const { error } = JSON.parse(body) as { error?: { type?: string; message?: string } };
+    return error?.type === 'account_disabled' || /^(?:your |this )?account (?:has been|is) (?:disabled|deactivated)\b/i.test(error?.message ?? '');
+  } catch { return false; }
 }

@@ -143,3 +143,15 @@ it('does not re-poll Claude during signalled backoff after restart, retaining la
   expect((await restarted.collectClaude()).quota.status).toBe('available');
   expect(ownerNativeQuotaFixture.nativeState.get).toHaveBeenCalledTimes(3);
 });
+
+it.each([
+  [{ type: 'account_disabled' }, 'account_disabled'],
+  [{ message: 'Your account has been deactivated.' }, 'account_disabled'],
+  [{ message: 'PRIVATE other problem' }, 'provider_forbidden'],
+  [undefined, 'provider_forbidden'],
+  ['unstructured response', 'provider_forbidden'],
+])('keeps a disabled account distinct from generic authorization failures', async (error, reason) => {
+  ownerNativeQuotaFixture.nativeState.httpReply.status = 403;
+  ownerNativeQuotaFixture.nativeState.httpReply.body = typeof error === 'string' ? error : JSON.stringify({ error });
+  expect((await ownerCapacityClaude.collectClaude()).quota.reason).toBe(reason);
+});
