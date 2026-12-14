@@ -1,4 +1,4 @@
-# i247 v0.1.1
+# i247 v0.1.0
 
 Integration SHA: cbb7b8bee0ac805e9ad3e78e439b1deb635f58a5
 
