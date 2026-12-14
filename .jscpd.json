@@ -51,7 +51,11 @@
       "**/tests/fixtures/conformance/transport.mjs",
       "**/tests/fixtures/conformance/process.mjs",
       "**/commands/*/entry.ts",
-      "**/local-check-main.ts"
+      "**/local-check-main.ts",
+      "src/release/prepare.ts",
+      "src/release/resolve.ts",
+      "src/release/pack.ts",
+      "src/release/publish.ts"
     ]
   },
   "ignorePattern": [

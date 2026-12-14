@@ -1,0 +1,57 @@
+# Publish an i247 package
+
+Run `make release` from the i247 checkout with an authenticated GitHub CLI.
+It prepares a branch from `origin/dev`, adds the package version and release
+notes, and opens a PR into `main`. The command uses a temporary worktree.
+The local branch and working files stay intact.
+
+The suggested stable SemVer starts from the greater of the package version
+on `dev` and the highest remote stable `vX.Y.Z` tag. For `0.x` it increments
+the patch. From `1.0.0` it increments the minor and resets the patch to zero.
+Use `make release VERSION=0.2.0` to set the proposal explicitly. The version
+uses three decimal components without leading zeros, a `v` prefix, or a suffix.
+The release tag adds the `v` prefix.
+
+Before approving the release PR:
+
+1. Review the prepared changelog from the most recently published stable release
+   through the selected `dev` commit. The first release uses `main` as its base.
+   Use a merge commit for release PRs so Git preserves the promoted history.
+2. If the proposed version needs adjustment, run
+   `npm version 0.1.4 --no-git-tag-version --ignore-scripts` on the release PR
+   branch and commit the resulting `package.json` and `package-lock.json`.
+   Update the PR title and the heading in `RELEASE.md` to match. The publisher
+   reads the version from the checked commit's `package.json`.
+3. Replace the migration placeholder in `RELEASE.md`. Describe each known
+   incompatibility and the steps consumers must take, or record `None`.
+   For example, if the bindings flag migration is included, tell operators
+   to replace `config check --native` with `config check --bindings` in automation
+   before upgrading.
+4. Merge the reviewed PR into `main`. Wait for **Check** on the exact merge
+   SHA and then **Publish i247 release**. If the Check run was canceled, rerun
+   Check on that original run. If publication was interrupted, rerun the
+   publication workflow.
+
+The publisher recognizes a merged internal `release/*` PR with a change to
+`RELEASE.md`. It reads the checked SHA from the successful Check run and
+uses that commit throughout packaging and publication. A later push to
+`main` does not change the selected SHA.
+
+The release at tag `vX.Y.Z` publishes three assets:
+
+| Asset | Contents |
+| --- | --- |
+| `i247.tgz` | Runtime package with the approved version in `package.json` and the source SHA in `dist/release.json` |
+| `i247.tgz.sha256` | SHA-256 and filename in `sha256sum --check` format |
+| `release.json` | JSON object with `version`, `sha`, `artifact`, and `sha256` |
+
+Lookup by version uses the exact version tag. Lookup by SHA enumerates
+published releases and matches the full SHA on the first line of the release
+body (`Source SHA: <sha>`). Both lookups can verify `release.json` against
+the tag target and use its checksum to verify the downloaded package.
+Published release retries return the existing release for the same version
+and SHA. A reserved version at a different SHA fails with the conflicting
+SHA. The workflow preserves the existing tag and release in that case.
+
+Publishing makes the package available for consumers' explicit updates.
+Their active installations are unchanged.

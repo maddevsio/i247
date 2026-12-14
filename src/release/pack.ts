@@ -1,0 +1,26 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { run } from '../../scripts/build/launcher-state.mjs';
+
+const [, , source, output, sha, version] = process.argv;
+const exec = (cmd: string, ...args: string[]) => run(source, cmd, args).trim();
+
+if (exec('git', 'rev-parse', 'HEAD') !== sha
+  || (JSON.parse(readFileSync(join(source, 'package.json'), 'utf8')) as { version: string }).version !== version) {
+  throw new Error('Package checkout does not match the approved revision and version');
+}
+mkdirSync(output, { recursive: true });
+exec('make', 'dependencies');
+const [{ filename }] = JSON.parse(exec('npm', 'pack', '--json', '--pack-destination', output)) as { filename: string }[];
+const packed = join(output, filename);
+const stamp = JSON.parse(exec('tar', '-xOzf', packed, 'package/dist/release.json')) as { sha: string };
+if (stamp.sha !== sha) throw new Error('Built package has the wrong source SHA');
+const manifest = JSON.parse(exec('tar', '-xOzf', packed, 'package/package.json')) as { name: string; version: string };
+if (manifest.name !== 'i247' || manifest.version !== version) throw new Error('Built package has the wrong name or version');
+const artifact = 'i247.tgz';
+const archive = join(output, artifact);
+renameSync(packed, archive);
+const sha256 = createHash('sha256').update(readFileSync(archive)).digest('hex');
+writeFileSync(join(output, `${artifact}.sha256`), `${sha256}  ${artifact}\n`);
+writeFileSync(join(output, 'release.json'), `${JSON.stringify({ version, sha, artifact, sha256 })}\n`);

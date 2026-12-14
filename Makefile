@@ -1,7 +1,7 @@
 .PHONY: help setup dependencies build typecheck lint lint-fix test conformance duplicates deadcode health quick check ci-check docs docs-refresh
 
 help:
-	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | typecheck | lint | lint-fix | test | duplicates | deadcode | health | placement | docs | docs-refresh | update-from-source' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
+	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | typecheck | lint | lint-fix | test | duplicates | deadcode | health | placement | docs | docs-refresh | update-from-source | release' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
 
 setup:
 	@sh scripts/check-prerequisites.sh
@@ -62,3 +62,8 @@ update-from-source: node_modules/.package-lock.json
 .PHONY: placement
 placement:
 	@node --experimental-strip-types --input-type=module -e 'import { checkPlacement } from "./src/quality/organisation-placement.ts"; const { errors } = checkPlacement(process.cwd()); if (errors.length) { console.error(errors.join("\n")); process.exitCode = 1; }'
+
+.PHONY: release
+release: export I247_RELEASE_VERSION := $(value VERSION)
+release:
+	@node src/release/prepare.ts
