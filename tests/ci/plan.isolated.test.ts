@@ -44,11 +44,11 @@ it('observes merge base and exact green main push; includes uncommitted and untr
   expect(computeCiPlan({ GITHUB_REPOSITORY: 'o/r' }, false, execute, () => rules).selective).toBe(false);
 });
 
-it('selects the full plan on main pushes before any Git, green-base or policy observation', () => {
+it.each(['main', 'dev'])('selects the full plan on %s pushes before any Git, green-base or policy observation', branch => {
   const execute = vi.fn();
   const policy = vi.fn();
-  const plan = computeCiPlan({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'main', GITHUB_REPOSITORY: 'o/r' }, false, execute, policy);
-  expect(plan).toEqual({ reason: 'push to main', selective: false, files: [] });
+  const plan = computeCiPlan({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: branch, GITHUB_REPOSITORY: 'o/r' }, false, execute, policy);
+  expect(plan).toEqual({ reason: `push to ${branch}`, selective: false, files: [] });
   for (const phase of ['organisation', 'adr', 'typecheck', 'lint', 'duplicates', 'deadcode', 'healthgate', 'tests', 'build', 'smoke', 'conformance']) {
     expect(selectedPhase(plan, phase)).toBe(true);
   }

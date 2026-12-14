@@ -29,7 +29,7 @@ export type Status = 'no-run' | 'pending' | 'success' | 'failure' | 'cancelled' 
 export type CiRun = z.infer<typeof runSchema>;
 export type CiJob = z.infer<typeof jobSchema>;
 export type CiInput = z.infer<typeof requestSchema>;
-export type CiConfig = { localCheck?: 'quick' | 'full'; delivery?: { freshness: 'merge-result' | 'head-contains-base' };  ciSource?: NonNullable<FactoryConfig['githubReadiness']>['ciSource'] } & { requiredChecks?: string[] } & Partial<Pick<FactoryConfig, 'id' | 'githubReadiness' | 'ci' | 'policy'>>;
+export type CiConfig = { localCheck?: 'quick' | 'full'; delivery?: { freshness: 'merge-result' | 'head-contains-base'; targetBranch?: string };  ciSource?: NonNullable<FactoryConfig['githubReadiness']>['ciSource'] } & { requiredChecks?: string[] } & Partial<Pick<FactoryConfig, 'id' | 'githubReadiness' | 'ci' | 'policy'>>;
 export type CiRequest = { allowPreviousBase?: boolean; merge?: { merge: string; base: string }; sha?: string; run?: string; mode?: string; pr?: string; project?: string };
 
 export function ciEvidence(config: CiConfig, request: CiRequest, input: CiInput) {

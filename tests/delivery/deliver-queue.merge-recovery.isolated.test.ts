@@ -25,7 +25,7 @@ it('finishes an already-merged PR whose issue is still open without requesting m
   expect(queueState.issues.get(1)!.state).toBe('closed');
   expect(state().delivery).toMatchObject({ pr: 1, sha: f.pull.head.sha });
   expect(state().deliveryVerification).toMatchObject({ status: 'unknown', expectedBase: null });
-  expect(f.warning).toHaveBeenCalledWith(expect.stringContaining('Full main-push CI runs'));
+  expect(f.warning).toHaveBeenCalledWith(expect.stringContaining('Inspect push CI for the delivery branch'));
   expect(f.observe).not.toHaveBeenCalled();
   expect(queueState.dispatches).toEqual([]);
   expect(queueState.merged).toEqual([]);

@@ -44,7 +44,7 @@ it('fast-forwards the primary immediately after merge and a racing writer waits 
     return '';
   });
   const wait = vi.spyOn(Atomics, 'wait').mockImplementation(() => {
-    mergeGithubDelivery(settings, 17, 'a'.repeat(40));
+    mergeGithubDelivery(settings, 17, 'a'.repeat(40), 'main');
     return 'ok';
   });
   f.check();
@@ -128,5 +128,13 @@ it('leaves installed runtime releases unchanged', () => {
   vi.mocked(fs.existsSync).mockReturnValue(true);
   fastForwardPrimary(false);
   expect(f.spawn).not.toHaveBeenCalled();
+  expect(f.stderr).not.toHaveBeenCalled();
+});
+
+it('leaves the default-branch checkout at its current revision after dev delivery', () => {
+  const f = primary();
+  fastForwardPrimary(false, 'dev');
+  expect(f.state.head).toBe('old');
+  expect(f.spawn.mock.calls.some(call => call[1]?.[0] === 'pull')).toBe(false);
   expect(f.stderr).not.toHaveBeenCalled();
 });

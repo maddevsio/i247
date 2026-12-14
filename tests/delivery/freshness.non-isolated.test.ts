@@ -39,3 +39,20 @@ it('refuses non-green merge CI before any merge effect', () => {
   f.read.mockReturnValue({ base, ci: { ...f.evidence, tested_sha: null } });
   expect(f.run).toThrow('merge-result CI required');
 });
+
+it('rechecks an explicitly targeted head candidate before delivery', () => {
+  const f = fixture();
+  f.settings.delivery.targetBranch = 'dev';
+  f.comparison.ref = 'dev';
+  const pull = { base: { ref: 'dev', sha: base }, head: { sha: head }, number: 17, body: '', labels: [], draft: false,
+    state: 'open' as const, merged: false, merge_commit_sha: null, html_url: 'https://github.com/maddevsio/i247/pull/17', user: { login: 'owner' } };
+  vi.spyOn(observation, 'observePull').mockReturnValue(pull);
+  expect(f.run).toThrow('behind dev');
+  f.comparison.behind = 0;
+  expect(f.run()).toMatchObject({ base });
+  pull.base.ref = 'main';
+  expect(f.run).toThrow('expected dev, actual main');
+  pull.base.ref = 'dev';
+  pull.head.sha = base;
+  expect(f.run).toThrow('Delivery candidate changed');
+});

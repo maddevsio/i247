@@ -29,7 +29,7 @@ it('delivers after lost merge and close responses and observes rather than writi
   const f = fixture();
   const { merge, close } = f.forge;
   const lost = () => { throw new Error('response lost'); };
-  f.forge.merge = head => { merge(head); lost(); };
+  f.forge.merge = (head, base) => { merge(head, base); lost(); };
   f.forge.close = () => { close(); lost(); };
   expect(f.run()).toMatchObject({ head: candidateSha, merged: true, closed: true, promoted: [9] });
   expect(f.calls).toEqual(['readiness', 'compare', 'merge', 'readback', 'issue', 'close', 'issue', 'record', 'labels', 'cleanup', 'dependents']);

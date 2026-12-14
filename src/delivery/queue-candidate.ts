@@ -18,7 +18,7 @@ export function prepareQueueCandidate(context: QueueContext, item: QueueCandidat
   if (!facts.pull.merged && (facts.pull.state !== 'open' || facts.pull.draft)) throw new VerbRefusal(`${status.owner}: reconcile closed or draft PR #${item.pr}`);
   requireQueueEvidence(context, item, contract, facts);
   if (!facts.pull.merged && contract.delivery.freshness === 'head-contains-base') {
-    const base = liveBaseComparison(contract, facts.pull.head.sha);
+    const base = liveBaseComparison(contract, facts.pull.head.sha, facts.pull.base?.ref);
     if (base.behind) {
       if (!facts.pull.head.ref) throw new VerbRefusal(`${status.owner}: PR branch unknown; reconcile before merge preparation`);
       try {

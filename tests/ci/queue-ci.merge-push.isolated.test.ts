@@ -32,6 +32,7 @@ function remote(createdOnFailure: boolean, failure: string) {
     return retained ? [{ ref, object: { sha: merge } }] : [];
   };
   vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
+    if (endpoint === 'repos/maddevsio/i247') return { default_branch: 'main' };
     if (endpoint.includes('/matching-refs/')) return refs();
     if (endpoint.endsWith(`/pulls/${pr}`)) return pull;
     if (endpoint.endsWith('/branches/main')) return branch;

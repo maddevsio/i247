@@ -1,3 +1,5 @@
+import { observedGraphqlTarget, requireDeliveryTarget } from '../github/delivery-target.js';
+import { github } from '../pr/observation.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import * as crypto from 'node:crypto';
 import { z } from 'zod';
@@ -13,7 +15,7 @@ const issue = z.object({ number: z.number(), body: z.string(), url: z.string() }
 const comparison = z.object({ behindBy: z.int().nonnegative(), headTarget: z.object({ oid: z.string() }) });
 
 const deliverySnapshotSchema = z.object({ viewer: z.object({ login: z.string() }), repository: z.object({ issue,
-    defaultBranchRef: z.object({ compare: comparison }),
+    defaultBranchRef: z.object({ name: z.string(), compare: comparison }).nullable(),
     pullRequest: z.object({ labels: connection(z.object({ name: z.string() })), reviews: connection(review), headRepository: z.object({ nameWithOwner: z.string() }),
       commits: connection(z.object({ commit })) }).passthrough(),
   }) });
@@ -24,11 +26,13 @@ export function decodeDeliverySnapshot(settings: ReadinessConfig, pr: number, pa
   const repository = data.repository;
   const pull = boardPull.parse(repository.pullRequest);
   if (pull.number !== pr || repository.issue.number !== settings.issue) throw new Error('GitHub returned a different delivery candidate');
+  const base = observedGraphqlTarget(`repos/${settings.repository}`, github, repository.defaultBranchRef, settings.delivery.targetBranch);
+  requireDeliveryTarget(base.name, pull.base?.ref);
   const head = repository.pullRequest.commits.nodes.at(-1)!.commit;
-  if (head.oid !== pull.head.sha || repository.defaultBranchRef.compare.headTarget.oid !== pull.head.sha) throw new Error('Delivery snapshot head changed; retry deliver');
+  if (head.oid !== pull.head.sha || base.compare.headTarget.oid !== pull.head.sha) throw new Error('Delivery snapshot head changed; retry deliver');
   const body = repository.issue.body;
   const metadata = issueProtocolState(settings, { body, html_url: repository.issue.url });
-  const facts: PrObservation = { pull, behind: repository.defaultBranchRef.compare.behindBy,
+  const facts: PrObservation = { pull, behind: base.compare.behindBy,
     issueBodyHash: crypto.createHash('sha256').update(body).digest('hex'),
     metadata: metadata && crypto.createHash('sha256').update(requirementsText(body, settings.taskSections)).digest('hex') === metadata.requirements.hash ? metadata : null,
     checks: head.checkSuites.nodes.flatMap(row => row.checkRuns.nodes.map(c => ({ id: numericUrlId(c.url), name: c.name, head_sha: head.oid,

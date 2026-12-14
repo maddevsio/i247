@@ -23,7 +23,7 @@ export function deliverCandidate(settings: ReadinessConfig, pr: number, observat
   const merged = (pull: typeof before) => pull.merged && pull.head.sha === before.head.sha && pull.base.ref === before.base.ref
     && (before.mergeCommit === undefined || pull.mergeCommit === before.mergeCommit);
   if (!before.merged) forge.freshness(before.head.sha);
-  const after = before.merged ? forge.pull() : readAfterWrite(() => forge.merge(before.head.sha), forge.pull, merged);
+  const after = before.merged ? forge.pull() : readAfterWrite(() => forge.merge(before.head.sha, before.base.ref), forge.pull, merged);
   if (!merged(after)) throw new Error('Merge readback failed or candidate changed; inspect and retry deliver');
   const verification = settings.delivery.freshness === 'merge-result' ? forge.verification(after) : null;
   forge.confirmed?.(after, verification);

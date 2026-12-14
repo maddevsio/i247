@@ -86,7 +86,7 @@ it('detects and records a base move after the final observation without pretendi
   });
   const result = run('deliver', { pr: 17 }, data.actors.coordinator);
   expect(result).toMatchObject({ merged: true, closed: true, verification: { status: 'mismatch', expectedBase: originalBase, actualParent: c.f.pull.base.sha } });
-  expect(result.next).toContain('Full main-push CI runs');
+  expect(result.next).toContain('Inspect push CI for the delivery branch');
   expect(c.f.state().deliveryVerification).toMatchObject(result.verification!);
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('WARNING: merged PR #17'));
   expect(run('deliver', { pr: 17 }, data.actors.coordinator).verification).toEqual(result.verification);

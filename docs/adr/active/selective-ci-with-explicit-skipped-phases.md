@@ -21,11 +21,12 @@ superseded_by: null
 
 ## Decision
 
-- Plan — diff HEAD against its merge base with origin/main using Git.
+- Plan — diff the merge candidate against its verified parent on the resolved target branch.
+- Head plans — local quick and ordinary head checks diff HEAD against its merge base with origin/main.
 - Policy — `.ci-plan.json` lists documentation and `ADR` paths; only Markdown qualifies.
-- Base — require successful main-push CI for that exact merge base before skipping.
+- Base — require a successful push on the target branch at the exact merge base before skipping.
 - Fallback — config/examples, unknown paths and observation failures select every gate.
-- Main — pushes run all gates and the full conformance matrix.
+- Push checks — main and dev run all gates and full conformance unless full candidate CI already verified the delivered tree.
 - Delivery — exact-head CI containing current main runs full conformance whenever code/config/CLI output can change.
 - Integration — heads proven behind main skip conformance explicitly; delivery guards require current main and exact-head green CI.
 - Pushes — ordinary PR pushes do not dispatch the full matrix; explicit factory dispatch is the candidate verification boundary.

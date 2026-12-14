@@ -1,17 +1,19 @@
+import { requireDeliveryTarget } from '../github/delivery-target.js';
 import { z } from 'zod';
 import { ciCollection } from './collection.js';
 import { ciApi } from './api.js';
 import { ciJobsSchema, ciResult, runSchema, sha, type CiEvidence, type CiInput, type CiJob } from './evidence.js';
 import { mergeInputRefusal, requiredJobResult, runIdentityRefusal } from './run-verdict.js';
 
-const candidatePullSchema = z.object({ head: z.object({ sha }), merge_commit_sha: sha.nullable(), state: z.string() });
+const candidatePullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string() }).optional(), merge_commit_sha: sha.nullable(), state: z.string() });
 
-export type RunObservation = { source: { repository: string; workflow: string }; root: string; input: CiInput; testedSha: string; evidence: CiEvidence; required: string[]; completedJobs: Map<string, CiJob[]> };
+export type RunObservation = { source: { repository: string; workflow: string }; root: string; input: CiInput; testedSha: string; evidence: CiEvidence; required: string[]; completedJobs: Map<string, CiJob[]>; target?: string };
 
-export function testedCandidateSha(root: string, input: CiInput) {
+export function testedCandidateSha(root: string, input: CiInput, target?: string) {
   let testedSha = input.sha;
   if (input.mode === 'pr-merge' || input.pr !== '') {
     const pr = candidatePullSchema.parse(ciApi(`${root}/pulls/${input.pr}`));
+    if (target) requireDeliveryTarget(target, pr.base?.ref);
     if (pr.head.sha !== input.sha) return null;
     if (input.mode === 'pr-merge') {
       if (pr.state !== 'open' || pr.merge_commit_sha === null) return null;
@@ -29,6 +31,7 @@ export function inspectRun(context: RunObservation, runId: string, observedRun?:
   evidence.run = run;
   const refusal = runIdentityRefusal(run, runId, testedSha, source.workflow, input, evidence.base_sha);
   if (refusal) return finish('stale', refusal);
+  if (wrongMergeBranch(context, run)) return finish('stale', 'merge_result_identity_mismatch');
   const key = JSON.stringify([source.repository, source.workflow, testedSha, runId, run.run_attempt]);
   const cached = run.status === 'completed' ? completedJobs.get(key) : undefined;
   const jobs = cached ?? ciCollection(`${root}/actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`, 'jobs', ciJobsSchema);
@@ -42,4 +45,9 @@ export function inspectRun(context: RunObservation, runId: string, observedRun?:
   }
   if (run.status === 'completed' && jobs.every(job => job.status === 'completed')) completedJobs.set(key, evidence.jobs);
   return requiredJobResult(evidence, run, jobs, required);
+}
+
+function wrongMergeBranch({ input, evidence, target }: RunObservation, run: z.infer<typeof runSchema>) {
+  // The earlier head-ref dispatch contract remains valid for default-target projects.
+  return input.mode === 'merge-result' && evidence.base_ref !== undefined && (target !== undefined || run.head_sha === evidence.base_sha) && run.head_branch !== evidence.base_ref;
 }

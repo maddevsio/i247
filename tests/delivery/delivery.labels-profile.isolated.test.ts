@@ -69,6 +69,7 @@ function profileTransport(missing: boolean, open: number, total: number) {
     const response = () => {
       if (endpoint.includes('/contents/')) return { content: workflow };
       if (endpoint.endsWith('/pulls/1')) return pull;
+      if (endpoint === 'repos/maddevsio/i247') return { default_branch: 'main' };
       if (endpoint.endsWith('/branches/main')) return { commit: { sha: base } };
       if (endpoint.endsWith('/commits/' + merge)) return { sha: merge, parents: [{ sha: base }, { sha: candidateSha }] };
       if (endpoint.includes('/matching-refs/')) return [];

@@ -68,11 +68,12 @@ function waitForPrimary(source: string, branch: string): boolean {
 }
 
 /** Delivery updates only a clean primary on the repository default branch. */
-export function fastForwardPrimary(testFixture: boolean): void {
+export function fastForwardPrimary(testFixture: boolean, deliveredBranch?: string): void {
   if (testFixture || existsSync(join(sourceRoot, '.verified-runtime.json'))) return;
   try {
     const primary = dirname(resolve(sourceRoot, git(sourceRoot, 'rev-parse', '--git-common-dir')));
     const branch = repositoryDefaultBranch(primary);
+    if (deliveredBranch !== undefined && deliveredBranch !== branch) return;
     if (!cleanPrimary(primary, branch)) throw new Error('Primary is not clean on its default branch');
     git(primary, 'pull', '--ff-only', 'origin', branch);
   } catch {

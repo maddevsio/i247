@@ -10,7 +10,10 @@ const ancestryComparisonSchema = z.object({ behind_by: z.int().nonnegative() });
 export function headFreshness(root: string, input: CiInput, evidence: CiEvidence) {
   const pull = freshnessPullSchema.parse(ciApi(`${root}/pulls/${input.pr}`));
   if (pull.head.sha !== input.sha) return 'pr_identity_changed';
-  if (pull.mergeable === false) return 'pr_conflicts';
+  if (pull.mergeable === false) {
+    evidence.base_ref = pull.base.ref;
+    return 'pr_conflicts';
+  }
   if (evidence.strategy !== 'head-contains-base') return null;
   const comparison = ancestryComparisonSchema.parse(ciApi(`${root}/compare/${encodeURIComponent(pull.base.ref)}...${input.sha}`));
   return comparison.behind_by > 0 ? 'head_behind_main' : null;

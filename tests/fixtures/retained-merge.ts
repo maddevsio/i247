@@ -19,6 +19,7 @@ export function retainedMergeFixture() {
   const commit = { sha: merge, parents: [{ sha: base }, { sha: head }] };
   const singles = new Map<string, unknown>([[`/commits/${head}`, { commit: { committer: { date: run.created_at } } }], ['/pulls/17', pull], ['/branches/main', branch], [`/commits/${merge}`, commit], ['/runs/42', run]]);
   const read = vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
+    if (endpoint === 'repos/maddevsio/i247') return { default_branch: 'main' };
     for (const [suffix, value] of singles) if (endpoint.endsWith(suffix)) return value;
     if (endpoint.includes('/matching-refs/')) return [];
     if (endpoint.includes('/runs?')) return { total_count: runs.length, workflow_runs: runs };

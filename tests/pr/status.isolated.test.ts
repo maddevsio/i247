@@ -124,7 +124,10 @@ function expectReadinessFailure(message: string, writes: number) {
   vi.mocked(execFileSync).mockImplementation((...args) => String(args[1]![1]).includes('/compare/') ? JSON.stringify({ behind_by: 2 }) : original(...args));
   expect(ownerPrStatusFixture.status()).toMatchObject({ wait: 'behind main — Implementer', next: 'merge origin/main and resolve conflicts; rerun CI, task-impl' });
   ownerPrStatusFixture.prState.current.base.ref = 'release';
-  expect(ownerPrStatusFixture.status().next).toBe('merge origin/release and resolve conflicts; rerun CI, task-impl');
+  expect(() => ownerPrStatusFixture.status()).toThrow('expected main, actual release');
+  const named = ownerPrStatusFixture.example();
+  named.delivery.targetBranch = 'release';
+  expect(ownerPrStatusFixture.status(named).next).toBe('merge origin/release and resolve conflicts; rerun CI, task-impl');
   delete (ownerPrStatusFixture.prState.current as { base?: unknown }).base;
   expect(ownerPrStatusFixture.status().wait).toContain('Base ancestry unknown');
   ownerPrStatusFixture.prState.current.state = 'closed';

@@ -43,7 +43,9 @@ it.each([
   { jobs: [{ ...job, steps: [step] }, { name: 'conformance', conclusion: 'success', steps: [conformance] }] },
 ])('short-passes the green merge tree before delivery evidence exists (%#)', jobs => {
   const execute = fixture({ issue: body(undefined), pulls: [], jobs });
-  expect(mainPushEvidence(env, execute)).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
+  for (const branch of ['main', 'dev']) {
+    expect(mainPushEvidence({ ...env, GITHUB_REF_NAME: branch }, execute)).toBe('https://github.com/owner/repo/actions/runs/123/attempts/2');
+  }
   expect(execute.mock.calls.at(-1)?.[1]).toEqual(['api', `repos/owner/repo/commits/${merge}`]);
 });
 it('short-passes a verified batch candidate tree and logs its run', () => {
@@ -244,7 +246,7 @@ it('applies configured timeouts and explains invalid values and timed out calls'
     const configured = { ...env, CI_MAIN_PUSH_CALL_TIMEOUT_MS: '200', CI_MAIN_PUSH_SEARCH_TIMEOUT_MS: '100' };
     expect(mainPushEvidence(configured, execute)).toBeNull();
     expect(execute).toHaveBeenLastCalledWith('git', expect.any(Array), 100);
-    expect(log).toHaveBeenCalledWith('Main push full checks: per-call timeout');
+    expect(log).toHaveBeenCalledWith('Push full checks: per-call timeout');
     execute.mockClear();
     for (const invalid of [
       { CI_MAIN_PUSH_CALL_TIMEOUT_MS: 'abc' },
@@ -254,10 +256,10 @@ it('applies configured timeouts and explains invalid values and timed out calls'
       expect(mainPushEvidence({ ...configured, ...invalid }, execute)).toBeNull();
     }
     expect(execute).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith('Main push full checks: invalid timeout configuration (expected integer 1–45000 ms)');
+    expect(log).toHaveBeenCalledWith('Push full checks: invalid timeout configuration (expected integer 1–45000 ms)');
     clock.mockReturnValueOnce(0).mockReturnValue(100);
     expect(mainPushEvidence(configured, execute)).toBeNull();
-    expect(log).toHaveBeenCalledWith('Main push full checks: search timeout');
+    expect(log).toHaveBeenCalledWith('Push full checks: search timeout');
     expect(execute).not.toHaveBeenCalled();
   } finally { clock.mockRestore(); log.mockRestore(); }
 });
@@ -269,7 +271,7 @@ it('reports a per-call timeout when fetching a candidate tree', () => {
     expect(mainPushEvidence(env, (command, args) => args.at(-1)?.endsWith(`/commits/${merge}`)
       ? { status: null, stdout: '', error: Object.assign(new Error(), { code: 'ETIMEDOUT' }) }
       : execute(command, args))).toBeNull();
-    expect(log).toHaveBeenCalledWith('Main push full checks: per-call timeout');
+    expect(log).toHaveBeenCalledWith('Push full checks: per-call timeout');
   } finally { log.mockRestore(); }
 });
 
@@ -278,10 +280,10 @@ it('distinguishes malformed API evidence from a search with no verified match', 
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   try {
     expect(mainPushEvidence({ ...env, CI_MAIN_PUSH_CALL_TIMEOUT_MS: '', CI_MAIN_PUSH_SEARCH_TIMEOUT_MS: '' }, execute)).toBeNull();
-    expect(log).toHaveBeenCalledWith('Main push full checks: no matching verified run');
+    expect(log).toHaveBeenCalledWith('Push full checks: no matching verified run');
     expect(mainPushEvidence(env, (command, args) => command === 'gh'
       ? { status: 0, stdout: 'not JSON' } : execute(command, args))).toBeNull();
-    expect(log).toHaveBeenCalledWith('Main push full checks: unavailable API or commit evidence');
+    expect(log).toHaveBeenCalledWith('Push full checks: unavailable API or commit evidence');
   } finally { log.mockRestore(); }
 });
 

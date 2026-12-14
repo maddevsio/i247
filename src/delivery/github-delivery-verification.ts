@@ -65,7 +65,7 @@ function observeVerification(settings: ReadinessConfig, pr: number, pull: Delive
 
 /** The selected project's finding inventory is the incident destination, never this installation's issue number. */
 function verificationWarning(evidence: DeliveryVerification, repository: string) {
-  return `WARNING: merged PR #${evidence.pr}: merge-parent verification ${evidence.status}; expected base ${evidence.expectedBase ?? 'unknown'}, actual parent ${evidence.actualParent ?? 'unknown'}, commit ${evidence.mergeCommit ?? 'unknown'}. Report safety occurrence as a finding in ${repository} (label finding: https://github.com/${repository}/issues?q=label%3Afinding), delivered tree ${evidence.actualTree ?? 'unknown'}, tested tree ${evidence.testedTree ?? 'unknown'}; no auto-revert. Full main-push CI runs; inspect that run before further delivery.`;
+  return `WARNING: merged PR #${evidence.pr}: merge-parent verification ${evidence.status}; expected base ${evidence.expectedBase ?? 'unknown'}, actual parent ${evidence.actualParent ?? 'unknown'}, commit ${evidence.mergeCommit ?? 'unknown'}. Report safety occurrence as a finding in ${repository} (label finding: https://github.com/${repository}/issues?q=label%3Afinding), delivered tree ${evidence.actualTree ?? 'unknown'}, tested tree ${evidence.testedTree ?? 'unknown'}; no auto-revert. Inspect push CI for the delivery branch before further delivery.`;
 }
 
 const observedCommitSchema = z.object({ sha: z.string(), commit: z.object({ tree: z.object({ sha }) }), parents: z.array(z.object({ sha })).min(1) });

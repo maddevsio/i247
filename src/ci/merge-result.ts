@@ -1,3 +1,4 @@
+import { observeDeliveryTarget } from '../github/delivery-target.js';
 import { abbreviateCommitSha, mergeParentCount } from '../model/git-identity.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { githubMergeArtifacts } from '../publication/github-merge-result.js';
@@ -7,19 +8,18 @@ import { ciApi } from './api.js';
 import { sha, type CiInput } from './evidence.js';
 
 
-const mergePullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string(), sha }),
+const mergePullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string() }),
   merge_commit_sha: sha.nullable(), mergeable: z.boolean().nullable(), state: z.string() });
-const mergeBranchSchema = z.object({ commit: z.object({ sha }) });
 const mergeCommitSchema = z.object({ sha, parents: z.array(z.object({ sha })) });
 
 /** A generated merge is evidence only when both ordered parents match live inputs. */
-export function observeMergeResult(root: string, input: CiInput) {
+export function observeMergeResult(root: string, input: CiInput, target?: string) {
   const pull = mergePullSchema.parse(ciApi(`${root}/pulls/${input.pr}`));
   if (pull.state !== 'open' || pull.head.sha !== input.sha || pull.mergeable !== true || !pull.merge_commit_sha) return null;
-  const branch = mergeBranchSchema.parse(ciApi(`${root}/branches/${encodeURIComponent(pull.base.ref)}`));
+  const branch = observeDeliveryTarget(root, ciApi, target, pull.base.ref);
   const commit = mergeCommitSchema.parse(ciApi(`${root}/commits/${pull.merge_commit_sha}`));
   if (commit.sha !== pull.merge_commit_sha || commit.parents.length !== mergeParentCount || commit.parents[1].sha !== input.sha) return null;
-  const pair = { ref: pull.base.ref, pr: Number(input.pr), head: input.sha, base: branch.commit.sha };
+  const pair = { ref: branch.ref, pr: Number(input.pr), head: input.sha, base: branch.sha };
   const retained = githubMergeArtifacts(root.slice('repos/'.length), ciApi).find(item => item.ref === mergeResultRef(pair));
   if (!retained) return { ...pair, merge: commit.parents[0].sha === pair.base ? commit.sha : null };
   const generated = mergeCommitSchema.parse(ciApi(`${root}/commits/${retained.object.sha}`));

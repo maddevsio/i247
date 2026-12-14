@@ -228,7 +228,7 @@ function commentResponse(endpoint: string, args: ExecArgs, options: ExecOptions)
 function branchResponse(endpoint: string) {
 
   const ref = decodeURIComponent(endpoint.split('/branches/')[1]);
-  if (ref === 'main') return  { commit: { sha: queueState.liveBase } };
+  if (ref === 'main' || ref === queueState.config.delivery.targetBranch) return  { commit: { sha: queueState.liveBase } };
   else {
     if (!queueState.branches.has(ref)) throw Object.assign(new Error('Not found'), { stderr: 'gh: Not Found (HTTP 404)' });
     return  { protected: false, commit: { sha: [...queueState.pulls.values()].find(pull => pull.head.ref === ref)!.head.sha } };

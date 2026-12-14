@@ -10,7 +10,7 @@ export type DeliveryVerification = { pr: number; head: string; expectedBase: str
 export interface DeliveryForge {
   readiness(): DeliveryPull;
   freshness(head: string): void;
-  merge(head: string): void;
+  merge(head: string, base: string): void;
   pull(): DeliveryPull;
   verification(pull: DeliveryPull): DeliveryVerification;
   confirmed?(pull: DeliveryPull, verification: DeliveryVerification | null): void;

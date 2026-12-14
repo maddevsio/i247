@@ -14,9 +14,9 @@ export function mergePlanIdentity(env: NodeJS.ProcessEnv) {
 }
 
 /** Unknown inputs and absent green base evidence always select every gate. */
-export function classifyChanges(files: string[], green: boolean, rules: Rules, configuration = false): CiPlan {
+export function classifyChanges(files: string[], green: boolean, rules: Rules, configuration = false, branch = 'main'): CiPlan {
   const full = (reason: string): CiPlan => ({ reason, selective: false, files });
-  if (!green) return full('base main has no verified green CI');
+  if (!green) return full(`base ${branch} has no verified green CI`);
   if (!files.length) return full('no changed paths');
   if (configuration && files.every(configurationPath)) return { reason: 'configuration', selective: true, files };
   const matches = (path: string, patterns: string[]) => patterns.some(pattern => pattern.endsWith('/') ? path.startsWith(pattern) : path === pattern);
@@ -31,11 +31,15 @@ function mergeChanges(env: NodeJS.ProcessEnv, run: Run): string[] {
   return mergePaths(run('git', ['diff', '--raw', '--no-abbrev', '--no-renames', '--no-ext-diff', '--ignore-submodules=none', '-z', base, merge]));
 }
 
-function greenBase(env: NodeJS.ProcessEnv, base: string, run: Run) {
+function greenBase(env: NodeJS.ProcessEnv, base: string, run: Run, branch = 'main') {
   const repository = env.GITHUB_REPOSITORY || run('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']).trim();
-  const runs = JSON.parse(run('gh', ['api', `repos/${repository}/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=${base}&status=success&per_page=100`])) as { workflow_runs: Array<{ head_sha: string; conclusion: string; event: string; head_branch: string }> };
+  const runs = JSON.parse(run('gh', ['api', `repos/${repository}/actions/workflows/check.yml/runs?branch=${encodeURIComponent(branch)}&event=push&head_sha=${base}&status=success&per_page=100`])) as { workflow_runs: Array<{ head_sha: string; conclusion: string; event: string; head_branch: string }> };
   return runs.workflow_runs.some(item =>
-    item.head_sha === base && item.conclusion === 'success' && item.event === 'push' && item.head_branch === 'main');
+    item.head_sha === base && item.conclusion === 'success' && item.event === 'push' && item.head_branch === branch);
+}
+
+function mergePlanBranch(env: NodeJS.ProcessEnv) {
+  return env.GITHUB_REF_NAME || 'main';
 }
 
 /** Shared by hosted planning and quick, including local tracked/untracked changes. */
@@ -51,9 +55,10 @@ export function computeCiPlan(env: NodeJS.ProcessEnv, local = false,
   try {
     if (env.EXPECTED_MERGE) {
       changed = mergeChanges(env, run);
-      return classifyChanges(changed, greenBase(env, env.EXPECTED_BASE!, run), rules(), true);
+      const branch = mergePlanBranch(env);
+      return classifyChanges(changed, greenBase(env, env.EXPECTED_BASE!, run, branch), rules(), true, branch);
     }
-    if (env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF_NAME === 'main') return { reason: 'push to main', selective: false, files: [] };
+    if (env.GITHUB_EVENT_NAME === 'push' && ['main', 'dev'].some(branch => branch === env.GITHUB_REF_NAME)) return { reason: `push to ${env.GITHUB_REF_NAME}`, selective: false, files: [] };
     if (env.CANDIDATE_BATCH) return { reason: 'batch candidate', selective: false, files: [] };
     const base = run('git', ['merge-base', 'HEAD', 'origin/main']).trim();
     if (!sha.test(base)) throw new Error('invalid merge base');

@@ -1,3 +1,5 @@
+import { observeDeliveryTarget } from '../github/delivery-target.js';
+import { github } from '../pr/observation.js';
 import { assertProject } from '../config/project-identity.js';
 import { acceptConfiguration, adoptionReport } from '../config/state/config-adoption.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
@@ -28,6 +30,7 @@ export function runConfigCli(context: CliContext) {
   if (!values.config) throw new VerbRefusal('config requires --config');
   if (positionals[1] === 'apply') return applyConfig(context, configForApply(values));
   if (positionals[1] === 'status') return configStatus(values.config, values.project, output);
+  if (positionals[1] === 'delivery-target') return showDeliveryTarget(values.config, output);
   if (positionals[1] === 'check') { checkConfig(values.config, output, values.native === true); return; }
   const config = readTrackedConfig(values.config);
   const id = values.project!;
@@ -45,12 +48,24 @@ export function runConfigCli(context: CliContext) {
   if (positionals[1] === 'set' || positionals[1] === 'unset') {
     effective = changeDesired(config, values, positionals[1] === 'unset');
   } else if (values.key || values.value !== undefined) throw new VerbRefusal('config show does not accept --key or --value');
+  showConfig(config, effective, id, output);
+}
+
+function showDeliveryTarget(path: string, output: CliContext['output']) {
+  const config = readTrackedConfig(path);
+  if (!config.githubReadiness) throw new VerbRefusal('config delivery-target requires project GitHub readiness');
+  const target = observeDeliveryTarget(`repos/${config.githubReadiness.repository}`, github, config.delivery.targetBranch);
+  output(target, () => `${target.ref}\n`);
+}
+
+function showConfig(config: FactoryConfig, effective: FactoryConfig, id: string, output: CliContext['output']) {
   const delivery = deliveryExecution(effective.delivery);
+  const targetBranch = effective.delivery.targetBranch ?? ':default';
   const result = { project: id, legacyOverlay: config.operational ? { driver: config.operational.driver, status: 'migration-required' } : null, values: Object.entries(operationalValues(effective, id)).filter(([, value]) => value !== undefined).map(([key, value]) => ({
     key, value, source: 'desired-config',
-  })), delivery: { strategy: delivery.strategy, batchMax: delivery.batchMax, configuredBatchMax: delivery.configuredMax }, schedules: scheduleStatus(effective) };
+  })), delivery: { strategy: delivery.strategy, targetBranch, batchMax: delivery.batchMax, configuredBatchMax: delivery.configuredMax }, schedules: scheduleStatus(effective) };
   output(result, () => result.values.map(row => `${row.key}: ${JSON.stringify(row.value)} (${row.source})`).join('\n')
-    + `\ndelivery: ${delivery.strategy} · ${delivery.batchMax} per candidate CI${delivery.configuredMax === delivery.batchMax ? '' : ` (configured batch.max ${delivery.configuredMax})`}\n${renderScheduleHealth(result.schedules)}\n`);
+    + `\ndelivery: ${delivery.strategy} · target ${targetBranch} · ${delivery.batchMax} per candidate CI${delivery.configuredMax === delivery.batchMax ? '' : ` (configured batch.max ${delivery.configuredMax})`}\n${renderScheduleHealth(result.schedules)}\n`);
 }
 
 function changeDesired(config: FactoryConfig, values: CliContext['values'], unset: boolean) {

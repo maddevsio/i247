@@ -1,7 +1,7 @@
 import { data, deliveryCandidate, verbState } from '../fixtures/task-verb-fixture.js';
 import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { observePr, readinessForIssue } from '../../src/pr/observation.js';
+import { liveBaseComparison, observePr, readinessForIssue } from '../../src/pr/observation.js';
 import { prCheck, prStatus } from '../../src/pr/status.js';
 import { deliverCandidate } from '../../src/cli/verb-publication.js';
 
@@ -40,4 +40,34 @@ it('refuses delivery when the live branch cannot be observed', () => {
   });
   expect(() => deliverCandidate(settings, 17)).toThrow('Live branch unavailable');
   expect(verbState.f.pull.merged).toBe(false);
+});
+
+it.each([[undefined, 'trunk'], [':default', 'trunk'], ['dev', 'dev']])('resolves target %s to %s in the live comparison', (targetBranch, expected) => {
+  const settings = readinessForIssue(verbState.f.config.githubReadiness!, 8);
+  settings.delivery.targetBranch = targetBranch;
+  vi.mocked(execFileSync).mockImplementation((_command, args) => {
+    const endpoint = String(args?.[1]);
+    if (endpoint === `repos/${settings.repository}`) return JSON.stringify({ default_branch: 'trunk' });
+    if (endpoint.endsWith(`/branches/${expected}`)) return JSON.stringify({ commit: { sha: data.previousSha } });
+    expect(endpoint).toContain(`/compare/${data.previousSha}...${data.candidateSha}`);
+    return JSON.stringify({ behind_by: 0 });
+  });
+  expect(liveBaseComparison(settings, data.candidateSha, expected)).toEqual({ ref: expected, sha: data.previousSha, behind: 0 });
+});
+
+it('reports an absent named target with the observed setup base', () => {
+  const settings = readinessForIssue(verbState.f.config.githubReadiness!, 8);
+  settings.delivery.targetBranch = 'dev';
+  vi.mocked(execFileSync).mockImplementation((_command, args) => {
+    const endpoint = String(args?.[1]);
+    if (endpoint.endsWith('/branches/dev')) throw Object.assign(new Error('absent'), { stderr: 'gh: Not Found (HTTP 404)' });
+    if (endpoint.endsWith('/branches/main')) return JSON.stringify({ commit: { sha: data.previousSha } });
+    return JSON.stringify({ default_branch: 'main' });
+  });
+  expect(() => liveBaseComparison(settings, data.candidateSha)).toThrow(`dev is missing; propose creating it from main at ${data.previousSha}`);
+  vi.mocked(execFileSync).mockImplementationOnce(() => { throw new Error('network error'); });
+  expect(() => liveBaseComparison(settings, data.candidateSha)).toThrow('network error');
+  vi.mocked(execFileSync).mockImplementationOnce(() => { throw Object.assign(new Error('absent'), { stderr: 'gh: Not Found (HTTP 404)' }); })
+    .mockImplementationOnce(() => { throw new Error('network error'); });
+  expect(() => liveBaseComparison(settings, data.candidateSha)).toThrow(/dev is missing$/);
 });

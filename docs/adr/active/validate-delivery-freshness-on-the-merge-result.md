@@ -24,7 +24,9 @@ superseded_by: null
 
 - Default — project `delivery.freshness` selects `merge-result`.
 - Identity — evidence binds a native or factory merge result to its exact SHA and ordered base/head parents.
-- Dispatch — target the current base branch workflow, with separate head/base/merge inputs.
+- Target — resolve delivery.targetBranch for PR creation, candidate CI and delivery. A PR with another base is ineligible.
+- Default — omission and `:default` use the current GitHub default branch.
+- Dispatch — target the resolved base branch workflow, with separate head/base/merge inputs.
 - Checkout — fetch the exact merge SHA and refuse identity drift before installation.
 - Evidence — the run title binds merge, head and base; all gates and final conformance run on the merge result.
 - Decisions — task result, review and acceptance stay bound to the unchanged PR head.
@@ -55,7 +57,7 @@ superseded_by: null
 - Locks — the per-issue writer lock guards metadata, and the shared mutation lock serializes individual GitHub writes.
 - Limits — those locks do not make observation-to-merge atomic or exclude writers on other hosts.
 - Main CI — the checked-in push-to-main workflow runs the full plan and conformance on the actual squash commit.
-- Follow-up — a parent mismatch records the untested-base outcome and tells the operator to inspect that main-push CI.
+- Follow-up — a parent mismatch records the untested-base outcome and tells the operator to inspect push CI for the delivery branch.
 - Truth — post-merge detection does not retroactively turn the merge into a tested or prevented operation.
 - Scope — this is neither a batched merge queue nor a new scheduler.
 

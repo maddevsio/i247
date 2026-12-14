@@ -157,8 +157,8 @@ explicitly; it does not satisfy merge-result delivery policy.
 
 The required `check` job always runs. For an exact merge-result dispatch, the
 planner reads the complete Git diff from the tested merge's verified base to the
-tested merge. A successful main-push run for that exact base is required before
-selecting a subset of checks.
+tested merge. A successful push run for that exact base on the resolved target branch is
+required before selecting a subset of checks.
 
 - Configuration-only changes to root `i247.yaml` and `i247.bootstrap.yaml` run
   offline validation through the production configuration loader. Both files
@@ -177,7 +177,7 @@ The repository-check step runs configuration validation for a config-only plan.
 A moved base requires fresh CI. Current-head independent review is still required
 for delivery.
 
-Main pushes run the full suite unless they can reuse a delivered tree with full
+Pushes to `main` and `dev` run the full suite unless they can reuse a delivered tree with full
 candidate verification. Selective candidate runs do not supply that full-suite
 proof. Explicit head-only dispatches and `make quick` retain their existing
 documentation selection relative to `origin/main`. Local quick checks include
@@ -188,8 +188,7 @@ Merge-result freshness retains an observation-to-merge race: GitHub's merge call
 compares the PR head, without a base-SHA compare-and-swap. The adapter persists
 the checked base before merge and compares it with the actual squash commit's
 first parent afterward. A mismatch or unavailable proof is warned about and
-recorded; the merge has already happened. Full main-push CI runs on that actual
-commit. See the [delivery freshness decision](adr/active/validate-delivery-freshness-on-the-merge-result.md).
+recorded after the merge. Inspect push CI for the actual delivery branch and commit. See the [delivery freshness decision](adr/active/validate-delivery-freshness-on-the-merge-result.md).
 
 ## Repository runner setup
 

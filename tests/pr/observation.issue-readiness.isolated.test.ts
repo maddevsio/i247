@@ -7,7 +7,7 @@ import { prStatus } from '../../src/pr/status.js';
 it('publishes issue readiness through results, decisions, delivery and later proof without changing requirements', () => {
   configured(false).delivery.freshness = 'merge-result';
   verbState.f.ciSpy.mockImplementation(() => ({ ...data.nativeCiEvidence(), identity: 'merge-result',
-    candidate_sha: data.candidateSha, base_sha: data.candidateSha, tested_sha: data.previousSha, pr: '17' }));
+    candidate_sha: data.candidateSha, base_ref: 'main', base_sha: data.candidateSha, tested_sha: data.previousSha, pr: '17' }));
   const text = '## Problem / goal\n\nFix publication.\n\n## In scope\n\nReadiness.\n\n## Out of scope\n\nGates.\n\n## Acceptance criteria\n\n- [ ] **AC-01** — Implementation\n- [ ] **AC-02** — Decisions\n- [ ] **AC-03** — Live proof | after landing\n\n- [ ] **AC-04** — Kept without evidence\n';
   const state = verbState.f.state();
   state.requirements = requirements(text);

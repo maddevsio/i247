@@ -1,3 +1,4 @@
+import { namedDeliveryTarget, requireDeliveryTarget } from '../github/delivery-target.js';
 import { mergeParentCount } from '../model/git-identity.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { ciIdentityTitle } from '../ci/ci-identity.js';
@@ -28,6 +29,7 @@ const repository = z.object({ repository: z.object({ defaultBranchRef: z.object(
 
 /** Input-derived step names (or legacy full titles) supply speculative read addresses. */
 export function deliveryMergeCi(settings: ReadinessConfig, pr: number, payload: unknown) {
+  if (namedDeliveryTarget(settings.delivery.targetBranch)) return null;
   try { return observeMergeCi(settings, pr, payload); }
   catch (error) {
     if (error instanceof VerbRefusal) throw error;
@@ -38,7 +40,8 @@ export function deliveryMergeCi(settings: ReadinessConfig, pr: number, payload: 
 function observeMergeCi(settings: ReadinessConfig, pr: number, payload: unknown) {
   const data = repository.parse(payload).repository;
   const pull = data.pullRequest;
-  if (pull.baseRefName !== data.defaultBranchRef.name || pull.state !== 'OPEN' || pull.mergeable !== 'MERGEABLE') return null;
+  requireDeliveryTarget(data.defaultBranchRef.name, pull.baseRefName);
+  if (pull.state !== 'OPEN' || pull.mergeable !== 'MERGEABLE') return null;
   const head = pull.headRefOid, base = data.defaultBranchRef.target.oid;
   const commits = [data.defaultBranchRef.target, pull.commits.nodes.at(-1)!.commit];
   const claims = commits.flatMap(value => value.checkSuites.nodes.map(row => ({ row, head: value.oid })))

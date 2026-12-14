@@ -4,7 +4,7 @@ import type { CiEvidence } from './evidence.js';
 
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
-/** Check the selected default-branch workflow before advising or requesting candidate CI. */
+/** Check the resolved target branch workflow before advising or requesting candidate CI. */
 export function dispatchContractGuidance(evidence: CiEvidence, ref: string, candidate = false) {
   if (!evidence.base_ref || !ref) return null;
   const { content } = ciApi(`repos/${evidence.repository}/contents/.github/workflows/${evidence.workflow}?ref=${encodeURIComponent(evidence.base_ref)}`) as { content: string };

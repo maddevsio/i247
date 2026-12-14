@@ -6,6 +6,20 @@ Use `i247 config reference` for the supported settings and
 For setup, follow [onboarding](onboarding.md). For desired values and actual
 installation state, see [operational configuration](operational-config.md).
 
+## Delivery target branch
+
+Set `delivery.targetBranch` to a named branch to direct ordinary PRs and guarded
+delivery there. With the field omitted or set to `":default"`, resolve the
+current GitHub default branch. Before opening a PR, run
+`i247 config delivery-target` using the selected config. The command confirms the
+branch exists and prints its name for `gh pr create --base`. JSON output also
+includes the observed tip SHA.
+
+A missing named target blocks delivery. When GitHub reports the default branch
+tip, the factory names that SHA as the proposed start for approved setup.
+Bootstrap leaves the field absent. Set `delivery.targetBranch: dev` after the
+branch exists and the active runtime supports the field.
+
 ## Issue publication limits
 
 GitHub Issue comments contain visible event text and its final JSON marker. The

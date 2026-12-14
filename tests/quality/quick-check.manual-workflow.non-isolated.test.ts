@@ -41,7 +41,7 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   expect(workflow.jobs.check.name ?? 'check').toBe('check');
   expect(Object.keys(workflow.on)).toEqual(['push', 'workflow_dispatch']);
   expect(workflow.permissions.actions).toBe('read');
-  expect(workflow.on.push).toEqual({ branches: ['main'] });
+  expect(workflow.on.push).toEqual({ branches: ['main', 'dev'] });
   expect(workflow.on.workflow_dispatch.inputs.expected_sha).toMatchObject({ required: true, type: 'string' });
   expect(workflow['run-name']).not.toContain('github.sha');
   expect(workflow['run-name']).toContain('PR #{0}');
@@ -218,15 +218,18 @@ it('retains only the current ref npm cache and removes legacy entries even after
 });
 
 
-it('coalesces only main pushes and isolates candidate, ordinary and input-less fallback dispatches', () => {
+it('coalesces pushes per branch and isolates candidate, ordinary and input-less fallback dispatches', () => {
   const concurrency = workflow.concurrency;
   const format = (template: string, value: string) => template.replace('{0}', value);
   const group = workflowExpression(concurrency.group.slice(3, -2), 'inputs', 'github', 'format');
   const cancel = workflowExpression(concurrency['cancel-in-progress'].slice(3, -2), 'inputs', 'github');
-  const push = { event_name: 'push', ref: 'refs/heads/main', run_id: '1' };
-  expect(group({}, push, format)).toBe('check-main');
-  expect(group({}, { ...push, run_id: '2' }, format)).toBe('check-main');
-  expect(cancel({}, push)).toBe(false);
+  const push = { event_name: 'push', ref_name: 'main', run_id: '1' };
+  for (const ref_name of ['main', 'dev']) {
+    const branchPush = { ...push, ref_name };
+    expect(group({}, branchPush, format)).toBe(`check-push-${ref_name}`);
+    expect(group({}, { ...branchPush, run_id: '2' }, format)).toBe(`check-push-${ref_name}`);
+    expect(cancel({}, branchPush)).toBe(false);
+  }
   const dispatch = { ...push, event_name: 'workflow_dispatch' };
   for (const candidate_ref of ['feature', 'main', 'refs/heads/main', 'i247/batch/abc', '']) {
     const inputs = { candidate_ref };

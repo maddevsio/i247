@@ -32,7 +32,8 @@ Write issues, PRs, review comments, commits and docs in the project's configured
    and worktree before implementing.
    These are owner reports, not independent acceptance; missing facts stay unknown.
 4. Implement, run the project's configured local gate in its root, push and
-   open a PR to the default branch with `Closes #N`. Record the local result
+   open a PR with `Closes #N` and explicitly pass `--base` for the resolved
+   [delivery target](configuration.md#delivery-target-branch). Record the local result
    for that SHA and require the project's configured CI gate on the exact
    candidate. Preserve the project's quality thresholds and required checks.
    For changes to i247 itself, see the [factory quality rules](code-quality.md).

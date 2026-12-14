@@ -1,5 +1,6 @@
 import { queueStatePath } from '../config/local-ignore.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
+import { requireDeliveryTarget } from '../github/delivery-target.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { prepareMergeResult } from './merge-result.js';
@@ -27,10 +28,12 @@ export function prepareBatch(context: QueueContext, items: QueueCandidate[], ski
       const contract = readinessForIssue(settings, item.issue);
       const { facts } = queue.prepareQueueCandidate(context, item, contract);
       if (facts.pull.merged) throw new VerbRefusal('Already merged: recover with normal deliver');
-      const currentBase = liveBaseComparison(contract, facts.pull.head.sha);
-      if (facts.pull.base?.ref !== currentBase.ref) throw new VerbRefusal('Batch requires the default PR base');
+      const currentBase = liveBaseComparison(contract, facts.pull.head.sha, facts.pull.base?.ref);
       const current = currentBase.sha;
-      if (base && current !== base) throw new VerbRefusal('Batch base changed during preparation; retry delivery');
+      if (base) {
+        requireDeliveryTarget(members[0].baseRef, currentBase.ref);
+        if (current !== base) throw new VerbRefusal('Batch base changed during preparation; retry delivery');
+      }
       const head = facts.pull.head.sha;
       requireBatchCi(context, item, head, current);
       base = current;

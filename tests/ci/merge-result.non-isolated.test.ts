@@ -1,3 +1,4 @@
+import { retainedMergeFixture } from '../fixtures/retained-merge.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { readFileSync } from 'node:fs';
 import * as github from '../../src/github/process.js';
@@ -28,10 +29,11 @@ function fixture() {
   const branch = { commit: { sha: base } };
   const jobs: CiJob[] = native.jobs.map(job => ({ ...job, steps: mergeCheckSteps() }));
   vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
+    if (endpoint === 'repos/maddevsio/i247') return { default_branch: 'main' };
     if (endpoint.includes('/contents/.github/workflows/')) return { content: readFileSync('.github/workflows/check.yml').toString('base64') };
     if (endpoint.includes('/git/matching-refs/')) return [];
     if (endpoint.endsWith('/pulls/17')) return pull;
-    if (endpoint.endsWith('/branches/main')) return branch;
+    if (['main', 'dev', 'trunk'].some(ref => endpoint.endsWith(`/branches/${ref}`))) return branch;
     if (endpoint.endsWith(`/commits/${merge}`)) return commit;
     if (endpoint.includes('/runs?')) return { total_count: runs.length, workflow_runs: runs };
     if (endpoint.endsWith('/runs/42')) return run;
@@ -238,3 +240,44 @@ function recoveryFixture(f: ReturnType<typeof fixture>) {
   const request = vi.spyOn(github, 'githubExec').mockReturnValue('');
   return { temp, request };
 }
+
+it('rejects a different PR base and requires dev CI for the named branch and live tuple', () => {
+  const f = fixture();
+  f.config.githubReadiness!.delivery!.targetBranch = 'dev';
+  expect(f.observe).toThrow('expected dev, actual main');
+  f.pull.base.ref = 'dev';
+  f.run.head_sha = base;
+  f.run.head_branch = 'main';
+  expect(f.observe().status).toBe('no-run');
+  f.run.head_branch = 'dev';
+  for (const job of f.jobs) job.head_sha = base;
+  expect(f.observe()).toMatchObject({ status: 'success', base_ref: 'dev' });
+  f.branch.commit.sha = 'd'.repeat(40);
+  expect(f.observe()).toMatchObject({ status: 'stale', base_ref: 'dev', base_sha: f.branch.commit.sha });
+});
+
+it.each([undefined, ':default'])('uses the currently configured non-main default for %s', target => {
+  const f = fixture();
+  f.config.githubReadiness!.delivery!.targetBranch = target;
+  const boundary = vi.mocked(api.ciApi).getMockImplementation()!;
+  f.pull.base.ref = 'trunk';
+  vi.mocked(api.ciApi).mockImplementation(endpoint => endpoint === 'repos/maddevsio/i247' ? { default_branch: 'trunk' } : boundary(endpoint));
+  const snapshot = f.observe();
+  expect(snapshot.status).toBe('success');
+  expect(snapshot.base_ref).toBe('trunk');
+});
+
+it('retains only runs from the named target while observing previous-base evidence', () => {
+  const f = retainedMergeFixture();
+  f.config.githubReadiness!.delivery!.targetBranch = 'dev';
+  expect(f.observe).toThrow('expected dev, actual main');
+  expect(() => ciSnapshot(f.config, { ...f.request, mode: 'head' })).toThrow('expected dev, actual main');
+  f.pull.base.ref = 'dev';
+  const request = { ...f.request, run: '42', merge: { merge, base } };
+  expect(ciSnapshot(f.config, request).status).toBe('no-run');
+  f.run.head_branch = 'dev';
+  expect(ciSnapshot(f.config, request)).toMatchObject({ status: 'success', base_ref: 'dev' });
+  const prior = f.read.getMockImplementation()!;
+  f.read.mockImplementation(endpoint => endpoint.endsWith('/pulls/17') ? { head: f.pull.head } : prior(endpoint));
+  expect(f.observe).toThrow('expected dev, actual unknown');
+});

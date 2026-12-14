@@ -74,3 +74,11 @@ it('runs full for a batch without a single exact merge tuple', () => {
   expect(selectedPhase(plan, 'conformance')).toBe(true);
   expect(execute).not.toHaveBeenCalled();
 });
+
+it('requires green from the exact dispatch target branch to select the short plan', () => {
+  const input = { ...dispatch, GITHUB_REF_NAME: 'dev' };
+  const execute = planWith(raw('i247.yaml'), undefined, [{ ...green, head_branch: 'dev' }]);
+  expect(computeCiPlan(input, false, execute, () => rules).selective).toBe(true);
+  expect(execute).toHaveBeenNthCalledWith(3, 'gh', ['api', `repos/owner/repo/actions/workflows/check.yml/runs?branch=dev&event=push&head_sha=${base}&status=success&per_page=100`]);
+  expect(computeCiPlan(input, false, planWith(raw('i247.yaml')), () => rules).reason).toBe('base dev has no verified green CI');
+});

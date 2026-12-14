@@ -1,3 +1,4 @@
+import { namedDeliveryTarget } from '../github/delivery-target.js';
 import { retainedMergeCi } from './retained-merge.js';
 import { ciEvidence, ciResult, requestSchema, selectedReadiness, type CiConfig, type CiJob, type CiRequest } from './evidence.js';
 import { inspectRun, testedCandidateSha, type RunObservation } from './run-observation.js';
@@ -15,14 +16,15 @@ export function ciSnapshot(config: CiConfig, request: CiRequest, completedJobs =
   const finish = (status: Parameters<typeof ciResult>[1], reason: string) => ciResult(evidence, status, reason);
   if (!source) return finish('unavailable', 'unconfigured');
   const root = `repos/${source.repository}`;
+  const target = namedDeliveryTarget(selectedReadiness(config, request)?.delivery?.targetBranch);
   try {
     if (request.allowPreviousBase && input.mode === 'merge-result') {
-      return headMergeSnapshot(config, request, { source, root, input, evidence, required, completedJobs });
+      return headMergeSnapshot(config, request, { source, root, input, evidence, required, completedJobs, target });
     }
-    const testedSha = candidateRevision(root, input, evidence);
+    const testedSha = candidateRevision(root, input, evidence, target);
     if (testedSha === null) return finish('stale', staleRevisionReason(root, input, evidence));
     evidence.tested_sha = testedSha;
-    const observation = { source, root, input, testedSha, evidence, required, completedJobs };
+    const observation = { source, root, input, testedSha, evidence, required, completedJobs, target };
     const result = input.run ? inspectRun(observation, input.run) : discoverRun(observation);
     if (!['no-run', 'pending', 'failure', 'cancelled'].includes(result.status) || !input.pr) return result;
     const freshness = evidence.strategy === 'head-contains-base' ? headFreshness(root, input, evidence) : null;
@@ -83,9 +85,9 @@ function candidateInput(config: CiConfig, request: CiRequest) {
   const strategy = selectedReadiness(config, request)?.delivery?.freshness ?? 'merge-result';
   return requestSchema.parse({ ...request, mode: request.mode ?? (request.pr && strategy === 'merge-result' ? 'merge-result' : 'head') });
 }
-function candidateRevision(root: string, input: ReturnType<typeof requestSchema.parse>, evidence: ReturnType<typeof ciEvidence>['evidence']) {
-  if (input.mode !== 'merge-result') return testedCandidateSha(root, input);
-  const candidate = observeMergeResult(root, input);
+function candidateRevision(root: string, input: ReturnType<typeof requestSchema.parse>, evidence: ReturnType<typeof ciEvidence>['evidence'], target?: string) {
+  if (input.mode !== 'merge-result') return testedCandidateSha(root, input, target);
+  const candidate = observeMergeResult(root, input, target);
   evidence.base_sha = candidate?.base ?? null;
   evidence.base_ref = candidate?.ref;
   return candidate?.merge ?? null;

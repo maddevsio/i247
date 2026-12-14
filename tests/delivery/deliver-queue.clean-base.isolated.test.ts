@@ -83,8 +83,8 @@ it('retains source identity and rechecks the proof basis at the merge boundary',
   expect(checkWrite).toThrow('Candidate or decisions changed');
   pull.head.sha = candidateSha;
   pull.base.ref = 'retired';
-  expect(check()).toBeNull();
-  expect(checkWrite).toThrow('Base moved');
+  expect(check).toThrow('expected main, actual retired');
+  expect(checkWrite).toThrow('expected main, actual retired');
   pull.base.ref = 'main';
   queueState.behind.add(1);
   expect(check()).toBeNull();

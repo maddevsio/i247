@@ -39,7 +39,7 @@ export function batchTransport() {
   const observed = new Set<string>();
   vi.mocked(ci.ciSnapshot).mockImplementation((_config, request) => {
     const evidence = nativeCiEvidence();
-    if (request.mode !== 'head') return { ...evidence, identity: 'merge-result', candidate_sha: request.sha!, pr: String(request.pr), base_sha: queueState.liveBase, tested_sha: 'c'.repeat(40) };
+    if (request.mode !== 'head') return { ...evidence, identity: 'merge-result', candidate_sha: request.sha!, pr: String(request.pr), base_ref: project.delivery.targetBranch ?? 'main', base_sha: queueState.liveBase, tested_sha: 'c'.repeat(40) };
     const initial = !observed.has(request.sha!); observed.add(request.sha!);
     return { ...evidence, candidate_sha: request.sha!, tested_sha: request.sha!, identity: 'head', status: initial ? 'no-run' : 'success', run: initial ? null : evidence.run };
   });

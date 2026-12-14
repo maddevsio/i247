@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { deliveryTargetGraphql } from '../github/delivery-target.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { deliveryMergeCi, mergeCiFields } from './github-delivery-merge-ci.js';
 import { deliveryCi, incompleteDeliverySnapshot, legacyDeliverySnapshot } from './github-delivery-fallback.js';
@@ -13,11 +14,11 @@ const changedFilesSchema = z.object({ repository: z.object({ pullRequest: z.obje
 const suiteFields = fields.boardSuiteFields.replace('workflowRun{', 'workflowRun{displayTitle ');
 
 /** One owned candidate query; large collections use the legacy complete readers. */
-export function deliverySnapshotQuery(pr: number, number: number, mergeResult = false) {
+export function deliverySnapshotQuery(pr: number, number: number, mergeResult = false, targetBranch?: string) {
   const evidence = mergeResult ? mergeCiFields : suiteFields;
   return `query($owner:String!,$name:String!){viewer{login} repository(owner:$owner,name:$name){
     issue(number:${number}){number body url}
-    defaultBranchRef{name target{... on Commit{${evidence.replace("first:5", "first:100")}}} compare(headRef:"refs/pull/${pr}/head"){behindBy headTarget{oid}}}
+    ${deliveryTargetGraphql(targetBranch)}{name target{... on Commit{${evidence.replace("first:5", "first:100")}}} compare(headRef:"refs/pull/${pr}/head"){behindBy headTarget{oid}}}
     pullRequest(number:${pr}){${fields.boardPullFields} files(first:100){pageInfo{hasNextPage} nodes{path changeType}} headRepository{nameWithOwner}
       reviews(first:100){pageInfo{hasNextPage} nodes{url state author{login} commit{oid}}}
       commits(last:1){pageInfo{hasNextPage} nodes{commit{${evidence}}}}
@@ -28,7 +29,7 @@ export function deliverySnapshotQuery(pr: number, number: number, mergeResult = 
 export function githubDeliverySnapshot(settings: ReadinessConfig, pr: number, knownCi?: PublicationObservations['ci']) {
   const [owner, name] = settings.repository.split('/');
   let workflowScopes: string | undefined;
-  const payload: unknown = graphql.githubGraphqlRequest(deliverySnapshotQuery(pr, settings.issue, settings.delivery.freshness === 'merge-result'), { owner, name }, headers => { workflowScopes = /^x-oauth-scopes:[ \t]*(.*)\r?$/im.exec(headers)?.[1]; });
+  const payload: unknown = graphql.githubGraphqlRequest(deliverySnapshotQuery(pr, settings.issue, settings.delivery.freshness === 'merge-result', settings.delivery.targetBranch), { owner, name }, headers => { workflowScopes = /^x-oauth-scopes:[ \t]*(.*)\r?$/im.exec(headers)?.[1]; });
   try { return { ...decodeSnapshot(settings, pr, payload, knownCi), workflowScopes }; }
   catch (error) {
     if (!incompleteDeliverySnapshot(error)) throw error;

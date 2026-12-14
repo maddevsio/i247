@@ -87,15 +87,15 @@ function showDelivery(delivery: Record<string, unknown>, format?: string) {
 }
 
 it('shows the resolved serial strategy beside its retained batch cap', () => {
-  expect(JSON.parse(showDelivery({ strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } }, 'json')) as unknown).toHaveProperty(['delivery'], { strategy: 'serial', batchMax: 1, configuredBatchMax: 3 });
+  expect(JSON.parse(showDelivery({ strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } }, 'json')) as unknown).toHaveProperty(['delivery'], { strategy: 'serial', targetBranch: ':default', batchMax: 1, configuredBatchMax: 3 });
   expect(showDelivery({ strategy: 'serial', freshness: 'merge-result', batch: { max: 3 } }))
-    .toContain('delivery: serial · 1 per candidate CI (configured batch.max 3)');
+    .toContain('delivery: serial · target :default · 1 per candidate CI (configured batch.max 3)');
 });
 
 it('shows the resolved batch strategy and effective cap', () => {
-  expect(JSON.parse(showDelivery({ strategy: 'batch', freshness: 'merge-result', batch: { max: 3 } }, 'json')) as unknown).toHaveProperty(['delivery'], { strategy: 'batch', batchMax: 3, configuredBatchMax: 3 });
-  const text = showDelivery({ strategy: 'batch', freshness: 'merge-result', batch: { max: 3 } });
-  expect(text).toContain('delivery: batch · 3 per candidate CI');
+  expect(JSON.parse(showDelivery({ strategy: 'batch', freshness: 'merge-result', targetBranch: 'dev', batch: { max: 3 } }, 'json')) as unknown).toHaveProperty(['delivery'], { strategy: 'batch', targetBranch: 'dev', batchMax: 3, configuredBatchMax: 3 });
+  const text = showDelivery({ strategy: 'batch', freshness: 'merge-result', targetBranch: 'dev', batch: { max: 3 } });
+  expect(text).toContain('delivery: batch · target dev · 3 per candidate CI');
   expect(text).not.toContain('configured batch.max');
 });
 
@@ -108,6 +108,25 @@ it('reports adoption in text and refuses desired edits until legacy values are m
   const before = fs.readFileSync(legacy.file, 'utf8');
   expect(() => cli.runCli(['config', 'unset', '--config', legacy.file, ...s.flags], () => {})).toThrow('Legacy immediate operational overlay');
   expect(fs.readFileSync(legacy.file, 'utf8')).toBe(before);
+});
+
+it.each([[undefined, 'trunk'], [':default', 'trunk'], ['dev', 'dev']])('resolves the PR base for config target %s', (targetBranch, ref) => {
+  const s = setup();
+  s.config.delivery.targetBranch = targetBranch;
+  fs.writeFileSync(s.file, yaml.stringify(s.config));
+  const sha = 'b'.repeat(40);
+  vi.mocked(githubExec).mockImplementation((_command, args) => {
+    if (args[1].endsWith(`/branches/${ref}`)) return JSON.stringify({ commit: { sha } });
+    return JSON.stringify({ default_branch: 'trunk' });
+  });
+  expect(s.invoke('delivery-target')).toEqual({ ref, sha });
+});
+
+it('requires GitHub readiness to resolve a PR base', () => {
+  const s = setup();
+  delete s.config.githubReadiness;
+  fs.writeFileSync(s.file, yaml.stringify(s.config));
+  expect(() => s.invoke('delivery-target')).toThrow('requires project GitHub readiness');
 });
 
 const configMapping = z.record(z.string(), z.unknown());

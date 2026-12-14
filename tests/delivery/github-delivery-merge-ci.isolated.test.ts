@@ -71,10 +71,9 @@ function corruptReplies(replies: ReturnType<typeof prepareConcurrent>['replies']
   if (failure === 'missing-reply') replies.pop();
 }
 
-it.each(['ref', 'closed', 'conflict', 'title', 'id', 'event', 'app', 'no-app', 'run', 'workflow', 'wrong-title', 'unconfigured', 'duplicate', 'pagination', 'schema', 'missing-merge'])('keeps %s snapshot uncertainty on the legacy path', failure => {
+it.each(['closed', 'conflict', 'title', 'id', 'event', 'app', 'no-app', 'run', 'workflow', 'wrong-title', 'unconfigured', 'duplicate', 'pagination', 'schema', 'missing-merge'])('keeps %s snapshot uncertainty on the legacy path', failure => {
   const fixture = prepareConcurrent(), pull = fixture.data.repository.pullRequest;
   corruptClaim(fixture.data, failure);
-  if (failure === 'ref') pull.baseRefName = 'other';
   if (failure === 'closed') pull.state = 'CLOSED';
   if (failure === 'conflict') pull.mergeable = 'CONFLICTING';
   if (failure === 'unconfigured') delete fixture.f.config.githubReadiness!.ciSource;
@@ -182,7 +181,7 @@ it.each(['base', 'ref', 'jobs', 'head', 'claim'])('keeps the exact existing refu
 it('uses fresh successful fallback evidence without borrowing cached readiness CI', () => {
   const f = prepareConcurrent();
   f.replies[0].stdout = '[]';
-  const evidence = { ...nativeCiEvidence(), tested_sha: retainedMerge, base_sha: f.f.pull.base.sha };
+  const evidence = { ...nativeCiEvidence(), tested_sha: retainedMerge, base_sha: f.f.pull.base.sha, base_ref: 'main' };
   f.f.ciSpy.mockReturnValue(evidence);
   expect(verifyDeliveryFreshness(f.settings(), 17, f.f.pull.head.sha)).toEqual({ base: f.f.pull.base.sha, merge: retainedMerge, ci: evidence });
 });
@@ -210,4 +209,35 @@ it.each([false, true])('refuses green jobs without plan evidence in the factory 
   fixture.replies[2].stdout = JSON.stringify(jobs);
   fixture.snapshot();
   expect(fixture.f.ciSpy).toHaveBeenCalled();
+});
+
+it('refuses the wrong base before consuming CI evidence', () => {
+  const fixture = prepareConcurrent();
+  fixture.data.repository.pullRequest.baseRefName = 'other';
+  expect(fixture.snapshot).toThrow('expected main, actual other');
+  expect(fixture.f.ciSpy).not.toHaveBeenCalled();
+});
+
+it('reads and validates merge CI against the named GraphQL target', () => {
+  const f = prepareConcurrent();
+  const settings = f.settings();
+  settings.delivery.targetBranch = 'dev';
+  f.data.repository.defaultBranchRef.name = 'dev';
+  f.data.repository.pullRequest.baseRefName = 'dev';
+  const head = f.f.pull.head.sha;
+  const evidence = { ...nativeCiEvidence(), tested_sha: retainedMerge, base_sha: f.f.pull.base.sha, base_ref: 'main' };
+  f.f.ciSpy.mockReturnValue(evidence);
+  expect(() => verifyDeliveryFreshness(settings, 17, head)).toThrow('expected dev, actual main');
+  evidence.base_ref = 'dev';
+  expect(verifyDeliveryFreshness(settings, 17, head).merge).toBe(retainedMerge);
+  const call = vi.mocked(child.execFileSync).mock.calls.find(([, args]) => args?.includes('graphql'));
+  expect(readGithubInput(call?.[2], githubGraphqlInputSchema).query).toContain('defaultBranchRef:ref(qualifiedName:"refs/heads/dev")');
+});
+
+it.each([undefined, 'dev'])('refuses a missing GraphQL target with config value %s', target => {
+  const f = prepareConcurrent();
+  f.f.config.githubReadiness!.delivery.targetBranch = target;
+  vi.mocked(child.execFileSync).mockImplementationOnce(() => JSON.stringify({ data: { ...f.data, repository: { ...f.data.repository, defaultBranchRef: null } } }));
+  const expected = target ? 'Delivery target branch dev is missing' : 'GitHub default branch unavailable';
+  expect(f.snapshot).toThrow(expected);
 });

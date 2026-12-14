@@ -22,7 +22,7 @@ beforeEach(() => {
   f = githubFixture(); parent = head; unavailable = false; observedSha = undefined;
   f.pull.base.sha = head;
   f.config.githubReadiness!.delivery = { freshness: 'merge-result' };
-  f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), identity: 'merge-result', pr: '17', tested_sha: merge, base_sha: head });
+  f.ciSpy.mockReturnValue({ ...nativeCiEvidence(), identity: 'merge-result', pr: '17', tested_sha: merge, base_sha: head, base_ref: 'main' });
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((command, args, options) => {
@@ -59,7 +59,7 @@ it('warns and records a raced parent without replacing the original observed bas
   prepare(); parent = 'd'.repeat(40);
   const result = verify();
   expect(result).toMatchObject({ status: 'mismatch', expectedBase: head, actualParent: parent });
-  expect(result.warning).toContain('Full main-push CI runs');
+  expect(result.warning).toContain('Inspect push CI for the delivery branch');
   expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('WARNING: merged PR #17'));
   expect(f.state().deliveryVerification).toMatchObject(result);
   expect(verify()).toEqual(result);

@@ -222,6 +222,7 @@ it.each(currentBaseCases)('routes approved $mode candidate using strict $observa
     steps: [{ name: `Verify candidate identity · ${mergeResultTitle('17', merge, candidateSha, previousSha, false)}`, status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()] }));
   f.ciSpy.mockRestore();
   vi.spyOn(ciApi, 'ciApi').mockImplementation(endpoint => {
+    if (endpoint === 'repos/maddevsio/i247') return { default_branch: 'main' };
     if (endpoint.endsWith(`/commits/${candidateSha}`)) return { commit: { committer: { date: run.created_at } } };
     if (endpoint.endsWith('/pulls/17')) return { state: 'open', mergeable: true, head: { sha: candidateSha }, base: { ref: 'main', sha: previousSha }, merge_commit_sha: currentMerge };
     if (endpoint.endsWith('/branches/main')) return { commit: { sha: liveBase } };

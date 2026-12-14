@@ -11,6 +11,7 @@ import { requirementsText } from '../cli/markdown-source.js';
 import { createHash } from 'node:crypto';
 import { githubExec as execFileSync } from '../github/process.js';
 import { z } from 'zod';
+import { observeDeliveryTarget } from '../github/delivery-target.js';
 
 import type { ProjectReadiness, ReadinessConfig } from '../config/readiness.js';
 export type { ReadinessConfig } from '../config/readiness.js';
@@ -33,8 +34,6 @@ const checkSchema = z.object({ id: z.number(), name: z.string(), head_sha: sha,
 const reviewSchema = z.object({ id: z.number(), commit_id: sha, state: z.string(),
   user: z.object({ login: z.string() }), html_url: url });
 
-const repositoryDefaultSchema = z.object({ default_branch: z.string().min(1) });
-const baseBranchSchema = z.object({ commit: z.object({ sha }) });
 const headComparisonSchema = z.object({ behind_by: z.int().nonnegative() });
 const checkRunsSchema = z.object({ total_count: z.int().nonnegative(), check_runs: z.array(checkSchema) });
 const observedIssueSchema = z.object({ body: z.string().nullable(), html_url: url });
@@ -71,17 +70,16 @@ export function githubPages<T>(endpoint: string, schema: z.ZodType<T>, full = fa
   throw new Error(`GitHub observation exceeds ${githubPageSize * githubPageLimit} records; unknown, no publication`);
 }
 
-/** Observe the default branch at decision time, never the PR snapshot's base SHA. */
-export function liveBaseComparison(config: Pick<ReadinessConfig, 'repository'>, head: string) {
+/** Observe the configured target at decision time, independently of the PR snapshot. */
+export function liveBaseComparison(config: Pick<ReadinessConfig, 'repository'> & Partial<Pick<ReadinessConfig, 'delivery'>>, head: string, prBase?: string) {
   const root = `repos/${config.repository}`;
-  const repository = repositoryDefaultSchema.parse(github(root));
-  const base = baseBranchSchema.parse(github(`${root}/branches/${encodeURIComponent(repository.default_branch)}`));
-  const comparison = headComparisonSchema.parse(github(`${root}/compare/${base.commit.sha}...${head}`));
-  return { ref: repository.default_branch, sha: base.commit.sha, behind: comparison.behind_by };
+  const base = observeDeliveryTarget(root, github, config.delivery?.targetBranch, prBase);
+  const comparison = headComparisonSchema.parse(github(`${root}/compare/${base.sha}...${head}`));
+  return { ...base, behind: comparison.behind_by };
 }
 
-export function baseBehind(config: Pick<ReadinessConfig, 'repository'>, pull: { head: { sha: string }; base?: { sha: string } }): number | null {
-  return pull.base ? liveBaseComparison(config, pull.head.sha).behind : null;
+export function baseBehind(config: Parameters<typeof liveBaseComparison>[0], pull: { head: { sha: string }; base?: { sha: string; ref?: string } }): number | null {
+  return pull.base ? liveBaseComparison(config, pull.head.sha, pull.base.ref).behind : null;
 }
 
 /** Read the PR for publication and its exact body readback. */

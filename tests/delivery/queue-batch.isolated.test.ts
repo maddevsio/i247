@@ -24,6 +24,18 @@ it('tests three ordered merges with one candidate CI and records run and positio
   }
 });
 
+it('composes only PRs targeting dev and delivers them with one exact batch', async () => {
+  const transport = batchWithTwoTasks();
+  add(3);
+  queueState.config.delivery.targetBranch = 'dev';
+  for (const number of [1, 2]) queueState.pulls.get(number)!.base.ref = 'dev';
+  const result = await run();
+  expect(result).toMatchObject({ delivered: 2, skipped: 1 });
+  expect(result.entries.find(entry => entry.pr === 3)?.next).toContain('expected dev, actual main');
+  expect(queueState.merged).toEqual([1, 2]);
+  expect(transport.runs).toHaveLength(1);
+});
+
 it('skips a composing conflict and delivers the remaining members with one run', async () => {
   const transport = batchWithTwoTasks(); add(3); transport.failing.add(2);
   expect(await run()).toMatchObject({ delivered: 2, skipped: 1 });

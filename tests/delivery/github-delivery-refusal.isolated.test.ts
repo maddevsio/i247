@@ -41,9 +41,9 @@ it.each([
   ['private credential detail', 'outcome is unknown'],
 ])('refuses recorded merge failure with sanitized recovery: %s', (stderr, expected) => {
   vi.mocked(child.execFileSync).mockImplementation(() => { throw Object.assign(new Error('private stack'), { stderr }); });
-  expect(() => mergeGithubDelivery(settings(), 17, data.candidateSha)).toThrow(VerbRefusal);
-  expect(() => mergeGithubDelivery(settings(), 17, data.candidateSha)).toThrow(expected);
-  expect(() => mergeGithubDelivery(settings(), 17, data.candidateSha)).toThrow('accounting unavailable');
+  expect(() => mergeGithubDelivery(settings(), 17, data.candidateSha, 'main')).toThrow(VerbRefusal);
+  expect(() => mergeGithubDelivery(settings(), 17, data.candidateSha, 'main')).toThrow(expected);
+  expect(() => mergeGithubDelivery(settings(), 17, data.candidateSha, 'main')).toThrow('accounting unavailable');
 });
 
 it('retains published decisions and CI after merge refusal and retries without manual state repair', async () => {
@@ -65,7 +65,7 @@ it('retains published decisions and CI after merge refusal and retries without m
 
 it('preserves a shared transient merge refusal and scope observations use bounded pagination', () => {
   rejectMerge(new VerbRefusal('retry the same command after 30s'));
-  expect(() => mergeGithubDelivery(settings(), 17, data.candidateSha)).toThrow('retry the same command after 30s');
+  expect(() => mergeGithubDelivery(settings(), 17, data.candidateSha, 'main')).toThrow('retry the same command after 30s');
   expect(() => requireWorkflowScope(settings(), 17)).not.toThrow();
 });
 

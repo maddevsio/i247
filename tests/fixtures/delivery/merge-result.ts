@@ -14,6 +14,7 @@ export function wireMergeCandidate(f: typeof verbState.f, execute: MockedFunctio
   const native = data.nativeCiEvidence();
   const observed = { ...native.run, event: 'workflow_dispatch', display_title: mergeResultTitle('17', merge, f.pull.head.sha, base, short) };
   vi.spyOn(api, 'ciApi').mockImplementation(endpoint => {
+    if (endpoint === 'repos/maddevsio/i247') return { default_branch: 'main' };
     if (endpoint.endsWith(`/commits/${f.pull.head.sha}`)) return { commit: { committer: { date: observed.created_at } } };
     if (endpoint.includes('/matching-refs/')) return [];
     if (endpoint.endsWith('/pulls/17')) return f.pull;

@@ -33,7 +33,7 @@ type Job = { name: string; conclusion: string; steps: { name: string; conclusion
 export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (command, args, timeoutMs) =>
   spawnSync(command, args, { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL',
     stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 4194304 })): string | null {
-  if (env.GITHUB_EVENT_NAME !== 'push' || env.GITHUB_REF_NAME !== 'main') return null;
+  if (env.GITHUB_EVENT_NAME !== 'push' || !['main', 'dev'].some(branch => branch === env.GITHUB_REF_NAME)) return null;
   const started = performance.now();
   let calls = 0;
   let reason = 'no matching verified run';
@@ -48,7 +48,7 @@ export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (com
       calls++;
       const result = execute(command, args, Math.min(callTimeout, remaining));
       const ended = performance.now();
-      console.log(`Main push lookup ${calls} (${command} ${args.at(-1)}): ${Math.round(ended - callStarted)} ms`);
+      console.log(`Push verification lookup ${calls} (${command} ${args.at(-1)}): ${Math.round(ended - callStarted)} ms`);
       if (ended - started >= budget) throw new LookupFailure('search timeout');
       if (result.error?.code === 'ETIMEDOUT') {
         reason = 'per-call timeout';
@@ -79,9 +79,9 @@ export function mainPushEvidence(env: NodeJS.ProcessEnv, execute: Execute = (com
     const failure = error instanceof LookupFailure ? error.message : unavailableEvidence;
     if (failure !== unavailableEvidence || reason !== 'per-call timeout') reason = failure;
   } finally {
-    console.log(`Main push lookup finished in ${Math.round(performance.now() - started)} ms (${calls} calls)`);
+    console.log(`Push verification lookup finished in ${Math.round(performance.now() - started)} ms (${calls} calls)`);
   }
-  console.log(`Main push full checks: ${reason}`);
+  console.log(`Push full checks: ${reason}`);
   return null;
 }
 
@@ -118,7 +118,7 @@ function pageCandidates(api: Api, root: string, repository: string, tree: string
     seen.add(identity);
     const jobs = attemptJobs(api, `${root}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`, run);
     for (const job of jobs.jobs.filter(job => job.name === 'check' && job.conclusion === 'success')) {
-      // Selective candidate checks do not represent a full main-push pass.
+      // Selective candidate checks do not represent a full push pass.
       if (![job, ...jobs.jobs.filter(branch => branch.name === 'conformance' && branch.conclusion === 'success')]
         .some(branch => branch.steps.some(step => step.name === 'Run conformance matrix' && step.conclusion === 'success'))) continue;
       for (const step of job.steps) {

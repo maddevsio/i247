@@ -12,6 +12,7 @@ const set = { command: z.literal('set') };
 const apply = { command: z.literal('apply') };
 const unset = { command: z.literal('unset') };
 const labels = { command: z.literal('labels') };
+const deliveryTarget = { command: z.literal('delivery-target'), format: standardFormat };
 
 export function configCommandOptions(base: z.ZodObject) {
   const standard = base.omit({ native: true }).extend({ format: standardFormat });
@@ -25,5 +26,6 @@ export function configCommandOptions(base: z.ZodObject) {
     standard.extend(labels),
     selectedConfig.extend(referenceOptions),
     selectedConfig.extend(checkOptions),
+    selectedConfig.extend(deliveryTarget),
   ] as const;
 }

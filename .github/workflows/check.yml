@@ -3,7 +3,7 @@ name: Check
 run-name: "${{ format('{0}{1}', inputs.candidate_batch && format('Batch PR {0} · merge {1} · base {2} · Checks', inputs.candidate_batch, inputs.candidate_short_sha, inputs.base_short_sha) || inputs.expected_merge && format('PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.merge_short_sha, inputs.candidate_short_sha, inputs.base_short_sha) || inputs.candidate_short_sha && format('{0} · {1} · Checks', inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name, inputs.candidate_short_sha) || format('{0} · Checks', github.ref_name), inputs.runner_lane == 'candidate' && ' · delivery' || inputs.candidate_pr && ' · ordinary' || '') }}"
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
     inputs:
       runner_lane:
@@ -48,10 +48,10 @@ on:
         description: Actual PR number if available (validated against GitHub)
         required: false
         type: string
-# Only main pushes coalesce; dispatches must never wait in the main-push group.
+# Pushes coalesce per branch. Candidate dispatches have their own groups.
 concurrency:
-  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'check-main' || format('check-dispatch-{0}', inputs.candidate_ref || github.run_id) }}
-  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
+  group: ${{ github.event_name == 'push' && format('check-push-{0}', github.ref_name) || format('check-dispatch-{0}', inputs.candidate_ref || github.run_id) }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 permissions:
   checks: write
   actions: read
