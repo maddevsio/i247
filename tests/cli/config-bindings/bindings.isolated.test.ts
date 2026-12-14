@@ -99,6 +99,13 @@ it('confirms configured branch, labels and Priority while Codex quota is unknown
     expect.objectContaining({ kind: 'quota', status: 'unknown', reason: 'quota_unavailable', detail: 'timeout' }),
   ]) as unknown });
   expect(process.exitCode).toBe(0);
+  const text = await check(config, 'text');
+  expect(text).toContain('  Selected branch: dev (configured).\n');
+  expect(text).toMatch(/^.+ \(.+\): confirmed · label_confirmed$/m);
+  expect(text).toContain('  Provider: codex. Model: model. Model catalog: confirmed.\n');
+  expect(text).toContain('unknown · quota_unavailable\n  timeout\n');
+  expect(text).not.toContain('%');
+  expect(text).not.toMatch(/[{}]/);
 });
 
 it('includes available Priority options, missing labels and branch proposal with disabled Claude', async () => {
@@ -116,9 +123,11 @@ it('includes available Priority options, missing labels and branch proposal with
   ]) as unknown });
   expect(process.exitCode).toBe(2);
   const text = await check(config, 'text');
-  expect(text).toContain('Available options: Urgent');
-  expect(text).toContain('trunk');
-  expect(text).toContain(sha);
+  expect(text).toContain(`delivery.targetBranch (dev): missing · branch_missing\n  Create from trunk at ${sha}.\n`);
+  expect(text.match(/Available options: Urgent/g)).toEqual(['Available options: Urgent']);
+  expect(text).toContain('incompatible · account_disabled\n  Provider: claude. Model: model. Model catalog: unknown.\n');
+  expect(text).not.toMatch(/[{}]/);
+  expect(process.exitCode).toBe(2);
 });
 
 it('distinguishes a disabled role with an allowed replacement from one that still needs a decision', async () => {
@@ -159,6 +168,8 @@ it('reports timeouts as unknown and keeps confirmed exhausted quota', async () =
   ]) as unknown });
   expect(process.exitCode).toBe(3);
   expect(taskFieldsDriver().catalog).not.toHaveBeenCalled();
+  expect(await check(config, 'text')).toContain('confirmed · quota_exhausted\n  Remaining quota: 0%.\n');
+  expect(process.exitCode).toBe(3);
 });
 
 it('reports an unborn default and still observes profiles in a draft without Git metadata', async () => {
@@ -221,6 +232,9 @@ it.each([
   vi.mocked(observeCodexAccount).mockResolvedValue({ status: 'confirmed', reason: 'profile_available', models: [], catalogComplete });
   expect(await check(config)).toContain(reason);
   expect(process.exitCode).toBe(code);
+  const text = await check(config, 'text');
+  expect(text).toContain('  Selected branch: trunk (github-default).\n');
+  expect(text).toContain(`Model catalog: ${catalogComplete ? 'missing' : 'unknown'}.`);
 });
 
 it('observes configured roles without repository readiness and lists proposed profiles as advisory', async () => {

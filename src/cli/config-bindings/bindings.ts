@@ -50,9 +50,28 @@ export async function reportBindings(path: string, output: CliContext['output'])
   const { exitCode, ...report } = await checkBindings(config);
   output(report, () => [
     `Config bindings: ${path}`,
-    ...report.bindings.map(({ path, value, status, reason, ...details }) =>
-      `${path} (${value}): ${status} · ${reason} ${JSON.stringify(details)}`),
-    ...report.problems.map(({ problem }) => problem),
+    ...report.bindings.map(renderBinding),
   ].join('\n') + '\n');
   if (exitCode !== 0) process.exitCode = exitCode;
+}
+
+function renderBinding(row: Binding): string {
+  const { path, value, status, reason } = row;
+  const summary = `${path} (${value}): ${status} · ${reason}`;
+  const detail = bindingDetail(row);
+  return detail ? `${summary}\n  ${detail}` : summary;
+}
+
+function bindingDetail(row: Binding): string | undefined {
+  if (row.suggestedBase) {
+    return `Create from ${row.suggestedBase.branch} at ${row.suggestedBase.sha}.`;
+  }
+  if (row.status === 'confirmed' && row.resolvedBranch) {
+    return `Selected branch: ${row.resolvedBranch} (${row.source}).`;
+  }
+  if (row.kind === 'profile') {
+    return `Provider: ${row.provider}. Model: ${row.model}. Model catalog: ${row.catalogStatus}.`;
+  }
+  if (row.remainingPercent !== undefined) return `Remaining quota: ${row.remainingPercent}%.`;
+  return row.detail;
 }
