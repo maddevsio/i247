@@ -1,4 +1,4 @@
-import { requireDeliveryTarget } from '../github/delivery-target.js';
+import { deliveryTargetRef, requireDeliveryTarget } from '../github/delivery-target.js';
 import { abbreviateCommitSha, mergeParentCount } from '../model/git-identity.js';
 import { z } from 'zod';
 import { ciCollection } from './collection.js';
@@ -7,7 +7,7 @@ import { ciJobsSchema, ciResult, runSchema, sha } from './evidence.js';
 import { mergeResultTitle } from './merge-result.js';
 import { inspectRun, type RunObservation } from './run-observation.js';
 
-const retainedPullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string() }).optional() });
+const retainedPullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string(), repo: z.object({ default_branch: z.string().min(1) }).optional() }).optional() });
 const headCommitSchema = z.object({ commit: z.object({ committer: z.object({ date: z.iso.datetime() }) }) });
 const workflowRunsSchema = z.object({ total_count: z.number(), workflow_runs: z.array(runSchema) });
 const workflowRunPageSize = 100;
@@ -20,10 +20,9 @@ type Context = Omit<RunObservation, 'testedSha'>;
 export function retainedMergeCi(context: Context, pinned?: { merge: string; base: string }) {
   const { root, input, evidence, target } = context;
   const pull = retainedPullSchema.parse(ciApi(`${root}/pulls/${input.pr}`));
-  if (target) {
-    requireDeliveryTarget(target, pull.base?.ref);
-    evidence.base_ref = target;
-  }
+  const ref = deliveryTargetRef(root, ciApi, target, pull.base?.repo?.default_branch);
+  requireDeliveryTarget(ref, pull.base?.ref);
+  evidence.base_ref = ref;
   if (pull.head.sha !== input.sha) return ciResult(evidence, 'stale', 'pr_identity_changed');
   let fallback: ReturnType<typeof inspectRun> | null = null;
   let found = false;

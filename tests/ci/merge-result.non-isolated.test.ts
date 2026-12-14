@@ -281,3 +281,27 @@ it('retains only runs from the named target while observing previous-base eviden
   f.read.mockImplementation(endpoint => endpoint.endsWith('/pulls/17') ? { head: f.pull.head } : prior(endpoint));
   expect(f.observe).toThrow('expected dev, actual unknown');
 });
+
+it.each([undefined, ':default'])('binds retained evidence to the live GitHub default for %s', target => {
+  const f = retainedMergeFixture();
+  f.config.githubReadiness!.delivery!.targetBranch = target;
+  f.run.head_sha = base;
+  f.run.head_branch = 'main';
+  for (const job of f.jobs) job.head_sha = base;
+  const pinned = { ...f.request, run: '42', merge: { merge, base } };
+  expect(f.observe()).toMatchObject({ status: 'success', base_ref: 'main' });
+  const read = f.read.getMockImplementation()!;
+  f.pull.base.repo.default_branch = 'trunk';
+  f.read.mockImplementation(endpoint => {
+    if (endpoint === 'repos/maddevsio/i247') return f.pull.base.repo;
+    return endpoint.endsWith('/branches/trunk') ? f.branch : read(endpoint);
+  });
+  expect(f.observe).toThrow('expected trunk, actual main');
+  expect(() => ciSnapshot(f.config, pinned)).toThrow('expected trunk, actual main');
+  f.pull.base.ref = 'trunk';
+  expect(ciSnapshot(f.config, pinned).status).toBe('no-run');
+  expect(f.observe().status).toBe('stale');
+  f.run.head_branch = 'trunk';
+  expect(ciSnapshot(f.config, pinned)).toMatchObject({ status: 'success', base_ref: 'trunk', base_sha: base, tested_sha: merge });
+  expect(f.observe()).toMatchObject({ status: 'success', base_ref: 'trunk' });
+});

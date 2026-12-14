@@ -10,8 +10,8 @@ export function namedDeliveryTarget(target?: string) {
   return target === ':default' ? undefined : target;
 }
 
-function deliveryTargetRef(root: string, read: Read, target?: string) {
-  return namedDeliveryTarget(target) ?? repositorySchema.parse(read(root)).default_branch;
+export function deliveryTargetRef(root: string, read: Read, target?: string, observedDefault?: string) {
+  return namedDeliveryTarget(target) ?? observedDefault ?? repositorySchema.parse(read(root)).default_branch;
 }
 
 export function observeDeliveryTarget(root: string, read: Read, target?: string, expectedPrBase?: string) {

@@ -17,7 +17,7 @@ it.each(ciModeSchema.options)('observes advertised %s identity through flags and
   const tested = mode === 'head' ? head : merge;
   const mergeJobs = { total_count: 1, jobs: [{ ...job, steps: mergeCheckSteps() }] };
   for (const json of [false, true]) {
-    reply({ state: 'open', mergeable: true, head: { sha: head }, base: { sha: base, ref: 'main' }, merge_commit_sha: merge });
+    reply({ state: 'open', mergeable: true, head: { sha: head }, base: { sha: base, ref: 'main', repo: { default_branch: 'main' } }, merge_commit_sha: merge });
 
     if (mode === 'merge-result') reply({ ...run, event: 'workflow_dispatch', display_title: mergeResultTitle('4', merge, head, base, false) },
       mergeJobs, { sha: merge, parents: [{ sha: base }, { sha: head }] }, mergeJobs);
