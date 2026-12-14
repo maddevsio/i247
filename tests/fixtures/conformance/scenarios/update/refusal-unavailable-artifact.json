@@ -20,6 +20,13 @@
   "transport": [],
   "expected": {
     "exit": 2,
-    "stderr": "Local release package unavailable"
+    "stderr": "Local release package unavailable",
+    "output": {
+      "command": "update",
+      "runtime": "$ROOT/runtime",
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "refused",
+      "reason": "Local release package unavailable: release.tgz; supply a retained artifact and its trusted pins"
+    }
   }
 }

@@ -2,26 +2,114 @@
   "group": "creation-runtime",
   "publication": false,
   "schema": {
-    "type": "object",
-    "properties": {
-      "command": {
-        "type": "string"
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "runtime": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "const": "verified"
+          },
+          "restartRequired": {
+            "type": "boolean"
+          },
+          "sha": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "releaseNotes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command",
+          "runtime",
+          "status",
+          "restartRequired",
+          "sha"
+        ],
+        "additionalProperties": {
+          "$ref": "#/$defs/__schema0"
+        }
       },
-      "runtime": {
-        "type": "string"
-      },
-      "status": {
-        "const": "verified"
-      },
-      "restartRequired": {
-        "type": "boolean"
+      {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "runtime": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "const": "refused"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "sha": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "releaseNotes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command",
+          "runtime",
+          "status",
+          "reason"
+        ],
+        "additionalProperties": {
+          "$ref": "#/$defs/__schema0"
+        }
       }
-    },
-    "required": [
-      "command",
-      "runtime",
-      "status",
-      "restartRequired"
-    ]
+    ],
+    "$defs": {
+      "__schema0": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/__schema0"
+            }
+          },
+          {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/__schema0"
+            }
+          }
+        ]
+      }
+    }
   }
 }

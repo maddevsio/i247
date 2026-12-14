@@ -59,7 +59,9 @@
     "output": {
       "command": "update",
       "status": "verified",
-      "restartRequired": false
+      "restartRequired": false,
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "version": "0.1.0"
     }
   }
 }
