@@ -65,5 +65,15 @@ placement:
 
 .PHONY: release
 release: export I247_RELEASE_VERSION := $(value VERSION)
+release: export I247_RELEASE_PR := $(value RELEASE_PR)
+release: export I247_RELEASE_DRY_RUN := $(value DRY_RUN)
+release: export I247_RELEASE_RUNTIME := $(value RUNTIME)
+release: export I247_RELEASE_HEAD := $(value HEAD_SHA)
+release: export I247_RELEASE_BASE := $(value BASE_SHA)
+release: export I247_RELEASE_MERGE := $(value MERGE_SHA)
 release:
-	@node --experimental-strip-types src/release/prepare.ts
+	@if [ -n "$$I247_RELEASE_PR$$I247_RELEASE_DRY_RUN$$I247_RELEASE_HEAD$$I247_RELEASE_BASE$$I247_RELEASE_MERGE" ]; then \
+		node --experimental-strip-types src/release/ci-main.ts; \
+	else \
+		node --experimental-strip-types src/release/prepare.ts; \
+	fi

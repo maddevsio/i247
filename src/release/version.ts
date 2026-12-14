@@ -1,5 +1,9 @@
 export const repository = 'maddevsio/i247';
 
+export function isReleaseBranch(ref: string): boolean {
+  return /^release\/\d+\.\d+\.\d+-[a-f0-9]{12}$/u.test(ref);
+}
+
 const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
 
 export function isReleaseTag(tag: string): boolean {
