@@ -74,7 +74,7 @@ export async function runInit({ values, output }: CliContext) {
   if (values.draft && values.defaults) throw new VerbRefusal('Use either --draft or --defaults');
   const path = resolve('i247.yaml');
   if (values.config && resolve(values.config) !== path) throw new VerbRefusal('init writes only the target root i247.yaml; run from the target root without --config');
-  if (existsSync(path)) throw new VerbRefusal(`Refusing to overwrite ${path}; inspect it with i247 config check`);
+  if (!values.draft && existsSync(path)) throw new VerbRefusal(`Refusing to overwrite ${path}; inspect it with i247 config check`);
   const generated = renderInitialConfig(process.cwd());
   if (values.draft) {
     output({ project: generated.id, draft: generated.text }, () => generated.text);

@@ -109,7 +109,7 @@ it('requires confirmation, writes exclusively with defaults, and refuses alterna
   } finally { process.chdir(cwd); directory.remove(); }
 });
 
-it('prints a valid draft for an unborn repository without prompting or writing', async () => {
+it('prints drafts without prompting or writing in fresh and configured checkouts', async () => {
   const directory = fixture();
   const cwd = process.cwd();
   vi.mocked(probe).mockReturnValueOnce(JSON.stringify({
@@ -123,6 +123,14 @@ it('prints a valid draft for an unborn repository without prompting or writing',
     expect(output).toContain('default branch: none observed');
     expect(parseConfig(parse(output), directory.path).roles).toHaveProperty('supervisor');
     expect(existsSync('i247.yaml')).toBe(false);
+    const existing = Buffer.from('# Existing settings\r\nid: existing\r\n');
+    writeFileSync('i247.yaml', existing);
+    output = '';
+    await runInit(cliInput(['init', '--draft'], text => { output += text; }));
+    expect(output).toContain('# Generated for team/project; default branch: trunk; source language: TypeScript.');
+    expect(readFileSync('i247.yaml')).toEqual(existing);
+    await expect(runInit(cliInput(['init'], () => {}))).rejects.toThrow('Refusing to overwrite');
+    expect(readFileSync('i247.yaml')).toEqual(existing);
     expect(createInterface).not.toHaveBeenCalled();
     await expect(runInit(cliInput(['init', '--draft', '--defaults'], () => {}))).rejects.toThrow('either');
   } finally { process.chdir(cwd); directory.remove(); }
