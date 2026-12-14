@@ -10,7 +10,7 @@ export function releaseCiWriter(runtime: string) {
     try {
       const root = realpathSync(join(runtime, pointer));
       const marker = JSON.parse(readFileSync(join(root, '.verified-runtime.json'), 'utf8')) as { sha: string };
-      const git = (...args: string[]) => run(root, 'git', args).trim();
+      const git = (...args: string[]) => run(root, 'git', ['--no-optional-locks', ...args]).trim();
       const sha = git('rev-parse', 'HEAD');
       if (!/^[a-f0-9]{40}$/u.test(sha) || marker.sha !== sha || git('status', '--porcelain', '--untracked-files=no')) continue;
       git('cat-file', '-e', `HEAD:${entry}`);
