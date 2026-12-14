@@ -12,6 +12,7 @@ const rpcRequestId = {
   rateLimits: 2,
   confirmAccount: 3,
   consumeReset: 4,
+  modelCatalog: 5,
 } as const;
 const rpcCustomIdLengthLimit = 128;
 const rpcResponseByteLimit = 65_536;
@@ -21,7 +22,7 @@ const rateLimitErrorBackoffMs = 60_000;
 type Reading = { identity: string; limits?: unknown; failure?: QuotaFailure };
 type Session = {
   buffer: string; bytes: number; stage: number; identity: string;
-  limits: unknown; failure: QuotaFailure | null; confirmed: boolean; done: boolean; beforeConsume?: BeforeConsume;
+  limits: unknown; failure: QuotaFailure | null; confirmed: boolean; done: boolean; beforeConsume?: BeforeConsume; catalog: boolean;
 };
 type Send = (value: unknown) => unknown;
 type Finish = (error: QuotaFailure | null, value?: unknown) => void;
@@ -35,16 +36,20 @@ export function readCodexLimits(beforeConsume?: BeforeConsume): Promise<Reading>
   return new Promise((resolve, reject) => startSession(resolve, reject, beforeConsume));
 }
 
+export function readCodexCatalog(): Promise<Reading> {
+  return new Promise((resolve, reject) => startSession(resolve, reject, undefined, true));
+}
+
 function startCodex() {
   const env = { ...process.env };
   delete env.MAKEFLAGS; delete env.MFLAGS; delete env.MAKELEVEL;
   return spawn(cliCommand(['codex'])[0], ['app-server', '--listen', 'stdio://'], { cwd: tmpdir(), env: nodeEnvironment(env), stdio: ['pipe', 'pipe', 'ignore'] });
 }
 
-function startSession(resolve: (reading: Reading) => void, reject: (error: unknown) => void, beforeConsume?: BeforeConsume) {
+function startSession(resolve: (reading: Reading) => void, reject: (error: unknown) => void, beforeConsume?: BeforeConsume, catalog = false) {
   const child = startCodex();
   const session: Session = { buffer: '', bytes: 0, stage: rpcRequestId.initialize, identity: '', limits: undefined,
-    failure: null, confirmed: false, done: false, beforeConsume };
+    failure: null, confirmed: false, done: false, beforeConsume, catalog };
   const finish: Finish = (error, value) => {
     if (session.done) return;
     session.done = true;
@@ -101,6 +106,12 @@ function advanceResponse(session: Session, message: z.infer<typeof messageSchema
     case rpcRequestId.initialAccount: {
       const account = accountResultSchema.parse(message.result).account;
       if (account === null) throw new QuotaFailure('not_logged_in');
+      if (session.catalog) {
+        session.confirmed = true;
+        session.stage = rpcRequestId.modelCatalog;
+        send({ method: 'model/list', id: rpcRequestId.modelCatalog, params: { includeHidden: true } });
+        break;
+      }
       if (account.type === 'apiKey') throw new QuotaFailure('api_key_auth_no_subscription_quota');
       session.identity = JSON.stringify(message.result);
       try { providerBackoff('codex', session.identity); }

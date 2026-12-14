@@ -203,6 +203,22 @@ invalid configurations return `valid: false` and problems with `path`, `problem`
 `expected` and `example`, exiting with code 2. Config loading in other commands
 uses the same diagnostic formatter.
 
+Add `--bindings` to observe configured GitHub labels, native Priority values,
+the resolved delivery branch, provider accounts and available quota data. The
+same command accepts `--config PATH` pointing to a draft before the first Git
+commit. A missing named branch includes a suggested default-branch SHA when
+GitHub supplies one. Checks read external state and return partial observations
+when an adapter fails.
+
+With valid local configuration, JSON adds a `bindings` array. Each entry has
+`kind`, `path`, `value`, `status`, and a stable `reason` code. Status is
+`confirmed`, `missing`, `incompatible`, or `unknown`. Profile entries identify
+the provider and model and report observed catalog membership where supported.
+Quota and proposed candidate profile entries are advisory. Exit 0 means required
+bindings are confirmed. Exit 2 means a confirmed problem, even when some
+observations are unknown. Exit 3 means required bindings remain unconfirmed and
+there are no confirmed problems.
+
 Use `i247 conflict-hotspots --since 1d` to count files touched by manual
 merge resolutions in local Git refs. It counts each file once per two-parent
 merge and sorts by count, then path. Use `--format json` for structured counts.

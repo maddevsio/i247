@@ -1,0 +1,67 @@
+import { withReadOnlyCapacity } from '../../capacity/observation-mode.js';
+import { builtinCapacity } from '../../capacity/native.js';
+import type { ProductQuota } from '../../capacity/quota.js';
+import { observeCodexAccount } from '../../capacity/codex-account.js';
+import type { Binding } from './bindings.js';
+import type { FactoryConfig } from '../../config/config.js';
+
+export async function profileBindings(config: FactoryConfig): Promise<Binding[]> {
+  const roles = Object.entries(config.roles);
+  const profiles = roles.flatMap(([, role]) => [role.profile, ...(role.candidates ?? [])]);
+  const providers = new Set(profiles.map(profile => config.profiles[profile].provider));
+  const [snapshot, codex] = await Promise.all([
+    withReadOnlyCapacity(() => builtinCapacity(config.policy.capacityHistoryMs, providers)),
+    providers.has('codex') ? observeCodexAccount() : undefined,
+  ]);
+  return roles.flatMap(([role, definition]) => [
+    ...observeProfile(config, `roles.${role}.profile`, definition.profile, snapshot.products, codex),
+    ...(definition.candidates ?? []).flatMap((value, index) =>
+      observeProfile(config, `roles.${role}.candidates[${index}]`, value, snapshot.products, codex)
+        .map(row => ({ ...row, required: false as const }))),
+  ]);
+}
+
+function observeProfile(config: FactoryConfig, path: string, value: string, products: ProductQuota[],
+  codex: Awaited<ReturnType<typeof observeCodexAccount>> | undefined): Binding[] {
+  const { provider, model } = config.profiles[value];
+  const quota = products.find(entry => entry.product === provider)?.quota;
+  const row = { kind: 'profile', path, value, provider, model } as const;
+  const profile = provider === 'codex' ? codexProfile(row, codex!) : {
+    ...row, ...accountFromQuota(quota), catalogStatus: 'unknown' as const,
+  };
+  return [profile, quotaBinding(path, value, quota)];
+}
+
+function codexProfile(row: Pick<Binding, 'kind' | 'path' | 'value' | 'provider' | 'model'>,
+  observed: Awaited<ReturnType<typeof observeCodexAccount>>): Binding {
+  const { status, reason } = observed;
+  if (status === 'confirmed' && observed.models?.includes(row.model!)) {
+    return { ...row, status, reason, catalogStatus: 'confirmed' };
+  }
+  if (status === 'confirmed' && observed.catalogComplete) {
+    return { ...row, status: 'incompatible', reason: 'model_missing', catalogStatus: 'missing' };
+  }
+  return { ...row, status, reason, catalogStatus: 'unknown' };
+}
+
+function accountFromQuota(quota: ProductQuota['quota'] | undefined): Pick<Binding, 'status' | 'reason'> {
+  const reason = quota?.reason;
+  if (reason === 'account_disabled') return { status: 'incompatible', reason };
+  if (reason === 'cli_not_found') return { status: 'missing', reason: 'provider_missing' };
+  if (reason && ['provider_unauthorized', 'not_logged_in', 'token_expired'].includes(reason)) {
+    return { status: 'incompatible', reason: 'account_inaccessible' };
+  }
+  if (quota?.status === 'available') return { status: 'confirmed', reason: 'profile_available' };
+  return { status: 'unknown', reason: 'profile_unverified' };
+}
+
+function quotaBinding(path: string, value: string, quota: ProductQuota['quota'] | undefined): Binding {
+  const row = { kind: 'quota', path, value } as const;
+  const remaining = quota?.pools.flatMap(pool => pool.windows.map(window => window.remaining_percent))
+    .filter(remaining => remaining !== null) ?? [];
+  if (quota?.status !== 'available' || remaining.length === 0) {
+    return { ...row, status: 'unknown', reason: 'quota_unavailable', detail: quota?.reason ?? undefined };
+  }
+  const remainingPercent = Math.min(...remaining);
+  return { ...row, status: 'confirmed', reason: remainingPercent === 0 ? 'quota_exhausted' : 'quota_observed', remainingPercent };
+}

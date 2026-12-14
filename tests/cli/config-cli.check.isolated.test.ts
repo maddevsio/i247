@@ -13,7 +13,6 @@ import * as schedules from '../../src/schedules/schedule-observations.js';
 import * as labels from '../../src/bootstrap/config-labels.js';
 import * as fields from '../../src/task-fields/driver.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
-import { taskFieldsDriver } from '../../src/task-fields/driver.js';
 import * as cli from '../../src/cli/cli.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -67,27 +66,6 @@ it('keeps unexpected filesystem failures diagnostic', () => {
   const directory = temporaryDirectory('config-check-read-');
   try { expect(() => cli.runCli(['config', 'check', '--config', directory.path], () => {})).toThrow('EISDIR'); }
   finally { directory.remove(); }
-});
-
-it('checks native options online and names the missing mapping and available options', async () => {
-  const native = vi.spyOn(taskFieldsDriver(), 'catalog').mockReturnValue({ field: { id: 'priority', options: [{ id: 'urgent', name: 'Urgent' }] }, types: [] });
-  const directory = temporaryDirectory('native-config-');
-  const previous = process.exitCode;
-  try {
-    const config = configuration();
-    const output: string[] = [];
-    config.priorities = [{ name: 'critical', option: 'Critical' }];
-    const file = paths.join(directory.path, 'config.json');
-    fs.writeFileSync(file, JSON.stringify(config));
-    await cli.runCli(['config', 'check', '--native', '--config', file], text => output.push(text));
-    expect(output.join('')).toContain('Native Priority option Critical missing');
-    expect(output.join('')).toContain('Available options: Urgent');
-    config.priorities = [{ name: 'critical', option: 'Urgent' }];
-    fs.writeFileSync(file, JSON.stringify(config));
-    output.length = 0;
-    await cli.runCli(['config', 'check', '--native', '--config', file], text => output.push(text));
-    expect(output.join('')).toContain('Native Priority options: Urgent');
-  } finally { process.exitCode = previous; native.mockRestore(); directory.remove(); }
 });
 
 it.each(['check', 'status', 'labels'])('refuses the retired project selector before config %s effects', async command => {

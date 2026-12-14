@@ -44,3 +44,10 @@ it('reports all missing observations as unknown and retries on the next call', a
   expect((await ownerCapacityNative.builtinCapacity()).cached).toBe(false);
   expect(processes.spawn).toHaveBeenCalledTimes(2);
 });
+
+it('observes only providers referenced by the selected configuration', async () => {
+  const snapshot = await ownerCapacityNative.builtinCapacity(undefined, new Set(['claude', 'unobserved']));
+  expect(snapshot.products.map(entry => entry.product)).toEqual(['claude']);
+  expect(ownerNativeQuotaFixture.nativeState.get).toHaveBeenCalledOnce();
+  expect(processes.spawn).not.toHaveBeenCalled();
+});

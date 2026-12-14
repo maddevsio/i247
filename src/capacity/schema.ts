@@ -13,7 +13,7 @@ const productLimit = product.options.length;
 const timestamp = z.iso.datetime();
 const status = z.enum(['available', 'unknown', 'unavailable']);
 const source = z.enum(['codex.app_server.account_rate_limits_read', 'claude.oauth_usage', 'opencode.zen_go_usage', 'kimi.code_usages', 'kimi.code_usages_api_key', 'kimi.api_key_env', 'kimi.credential_store']);
-const reason = z.enum(['timeout', 'output_limit', 'cli_not_found', 'not_logged_in', 'credentials_unavailable', 'token_expired', 'provider_unauthorized', 'provider_forbidden', 'provider_rate_limited', 'rate_limit_backoff', 'api_key_auth_no_subscription_quota', 'exec_failed', 'protocol_error', 'rpc_error', 'schema_mismatch', 'no_supported_on_demand_interface', 'ambiguous_account', 'provider_error', 'edge_blocked', 'credential_changed', 'network_error', 'invalid_response']);
+const reason = z.enum(['account_disabled', 'timeout', 'output_limit', 'cli_not_found', 'not_logged_in', 'credentials_unavailable', 'token_expired', 'provider_unauthorized', 'provider_forbidden', 'provider_rate_limited', 'rate_limit_backoff', 'api_key_auth_no_subscription_quota', 'exec_failed', 'protocol_error', 'rpc_error', 'schema_mismatch', 'no_supported_on_demand_interface', 'ambiguous_account', 'provider_error', 'edge_blocked', 'credential_changed', 'network_error', 'invalid_response']);
 const window = z.object({
   window_minutes: z.int().positive().max(quotaWindowDurationLimitMinutes).nullable(),
   used_percent: z.int().min(0).max(quotaUsedPercentLimit).nullable(),
