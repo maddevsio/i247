@@ -14,4 +14,4 @@ Integration SHA: cbb7b8bee0ac805e9ad3e78e439b1deb635f58a5
 
 ## Incompatible changes and migration
 
-Review the changes and replace this placeholder with migration instructions or “None”.
+Replace `i247 config check --native` with `i247 config check --bindings` in automation before upgrading. The new flag checks external bindings, including GitHub configuration and provider availability. Use plain `i247 config check` for offline validation.
