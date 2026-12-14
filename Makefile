@@ -66,4 +66,4 @@ placement:
 .PHONY: release
 release: export I247_RELEASE_VERSION := $(value VERSION)
 release:
-	@node src/release/prepare.ts
+	@node --experimental-strip-types src/release/prepare.ts

@@ -31,7 +31,7 @@ jobs:
       - id: release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node src/release/resolve.ts
+        run: node --experimental-strip-types src/release/resolve.ts
 
   package:
     needs: resolve
@@ -53,7 +53,7 @@ jobs:
       - env:
           RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
           RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
-        run: node src/release/pack.ts "$PWD/candidate" "$RUNNER_TEMP/i247-release" "$RELEASE_SHA" "$RELEASE_VERSION"
+        run: node --experimental-strip-types src/release/pack.ts "$PWD/candidate" "$RUNNER_TEMP/i247-release" "$RELEASE_SHA" "$RELEASE_VERSION"
       - uses: actions/upload-artifact@v4
         with:
           name: i247-release
@@ -86,4 +86,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
           RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
-        run: node src/release/publish.ts "$RUNNER_TEMP/i247-release" "$RELEASE_SHA" "$RELEASE_VERSION"
+        run: node --experimental-strip-types src/release/publish.ts "$RUNNER_TEMP/i247-release" "$RELEASE_SHA" "$RELEASE_VERSION"

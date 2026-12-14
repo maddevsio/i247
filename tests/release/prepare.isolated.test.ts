@@ -27,7 +27,7 @@ function proposal(override: string, tags: string) {
 
 test.each([['', '0.1.9'], ['0.2.0', '0.2.0']])('opens a release PR with proposal override %o', async (override, version) => {
   proposal(override, `${dev}\trefs/tags/v0.1.8\n`);
-  command.mockReturnValueOnce('[]').mockReturnValueOnce('- Advance delivery (abc123)');
+  command.mockReturnValueOnce('').mockReturnValueOnce('- Advance delivery (abc123)');
   command.mockImplementation((directory: string, executable: string) => {
     if (executable !== 'gh') return '';
     expect(readFileSync(join(directory, 'RELEASE.md'), 'utf8')).toContain('Advance delivery (abc123)');
@@ -70,7 +70,8 @@ test('uses the most recently published stable version as the changelog base', as
     { tag_name: 'v0.4.0', prerelease: true },
     { tag_name: 'unrelated', published_at: '2026-12-01' },
   ];
-  command.mockReturnValueOnce(JSON.stringify([releases])).mockReturnValueOnce('').mockReturnValueOnce(released);
+  command.mockReturnValueOnce(releases.map(release => JSON.stringify(release)).join('\n'))
+    .mockReturnValueOnce('').mockReturnValueOnce(released);
   command.mockReturnValue('');
   await import('../../src/release/prepare.ts');
   expect(command).toHaveBeenCalledWith(root, 'git', ['fetch', '--no-tags', 'origin', 'refs/tags/v0.2.0']);

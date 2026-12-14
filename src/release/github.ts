@@ -10,5 +10,6 @@ export function api<T>(path: string, ...args: string[]): T {
 }
 
 export function pages<T>(path: string): T[] {
-  return api<T[][]>(path, '--paginate', '--slurp').flat();
+  const rows = github('api', `repos/${repository}/${path}`, '--paginate', '--jq', '.[] | @json');
+  return rows ? rows.split('\n').map(row => JSON.parse(row) as T) : [];
 }
