@@ -5,7 +5,7 @@ import { run } from '../../scripts/build/launcher-state.mjs';
 import { repository } from './version.ts';
 import { api, github, pages } from './github.ts';
 
-type Asset = { name: string; digest?: string };
+type Asset = { id: number; name: string; digest?: string | null; state: string; size: number };
 type Release = { id: number; body: string | null; tag_name: string; draft: boolean; target_commitish: string; assets: Asset[]; html_url: string };
 type Ref = { ref: string; object: { sha: string } };
 
@@ -18,12 +18,31 @@ function releaseIdentity(release: Release, tag: string, sha: string) {
   }
 }
 
-function uploadAssets(release: Release, tag: string, output: string) {
+function emptyStarter(asset: Asset): boolean {
+  return asset.state === 'starter' && asset.size === 0 && asset.digest == null
+    && Number.isSafeInteger(asset.id) && asset.id > 0;
+}
+
+function clearStarter(release: Release, asset: Asset, tag: string, sha: string) {
+  const conflict = `Conflicting draft asset ${asset.name} for ${tag}`;
+  if (!emptyStarter(asset)) throw new Error(conflict);
+  const current = api<Release>(`releases/${release.id}`);
+  if (current.id !== release.id || !current.draft || current.tag_name !== tag || current.target_commitish !== sha) {
+    throw new Error(conflict);
+  }
+  releaseIdentity(current, tag, sha);
+  const confirmed = current.assets.find(entry => entry.id === asset.id && entry.name === asset.name);
+  if (!confirmed || !emptyStarter(confirmed)) throw new Error(conflict);
+  github('api', `repos/${repository}/releases/assets/${confirmed.id}`, '-X', 'DELETE');
+}
+
+function uploadAssets(release: Release, tag: string, sha: string, output: string) {
   for (const name of files) {
     const file = join(output, name);
     const current = release.assets.find(asset => asset.name === name);
-    if (!current) github('release', 'upload', tag, file, '--repo', repository);
-    else if (current.digest !== `sha256:${hash(file)}`) throw new Error(`Conflicting draft asset ${name} for ${tag}`);
+    if (current && current.digest === `sha256:${hash(file)}`) continue;
+    if (current) clearStarter(release, current, tag, sha);
+    github('release', 'upload', tag, file, '--repo', repository);
   }
 }
 
@@ -53,6 +72,6 @@ if (existing && !existing.draft) {
   const notes = run(process.cwd(), 'git', ['show', `${sha}:RELEASE.md`]);
   const draft = existing ?? api<Release>('releases', '-f', `tag_name=${tag}`, '-f', `target_commitish=${sha}`,
     '-f', `name=i247 ${tag}`, '-F', 'draft=true', '-f', `body=Source SHA: ${sha}\n\n${notes}`);
-  uploadAssets(draft, tag, output);
+  uploadAssets(draft, tag, sha, output);
   console.log(api<Release>(`releases/${draft.id}`, '-X', 'PATCH', '-F', 'draft=false').html_url);
 }

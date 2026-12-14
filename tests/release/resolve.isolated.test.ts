@@ -153,6 +153,8 @@ function setupPublication() {
   pagesMock.mockReturnValue([]);
 }
 
+const starter = { id: 42, name: artifact, state: 'starter', size: 0, digest: null };
+
 describe('publication', () => {
   beforeEach(setupPublication);
 
@@ -182,6 +184,26 @@ describe('publication', () => {
     pagesMock.mockReturnValue([existingRelease({ draft: true, assets: [{ name: artifact, digest: `sha256:${hash}` }] })]);
     await import('../../src/release/publish.ts');
     expect(gh).toHaveBeenCalledTimes(2);
+    expect(rest).toHaveBeenLastCalledWith('releases/1', '-X', 'PATCH', '-F', 'draft=false');
+  });
+
+  test('retries the upload after a failed attempt leaves an empty starter on the same draft', async () => {
+    const draft = existingRelease({ draft: true, assets: [] });
+    rest.mockReturnValue([ref()]);
+    pagesMock.mockReturnValue([draft]);
+    gh.mockImplementationOnce(() => { throw new Error('502 Bad Gateway'); });
+    await expect(import('../../src/release/publish.ts')).rejects.toThrow('502 Bad Gateway');
+    expect(rest).not.toHaveBeenCalledWith('releases/1', '-X', 'PATCH', '-F', 'draft=false');
+
+    vi.resetModules();
+    gh.mockClear();
+    const failedDraft = { ...draft, assets: [starter] };
+    pagesMock.mockReturnValue([failedDraft]);
+    rest.mockReturnValueOnce([ref()]).mockReturnValueOnce(failedDraft).mockReturnValueOnce(existingRelease());
+    await import('../../src/release/publish.ts');
+    expect(rest).toHaveBeenCalledWith('releases/1');
+    expect(gh).toHaveBeenNthCalledWith(1, 'api', `repos/${repository}/releases/assets/42`, '-X', 'DELETE');
+    expect(gh).toHaveBeenNthCalledWith(2, 'release', 'upload', tag, join(directory, artifact), '--repo', repository);
     expect(rest).toHaveBeenLastCalledWith('releases/1', '-X', 'PATCH', '-F', 'draft=false');
   });
 
@@ -230,6 +252,33 @@ describe('publication conflicts', () => {
     pagesMock.mockReturnValue([existing]);
     await expect(import('../../src/release/publish.ts')).rejects.toThrow(message);
     expect(rest).toHaveBeenCalledTimes(1);
+    expect(gh).not.toHaveBeenCalled();
+  });
+});
+
+describe('starter recovery conflicts', () => {
+  beforeEach(setupPublication);
+
+  test.each([
+    { state: 'uploaded' }, { size: 1 }, { digest: 'sha256:other' }, { id: 0 }, { id: 1.5 },
+  ])('refuses to delete an unverified starter %#', async changes => {
+    rest.mockReturnValue([ref()]);
+    pagesMock.mockReturnValue([existingRelease({ draft: true, assets: [{ ...starter, ...changes }] })]);
+    await expect(import('../../src/release/publish.ts')).rejects.toThrow('Conflicting draft asset');
+    expect(rest).toHaveBeenCalledTimes(1);
+    expect(gh).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { id: 2 }, { draft: false }, { tag_name: 'v2.0.0' }, { target_commitish: previous },
+    { assets: [{ ...starter, id: 43 }, { ...starter, name: 'other.tgz' }] },
+    { assets: [{ ...starter, state: 'uploaded' }] },
+  ])('refuses deletion when the fresh release or asset has changed %#', async changes => {
+    const draft = existingRelease({ draft: true, assets: [starter] });
+    pagesMock.mockReturnValue([draft]);
+    rest.mockReturnValueOnce([ref()]).mockReturnValueOnce({ ...draft, ...changes });
+    await expect(import('../../src/release/publish.ts')).rejects.toThrow('Conflicting draft asset');
+    expect(rest).toHaveBeenLastCalledWith('releases/1');
     expect(gh).not.toHaveBeenCalled();
   });
 });
