@@ -100,10 +100,14 @@ it('confirms configured branch, labels and Priority while Codex quota is unknown
   ]) as unknown });
   expect(process.exitCode).toBe(0);
   const text = await check(config, 'text');
-  expect(text).toContain('  Selected branch: dev (configured).\n');
-  expect(text).toMatch(/^.+ \(.+\): confirmed · label_confirmed$/m);
+  expect(text.match(/delivery\.targetBranch/g)).toEqual(['delivery.targetBranch']);
+  expect(text).toContain('delivery.targetBranch (dev, configured): confirmed · branch_confirmed\n');
+  expect(text).toContain(`Labels confirmed: ${configuredLabels(config).size}\n`);
+  expect(text).toContain('Priority options confirmed: 1\n');
+  expect(text).not.toMatch(/label_confirmed|priority_confirmed/);
   expect(text).toContain('  Provider: codex. Model: model. Model catalog: confirmed.\n');
-  expect(text).toContain('unknown · quota_unavailable\n  timeout\n');
+  expect(text.match(/roles\.supervisor\.profile/g)).toEqual(['roles.supervisor.profile']);
+  expect(text).toContain('  Quota unknown: timeout.\n');
   expect(text).not.toContain('%');
   expect(text).not.toMatch(/[{}]/);
 });
@@ -112,7 +116,7 @@ it('includes available Priority options, missing labels and branch proposal with
   const config = fixture('claude');
   config.delivery.targetBranch = 'dev';
   config.priorities = [{ name: 'critical', option: 'Critical' }];
-  github(config, null, []);
+  github(config, null, [...configuredLabels(config).keys()].slice(0, 1));
   providerQuotas(failedQuota('timeout'), failedQuota('account_disabled'));
   const result: unknown = JSON.parse(await check(config));
   expect(result).toMatchObject({ valid: false, bindings: expect.arrayContaining([
@@ -123,7 +127,10 @@ it('includes available Priority options, missing labels and branch proposal with
   ]) as unknown });
   expect(process.exitCode).toBe(2);
   const text = await check(config, 'text');
-  expect(text).toContain(`delivery.targetBranch (dev): missing · branch_missing\n  Create from trunk at ${sha}.\n`);
+  expect(text).toContain(`delivery.targetBranch (dev, configured): missing · branch_missing\n  Create from trunk at ${sha}.\n`);
+  expect(text).toContain('Labels confirmed: 1\n');
+  expect(text).toMatch(/^.+ \(.+\): missing · label_missing$/m);
+  expect(text.match(/\bCritical\b/g)).toEqual(['Critical']);
   expect(text.match(/Available options: Urgent/g)).toEqual(['Available options: Urgent']);
   expect(text).toContain('incompatible · account_disabled\n  Provider: claude. Model: model. Model catalog: unknown.\n');
   expect(text).not.toMatch(/[{}]/);
@@ -168,7 +175,7 @@ it('reports timeouts as unknown and keeps confirmed exhausted quota', async () =
   ]) as unknown });
   expect(process.exitCode).toBe(3);
   expect(taskFieldsDriver().catalog).not.toHaveBeenCalled();
-  expect(await check(config, 'text')).toContain('confirmed · quota_exhausted\n  Remaining quota: 0%.\n');
+  expect(await check(config, 'text')).toContain('  Quota: 0% remaining.\n');
   expect(process.exitCode).toBe(3);
 });
 
@@ -233,7 +240,7 @@ it.each([
   expect(await check(config)).toContain(reason);
   expect(process.exitCode).toBe(code);
   const text = await check(config, 'text');
-  expect(text).toContain('  Selected branch: trunk (github-default).\n');
+  expect(text).toContain('delivery.targetBranch (trunk, github-default): confirmed · branch_confirmed\n');
   expect(text).toContain(`Model catalog: ${catalogComplete ? 'missing' : 'unknown'}.`);
 });
 
@@ -252,6 +259,9 @@ it('observes configured roles without repository readiness and lists proposed pr
     expect.objectContaining({ kind: 'quota', value: 'chosen', reason: 'quota_observed', remainingPercent: 80 }),
   ]) as unknown });
   expect(githubExec).not.toHaveBeenCalled();
+  const text = await check(config, 'text');
+  expect(text).toContain('  Quota: 80% remaining.\n');
+  expect(text).toContain('  Quota unknown: quota_unavailable.\n');
 });
 
 it.each([
