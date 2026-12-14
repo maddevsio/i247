@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { run } from '../../scripts/build/launcher-state.mjs';
+import { github, pages } from '../../src/release/github.ts';
 
 vi.mock('../../scripts/build/launcher-state.mjs');
+vi.mock('../../src/release/github.ts');
 const command = vi.mocked(run);
 const dev = 'a'.repeat(40);
 const root = process.cwd();
@@ -27,10 +28,10 @@ function proposal(override: string, tags: string) {
 
 test.each([['', '0.1.9'], ['0.2.0', '0.2.0']])('opens a release PR with proposal override %o', async (override, version) => {
   proposal(override, `${dev}\trefs/tags/v0.1.8\n`);
-  command.mockReturnValueOnce('').mockReturnValueOnce('- Advance delivery (abc123)');
-  command.mockImplementation((directory: string, executable: string) => {
-    if (executable !== 'gh') return '';
-    expect(readFileSync(join(directory, 'RELEASE.md'), 'utf8')).toContain('Advance delivery (abc123)');
+  command.mockReturnValueOnce('- Advance delivery (abc123)').mockReturnValue('');
+  vi.mocked(pages).mockReturnValue([]);
+  vi.mocked(github).mockImplementation((...args) => {
+    expect(readFileSync(args.at(-1)!, 'utf8')).toContain('Advance delivery (abc123)');
     return 'release-pr-url';
   });
   await import('../../src/release/prepare.ts');
@@ -39,10 +40,10 @@ test.each([['', '0.1.9'], ['0.2.0', '0.2.0']])('opens a release PR with proposal
     'version', version, '--no-git-tag-version', '--ignore-scripts', '--allow-same-version',
   ]);
   expect(command).toHaveBeenCalledWith(expect.any(String), 'git', ['push', 'origin', `HEAD:refs/heads/${branch}`]);
-  expect(command).toHaveBeenCalledWith(expect.any(String), 'gh', [
+  expect(github).toHaveBeenCalledWith(
     'pr', 'create', '--repo', 'maddevsio/i247', '--base', 'main', '--head', branch,
-    '--title', `Release i247 v${version}`, '--body-file', 'RELEASE.md',
-  ]);
+    '--title', `Release i247 v${version}`, '--body-file', expect.stringMatching(/\/RELEASE\.md$/),
+  );
   expect(command).toHaveBeenLastCalledWith(root, 'git', ['worktree', 'remove', '--force', expect.any(String)]);
   expect(console.log).toHaveBeenCalledWith('release-pr-url');
 });
@@ -70,8 +71,8 @@ test('uses the most recently published stable version as the changelog base', as
     { tag_name: 'v0.4.0', prerelease: true },
     { tag_name: 'unrelated', published_at: '2026-12-01' },
   ];
-  command.mockReturnValueOnce(releases.map(release => JSON.stringify(release)).join('\n'))
-    .mockReturnValueOnce('').mockReturnValueOnce(released);
+  vi.mocked(pages).mockReturnValue(releases);
+  command.mockReturnValueOnce('').mockReturnValueOnce(released);
   command.mockReturnValue('');
   await import('../../src/release/prepare.ts');
   expect(command).toHaveBeenCalledWith(root, 'git', ['fetch', '--no-tags', 'origin', 'refs/tags/v0.2.0']);

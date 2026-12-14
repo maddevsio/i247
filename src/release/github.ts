@@ -1,8 +1,11 @@
-import { run } from '../../scripts/build/launcher-state.mjs';
+import { githubNativeExec } from '../github/native.ts';
+import { githubReadTimeoutMs, githubRichResponseByteLimit } from '../github/transport-limits.ts';
 import { repository } from './version.ts';
 
 export function github(...args: string[]) {
-  return run(process.cwd(), 'gh', args, { stdio: ['ignore', 'pipe', 'inherit'] }).trim();
+  return githubNativeExec('gh', args, {
+    encoding: 'utf8', timeout: githubReadTimeoutMs, maxBuffer: githubRichResponseByteLimit,
+  }).trim();
 }
 
 export function api<T>(path: string, ...args: string[]): T {

@@ -1,26 +1,28 @@
 import { expect, test, vi } from 'vitest';
-import { run } from '../../scripts/build/launcher-state.mjs';
+import { githubNativeExec } from '../../src/github/native.ts';
+import { githubReadTimeoutMs, githubRichResponseByteLimit } from '../../src/github/transport-limits.ts';
 import { api, pages } from '../../src/release/github.ts';
 
-vi.mock('../../scripts/build/launcher-state.mjs');
+vi.mock('../../src/github/native.ts');
+const command = vi.mocked(githubNativeExec);
+const options = { encoding: 'utf8', timeout: githubReadTimeoutMs, maxBuffer: githubRichResponseByteLimit };
 
 test('reads all GitHub response pages through the repository endpoint', () => {
-  vi.mocked(run).mockReturnValue('{"id":1}\n{"id":2}\n');
+  command.mockReturnValue('{"id":1}\n{"id":2}\n');
   expect(pages('releases?per_page=100')).toEqual([{ id: 1 }, { id: 2 }]);
-  expect(run).toHaveBeenCalledWith(process.cwd(), 'gh', [
+  expect(command).toHaveBeenCalledWith('gh', [
     'api', 'repos/maddevsio/i247/releases?per_page=100', '--paginate', '--jq', '.[] | @json',
-  ], { stdio: ['ignore', 'pipe', 'inherit'] });
+  ], options);
 });
 
 test('returns an empty result when the paginated response has no entries', () => {
-  vi.mocked(run).mockReturnValue('');
+  command.mockReturnValue('');
   expect(pages('releases?per_page=100')).toEqual([]);
 });
 
 test('decodes a single API response and forwards request fields', () => {
-  vi.mocked(run).mockReturnValue('{"id":42}');
+  command.mockReturnValue('{"id":42}');
   const path = 'repos/maddevsio/i247/releases';
   expect(api('releases', '-F', 'draft=true')).toEqual({ id: 42 });
-  expect(run).toHaveBeenCalledWith(process.cwd(), 'gh', ['api', path, '-F', 'draft=true'],
-    { stdio: ['ignore', 'pipe', 'inherit'] });
+  expect(command).toHaveBeenCalledWith('gh', ['api', path, '-F', 'draft=true'], options);
 });

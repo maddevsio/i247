@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run as command } from '../../scripts/build/launcher-state.mjs';
-import { pages } from './github.ts';
+import { github, pages } from './github.ts';
 import { isReleaseTag, releaseVersion, repository } from './version.ts';
 
 const releaseBranchShaLength = 12;
@@ -45,8 +45,8 @@ try {
     exec('git', 'add', 'package.json', 'package-lock.json', 'RELEASE.md');
     exec('git', 'commit', '-m', `Prepare i247 v${version}`);
     exec('git', 'push', 'origin', `HEAD:refs/heads/${branch}`);
-    console.log(exec('gh', 'pr', 'create', '--repo', repository, '--base', 'main', '--head', branch,
-      '--title', `Release i247 v${version}`, '--body-file', 'RELEASE.md').trim());
+    console.log(github('pr', 'create', '--repo', repository, '--base', 'main', '--head', branch,
+      '--title', `Release i247 v${version}`, '--body-file', join(worktree, 'RELEASE.md')));
   } finally {
     run('git', 'worktree', 'remove', '--force', worktree);
   }
