@@ -17,7 +17,7 @@ const bootstrapSchema = z.looseObject({
 function repositoryFacts(root: string) {
   const raw = probe('gh', ['repo', 'view', '--json', 'nameWithOwner,defaultBranchRef,primaryLanguage,isInOrganization'], root);
   if (!raw) throw new VerbRefusal('Cannot detect GitHub repository; run gh auth login and gh repo view from the target checkout');
-  const repo = JSON.parse(raw) as { nameWithOwner: string; defaultBranchRef: { name: string }; primaryLanguage: { name: string } | null; isInOrganization: boolean };
+  const repo = JSON.parse(raw) as { nameWithOwner: string; defaultBranchRef: { name: string } | null; primaryLanguage: { name: string } | null; isInOrganization: boolean };
   const login = probe('gh', ['api', 'user', '--jq', '.login'], root);
   if (!login) throw new VerbRefusal('Cannot detect publishing login; run gh auth status');
   const workflows = probe('gh', ['api', `repos/${repo.nameWithOwner}/actions/workflows`], root);
@@ -28,7 +28,7 @@ function repositoryFacts(root: string) {
   const path = join(root, filename);
   const ci = existsSync(path) ? parse(readFileSync(path, 'utf8')) as { jobs: Record<string, { name?: string }> } : { jobs: { check: {} } };
   const jobs = Object.entries(ci.jobs).map(([id, job]) => job.name ?? id);
-  return { ...repo, login, workflow: filename.split('/').at(-1)!, jobs };
+  return { ...repo, defaultBranch: repo.defaultBranchRef?.name ?? 'none observed', login, workflow: filename.split('/').at(-1)!, jobs };
 }
 
 /** Render from the maintained example, preserving its field explanations. */
@@ -65,16 +65,21 @@ export function renderInitialConfig(root: string) {
   } });
   doc.setIn([...prefix, 'sensors'], { flow: { audience: [coordinator], thresholds: [{ path: 'readyWaiting', above: 0 }] } });
   for (const role of Object.keys(standard.roles)) doc.deleteIn(['roles', role, 'context']);
-  doc.commentBefore = ` Generated for ${facts.nameWithOwner}; default branch: ${facts.defaultBranchRef.name}; source language: ${facts.primaryLanguage?.name ?? 'unknown'}.\n Artifact language defaults to en; edit language and provider profiles for your team.\n Review detected CI job names and the manual CI identity contract before bootstrap.\n No delivery authority or actual T3 thread identity is inferred.`;
+  doc.commentBefore = ` Generated for ${facts.nameWithOwner}; default branch: ${facts.defaultBranch}; source language: ${facts.primaryLanguage?.name ?? 'unknown'}.\n Artifact language defaults to en; edit language and provider profiles for your team.\n Review detected CI job names and the manual CI identity contract before bootstrap.\n No delivery authority or actual T3 thread identity is inferred.`;
   parseConfig(doc.toJS(), root);
   return { id, text: String(doc) };
 }
 
 export async function runInit({ values, output }: CliContext) {
+  if (values.draft && values.defaults) throw new VerbRefusal('Use either --draft or --defaults');
   const path = resolve('i247.yaml');
   if (values.config && resolve(values.config) !== path) throw new VerbRefusal('init writes only the target root i247.yaml; run from the target root without --config');
   if (existsSync(path)) throw new VerbRefusal(`Refusing to overwrite ${path}; inspect it with i247 config check`);
   const generated = renderInitialConfig(process.cwd());
+  if (values.draft) {
+    output({ project: generated.id, draft: generated.text }, () => generated.text);
+    return;
+  }
   if (!values.defaults) {
     process.stdout.write(generated.text);
     if (!process.stdin.isTTY) throw new VerbRefusal('Confirmation requires a terminal; inspect the config facts and use --defaults for non-interactive initialization');

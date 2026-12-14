@@ -6,6 +6,6 @@
   "transport": [],
   "expected": {
     "exit": 0,
-    "output": { "next": "i247 init" }
+    "output": { "next": "i247 init --draft" }
   }
 }

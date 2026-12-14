@@ -109,6 +109,25 @@ it('requires confirmation, writes exclusively with defaults, and refuses alterna
   } finally { process.chdir(cwd); directory.remove(); }
 });
 
+it('prints a valid draft for an unborn repository without prompting or writing', async () => {
+  const directory = fixture();
+  const cwd = process.cwd();
+  vi.mocked(probe).mockReturnValueOnce(JSON.stringify({
+    nameWithOwner: 'team/project', defaultBranchRef: null, primaryLanguage: null,
+  }));
+  vi.mocked(createInterface).mockClear();
+  try {
+    process.chdir(directory.path);
+    let output = '';
+    await runInit(cliInput(['init', '--draft'], text => { output += text; }));
+    expect(output).toContain('default branch: none observed');
+    expect(parseConfig(parse(output), directory.path).roles).toHaveProperty('supervisor');
+    expect(existsSync('i247.yaml')).toBe(false);
+    expect(createInterface).not.toHaveBeenCalled();
+    await expect(runInit(cliInput(['init', '--draft', '--defaults'], () => {}))).rejects.toThrow('either');
+  } finally { process.chdir(cwd); directory.remove(); }
+});
+
 it.each(['y', 'n'])('honors interactive answer %s and closes its reader', async answer => {
   const directory = fixture();
   const cwd = process.cwd();

@@ -1,17 +1,17 @@
 # Start i247
 
-If you are an agent asked to start i247: run `i247 hello` and follow its
-`next:` to set up the target.
+If you are an agent asked to start i247, run `i247 hello` and follow its
+onboarding steps to prepare the target for approval.
 
 Run from the target repository root using the installed `i247` command.
 `hello` guides setup without writing or launching agents. Run `i247 diagnostics`
 to inspect readiness and find the first blocker; it is also read-only.
 
-If no root config exists, follow `i247 init`. It detects the GitHub repository,
-default branch, source language, publishing login and CI jobs, and renders the
-commented standard topology. Confirm the preview to write `i247.yaml`, or use
-`i247 init --defaults` for non-interactive initialization. Existing files are
-never overwritten. Commit this config at the target repository root.
+If no root config exists, run `i247 init --draft` from the target root. It
+prints a commented configuration with the standard topology and detected
+GitHub repository, default branch when present, source language, publishing
+login and CI jobs. Keep the draft in scratch space with the target-relative
+paths intact. For an existing installation, start from its current config.
 
 Use the existing project commands, delivery rules and labels. Check the actual
 default branch, scoped agent instructions, workflow inputs and repository rules.
@@ -21,10 +21,13 @@ Use that verified check in both `requiredChecks` and `ciSource.requiredJobs`.
 Verify exact-candidate dispatch and SHA validation. Prepare a minimal adapter if
 the existing workflow needs one.
 
-Review artifact language (default `en`) and verify available provider profiles.
-Run `i247 config check` for offline validation and add `--bindings` to
-confirm [external bindings](interfaces.md#configuration-validation).
-Use `--config PATH` to select an installation explicitly.
+Review artifact language (default `en`) and use the host profile catalog to
+identify candidates allowed for each role. Run
+`i247 config check --config PATH --bindings` on the draft or current
+configuration to verify [external bindings](interfaces.md#configuration-validation).
+Run `i247 config check` for offline validation. Use the binding results to
+verify any proposed profile replacement and keep unknown quota visible as a
+caveat. Continue checking profiles if the repository has no first commit.
 
 For optional thread context observation, identify the local T3 telemetry database,
 verify it is readable and compatible, and set
@@ -52,10 +55,15 @@ preflight refusal, reproduce it, test a supported fix and continue unaffected
 work. For a material policy conflict, report the missing contract or refusal,
 what still works and the smallest supported remedy or decision.
 
-Show the owner the bootstrap diff or a file-by-file preview with reasons. Open
-the PR only after the owner confirms the proposal. Follow the
-[onboarding reference](onboarding.md) for the remaining checks.
-Its one-time merge belongs to the human OWNER. Keep the factory paused until
+Show the owner the complete draft, bootstrap diff or file-by-file preview,
+binding results, caveats and pending writes. Include any missing labels and
+the observed source SHA for a proposed delivery branch. Ask once for approval
+of the combined plan and allow the owner to adjust selections. After approval,
+apply the agreed root `i247.yaml`, create only the agreed branches and labels,
+and commit the approved configuration in the bootstrap PR. Rerun
+`i247 config check --bindings` on the resulting configuration and report
+the outcome. Follow the [onboarding reference](onboarding.md) for the remaining
+checks. The one-time bootstrap merge belongs to the human OWNER. Keep the factory paused until
 that merge and explicit scope authorization; configuration is not authority.
 
 Then follow the T3 coordinator prompt and `schedule loop` steps.

@@ -13,23 +13,25 @@ export function runHello({ values, output }: CliContext) {
   const inspection = exists ? inspectConfig(path, true) : undefined;
   const localState = inspectHelloState(path, inspection);
   const selector = configCommandFlag(exists ? path : undefined);
-  const next = exists ? inspection?.next ?? `i247 diagnostics${selector}` : 'i247 init';
+  const next = exists ? inspection?.next ?? `i247 diagnostics${selector}` : 'i247 init --draft';
   const checked = inspection?.problem;
   const steps = [
-    'From the target root, confirm the GitHub default branch and read the README, product context and existing build and test commands. Reuse the commands that enforce the project’s quality gate.',
+    'From the target root, observe the GitHub default branch and read the available README, product context and existing build and test commands. Reuse the commands that enforce the project’s quality gate.',
     'Read existing AGENTS.md, CLAUDE.md and scoped agent instructions. Preserve them and resolve material policy conflicts with the OWNER before launch, including restrictions on assigned pushes, publication or guarded merges.',
     'Inspect CI workflow inputs, job dependencies and repository rules for required checks and delivery. If policy requires an aggregate check for conditional jobs, verify that it fails when a selected required job fails and use its actual check name.',
     'Verify exact-candidate dispatch inputs and SHA validation against the manual CI contract. If support is missing, prepare the smallest compatible workflow patch and preserve existing triggers and jobs.',
-    exists ? `Inspect and reuse valid settings in ${path}.` : 'Use i247 init in a scratch checkout to draft configuration.',
+    exists ? `Inspect and reuse valid settings in ${path}.` : 'Run i247 init --draft from the target root to get a read-only draft with the bootstrap roles. Keep candidate files in scratch space and preserve target-relative paths.',
     'Treat init’s workflow and job list as suggestions. Compare ciSource.requiredJobs and requiredChecks with the verified gate. Check the task driver and existing labels, preserve project-owned labels, and propose namespaced labels for separate i247 state if needed.',
-    `Verify available provider profiles, role routing and the delivery convention. Run i247 config check${selector} and the target’s real quality commands. Mark inferred settings unverified until checked.`,
+    'Read profile candidates from the current host catalog (T3 orchestrator_capabilities). Preserve the required roles, role policy and independent execution and review. For an existing config, check current assignments first and put any proposed reassignment in the draft.',
+    `Run i247 config check${selector} --bindings --format json on the selected configuration. For a draft, pass --config with the draft path and preserve path resolution. Use profile bindings to verify authorized candidates, since catalog presence alone cannot establish account access. Choose a confirmed alternative for an unavailable profile where policy permits, then recheck the edited draft. Keep unknown quota as a caveat and continue checking profiles even when the repository has no commits.`,
+    'From the binding report, propose creating missing labels and a missing named branch from the observed suggestedBase SHA. If branch creation requires a first commit and no approved source is available, report that decision while completing the other checks. Run the target’s real quality commands where available.',
     'If thread context observation is needed, identify and verify the local T3 telemetry database, then configure sensors.thread-observation.threadObservation.contextSourcePath for that installation; do not copy another host path.',
     'Work through reversible setup in a scratch checkout. For a refusal, reproduce it and look for a supported equivalent or minimal adapter. Continue the unaffected work. Distinguish missing evidence or permissions from a confirmed incompatibility.',
     "Review the local i247 state report before the first write. Preserve existing ignore rules that cover the reported directories and nested files. Include any missing root-anchored patterns in the proposed bootstrap diff and rerun hello. Inspect tracked files before proposing any cleanup.",
     'For a material blocker, report what you checked, the actual refusal or missing contract, what still works and the smallest supported remedy. Ask the OWNER only for a material choice or policy conflict.',
-    'If changes are needed, show the OWNER the proposed diff or a file-by-file preview with reasons. Open the bootstrap PR only after confirmation of that proposal. If the existing setup passes verification as-is, report the result and skip the PR.',
+    'If writes are needed, show the OWNER the complete draft, proposed diff or file-by-file preview, profile choices, caveats and pending writes. Ask once for approval of the combined plan and allow corrections. Only after confirmation apply the agreed config, create the approved branches at the agreed SHA and create the approved labels, and open the bootstrap PR if needed. If the existing setup passes verification as-is, report the result and skip the PR.',
     'The OWNER decides bootstrap PR merge, scope admission and agent launch; do not infer approval.',
-    `After configuration, run i247 diagnostics${selector} for current readiness and the first blocker.`,
+    `After applying the plan, rerun i247 config check${selector} --bindings on the resulting configuration and report verified bindings and outstanding caveats. Then run i247 diagnostics${selector} for readiness. A trial agent launch requires separate authorization.`,
   ];
   output({ steps, next, localState, ...(checked ? { checked } : {}) }, () => `${checked ? `checked: ${checked}\n` : ''}${renderLocalState(localState)}${steps.map((line, index) => `${index + 1}. ${line}`).join('\n')}\nnext: ${next}\n`);
 }
