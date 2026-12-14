@@ -58,11 +58,12 @@ export async function reportBindings(path: string, output: CliContext['output'])
 function renderBindings(bindings: Binding[]): string[] {
   const confirmed = { label: 0, priority: 0 };
   const lines: string[] = [];
-  for (const row of bindings) {
+  for (const [index, row] of bindings.entries()) {
     if (row.status === 'confirmed' && (row.kind === 'label' || row.kind === 'priority')) {
       confirmed[row.kind]++;
     } else if (row.kind === 'quota') {
-      lines.push(renderQuota(row));
+      // Profile observations emit quota immediately after the matching profile.
+      lines.push(renderQuota(row, bindings[index - 1].reason));
     } else {
       lines.push(renderBinding(row));
     }
@@ -93,8 +94,8 @@ function bindingDetail(row: Binding): string | undefined {
   return undefined;
 }
 
-function renderQuota(row: Binding): string {
-  return row.remainingPercent === undefined
-    ? `  Quota unknown: ${row.detail ?? row.reason}.`
-    : `  Quota: ${row.remainingPercent}% remaining.`;
+function renderQuota(row: Binding, profileReason: string): string {
+  if (row.remainingPercent !== undefined) return `  Quota: ${row.remainingPercent}% remaining.`;
+  const reason = row.detail ?? row.reason;
+  return reason === profileReason ? '  Quota unknown.' : `  Quota unknown: ${reason}.`;
 }

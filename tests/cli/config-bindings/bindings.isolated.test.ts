@@ -119,6 +119,10 @@ it('includes available Priority options, missing labels and branch proposal with
   github(config, null, [...configuredLabels(config).keys()].slice(0, 1));
   providerQuotas(failedQuota('timeout'), failedQuota('account_disabled'));
   const result: unknown = JSON.parse(await check(config));
+  expect(result).toHaveProperty('bindings', expect.arrayContaining([{
+    kind: 'quota', path: 'roles.supervisor.profile', value: 'chosen',
+    status: 'unknown', reason: 'quota_unavailable', detail: 'account_disabled',
+  }]));
   expect(result).toMatchObject({ valid: false, bindings: expect.arrayContaining([
     expect.objectContaining({ kind: 'branch', status: 'missing', reason: 'branch_missing', suggestedBase: { branch: 'trunk', sha } }),
     expect.objectContaining({ kind: 'label', status: 'missing' }),
@@ -132,7 +136,13 @@ it('includes available Priority options, missing labels and branch proposal with
   expect(text).toMatch(/^.+ \(.+\): missing · label_missing$/m);
   expect(text.match(/\bCritical\b/g)).toEqual(['Critical']);
   expect(text.match(/Available options: Urgent/g)).toEqual(['Available options: Urgent']);
-  expect(text).toContain('incompatible · account_disabled\n  Provider: claude. Model: model. Model catalog: unknown.\n');
+  expect(text).toContain([
+    'roles.supervisor.profile (chosen): incompatible · account_disabled',
+    '  Provider: claude. Model: model. Model catalog: unknown.',
+    '  Quota unknown.',
+    '',
+  ].join('\n'));
+  expect(text).not.toContain('Quota unknown: account_disabled');
   expect(text).not.toMatch(/[{}]/);
   expect(process.exitCode).toBe(2);
 });
