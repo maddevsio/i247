@@ -1,33 +1,43 @@
 import { resolve } from 'node:path';
 import { activateRuntime } from '../runtime/harness-runtime.js';
 import { updatePackage, updatePackageFromSource } from '../runtime/package-runtime.js';
+import { updatePublishedPackage } from '../runtime/published-package.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { requireCliOptions, type CliContext } from './input.js';
 
 const commonOptions = ['runtime', 'config', 'format'];
-const updateUsage = 'Select an installation with --runtime; update also requires --config and either --ref [--repo] or --artifact --sha --digest';
+const localPins = ['artifact', 'sha', 'digest'] as const;
+const updateUsage = 'Select an installation with --runtime; update also requires --config and either --ref [--repo], --release <version-or-sha> or --artifact --sha --digest';
 
-function updateClient(context: CliContext, root: string, log: (line: string) => void) {
+function updateClient(context: CliContext, root: string, identity: { sha?: string; version?: string; releaseNotes?: string }, log: (line: string) => void) {
   if (context.values.ref) {
     const values = requireCliOptions(context, ['config', 'ref'], [...commonOptions, 'ref', 'repo'], updateUsage);
+    identity.sha = values.ref;
     return updatePackageFromSource(root, values.config, values.ref, values.repo, log);
   }
-  const pins = ['artifact', 'sha', 'digest'] as const;
-  const values = requireCliOptions(context, ['config', ...pins], [...commonOptions, ...pins, 'package-version'], updateUsage);
+  if (context.values.release) {
+    const values = requireCliOptions(context, ['config', 'release'], [...commonOptions, 'release'], updateUsage);
+    return updatePublishedPackage(root, values.config, values.release, identity, log);
+  }
+  const values = requireCliOptions(context, ['config', ...localPins], [...commonOptions, ...localPins, 'package-version'], updateUsage);
+  Object.assign(identity, { sha: values.sha, version: values['package-version'] });
   return updatePackage(root, values.config, { artifact: values.artifact, sha: values.sha, digest: values.digest, version: values['package-version'] }, log);
 }
 
 export function runCliPackageRuntime(context: CliContext): void {
   const update = context.command === 'update';
-  const { runtime, format } = requireCliOptions(context, ['runtime'], update ? [...commonOptions, 'artifact', 'sha', 'digest', 'package-version', 'ref', 'repo'] : commonOptions, updateUsage);
+  const { runtime, format } = requireCliOptions(context, ['runtime'], update ? [...commonOptions, ...localPins, 'package-version', 'ref', 'repo', 'release'] : commonOptions, updateUsage);
   const root = resolve(runtime);
   const json = format === 'json';
+  const identity = {};
   const log = (line: string) => { (json ? process.stderr : process.stdout).write(`${line}\n`); };
+  const output = (result: object) => context.write(`${JSON.stringify({ command: context.command, runtime: root, ...identity, ...result })}\n`);
   try {
-    const restartRequired = update ? updateClient(context, root, log) : activateRuntime(root, null, log);
-    if (restartRequired) log('Restart any already-running i247 processes to use this release.');
-    if (json) context.write(`${JSON.stringify({ command: context.command, runtime: root, status: 'verified', restartRequired })}\n`);
+    const result = update ? updateClient(context, root, identity, log) : { restartRequired: activateRuntime(root, null, log) };
+    if (result.restartRequired) log('Restart any already-running i247 processes to use this release.');
+    if (json) output({ status: 'verified', ...result });
   } catch (error) {
+    if (json && update) output({ status: 'refused', reason: (error as Error).message });
     if (error instanceof VerbRefusal) throw error;
     throw new VerbRefusal(String(error));
   }

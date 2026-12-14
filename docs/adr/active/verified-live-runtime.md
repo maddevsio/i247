@@ -21,6 +21,8 @@ superseded_by: null
 - Development branches — test writes against isolated configured fixtures, never live issues.
 - Updates — explicitly install a resolved revision into a separate release with its own locked dependencies.
 - Activation — switch current atomically after candidate conformance and read-only smoke pass; retain the previous release for rollback.
+- Client updates — resolve a stable version or full source SHA to a published package, or build an explicitly pinned source commit.
+- Client activation — verify the published tag, manifest and digest. Check the selected launcher's source SHA and local configuration before switching.
 - Automatic updates — do not update on merge.
 
 ## Why

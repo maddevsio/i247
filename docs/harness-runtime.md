@@ -192,3 +192,20 @@ repository.
 ```sh
 i247 update --runtime /path/to/client --config /path/to/factory.yaml --ref aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --repo /path/to/i247
 ```
+
+Published updates use `curl` to read public i247 release assets. Use `--release` with a stable SemVer version
+(with or without the `v` prefix) or the full lowercase source SHA. Both selectors
+resolve the same archive. The updater checks the release manifest, Git tag,
+checksum, and package identity before running the candidate's local
+`config check`. A missing package can be built explicitly with `--ref`.
+
+```sh
+i247 update --runtime /path/to/client --config /path/to/factory.yaml --release v0.1.4 --format json
+```
+
+Successful updates exit 0 and return JSON with `status: "verified"`, the
+selected `version` and `sha`, and `releaseNotes` for a published package.
+A refused update exits 2. Package and compatibility refusals return
+`status: "refused"` and `reason`; configuration errors include the affected
+field and expected value when the candidate provides those details.
+Use `i247 config check --bindings` separately to check external bindings.

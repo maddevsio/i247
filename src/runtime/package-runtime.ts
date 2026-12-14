@@ -34,17 +34,23 @@ function readArtifact(path: string): Buffer {
   }
 }
 
-function verifyLauncher(launcher: string, cwd: string, sha: string, config: string): void {
+function verifyLauncher(launcher: string, cwd: string, sha: string): void {
   let version: string;
   try { version = runtimeCommand(launcher, ['--version'], cwd, process.env).trim(); }
   catch (error) { throw new Error(`Package launcher could not execute at ${resolve(cwd, launcher)}`, { cause: error }); }
   if (version !== sha) throw new Error('Installed package source SHA does not match the pinned revision');
+}
+
+function verifyConfig(launcher: string, cwd: string, config: string): void {
   try { runtimeCommand(launcher, ['--quiet', '--config', config, 'config', 'check'], cwd, process.env); }
-  catch (error) { throw new Error(`Package could not validate configuration at ${config}`, { cause: error }); }
+  catch (error) {
+    const diagnostics = String((error as Error).cause ?? '').trim();
+    throw new Error(`Package could not validate configuration at ${config}${diagnostics ? `: ${diagnostics}` : ''}`, { cause: error });
+  }
 }
 
 /** The caller obtains the artifact and its pins from a trusted source. */
-export function updatePackage(root: string, config: string, pin: PackagePin, log: (line: string) => void): boolean {
+export function updatePackage(root: string, config: string, pin: PackagePin, log: (line: string) => void) {
   if (!/^[a-f0-9]{40}$/.test(pin.sha) || !/^[a-f0-9]{64}$/.test(pin.digest)) {
     throw new Error('Package update requires a full source SHA and SHA-256 digest in lowercase hex');
   }
@@ -52,7 +58,8 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
   const bytes = readArtifact(pin.artifact);
   if (createHash('sha256').update(bytes).digest('hex') !== pin.digest) throw new Error('Package SHA-256 digest mismatch');
   const configPath = resolve(config);
-  return activateRuntime(root, (release, current) => {
+  let version = pin.version;
+  const restartRequired = activateRuntime(root, (release, current) => {
     commandPhase('unpack verified artifact');
     const archive = join(release, '.artifact.tgz');
     writeFileSync(archive, bytes);
@@ -62,21 +69,26 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
     if (manifest.name !== 'i247' || typeof manifest.version !== 'string' || (pin.version !== undefined && pin.version !== manifest.version)) {
       throw new Error('Package name or version does not match the selected i247 release');
     }
+    version = manifest.version;
     commandPhase('verify installed package and configuration');
     symlinkSync('i247.mjs', join(release, 'bin/i247'));
-    verifyLauncher('./bin/i247', release, pin.sha, configPath);
+    verifyLauncher('./bin/i247', release, pin.sha);
     if (current && alreadyActive(current, release, pin.digest)) {
-      verifyLauncher(resolve(root, 'bin/i247'), current, pin.sha, configPath);
+      const launcher = resolve(root, 'bin/i247');
+      verifyLauncher(launcher, current, pin.sha);
+      verifyConfig(launcher, current, configPath);
       log(`Package already active: i247 ${manifest.version} (${pin.sha}) at ${current}`);
       return null;
     }
+    verifyConfig('./bin/i247', release, configPath);
     writeFileSync(join(release, packageDigest), pin.digest);
     return `Package activated: i247 ${manifest.version} (${pin.sha}) at ${release}`;
   }, log);
+  return { restartRequired, sha: pin.sha, version };
 }
 
 /** Build a client artifact from a trusted, pinned commit and use normal package activation. */
-export function updatePackageFromSource(root: string, config: string, sha: string, repo: string | undefined, log: (line: string) => void, run = runtimeCommand): boolean {
+export function updatePackageFromSource(root: string, config: string, sha: string, repo: string | undefined, log: (line: string) => void, run = runtimeCommand) {
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Source update requires a full commit SHA for --ref');
   const scratch = mkdtempSync(join(tmpdir(), 'i247-source-'));
   const checkout = join(scratch, 'source');
