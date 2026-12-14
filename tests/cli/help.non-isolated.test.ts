@@ -53,3 +53,14 @@ it.each(commandCatalog)('parses the advertised $name usage', entry => {
 it('refuses extra command-help positionals rather than discarding them', () => {
   expect(() => runCli(['command-help', 'board', 'ignored-extra'], () => {})).toThrow('no extra arguments');
 });
+
+it('explains the required inputs for all three update modes', async () => {
+  let help = '';
+  await runCli(['update', '--help'], text => { help += text; });
+
+  expect(help).toContain('require --runtime <path> and --config <path>');
+  expect(help).toMatch(/--release <version-or-sha>.*stable SemVer version or full source commit SHA/);
+  expect(help).toMatch(/--ref <source-sha>.*full commit SHA.*--repo <git-repository>.*default: current directory/);
+  expect(help).toMatch(/--artifact <path>.*--sha <source-sha>.*--digest <sha256>/);
+  expect(help).toContain('--package-version <version>');
+});

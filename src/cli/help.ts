@@ -7,6 +7,13 @@ import * as stageHelp from './stage-help.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { acEvidenceExample, acEvidenceOption } from './ac-evidence-option.js';
 
+const updateHelp = `  All update modes require --runtime <path> and --config <path>.
+  --release <version-or-sha>  Install a published GitHub Releases package by stable SemVer version or full source commit SHA.
+  --ref <source-sha>          Build from source at a full commit SHA. Use --repo <git-repository> to select the repository (default: current directory).
+  --artifact <path>          Install a trusted local package. Requires --sha <source-sha> (full commit SHA) and --digest <sha256> (archive digest).
+                             Use --package-version <version> to verify the local package version.
+`;
+
 /** Parameter names live with the verb catalog; execution retains owning validators. */
 export function helpCatalog(values: Record<string, string | boolean | undefined>) {
   if (!values.role || values.all) return commandCatalog;
@@ -19,5 +26,5 @@ export function cliHelp(command: string | undefined, values: Record<string, stri
   if (!entry) throw new VerbRefusal('Unknown command; use i247 --help');
   const markdown = markdownEncoding(command);
   const acEvidenceHelp = command === 'task-impl' ? `  --ac-evidence JSON  ${acEvidenceOption.description}\n  Example: --ac-evidence '${acEvidenceExample}'\n` : '';
-  return `i247 ${entry.name} ${schemaFlags(entry.name)}\n${entry.description}\n${command === 'ci-status' ? `  --mode ${ciEvidence.ciModeSchema.options.join('|')}  CI identity (default follows delivery policy)\n` : ''}${acEvidenceHelp}  --format ${outputFormats(entry.name).join('|')}  Select output format\n  --input file.json${markdown ? '|file.md' : ''}|-  Whole request from JSON${markdown ? ' or Markdown' : ''} (use - for stdin); role/session stay startup flags\n  --input-format json|markdown  Override input detection\n${markdown ? `  Markdown body field: ${markdown.bodyField}\nExample (role/session stay startup flags):\n${markdown.example}` : ''}  --schema  Print input and output JSON Schema\n  --quiet  Suppress progress on stderr\n  --help  Show this help\n`;
+  return `i247 ${entry.name} ${schemaFlags(entry.name)}\n${entry.description}\n${command === 'ci-status' ? `  --mode ${ciEvidence.ciModeSchema.options.join('|')}  CI identity (default follows delivery policy)\n` : ''}${acEvidenceHelp}${command === 'update' ? updateHelp : ''}  --format ${outputFormats(entry.name).join('|')}  Select output format\n  --input file.json${markdown ? '|file.md' : ''}|-  Whole request from JSON${markdown ? ' or Markdown' : ''} (use - for stdin); role/session stay startup flags\n  --input-format json|markdown  Override input detection\n${markdown ? `  Markdown body field: ${markdown.bodyField}\nExample (role/session stay startup flags):\n${markdown.example}` : ''}  --schema  Print input and output JSON Schema\n  --quiet  Suppress progress on stderr\n  --help  Show this help\n`;
 }
