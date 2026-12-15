@@ -1,7 +1,7 @@
 import { scheduleRunner } from '../../src/schedules/schedule-run.js';
 import { scheduleLoopReporter } from '../../src/schedules/schedule-loop-observation.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
@@ -16,8 +16,11 @@ import type { ScheduleObservation } from '../../src/config/state/schema.js';
 
 const oldSha = 'a'.repeat(40), newSha = 'b'.repeat(40);
 const passAt = '2026-12-15T12:12:00Z';
+const now = Date.parse(passAt);
+afterEach(() => vi.useRealTimers());
 
 function externalSchedules() {
+  vi.setSystemTime(now);
   const s = scheduleInstallation(), root = join(s.temp.path, 'runtime');
   const release = join(root, 'release-a'), stable = join(root, 'bin/i247'), pinned = join(release, 'bin/i247');
   mkdirSync(join(release, 'dist'), { recursive: true });
@@ -29,25 +32,27 @@ function externalSchedules() {
   }])) });
   writeFileSync(s.file, stringify(s.config));
   registerBinding(s.config, 'coordinator', 'thread-coordinator', 'Controlled actual binding');
+  registerBinding(s.config, 'supervisor', 'thread-supervisor', 'Controlled actual binding');
   const bind = (id: string, invocation?: ScheduleObservation['invocation'], accepted = 'historical-settings', overrides: Partial<ScheduleObservation> = {}) => {
     const declaration = s.config.scheduling!.schedules[id];
     bindScheduleObservation(s.config, { role: 'coordinator', sessionId: 'thread-coordinator' }, {
       installationId: s.store.read()!.installation.id, scheduleId: id, backend: 't3', schedulerId: 'host-' + id,
       invocation, observedAt: passAt, source: 'Controlled backend readback', availability: 'observed', enabled: true,
-      nextRunAt: '2026-12-15T12:13:00Z', ownerSession: 'thread-coordinator', recipients: {}, acceptedRevision: accepted,
+      nextRunAt: '2026-12-15T12:13:00Z', ownerSession: 'thread-coordinator', recipients: { supervisor: 'thread-supervisor' }, acceptedRevision: accepted,
       timing: declaration.timing, contents: declaration.contents, lastAttempt: { at: passAt, result: 'success' }, ...overrides,
-    }, Date.parse(passAt));
+    }, now);
   };
   return { ...s, root, stable, pinned, bind };
 }
 
 it('reports stable, pinned, unconfirmed and verified external invocations from observed schedule receipts', () => {
   const s = externalSchedules();
-  s.bind('stable', { launcher: s.stable, lastAttemptSha: oldSha });
+  s.bind('stable', { launcher: s.stable, lastAttemptSha: oldSha },
+    effectiveScheduleRevision(s.config, s.config.scheduling!.schedules.stable));
   s.bind('pinned', { launcher: s.pinned, lastAttemptSha: oldSha });
   s.bind('successful', { launcher: s.stable, lastAttemptSha: oldSha });
   s.bind('stable', { launcher: s.stable }, 'historical-settings', {
-    schedulerId: 'older-host', observedAt: '2026-12-15T12:10:00Z',
+    schedulerId: 'older-host', observedAt: passAt, enabled: false, nextRunAt: null,
     lastAttempt: { at: '2026-12-15T12:10:00Z', result: 'failed' },
   });
   s.bind('unknown', undefined, 'historical-settings', { lastAttempt: undefined });
@@ -63,8 +68,42 @@ it('reports stable, pinned, unconfirmed and verified external invocations from o
     expect.objectContaining({ component: 'Schedule successful settings', state: 'healthy', evidence: asymmetric.stringContaining('Observed active settings changed') }),
   ]));
   const lines = renderUpdateFindings(summary).join('\n');
-  expect(lines).toContain('stable (t3) · last pass success');
+  expect(lines).toContain('stable (t3) · last recorded pass success');
   expect(lines).toContain('Perform authorized follow-up');
+});
+
+it('preserves historical passes without confirming disabled, stale or ambiguous timers on the new SHA', () => {
+  const s = externalSchedules();
+  const invocation = { launcher: s.stable, lastAttemptSha: newSha };
+  const selected = (id: string) => effectiveScheduleRevision(s.config, s.config.scheduling!.schedules[id]);
+  s.bind('stable', invocation, selected('stable'), { enabled: false, nextRunAt: null });
+  const older = '2026-12-01T12:12:00Z';
+  s.bind('pinned', invocation, selected('pinned'), { observedAt: older, lastAttempt: { at: older, result: 'success' } });
+  s.bind('successful', invocation, selected('successful'));
+  s.bind('successful', invocation, selected('successful'), { schedulerId: 'second-enabled-host' });
+  const observed = observeUpdateSchedules(s.file);
+  const { findings } = scheduleUpdateFindings(observed, observed, s.root, newSha);
+  expect(findings).toEqual(expect.arrayContaining([
+    expect.objectContaining({ component: 'Schedule stable (t3)', state: 'unavailable' }),
+    expect.objectContaining({ component: 'Schedule pinned (t3)', state: 'unavailable', evidence: asymmetric.stringContaining('stale') }),
+    expect.objectContaining({ component: 'Schedule successful (t3)', state: 'unavailable', evidence: asymmetric.stringContaining('Multiple actually active') }),
+  ]));
+  expect(observed).toMatchObject({ schedules: [{ id: 'stable', lastAttempt: { at: passAt, result: 'success' } },
+    { id: 'pinned', lastAttempt: { at: older, result: 'success' } }, { id: 'unknown' },
+    { id: 'successful', lastAttempt: { at: passAt, result: 'success' } }] });
+});
+
+it('reports the observed settings transition alongside a different selected revision', () => {
+  const s = externalSchedules();
+  s.bind('stable', { launcher: s.stable }, 'revision-a');
+  const before = observeUpdateSchedules(s.file);
+  s.bind('stable', { launcher: s.stable }, 'revision-b');
+  const selected = effectiveScheduleRevision(s.config, s.config.scheduling!.schedules.stable);
+  const result = scheduleUpdateFindings(before, observeUpdateSchedules(s.file), s.root, newSha);
+  const finding = result.findings.find(row => row.component === 'Schedule stable settings');
+  expect(finding?.state).toBe('pending');
+  expect(finding?.evidence).toContain('Observed active settings changed from revision-a to revision-b.');
+  expect(finding?.evidence).toContain(`Observed settings revision revision-b differs from selected settings ${selected}.`);
 });
 
 it('preserves separate unavailable evidence when the selected configuration cannot be observed', () => {

@@ -7,7 +7,7 @@ import { scheduleHealthLine } from '../locales/locale-catalog.js';
 type Row = ScheduleInventory['schedules'][number];
 type Health = 'active' | 'disabled' | 'stopped' | 'completed' | 'unknown' | 'missing' | 'stale' | 'unavailable'
   | 'overdue' | 'failed' | 'duplicate' | 'obsolete-recipient' | 'pending';
-type Finding = { status: Health; action: boolean; reason: string };
+type Finding = { status: Health; action: boolean; reason: string; current?: ScheduleObservation };
 const finding = (status: Health, action: boolean, reason: string): Finding => ({ status, action, reason });
 
 type Writer = Pick<CoreState['guards'][string], 'pid' | 'processInstance'>;
@@ -35,12 +35,13 @@ function builtinHealth(row: Row, now: number, writer?: Writer): Finding {
   const current = writer && latestReceipt(row, writer);
   if (current?.enabled && row.expected === 'disabled') return finding('pending', false, 'Loop still has this schedule enabled');
   if (row.expected !== 'enabled') return finding(row.expected, false, 'Schedule is not expected to run');
-  return builtinOutcome(row, current, now);
+  const invalid = current?.enabled === true && observationHealth(row, current, now);
+  if (invalid) return { ...invalid, action: false };
+  const outcome = builtinOutcome(row, current, now);
+  return current?.enabled === true ? { ...outcome, current } : outcome;
 }
 
 function builtinOutcome(row: Row, current: ScheduleObservation | undefined, now: number): Finding {
-  const invalid = current?.enabled === true && observationHealth(row, current, now);
-  if (invalid) return { ...invalid, action: false };
   const routing = obligationRouting(row, current);
   if (routing) return { ...routing, action: false };
   const failure = failedAttempt(current ?? latestReceipt(row));
@@ -80,7 +81,8 @@ function classify(inventory: ScheduleInventory, row: Row, now: number): Finding 
   if (row.expected !== 'enabled') return observed.enabled === false
     ? finding(row.expected, false, `Intentionally ${row.expected}; no enable or restart requested`)
     : finding('pending', true, `Expected ${row.expected}; backend has not confirmed disabled state`);
-  return enabledHealth(inventory, row, observed, now);
+  const outcome = enabledHealth(inventory, row, observed, now);
+  return observed.enabled === true ? { ...outcome, current: observed } : outcome;
 }
 
 function observationHealth(row: Row, observed: ScheduleObservation, now: number): Finding | undefined {
