@@ -19,13 +19,13 @@ const cleanupPull = z.object({ number: githubNumberSchema, merged: z.boolean(), 
 export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: string, issue: number, checkout?: string) {
   const candidate = cleanupCandidate(config, actor, projectId, issue);
   const owned = ownedCleanupCheckout(candidate, actor, issue, checkout);
-  const { record } = owned;
-  const nothing = () => ({ command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: candidate.assignment.owner, removed: [], next: 'nothing to remove; finish' });
+  const { record, assignment } = owned;
+  const nothing = () => ({ command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: assignment.owner, removed: [], next: 'nothing to remove; finish' });
   if (record.plan?.done) return nothing();
   const target = observeCleanupTarget(owned, candidate);
   const local = verifyPreservedWork(owned, candidate, target);
   const removed = removeOwnedCheckout(owned, candidate, local);
-  return { command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: candidate.assignment.owner, removed, next: `Removed ${removed.join(' and ')}; finish` };
+  return { command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: assignment.owner, removed, next: `Removed ${removed.join(' and ')}; finish` };
 }
 
 function cleanupCandidate(config: FactoryConfig, actor: Actor, projectId: string, issue: number) {
@@ -36,26 +36,34 @@ function cleanupCandidate(config: FactoryConfig, actor: Actor, projectId: string
   const task = cleanupIssue.parse(github(`repos/${settings.repository}/issues/${issue}`));
   requireGithubIdentity('issue number', task.number, issue);
   const state = issueProtocolState(settings, task);
-  const assignment = [state?.assignment, ...state?.decisionAssignments ?? []].find(a => a?.role === actor.role && a.sessionId === actor.sessionId);
-  if (!assignment) throw new VerbRefusal('Cleanup requires your own task assignment');
-  const pr = state!.requests.findLast(r => r.publication?.status === 'published')?.publication?.pr;
+  if (!state) throw new VerbRefusal('Cleanup requires your own task assignment');
+  const assignments = [state.assignment, ...state.decisionAssignments].reverse()
+    .filter(a => a !== null)
+    .filter(a => a.role === actor.role && a.sessionId === actor.sessionId)
+    .sort((left, right) => Number(right.active) - Number(left.active));
+  if (!assignments.length) throw new VerbRefusal('Cleanup requires your own task assignment');
+  const pr = state.requests.findLast(r => r.publication?.status === 'published')?.publication?.pr;
   if (task.state !== 'closed' || !pr) throw new VerbRefusal('Cleanup requires merged PR and closed issue');
   const pull = cleanupPull.parse(github(`repos/${settings.repository}/pulls/${pr}`));
   requireGithubIdentity('pull request number', pull.number, pr);
   if (!pull.merged) throw new VerbRefusal('Cleanup requires merged PR and closed issue');
-  return { settings, assignment, pr, pull };
+  return { settings, assignments, pr, pull };
 }
 
 function ownedCleanupCheckout(candidate: ReturnType<typeof cleanupCandidate>, actor: Actor, issue: number, checkout?: string) {
-  const { settings, assignment } = candidate;
-  const context = taskCheckout({ repository: settings.repository, issue, assignmentId: assignment.id, ...actor }, checkout);
-  const { record } = context;
-  if (!record) throw new VerbRefusal('No owned checkout binding; record it through your own task-start, task-impl or decision verb before delivery');
+  for (const assignment of candidate.assignments) {
+    const context = taskCheckout({ repository: candidate.settings.repository, issue, assignmentId: assignment.id, ...actor }, checkout);
+    if (context.record) return verifyCleanupCheckout(context, context.record, assignment);
+  }
+  throw new VerbRefusal('No owned checkout binding; record it through your own task-start, task-impl or decision verb before delivery');
+}
+
+function verifyCleanupCheckout(context: ReturnType<typeof taskCheckout>, record: NonNullable<typeof context.record>, assignment: ReturnType<typeof cleanupCandidate>['assignments'][number]) {
   const list = context.trees();
   const main = list[0].path;
   if (record.path === main || record.branch === list[0].branch) throw new VerbRefusal('Cleanup cannot remove the main checkout or branch');
   if (context.cwd !== record.path && !(record.plan && context.cwd === main)) throw new VerbRefusal('Caller checkout does not match the task/session binding');
-  return { context, record, list, main };
+  return { context, record, list, main, assignment };
 }
 type OwnedCleanup = ReturnType<typeof ownedCleanupCheckout>;
 type CleanupCandidate = ReturnType<typeof cleanupCandidate>;

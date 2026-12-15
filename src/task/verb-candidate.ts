@@ -16,9 +16,17 @@ export function prepareVerbCandidate(context: VerbContext, input: OwnedVerbInput
   if (decision) progress?.(`${input.command}: recording decision and observing candidate readiness...\n`);
   const candidate = { ...context, input, assignment, pull, checkout };
   rejectChangedHead(candidate);
-  if (['task-start', 'task-impl', 'review', 'decide'].includes(input.command)) bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor, checkout, candidateFacts?.pull.head.sha);
+  if (['task-start', 'task-impl', 'review', 'decide'].includes(input.command)) {
+    const released = decision ? releasedDecisionAssignments(context, assignment!) : [];
+    bindTaskCheckout(settings.repository, input.issue, assignment!.id, actor, checkout, candidateFacts?.pull.head.sha, ...(released.length ? [released] as const : []));
+  }
   requireWorkerResult(candidate);
   return candidate;
+}
+
+function releasedDecisionAssignments({ state, actor }: VerbContext, current: NonNullable<VerbContext['state']>['decisionAssignments'][number]) {
+  return state!.decisionAssignments.filter(a => !a.active && a.role === actor.role && a.sessionId === actor.sessionId
+    && a.scope.some(id => current.scope.includes(id))).map(a => a.id);
 }
 
 export type CandidateContext = ReturnType<typeof prepareVerbCandidate>;

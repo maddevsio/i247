@@ -90,3 +90,72 @@ it('preserves unrelated task reservations and unconfirmed release history', () =
   expect(records()).toHaveLength(1);
   expect(() => start(successor)).toThrow('another task/session');
 });
+
+function reviewCycle() {
+  const input = { projectId: 'example', issue: 8 };
+  runTaskVerb(f.config, actors.implementer, { ...input, command: 'task-impl', pr: 17, summary: 'Candidate ready' });
+  fs.rmSync(join(common, 'factory-checkouts', records()[0]));
+  f.config.githubReadiness!.taskDefaults!.outcomes.push({ id: 'DECISION', meaning: 'Review', source: 'review', next: 'Review', requiredForDelivery: false });
+  const replacement = join(directory.path, 'replacement');
+  fs.mkdirSync(replacement);
+  let listed = true;
+  overrideExecResponse((command, args) => {
+    if (command !== 'git') return;
+    if (args?.includes('list')) {
+      const first = listed ? `worktree ${own}\0HEAD ${candidateSha}\0detached\0\0` : '';
+      return `worktree ${directory.path}\0HEAD ${candidateSha}\0branch refs/heads/main\0\0${first}worktree ${replacement}\0HEAD ${candidateSha}\0detached\0\0`;
+    }
+    if (args?.includes('status')) return '';
+    if (args?.includes('rev-list')) return '0';
+    if (!args?.includes('remove')) return;
+    listed = false; fs.rmSync(own, { recursive: true }); return '';
+  });
+  return {
+    replacement,
+    assign: (actor = actors.reviewer) => runTaskVerb(f.config, actors.coordinator, { ...input, command: 'task-assign', targetRole: actor.role, targetSession: actor.sessionId }),
+    release: () => runTaskVerb(f.config, actors.coordinator, { ...input, command: 'task-release', targetRole: actors.reviewer.role }),
+    review: (verdict: string, actor = actors.reviewer) => runTaskVerb(f.config, actor, { ...input, command: 'review', pr: 17, verdict, notes: 'Independent check' }),
+    cleanup: () => runTaskVerb(f.config, actors.reviewer, { ...input, command: 'task-cleanup' }),
+  };
+}
+
+it('transfers the detached binding after release and reassignment and cleans the reviewed checkout', () => {
+  const cycle = reviewCycle();
+  const first = cycle.assign();
+  cycle.review('changes');
+  cycle.release();
+  const second = cycle.assign();
+  expect(second.requestId).not.toBe(first.requestId);
+  const remove = vi.mocked(fs.rmSync).getMockImplementation()!;
+  vi.mocked(fs.rmSync).mockImplementationOnce((file, options) => {
+    if (String(file).includes('factory-checkouts')) throw new Error('binding removal failed');
+    remove(file, options);
+  });
+  expect(() => cycle.review('approve')).toThrow('binding removal failed');
+  expect(records()).toHaveLength(2);
+  cycle.review('approve');
+  expect(f.state().decisions.at(-1)).toMatchObject({ assignmentId: second.requestId, sha: candidateSha });
+  expect(records()).toHaveLength(1);
+  const receipt: unknown = JSON.parse(fs.readFileSync(join(common, 'factory-checkouts', records()[0]), 'utf8'));
+  expect(receipt).toHaveProperty(['identity', 'assignmentId'], second.requestId);
+  vi.mocked(process.cwd).mockReturnValue(cycle.replacement);
+  expect(() => cycle.review('approve')).toThrow('already bound');
+  f.issues.get(8)!.state = 'closed'; f.pull.merged = true;
+  expect(() => cycle.cleanup()).toThrow('does not match');
+  vi.mocked(process.cwd).mockReturnValue(own);
+  expect(cycle.cleanup()).toMatchObject({ removed: [own] });
+});
+
+it('allows a replacement reviewer to publish when the previous checkout is unavailable', () => {
+  const cycle = reviewCycle();
+  cycle.assign();
+  cycle.review('changes');
+  cycle.release();
+  const replacement = { ...actors.reviewer, sessionId: 'replacement' };
+  const assigned = cycle.assign(replacement);
+  expect(() => cycle.review('approve', replacement)).toThrow('another task/session');
+  fs.rmSync(own, { recursive: true });
+  vi.mocked(process.cwd).mockReturnValue(cycle.replacement);
+  cycle.review('approve', replacement);
+  expect(f.state().decisions.at(-1)).toMatchObject({ assignmentId: assigned.requestId, sha: candidateSha });
+});
