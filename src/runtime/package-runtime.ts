@@ -6,8 +6,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { commandPhase } from '../platform/command-progress.js';
 import { activateRuntime, runtimeCommand } from './harness-runtime.js';
 
+import { archiveDigest, fullSourceSha, packageDigest, packageIdentityReceipt } from './package-provenance.js';
+
 type PackagePin = { artifact: string; sha: string; digest: string; version?: string };
-const packageDigest = '.package-digest';
 
 function packageContents(root: string) {
   return Object.fromEntries(readdirSync(root, { recursive: true, withFileTypes: true }).map(entry => {
@@ -50,16 +51,17 @@ function verifyConfig(launcher: string, cwd: string, config: string): void {
 }
 
 /** The caller obtains the artifact and its pins from a trusted source. */
-export function updatePackage(root: string, config: string, pin: PackagePin, log: (line: string) => void) {
-  if (!/^[a-f0-9]{40}$/.test(pin.sha) || !/^[a-f0-9]{64}$/.test(pin.digest)) {
+export function updatePackage(root: string, config: string | undefined, pin: PackagePin, log: (line: string) => void) {
+  if (!fullSourceSha.test(pin.sha) || !archiveDigest.test(pin.digest)) {
     throw new Error('Package update requires a full source SHA and SHA-256 digest in lowercase hex');
   }
   commandPhase('verify artifact');
   const bytes = readArtifact(pin.artifact);
   if (createHash('sha256').update(bytes).digest('hex') !== pin.digest) throw new Error('Package SHA-256 digest mismatch');
-  const configPath = resolve(config);
+  const configPath = config === undefined ? undefined : resolve(config);
   let version = pin.version;
   const restartRequired = activateRuntime(root, (release, current) => {
+    if (!configPath && current) throw new Error('An existing runtime requires --config for compatibility validation');
     commandPhase('unpack verified artifact');
     const archive = join(release, '.artifact.tgz');
     writeFileSync(archive, bytes);
@@ -73,15 +75,16 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
     commandPhase('verify installed package and configuration');
     symlinkSync('i247.mjs', join(release, 'bin/i247'));
     verifyLauncher('./bin/i247', release, pin.sha);
-    if (current && alreadyActive(current, release, pin.digest)) {
+    if (configPath && current && alreadyActive(current, release, pin.digest)) {
       const launcher = resolve(root, 'bin/i247');
       verifyLauncher(launcher, current, pin.sha);
       verifyConfig(launcher, current, configPath);
       log(`Package already active: i247 ${manifest.version} (${pin.sha}) at ${current}`);
       return null;
     }
-    verifyConfig('./bin/i247', release, configPath);
+    if (configPath) verifyConfig('./bin/i247', release, configPath);
     writeFileSync(join(release, packageDigest), pin.digest);
+    writeFileSync(join(release, packageIdentityReceipt), JSON.stringify({ sha: pin.sha, version, digest: pin.digest }));
     return `Package activated: i247 ${manifest.version} (${pin.sha}) at ${release}`;
   }, log);
   return { restartRequired, sha: pin.sha, version };
@@ -89,7 +92,7 @@ export function updatePackage(root: string, config: string, pin: PackagePin, log
 
 /** Build a client artifact from a trusted, pinned commit and use normal package activation. */
 export function updatePackageFromSource(root: string, config: string, sha: string, repo: string | undefined, log: (line: string) => void, run = runtimeCommand) {
-  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Source update requires a full commit SHA for --ref');
+  if (!fullSourceSha.test(sha)) throw new Error('Source update requires a full commit SHA for --ref');
   const scratch = mkdtempSync(join(tmpdir(), 'i247-source-'));
   const checkout = join(scratch, 'source');
   const env = { ...process.env, npm_config_cache: join(scratch, 'cache') };

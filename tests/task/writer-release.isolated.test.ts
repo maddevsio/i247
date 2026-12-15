@@ -33,7 +33,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
   let defaultBranch = 'main';
   let repositoryResult: ReturnType<typeof processes.spawnSync> | undefined;
   let branch = 'feature', dirty = '', remote = 'a', common = '.git', marker = false, activated = false, saved = 'a';
-  vi.spyOn(fs, 'existsSync').mockImplementation(path => String(path).endsWith('.verified-runtime.json') ? marker : activated);
+  vi.spyOn(fs, 'existsSync').mockImplementation(path => String(path).endsWith('.verified-runtime.json') ? marker : activated && !String(path).endsWith('.package-digest'));
   vi.spyOn(fs, 'realpathSync').mockReturnValue(source);
   const readFilesystem = vi.mocked(fs.readFileSync).getMockImplementation()!;
   vi.spyOn(fs, 'readFileSync').mockImplementation((path, options) => String(path).endsWith('.verified-runtime.json') ? JSON.stringify({ sha: saved }) : readFilesystem(path, options));
@@ -228,4 +228,44 @@ it('allows sequential desired target edits only on a verified writer while retai
     expect(fs.readFileSync(file, 'utf8')).toBe(before);
     scoped();
   } finally { temp.remove(); external.remove(); }
+});
+
+it('admits a locally activated package through upstream changes and refuses mismatched provenance', () => {
+  const temp = temporaryDirectory('package-writer-');
+  const root = process.cwd();
+  const launcher = paths.join(temp.path, 'bin/i247');
+  const sha = 'a'.repeat(40);
+  const digest = 'd'.repeat(64);
+  const files = new Map<string, string>([
+    [paths.join(temp.path, 'current'), root],
+    [launcher, paths.join(root, 'bin/i247')],
+    [paths.join(root, '.package-digest'), digest],
+    [paths.join(root, 'package.json'), JSON.stringify({ name: 'i247', version: '0.2.0' })],
+    [paths.join(root, 'dist/release.json'), JSON.stringify({ sha })],
+  ]);
+  vi.stubEnv('HARNESS_RUNTIME', temp.path);
+  vi.mocked(fs.existsSync).mockImplementation(path => files.has(String(path)));
+  vi.mocked(fs.realpathSync).mockImplementation(path => files.get(String(path))!);
+  vi.mocked(fs.readFileSync).mockImplementation(path => files.get(String(path))!);
+  const spawn = vi.mocked(processes.spawnSync);
+  const admit = () => requireReleasedWriter(false, 'i247.yaml');
+  const receipt = paths.join(root, '.package-identity.json');
+  try {
+    spawn.mockClear();
+    admit(); // A legacy package installed through v0.1.0.
+    files.set(receipt, JSON.stringify({ sha, digest, version: '0.2.0' }));
+    for (const upstream of ['advanced', 'diverged']) {
+      spawn.mockReturnValue({ status: 0, stdout: upstream } as ReturnType<typeof processes.spawnSync>);
+      admit();
+      expect(trustedLauncher()).toBe(launcher);
+    }
+    expect(spawn).not.toHaveBeenCalled();
+    spawn.mockReturnValue({ status: 1 } as ReturnType<typeof processes.spawnSync>);
+    files.set(receipt, JSON.stringify({ sha: 'b'.repeat(40), digest, version: '0.2.0' }));
+    expect(admit).toThrow('Live writes require');
+    files.set(paths.join(root, '.package-digest'), 'unverified');
+    expect(admit).toThrow('Live writes require');
+    files.delete(paths.join(temp.path, 'current'));
+    expect(admit).toThrow('Live writes require');
+  } finally { temp.remove(); }
 });

@@ -17,15 +17,21 @@ function parts(version: string) {
   return version.split('.').map(BigInt);
 }
 
+export function newerRelease(version: string, baseline: string): boolean {
+  return newerParts(parts(version), parts(baseline));
+}
+
+function newerParts(candidate: bigint[], baseline: bigint[]) {
+  const difference = candidate.findIndex((part, index) => part !== baseline[index]);
+  return difference >= 0 && candidate[difference] > baseline[difference];
+}
+
 export function releaseVersion(baseline: string, tags: string[], override?: string) {
   if (override) {
     parts(override);
     return override;
   }
   const candidates = tags.filter(isReleaseTag).map(tag => tag.slice(1));
-  const [major, minor, patch] = [baseline, ...candidates].map(parts).reduce((highest, candidate) => {
-    const difference = candidate.findIndex((part, index) => part !== highest[index]);
-    return difference >= 0 && candidate[difference] > highest[difference] ? candidate : highest;
-  });
+  const [major, minor, patch] = [baseline, ...candidates].map(parts).reduce((highest, candidate) => newerParts(candidate, highest) ? candidate : highest);
   return major === 0n ? `${major}.${minor}.${patch + 1n}` : `${major}.${minor + 1n}.0`;
 }

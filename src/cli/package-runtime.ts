@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
-import { activateRuntime } from '../runtime/harness-runtime.js';
+import { checkRelease } from '../runtime/release-check.js';
+import { activateRuntime, runtimeRoot } from '../runtime/harness-runtime.js';
 import { updatePackage, updatePackageFromSource } from '../runtime/package-runtime.js';
 import { updatePublishedPackage } from '../runtime/published-package.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -24,8 +25,23 @@ function updateClient(context: CliContext, root: string, identity: { sha?: strin
   return updatePackage(root, values.config, { artifact: values.artifact, sha: values.sha, digest: values.digest, version: values['package-version'] }, log);
 }
 
+function reportReleaseCheck(context: CliContext) {
+  const root = context.values.runtime ? resolve(context.values.runtime) : runtimeRoot();
+  const values = { ...context.values };
+  if (!context.explicitConfig) delete values.config;
+  requireCliOptions({ ...context, values }, ['check'], ['check', 'runtime', 'format'], '--check accepts only --runtime and --format');
+  const result = checkRelease(root);
+  const { active, latest } = result;
+  context.output({ command: 'update', runtime: root, ...result }, () => [
+    result.status, `Active: ${active ? `i247 ${active.version} (${active.sha})` : 'unknown'}`,
+    ...(latest ? [`Latest: i247 ${latest.version} (${latest.sha})`, latest.releaseNotes] : []),
+    ...('reason' in result ? [result.reason] : []), '',
+  ].join('\n'));
+}
+
 export function runCliPackageRuntime(context: CliContext): void {
   const update = context.command === 'update';
+  if (update && context.values.check) return reportReleaseCheck(context);
   const { runtime, format } = requireCliOptions(context, ['runtime'], update ? [...commonOptions, ...localPins, 'package-version', 'ref', 'repo', 'release'] : commonOptions, updateUsage);
   const root = resolve(runtime);
   const json = format === 'json';

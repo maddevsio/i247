@@ -7,7 +7,9 @@ import * as stageHelp from './stage-help.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { acEvidenceExample, acEvidenceOption } from './ac-evidence-option.js';
 
-const updateHelp = `  All update modes require --runtime <path> and --config <path>.
+const updateHelp = `  Installation modes require --runtime <path> and --config <path>.
+  --check                     Read release metadata only. Exits 0 for up-to-date, update-available and unknown.
+                              Defaults to the current installation; accepts --runtime <path> and --format json.
   --release <version-or-sha>  Install a published GitHub Releases package by stable SemVer version or full source commit SHA.
   --ref <source-sha>          Build from source at a full commit SHA. Use --repo <git-repository> to select the repository (default: current directory).
   --artifact <path>          Install a trusted local package. Requires --sha <source-sha> (full commit SHA) and --digest <sha256> (archive digest).

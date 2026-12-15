@@ -11,8 +11,16 @@ const handoffOutput = genericOutput.extend({ command: text, alias: text, next: t
 const runtimeOutput = genericOutput.extend({ command: text, runtime: text, status: z.literal('verified') });
 const packageRuntimeOutput = runtimeOutput.extend({ restartRequired: boolean });
 const updateIdentity = { sha: text.optional(), version: text.optional(), releaseNotes: text.optional() };
+const releaseIdentity = z.object({ sha: text, version: text });
+const releaseCheck = genericOutput.extend({
+  command: text, runtime: text, active: releaseIdentity.nullable(),
+  latest: releaseIdentity.extend({ releaseNotes: text }).nullable(),
+});
 const updateOutput = z.discriminatedUnion('status', [
   packageRuntimeOutput.extend({ ...updateIdentity, sha: text }),
+  releaseCheck.extend({ status: z.literal('up-to-date') }),
+  releaseCheck.extend({ status: z.literal('update-available') }),
+  releaseCheck.extend({ status: z.literal('unknown'), reason: text }),
   genericOutput.extend({ command: text, runtime: text, status: z.literal('refused'), reason: text, ...updateIdentity }),
 ]);
 

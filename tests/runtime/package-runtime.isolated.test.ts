@@ -47,13 +47,13 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); temp.remove(); });
 
 const builtEntry = `await import(${JSON.stringify(pathToFileURL(join(process.cwd(), 'dist/main.js')).href)});\n`;
-// Only A's installed launcher omits the receipt, at the older filesystem boundary.
+// Only A's installed launcher omits the receipts, at the older filesystem boundary.
 const legacyEntry = `
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 const write = fs.writeFileSync;
 fs.writeFileSync = (path, ...args) => {
-  if (!String(path).endsWith('/.package-digest')) write(path, ...args);
+  if (!['/.package-digest', '/.package-identity.json'].some(receipt => String(path).endsWith(receipt))) write(path, ...args);
 };
 syncBuiltinESMExports();
 ${builtEntry}`;

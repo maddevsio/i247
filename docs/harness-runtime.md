@@ -193,6 +193,32 @@ repository.
 i247 update --runtime /path/to/client --config /path/to/factory.yaml --ref aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --repo /path/to/i247
 ```
 
+The release installer uses the same package activation and verifies the archive
+against the version, source SHA and digest embedded in the downloaded installer.
+The installer runs before project setup. Run `i247 hello` in the target repo to
+configure the project and validate bindings. It needs no existing issue or PR
+for smoke checks. Provide the target configuration when explicitly updating an
+existing installation so the candidate can validate compatibility.
+
+The runtime's local activation pointers and verification receipts establish
+writer provenance. Keep the runtime directory under your own account's control.
+Package activation leaves the selected source SHA pinned. Normal factory writes
+and GitHub delivery require the usual role and session authorization and leave
+the runtime and source checkout unchanged when upstream moves or diverges.
+
+From the installed launcher, run:
+
+```sh
+i247 update --check
+i247 update --check --format json
+```
+
+The check reads the stable release metadata and tag identity. It exits 0 with
+`up-to-date`, `update-available`, or `unknown`, and leaves the active runtime
+unchanged. JSON includes `command`, `runtime`, `status`, `active` (version and
+SHA or null), and `latest` (version, SHA and `releaseNotes` URL or null).
+An unknown result includes a `reason`. Checks fetch no package archive.
+
 Published updates use `curl` to read public i247 release assets. Use `--release` with a stable SemVer version
 (with or without the `v` prefix) or the full lowercase source SHA. Both selectors
 resolve the same archive. The updater checks the release manifest, Git tag,

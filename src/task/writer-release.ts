@@ -4,11 +4,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { installedPackage } from '../runtime/package-provenance.js';
 import { runtimeRoot } from '../runtime/harness-runtime.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
-
-const releaseBudgetMs = 60_000;
-const releaseRetryDelayMs = 250;
 
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -18,20 +16,19 @@ function git(source: string, ...args: string[]): string {
   return result.stdout.trim();
 }
 
-function releasedWriter(source: string, wait = false, desiredConfig?: string): boolean {
+function releasedWriter(source: string, desiredConfig?: string): boolean {
   try {
+    const activated = ['current', 'previous'].some(name => {
+      const link = join(runtimeRoot(), name);
+      return existsSync(link) && realpathSync(link) === source;
+    });
+    if (activated && installedPackage(source)) return true;
     const head = git(source, 'rev-parse', 'HEAD');
     if (cleanWriterSource(source, desiredConfig)) {
       const marker = join(source, '.verified-runtime.json');
-      if (existsSync(marker) && ['current', 'previous'].some(name => {
-        const link = join(runtimeRoot(), name);
-        return existsSync(link) && realpathSync(link) === source;
-      }) && (JSON.parse(readFileSync(marker, 'utf8')) as { sha: string }).sha === head) return true;
+      if (activated && existsSync(marker) && (JSON.parse(readFileSync(marker, 'utf8')) as { sha: string }).sha === head) return true;
       const branch = repositoryDefaultBranch(source);
-      if (cleanPrimary(source, branch, desiredConfig)) {
-        if (git(source, 'rev-parse', `origin/${branch}`) === head) return true;
-        if (wait) return waitForPrimary(source, branch);
-      }
+      return cleanPrimary(source, branch, desiredConfig) && git(source, 'rev-parse', `origin/${branch}`) === head;
     }
   } catch { /* Missing or invalid release evidence fails closed. */ }
   return false;
@@ -53,34 +50,6 @@ function cleanPrimary(source: string, branch: string, desiredConfig?: string): b
     && resolve(source, git(source, 'rev-parse', '--git-common-dir')) === join(source, '.git');
 }
 
-function waitForPrimary(source: string, branch: string): boolean {
-  // Only an ancestor can be repaired by the delivery's fast-forward pull.
-  git(source, 'merge-base', '--is-ancestor', 'HEAD', `origin/${branch}`);
-  process.stderr.write('writer: waiting up to 60s for delivery to fast-forward the primary checkout\n');
-  const deadline = performance.now() + releaseBudgetMs;
-  while (performance.now() < deadline) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, releaseRetryDelayMs);
-    if (!cleanPrimary(source, branch)) return false;
-    if (git(source, 'rev-parse', 'HEAD') === git(source, 'rev-parse', `origin/${branch}`)) return true;
-    git(source, 'merge-base', '--is-ancestor', 'HEAD', `origin/${branch}`);
-  }
-  return false;
-}
-
-/** Delivery updates only a clean primary on the repository default branch. */
-export function fastForwardPrimary(testFixture: boolean, deliveredBranch?: string): void {
-  if (testFixture || existsSync(join(sourceRoot, '.verified-runtime.json'))) return;
-  try {
-    const primary = dirname(resolve(sourceRoot, git(sourceRoot, 'rev-parse', '--git-common-dir')));
-    const branch = repositoryDefaultBranch(primary);
-    if (deliveredBranch !== undefined && deliveredBranch !== branch) return;
-    if (!cleanPrimary(primary, branch)) throw new Error('Primary is not clean on its default branch');
-    git(primary, 'pull', '--ff-only', 'origin', branch);
-  } catch {
-    process.stderr.write('WARNING: primary checkout fast-forward failed; inspect the primary checkout and retry git pull --ff-only.\n');
-  }
-}
-
 /** Prefer the activated writer only when its launcher and release evidence are usable. */
 export function trustedLauncher(): string {
   const launcher = join(runtimeRoot(), 'bin/i247');
@@ -93,6 +62,6 @@ export function trustedLauncher(): string {
 
 /** Check the executing source, not the target checkout or caller supplied identity. */
 export function requireReleasedWriter(testFixture: boolean, config: string, scope?: 'desired-config'): void {
-  if (testFixture || releasedWriter(sourceRoot, true, scope === 'desired-config' ? config : undefined)) return;
+  if (testFixture || releasedWriter(sourceRoot, scope === 'desired-config' ? config : undefined)) return;
   throw new VerbRefusal(`Live writes require a verified release; use ${trustedLauncher()}${configCommandFlag(config)} <command>; checked runtime root ${runtimeRoot()} (override with HARNESS_RUNTIME)`);
 }

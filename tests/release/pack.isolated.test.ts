@@ -19,6 +19,8 @@ beforeEach(() => {
   source = join(scratch, 'source');
   output = join(scratch, 'output');
   mkdirSync(source);
+  mkdirSync(join(source, 'scripts'));
+  writeFileSync(join(source, 'scripts/install-i247.sh'), '#!/bin/bash\n@I247_RELEASE_PINS@\n');
   writeFileSync(join(source, 'package.json'), JSON.stringify({ version }));
   vi.spyOn(process, 'argv', 'get').mockReturnValue(['node', 'pack.ts', source, output, sha, version]);
 });
@@ -47,6 +49,7 @@ test('packages the selected revision and records the archive digest and exact pi
   ]);
   expect(readFileSync(join(output, 'i247.tgz'), 'utf8')).toBe('test archive');
   const sha256 = 'c9ef77cdc211a9e6c2a32876ef36d52cfa61c7a42193d9c2198be8957d60de81';
+  expect(readFileSync(join(output, 'install-i247.sh'), 'utf8')).toBe(`#!/bin/bash\n${version} ${sha} ${sha256}\n`);
   const metadata: unknown = JSON.parse(readFileSync(join(output, 'release.json'), 'utf8'));
   expect(metadata).toEqual({ version, sha, artifact: 'i247.tgz', sha256 });
   expect(readFileSync(join(output, 'i247.tgz.sha256'), 'utf8')).toBe(`${sha256}  i247.tgz\n`);

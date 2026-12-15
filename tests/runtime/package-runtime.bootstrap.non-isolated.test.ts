@@ -1,0 +1,158 @@
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { configuration } from '../fixtures/fixture.js';
+import { updatePackage } from '../../src/runtime/package-runtime.js';
+import { nodeEnvironment } from '../../src/runtime/cli-command.js';
+
+const version = '0.2.0';
+const sha = 'f'.repeat(40);
+let temp: ReturnType<typeof temporaryDirectory>;
+let root: string;
+let consumer: string;
+let env: NodeJS.ProcessEnv;
+
+beforeEach(() => {
+  temp = temporaryDirectory('release-bootstrap-');
+  root = join(temp.path, 'runtime');
+  consumer = join(temp.path, 'consumer');
+  mkdirSync(consumer);
+  env = { ...nodeEnvironment(), HARNESS_RUNTIME: root, HOME: temp.path, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
+});
+
+afterEach(() => temp.remove());
+
+function command(executable: string, ...args: string[]) {
+  return spawnSync(executable, args, { cwd: consumer, env, encoding: 'utf8', timeout: 15000 });
+}
+
+function run(executable: string, ...args: string[]) {
+  const result = command(executable, ...args);
+  expect(result.status, result.stderr).toBe(0);
+  return result.stdout;
+}
+
+function releaseFiles(source = sha, releaseVersion = version) {
+  const workspace = mkdtempSync(join(temp.path, 'package-fixture-'));
+  const content = join(workspace, 'package');
+  mkdirSync(content);
+  for (const path of ['bin', 'dist', 'scripts/build']) {
+    cpSync(path, join(content, path), { recursive: true, filter: file => !['code-quality', 'i247'].includes(file.split('/').at(-1)!) });
+  }
+  symlinkSync(resolve('node_modules'), join(content, 'node_modules'));
+  writeFileSync(join(content, 'package.json'), JSON.stringify({ name: 'i247', version: releaseVersion, type: 'module' }));
+  writeFileSync(join(content, 'dist/release.json'), JSON.stringify({ sha: source }));
+  const assets = join(workspace, 'assets');
+  mkdirSync(assets);
+  const archive = join(assets, 'i247.tgz');
+  run('tar', '-czf', archive, '-C', workspace, 'package');
+  const sha256 = createHash('sha256').update(readFileSync(archive)).digest('hex');
+  writeFileSync(join(assets, 'release.json'), JSON.stringify({ version: releaseVersion, sha: source, sha256, artifact: 'i247.tgz' }));
+  writeFileSync(join(assets, 'i247.tgz.sha256'), `${sha256}  i247.tgz\n`);
+  const installer = readFileSync('scripts/install-i247.sh', 'utf8').replace('@I247_RELEASE_PINS@', `${releaseVersion} ${source} ${sha256}`);
+  writeFileSync(join(assets, 'install-i247.sh'), installer);
+  return assets;
+}
+
+function releaseTransport(assets: string) {
+  const bin = join(temp.path, 'transport');
+  const calls = join(temp.path, 'downloads');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'curl'), `#!/bin/bash
+set -eu
+while [[ "$1" != "--output" ]]; do shift; done
+destination="$2"
+url="${'${@: -1}'}"
+echo "$url" >> "$I247_FIXTURE_CALLS"
+case "$url" in
+  https://github.com/maddevsio/i247/releases/latest/download/install-i247.sh|https://github.com/maddevsio/i247/releases/download/v${version}/*)
+    cp "$I247_FIXTURE_ASSETS/${'${url##*/}'}" "$destination" ;;
+  *) exit 22 ;;
+esac
+`, { mode: 0o755 });
+  env = { ...env, PATH: `${bin}:${env.PATH}`, I247_FIXTURE_ASSETS: assets, I247_FIXTURE_CALLS: calls };
+  return calls;
+}
+
+function initialize(launcher: string) {
+  const config = configuration();
+  for (const key of Object.keys(config.context)) config.context[key] = resolve(config.root, config.context[key]);
+  for (const role of Object.values(config.roles)) {
+    for (const entry of role.context ?? []) entry.path = resolve(config.root, entry.path);
+  }
+  config.root = consumer;
+  config.githubReadiness!.testFixture = false;
+  config.state.directory = join(consumer, '.i247');
+  const file = join(consumer, 'i247.yaml');
+  writeFileSync(join(consumer, '.gitignore'), '/.i247/\n');
+  writeFileSync(file, JSON.stringify(config));
+  const actor = ['--role', 'coordinator', '--session', 'fixture-coordinator', '--config', file];
+  const initialize = ['state', 'initialize', '--value', `acknowledge-unknown:${config.id}`];
+  const refusal = command(launcher, ...initialize, ...actor, '--role', 'implementer');
+  expect(refusal.stderr).toContain('Forbidden: config.operational');
+  expect(run(launcher, ...initialize, ...actor)).toContain('State initialize: initialized');
+  return { actor, initialize, file };
+}
+
+function changeUpstream() {
+  const commit = (...args: string[]) => run('git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args).trim();
+  const tree = run('git', 'write-tree').trim();
+  const base = commit('commit-tree', tree, '-m', 'base');
+  run('git', 'update-ref', 'HEAD', base);
+  const advanced = commit('commit-tree', tree, '-p', base, '-m', 'advanced upstream');
+  const diverged = commit('commit-tree', tree, '-m', 'independent upstream history');
+  return { base, tips: [advanced, diverged] };
+}
+
+it.each(['latest/download', `download/v${version}`])('bootstraps from %s and grants an authorized writer without smoke fixtures', selector => {
+  const assets = releaseFiles();
+  const calls = releaseTransport(assets);
+  const installer = join(temp.path, 'installer.sh');
+  const releases = 'https://github.com/maddevsio/i247/releases';
+  run('curl', '--output', installer, `${releases}/${selector}/install-i247.sh`);
+  const launcher = join(root, 'bin/i247');
+  expect(run('bash', installer)).toContain(`Launcher: ${launcher}`);
+  expect(readFileSync(calls, 'utf8').trim().split('\n').slice(1)).toEqual(
+    ['release.json', 'i247.tgz.sha256', 'i247.tgz'].map(name => `${releases}/download/v${version}/${name}`),
+  );
+  run('git', 'init', '-q');
+  expect(run(launcher, 'hello')).toContain('next: i247 init --draft');
+  expect(run(launcher, '--version').trim()).toBe(sha);
+  const current = readlinkSync(join(root, 'current'));
+  const { actor, initialize: args, file } = initialize(launcher);
+  const { base, tips } = changeUpstream();
+  for (const [index, tip] of tips.entries()) {
+    run('git', 'update-ref', 'refs/remotes/origin/main', tip);
+    expect(run(launcher, 'state', 'bind', ...actor, '--key', 'coordinator', '--value', 'fixture-coordinator', '--text', `Controlled receipt ${index}`))
+      .toContain('State bind: coordinator');
+    expect(run('git', 'rev-parse', 'HEAD').trim()).toBe(base);
+    expect(readlinkSync(join(root, 'current'))).toBe(current);
+    expect(run(launcher, '--version').trim()).toBe(sha);
+  }
+  const nextSha = 'e'.repeat(40);
+  const nextArchive = join(releaseFiles(nextSha, '0.2.1'), 'i247.tgz');
+  const digest = createHash('sha256').update(readFileSync(nextArchive)).digest('hex');
+  expect(run(launcher, 'update', '--runtime', root, '--config', file, '--artifact', nextArchive, '--sha', nextSha, '--digest', digest))
+    .toContain(nextSha);
+  const updated = readlinkSync(join(root, 'current'));
+  expect(updated).not.toBe(current);
+  expect(run(launcher, ...args, ...actor)).toContain('State initialize: already initialized');
+  const provenance = join(updated, '.package-identity.json');
+  writeFileSync(provenance, JSON.stringify({ sha, version: '0.2.1', digest }));
+  expect(command(launcher, ...args, ...actor).stderr).toContain('Live writes require a verified release');
+  expect(readlinkSync(join(root, 'current'))).toBe(updated);
+}, 30000);
+
+it('refuses replacing an active package without a configuration check', () => {
+  const artifact = join(releaseFiles(), 'i247.tgz');
+  const digest = createHash('sha256').update(readFileSync(artifact)).digest('hex');
+  const pin = { artifact, sha, digest };
+  const log = () => {};
+  expect(updatePackage(root, undefined, pin, log)).toMatchObject({ sha, restartRequired: false });
+  const current = readlinkSync(join(root, 'current'));
+  expect(() => updatePackage(root, undefined, pin, log)).toThrow('existing runtime requires --config');
+  expect(readlinkSync(join(root, 'current'))).toBe(current);
+});

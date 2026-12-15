@@ -1,7 +1,7 @@
 {
   "name": "update",
-  "inputs": "--runtime path [--release version-or-sha] [--artifact path] [--sha source-sha] [--digest sha256] [--package-version version] [--ref source-sha] [--repo git-repository] --config path",
-  "description": "Install a published i247 release by version or SHA, build a pinned source SHA, or verify a trusted local package",
+  "inputs": "[--check] [--runtime path] [--release version-or-sha] [--artifact path] [--sha source-sha] [--digest sha256] [--package-version version] [--ref source-sha] [--repo git-repository] --config path",
+  "description": "Check for a published release or explicitly install a pinned i247 package",
   "permission": null,
   "order": 35
 }

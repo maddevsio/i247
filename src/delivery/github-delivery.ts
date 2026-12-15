@@ -39,7 +39,7 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
       if (carry) requireCarriedCi(settings, pr, head, carry);
       timing.start(head, candidate);
     },
-    merge: (head, base) => mergeGithubDelivery(settings, pr, head, base),
+    merge: head => mergeGithubDelivery(settings, pr, head),
     pull: () => observeDeliveryPull(settings, pr),
     verification: pull => mergeVerification.verifyDeliveryMerge(settings, pr, pull),
     confirmed: (pull, verification) => timing.confirm(pull.mergeCommit, verification),

@@ -132,6 +132,7 @@ function releaseAssets() {
   const archive = 'checked archive';
   const sha256 = createHash('sha256').update(archive).digest('hex');
   writeFileSync(join(directory, artifact), archive);
+  writeFileSync(join(directory, 'install-i247.sh'), 'pinned installer');
   writeFileSync(join(directory, `${artifact}.sha256`), `${sha256}  ${artifact}\n`);
   writeFileSync(join(directory, 'release.json'), JSON.stringify({ artifact, sha256, sha, version }));
   vi.spyOn(process, 'argv', 'get').mockReturnValue(['node', 'publish.mjs', directory, sha, version]);
@@ -139,7 +140,7 @@ function releaseAssets() {
 
 function existingRelease(extra = {}) {
   return { id: 1, body: `Source SHA: ${sha}\n\n${notes}`, tag_name: tag, draft: false, target_commitish: sha,
-    assets: [artifact, `${artifact}.sha256`, 'release.json'].map(name => ({ name })), html_url: 'release-url', ...extra };
+    assets: [artifact, `${artifact}.sha256`, 'release.json', 'install-i247.sh'].map(name => ({ name })), html_url: 'release-url', ...extra };
 }
 
 function ref(commit = sha) {
@@ -165,7 +166,7 @@ describe('publication', () => {
     expect(rest).toHaveBeenCalledWith('git/refs', '-f', `ref=refs/tags/${tag}`, '-f', `sha=${sha}`);
     expect(rest).toHaveBeenCalledWith('releases', '-f', `tag_name=${tag}`, '-f', `target_commitish=${sha}`,
       '-f', `name=i247 ${tag}`, '-F', 'draft=true', '-f', `body=Source SHA: ${sha}\n\n${notes}`);
-    expect(gh.mock.calls.map(call => call[3])).toEqual([artifact, `${artifact}.sha256`, 'release.json'].map(name => join(directory, name)));
+    expect(gh.mock.calls.map(call => call[3])).toEqual([artifact, `${artifact}.sha256`, 'release.json', 'install-i247.sh'].map(name => join(directory, name)));
     expect(rest).toHaveBeenLastCalledWith('releases/1', '-X', 'PATCH', '-F', 'draft=false');
   });
 
@@ -183,7 +184,7 @@ describe('publication', () => {
     rest.mockReturnValueOnce([ref()]).mockReturnValueOnce(existingRelease());
     pagesMock.mockReturnValue([existingRelease({ draft: true, assets: [{ name: artifact, digest: `sha256:${hash}` }] })]);
     await import('../../src/release/publish.ts');
-    expect(gh).toHaveBeenCalledTimes(2);
+    expect(gh).toHaveBeenCalledTimes(3);
     expect(rest).toHaveBeenLastCalledWith('releases/1', '-X', 'PATCH', '-F', 'draft=false');
   });
 

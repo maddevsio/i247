@@ -9,7 +9,7 @@ type Asset = { id: number; name: string; digest?: string | null; state: string; 
 type Release = { id: number; body: string | null; tag_name: string; draft: boolean; target_commitish: string; assets: Asset[]; html_url: string };
 type Ref = { ref: string; object: { sha: string } };
 
-const files = ['i247.tgz', 'i247.tgz.sha256', 'release.json'];
+const files = ['i247.tgz', 'i247.tgz.sha256', 'release.json', 'install-i247.sh'];
 const hash = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
 
 function releaseIdentity(release: Release, tag: string, sha: string) {

@@ -24,8 +24,9 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', async
       state: 'status', schedule: 'run', adr: 'new', handover: 'read',
     };
     const subcommand = subcommands[entry.name] ?? 'show';
+    const selectors: Record<string, string | boolean> = entry.name === 'update' ? { ...selectorSamples, check: false } : selectorSamples;
     const sample = Object.fromEntries(Object.entries(commandFields(entry.name)).map(([key, schema]) => {
-      let value: boolean | string = selectorSamples[key] ?? 'example';
+      let value: boolean | string = selectors[key] ?? 'example';
       if (key === 'rollback' || key === 'draft') value = false;
       else if (key === 'command') value = subcommand;
       else if (['id', 'replacement-id'].includes(key)) value = '0007';

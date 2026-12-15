@@ -20,6 +20,29 @@ while agents carry the work through a visible, repeatable process.
 
 Linux and macOS are supported natively. Use WSL on Windows.
 
+## Install from GitHub Releases
+
+Download and run the installer for the latest stable release:
+
+```sh
+curl -fL https://github.com/maddevsio/i247/releases/latest/download/install-i247.sh -o install-i247.sh
+bash install-i247.sh
+```
+
+For a reproducible install, replace `latest/download` with
+`download/<tag>` using a tag that publishes the installer. Each installer
+verifies the archive for its own release. It reports the installed version,
+full source SHA, and launcher path. No sudo is required.
+
+Add the reported launcher directory to your PATH. With the default installation
+path, run `export PATH="$HOME/.local/share/i247/runtime/bin:$PATH"`. Set
+`HARNESS_RUNTIME` before installation to select a different user-owned directory.
+In the target repository, run `i247 hello` to set up the project.
+
+Run `i247 update --check` to check for releases. See the
+[runtime guide](docs/harness-runtime.md#project-update-and-client-packages) for
+explicit updates and rollback.
+
 ## Install from source
 
 ```sh
