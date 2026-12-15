@@ -39,5 +39,3 @@ superseded_by: null
 ## Consequences
 
 - Record — T3 owns conversations and agent execution; i247 owns these sensor passes. Live delivery trials require separate observed evidence.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

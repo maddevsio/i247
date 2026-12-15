@@ -2,6 +2,7 @@ import * as ciEvidence from '../ci/evidence.js';
 import { markdownEncoding } from './markdown-input.js';
 import { outputFormats } from './formats.js';
 import { schemaFlags } from './command-schema.js';
+import { commandRegistrations } from '../commands/registry.js';
 import { commandCatalog } from './command-catalog.js';
 import * as stageHelp from './stage-help.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -24,7 +25,7 @@ export function helpCatalog(values: Record<string, string | boolean | undefined>
 
 export function cliHelp(command: string | undefined, values: Record<string, string | boolean | undefined> = {}): string {
   if (!command || command === 'help') return ['i247 <verb> --flag value', ...helpCatalog(values).map(entry => `  i247 ${entry.name} ${schemaFlags(entry.name)}  ${entry.description}`), 'Use --role ROLE for focused tools; --all for the full list. Start with briefing, then task-status for the current stage and next action. Use i247 <verb> --help for parameters. Repository checks: make setup | check'].join('\n') + '\n';
-  const entry = commandCatalog.find(entry => entry.name === command);
+  const entry = commandRegistrations.find(entry => entry.name === command);
   if (!entry) throw new VerbRefusal('Unknown command; use i247 --help');
   const markdown = markdownEncoding(command);
   const acEvidenceHelp = command === 'task-impl' ? `  --ac-evidence JSON  ${acEvidenceOption.description}\n  Example: --ac-evidence '${acEvidenceExample}'\n` : '';

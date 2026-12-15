@@ -11,6 +11,7 @@ export interface Registration {
   installation?: boolean;
   releasedWriter?: boolean;
   globalOptions?: boolean;
+  hidden?: boolean;
   load: () => Promise<(context: CliContext) => void | Promise<void>>;
 }
 

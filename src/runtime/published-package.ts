@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { isReleaseTag, repository } from '../release/version.js';
 import { commandPhase } from '../platform/command-progress.js';
-import { runtimeCommand } from './harness-runtime.js';
+import { runtimeCommand } from './verified-runtime.js';
 import { updatePackage } from './package-runtime.js';
 
 import { archiveDigest, fullSourceSha } from './package-provenance.js';

@@ -103,7 +103,7 @@ operational facts and the Issue timeline for confirmed outcomes. The
 [Issue event contract](issue-protocol-comments.md) describes retained recovery
 facts and source links.
 
-Projects may configure `githubReadiness.stateLabels` with the six PR states and
+Projects may configure `github.readiness.stateLabels` with the six PR states and
 label names/colors (see the factory config). Existing PR observations supply label
 membership; publishers use resolved current-head outcome rows, including decision
 carry-over, and preserve unrelated labels. A label write has no extra observation
@@ -112,7 +112,7 @@ same write is retried. Other failures propagate through existing publication ret
 handling. `pr-status` reports expected/current labels and drift; its suggested
 `pr-status-update` command repairs drift through the existing authorized publisher.
 
-Projects may configure `githubReadiness.issueStateLabels.in-progress` with
+Projects may configure `github.readiness.issueStateLabels.in-progress` with
 `name` and `color` (the factory config uses `in-progress`). Primary assignment and
 release synchronize this issue label from persisted ownership; independent
 decision assignments do not change it. Delivery removes it after verified issue

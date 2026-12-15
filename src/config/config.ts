@@ -141,9 +141,12 @@ const githubReadinessSchema = z.strictObject({
   delivery: contractDeliverySchema.optional().describe('Inherited delivery strategy.'),
 }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional().describe("GitHub publication and delivery contract.");
 
+const runtimeSmokeSchema = z.array(z.strictObject({ project: identifier.describe("Configured project ID."), config: text.describe("Configuration file path."), issue: githubNumberSchema.describe("Existing GitHub issue number."), pr: githubNumberSchema.describe("Existing pull request number.") })).min(1).optional();
+
 export const configSchema = z.strictObject({
   version: z.literal(1).describe('Configuration format version.'),
-  harnessSmoke: z.array(z.strictObject({ project: identifier.describe("Configured project ID."), config: text.describe("Configuration file path."), issue: githubNumberSchema.describe("Existing GitHub issue number."), pr: githubNumberSchema.describe("Existing pull request number.") })).min(1).optional().describe("Known read-only selectors for runtime verification."),
+  runtimeSmoke: runtimeSmokeSchema.describe("Known read-only selectors for runtime verification."),
+  harnessSmoke: runtimeSmokeSchema.describe("Legacy spelling of runtimeSmoke."),
   t3: z.strictObject({ environmentId: z.string().trim().min(1).regex(/^[A-Za-z0-9-]+$/).describe("Linked T3 environment ID.") }).optional().describe("T3 installation identity."),
   startupReport: z.boolean().optional().describe("Enable optional startup section reports checked against the current session."),
   id: identifier.describe("Identity for attribution, authorization and persistence in this installation."),
@@ -242,10 +245,10 @@ export const configSchema = z.strictObject({
     delete runtimeRole.parent;
     return [id, runtimeRole];
   }));
-  const { github, githubReadiness, ...project } = config;
+  const { github, githubReadiness, runtimeSmoke, harnessSmoke, ...project } = config;
   if (github && githubReadiness) configProblem('github', 'Move the full githubReadiness block to github.readiness and remove githubReadiness', 'One GitHub readiness block', 'github.readiness');
   const readiness = github?.readiness ?? githubReadiness;
-  return { ...project, ...(github?.identity ? { githubIdentity: github.identity } : {}), roles, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
+  return { ...project, runtimeSmoke: runtimeSmoke ?? harnessSmoke, ...(github?.identity ? { githubIdentity: github.identity } : {}), roles, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
   topology: resolveExecutionTopology(config.roles, config.topology),
   githubReadiness: readiness ? { ...readiness, localCheck: config.ci.localCheck,
     delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch,

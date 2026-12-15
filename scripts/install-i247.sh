@@ -34,7 +34,7 @@ import { pathToFileURL } from 'node:url';
 
 const [, , scratch, version, sha, digest] = process.argv;
 const load = name => import(pathToFileURL(join(scratch, 'package/dist/runtime', name + '.js')));
-const { runtimeRoot } = await load('harness-runtime');
+const { runtimeRoot } = await load('verified-runtime');
 const { updatePackage } = await load('package-runtime');
 const root = runtimeRoot();
 updatePackage(root, undefined, { version, sha, digest, artifact: join(scratch, 'i247.tgz') }, console.log);

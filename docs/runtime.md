@@ -1,22 +1,21 @@
-# Verified harness runtime
+# Runtime installation and verification
 
 Follow the [live-runtime decision](adr/active/verified-live-runtime.md).
-Each explicit `harness-install`
-or `make update-from-source CONFIG=… RUNTIME=… REF=…` resolves a commit, clones it into a unique
+From the i247 checkout, `i247 install-from-source --config PATH --runtime PATH --ref REF`
+or `make install-from-source CONFIG=… RUNTIME=… REF=…` resolves a commit, clones it into a unique
 release directory, installs its locked dependencies, runs `npm run conformance`
 against the candidate's built executable, then runs read-only smoke
 commands before atomically renaming the `current` symlink. Releases have their
 own node_modules.
 
-With `--format json`, install, update and rollback print one schema-validated
-result (`command`, `runtime`, `status: verified`) on stdout after completion.
-Runtime logs and smoke progress go to stderr. Text mode keeps the existing log
-output; a failed activation emits no JSON success result.
+The CLI prints a JSON result with `--format json`. Successful activation
+reports `command`, `runtime` and `status: verified` on stdout. Runtime logs
+and smoke progress go to stderr.
 
-Configure smoke targets in the factory YAML passed as CONFIG:
+Configure smoke targets in the selected factory YAML:
 
 ```yaml
-harnessSmoke:
+runtimeSmoke:
   - project: example
     config: factory.yaml
     issue: 133
@@ -55,7 +54,7 @@ has no baseline and retains command-success smoke behavior. Both releases use th
 candidate's isolated smoke environment; the current release is never modified.
 
 A failed clone, dependency install, conformance matrix or smoke removes the candidate and leaves
-current unchanged. `i247 harness-rollback --runtime /path` restores the
+current unchanged. `i247 rollback --runtime /path` restores the
 previous release without reinstalling or rerunning commands. Keep release
 folders while referenced by current or previous. Updates serialize using an
 exclusive .update-lock directory. After a crash, inspect current, previous and
@@ -89,45 +88,35 @@ build stamp before doing work. Keep the primary checkout clean and develop in
 linked worktrees. If the launcher reports an abandoned lock, inspect its owner
 before retrying. [Build freshness decision](adr/active/compiled-launcher-with-revision-bound-build-freshness.md)
 
-## Migrating across the domain-directory cutover (#302)
-
-The new updater discovers each revision's catalog independently, accepting either
-`src/commands/commands.json` or the previous `src/commands.json`. Both layouts can
-participate in the same smoke comparison; existing releases are never rewritten.
-The pre-cutover updater only understands the flat catalog and cannot install the
-new layout. For this one-time migration, first update the clean primary checkout
-to the merged `origin/main` and run the source update target from that checkout:
-
-```sh
-cd /path/to/i247
-make update-from-source CONFIG="$PWD/i247.yaml" \
-  RUNTIME=/path/to/installed/runtime REF=origin/main
-```
-
-This is an operator migration step after merge, not a development verification
-command. Regression tests exercise flat-current/grouped-release and the reverse
-with isolated filesystem fixtures and controlled process boundaries.
-
-## Upgrading across removal of `--project` (#819)
-
-The old verified updater puts `--project` in the candidate's smoke commands.
-The new candidate refuses that option. For this one-time upgrade after merge,
-update the clean primary checkout to the merged `origin/main` and run its
-`make update-from-source` using the same paths and arguments as the cutover
-command above. The updated CLI derives the candidate's identity from the explicit
-config and supplies the retired selector only to the retained release when its
-catalog advertises it. Resume verified-runtime updates after activation.
-
 ## Live coordinator entry point
 
-Live coordinators must use a verified runtime, never a development checkout.
-Run `i247 harness-install --config /absolute/factory.yaml --ref origin/main` once;
-subsequent explicit updates use `make update-from-source CONFIG=… RUNTIME=… REF=…`
-from the project source checkout. Set `RUNTIME` to the installed runtime root.
-Initial installation defaults to `~/.local/share/i247/runtime` unless
-`HARNESS_RUNTIME` selects another location. Invoke live commands with
-`<runtime>/bin/i247 --config /absolute/factory.yaml ...`.
-See [runtime updates](harness-runtime.md).
+Use the installed, verified launcher for live coordination. From a clean factory
+source checkout, set `CONFIG` to the selected factory YAML, `RUNTIME` to the
+installation root and `REF` to a trusted revision:
+
+```sh
+make install-from-source CONFIG="$config" RUNTIME="$runtime" REF="$sha"
+"$runtime/bin/i247" --config "$config" briefing --role coordinator
+```
+
+Without an explicit runtime path, the CLI honors `I247_RUNTIME` and otherwise
+uses the launcher installation or the default runtime location
+(`~/.local/share/i247/runtime`). Choose a separate source runtime when preparing
+a writer for [release CI](package-releases.md#exact-ci-before-merging).
+
+## Existing installations
+
+The legacy `HARNESS_RUNTIME` override is used when `I247_RUNTIME` is unset or
+empty. Existing YAML can use `harnessSmoke` as a fallback for `runtimeSmoke`.
+The `update-from-source` Make target still runs the same verification as
+`install-from-source`. The legacy CLI commands `harness-install` and
+`harness-rollback` retain their original arguments and output command names.
+The legacy install performs candidate-only smoke checks.
+
+The updater reads each revision's command catalog separately, including the
+previous flat catalog layout. It sends the retired project selector only to
+retained revisions that advertise it. When moving from an older updater, run
+the source target from a checkout that contains the new updater.
 
 ## Handoff with a stopped installation
 
@@ -147,13 +136,13 @@ installation data.
    `task-status` and PR readback to inventory active assignments, PRs, head SHAs
    and pending external actions. Keep the original backup sealed.
 3. From the intended source checkout, run
-   `make update-from-source RUNTIME="$runtime" CONFIG="$config" REF="$new_sha"`.
+   `make install-from-source RUNTIME="$runtime" CONFIG="$config" REF="$new_sha"`.
    Check the selected launcher's `--version` against the full SHA. Check
    `state check` and compare assignments, candidates, decisions and pending
    actions to the inventory before reopening admission.
 4. If any comparison fails, keep admission stopped. Observe writers again,
    retain the failed state for investigation, and use
-   `i247 harness-rollback --runtime "$runtime"` if activation switched the
+   `i247 rollback --runtime "$runtime"` if activation switched the
    pointer. Verify the old SHA. Restore the paired config and state from the
    sealed copy at the original paths while writers remain stopped. Reobserve
    external actions before retrying them. Rollback of the runtime pointer
@@ -171,7 +160,7 @@ resolves the requested revision, installs locked dependencies and runs conforman
 and read-only smoke checks before activating it.
 
 ```sh
-make update-from-source CONFIG=/path/to/factory.yaml RUNTIME=/path/to/runtime REF=origin/main
+make install-from-source CONFIG=/path/to/factory.yaml RUNTIME=/path/to/runtime REF=origin/main
 ```
 
 For a client installation, `i247 update` accepts a trusted local npm archive.
@@ -184,10 +173,10 @@ i247 update --runtime /path/to/client --config /path/to/factory.yaml --artifact 
 i247 rollback --runtime /path/to/client
 ```
 
-The source form of the client command packs a pinned commit in a temporary
+For package activation from source, the client command packs a pinned commit in a temporary
 checkout and uses the same client activation. Use `--repo` to select a trusted
 repository explicitly. With no `--repo`, the current directory supplies the
-repository.
+repository. Release CI requires the separate smoke-verified source runtime.
 
 ```sh
 i247 update --runtime /path/to/client --config /path/to/factory.yaml --ref aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --repo /path/to/i247
@@ -226,7 +215,7 @@ checksum, and package identity before running the candidate's local
 `config check`. A missing package can be built explicitly with `--ref`.
 
 ```sh
-i247 update --runtime /path/to/client --config /path/to/factory.yaml --release v0.1.4 --format json
+i247 update --runtime /path/to/client --config /path/to/factory.yaml --release v0.1.1 --format json
 ```
 
 Successful updates exit 0 and return JSON with `status: "verified"`, the

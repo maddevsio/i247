@@ -34,5 +34,3 @@ superseded_by: null
 
 - Record — Counters are bounded-history approximations; triage does not itself change ownership, priority or scope. Existing task-triage behavior is
 - Detail — retained by PR #603.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

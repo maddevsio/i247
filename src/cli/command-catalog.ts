@@ -11,7 +11,7 @@ export const decisionNotesGuidance = 'The command writes the header <marker>: <V
 export const commandCatalog = z.array(z.strictObject({
   name: z.string().regex(/^[a-z][a-z-]*$/), inputs: z.string().min(1), description: z.string().min(1),
   permission: capabilitySchema.nullable(),
-})).min(1).parse(commandRegistrations.map(({ name, inputs, description, permission }) => ({ name, inputs, description, permission })));
+})).min(1).parse(commandRegistrations.filter(entry => !entry.hidden).map(({ name, inputs, description, permission }) => ({ name, inputs, description, permission })));
 
 function availableCommands(config: FactoryConfig, role: string) {
   if (!Object.hasOwn(config.roles, role)) throw new Error(`Unknown role: ${role}`);

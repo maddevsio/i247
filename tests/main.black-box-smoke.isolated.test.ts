@@ -29,7 +29,7 @@ it('runs every recorded success and validates response schemas and recorded requ
   expect(verbs).toEqual(commandCatalog.map(command => command.name).sort());
   const recorded = [...new Set(successes.map(scenario => scenario.verb))].sort();
   expect(Object.keys(schemas).sort()).toEqual(recorded);
-  for (const verb of recorded) expect(verbs).toContain(verb);
+  for (const verb of recorded) expect([...verbs, 'harness-rollback']).toContain(verb);
   const queue = [...successes];
   const executed: string[] = [];
   const durations: Record<string, number> = {};

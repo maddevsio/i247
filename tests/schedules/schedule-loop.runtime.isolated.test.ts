@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi, onTestFinished } from 'vitest';
 import { mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as runtime from '../../src/runtime/loaded-runtime.js';
-import { activateRuntime } from '../../src/runtime/harness-runtime.js';
+import { activateRuntime } from '../../src/runtime/verified-runtime.js';
 import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { scheduleStatus } from '../../src/schedules/schedule-observations.js';
 import { schedulerLockState } from '../../src/schedules/schedule-ownership.js';

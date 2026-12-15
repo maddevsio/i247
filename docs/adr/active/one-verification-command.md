@@ -23,7 +23,7 @@ superseded_by: null
 - Quick verification — static gates followed by tests related to changed files; full-suite coverage remains required in CI.
 - Gate order — adr, lint with type checking, duplicates, deadcode, healthgate, tests, build. Failures stop before later gates.
 - Executable smoke — every mandatory check runs one successful built-binary invocation per verb and validates its response schema; target at most 30 seconds.
-- Full conformance — separate phase for recorded success/refusal/retry cases on main-push CI and before harness install/update.
+- Full conformance — separate phase for recorded success/refusal/retry cases on main-push CI and before verified source activation.
 - Main failures — the owner of the last delivered change fixes a failed main conformance phase.
 
 ## Why
@@ -35,5 +35,3 @@ superseded_by: null
 
 - Finished changes — run the full gate.
 - Target projects — retain their make check contract.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

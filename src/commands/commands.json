@@ -192,15 +192,9 @@
     "permission": "github.update"
   },
   {
-    "name": "harness-install",
+    "name": "install-from-source",
     "inputs": "[--runtime path] --config path [--ref origin/main]",
-    "description": "Install a verified runtime",
-    "permission": null
-  },
-  {
-    "name": "harness-rollback",
-    "inputs": "[--runtime path] --config path [--ref origin/main]",
-    "description": "Restore the previous verified runtime",
+    "description": "Verify and activate an i247 runtime from a source checkout",
     "permission": null
   },
   {

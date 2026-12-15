@@ -5,7 +5,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installedPackage } from '../runtime/package-provenance.js';
-import { runtimeRoot } from '../runtime/harness-runtime.js';
+import { runtimeRoot } from '../runtime/verified-runtime.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -63,5 +63,5 @@ export function trustedLauncher(): string {
 /** Check the executing source, not the target checkout or caller supplied identity. */
 export function requireReleasedWriter(testFixture: boolean, config: string, scope?: 'desired-config'): void {
   if (testFixture || releasedWriter(sourceRoot, scope === 'desired-config' ? config : undefined)) return;
-  throw new VerbRefusal(`Live writes require a verified release; use ${trustedLauncher()}${configCommandFlag(config)} <command>; checked runtime root ${runtimeRoot()} (override with HARNESS_RUNTIME)`);
+  throw new VerbRefusal(`Live writes require a verified release; use ${trustedLauncher()}${configCommandFlag(config)} <command>; checked runtime root ${runtimeRoot()} (override with I247_RUNTIME)`);
 }

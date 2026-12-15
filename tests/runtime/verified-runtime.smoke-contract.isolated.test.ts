@@ -3,7 +3,7 @@ import * as files from 'node:fs';
 import * as paths from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
-import * as runtimeInstaller from '../../src/runtime/harness-runtime.js';
+import * as runtimeInstaller from '../../src/runtime/verified-runtime.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as catalog from '../../src/cli/command-catalog.js';
 import { configuration } from '../fixtures/fixture.js';
@@ -26,9 +26,8 @@ it('passes generated smoke argv through the owning CLI parser and real capacity 
   vi.mocked(spawnSync).mockReturnValue({ status: 1 } as ReturnType<typeof spawnSync>);
   for (const key of ['HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME', 'XDG_DATA_HOME', 'OPENCODE_DB']) vi.stubEnv(key, temp.path);
   try {
-    const config = configuration();
     const path = paths.join(temp.path, 'config.yaml');
-    config.harnessSmoke = [{ project: 'example', config: 'config.yaml', issue: 8, pr: 17 }];
+    const config = { ...configuration(), harnessSmoke: [{ project: 'example', config: 'config.yaml', issue: 8, pr: 17 }] };
     files.writeFileSync(path, stringify(config));
     const output = vi.fn<(text: string) => void>();
     runtimeInstaller.updateRuntime('harness-install', paths.join(temp.path, 'runtime'), path, 'HEAD', (command, args) => {
@@ -68,11 +67,11 @@ it('runs the real Make/runtime entry in a temporary root and refuses an absent m
     const config = paths.join(temp.path, 'config.yaml');
     files.writeFileSync(config, stringify(configuration()));
     const runtime = paths.join(temp.path, 'runtime');
-    const result = actual.spawnSync(paths.resolve('bin/i247'), ['harness-install', '--config', config, '--runtime', runtime, '--ref', 'HEAD'], {
+    const result = actual.spawnSync(paths.resolve('bin/i247'), ['install-from-source', '--config', config, '--runtime', runtime, '--ref', 'HEAD'], {
       cwd: temp.path, encoding: 'utf8', env: { ...process.env, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '' },
     });
     expect(result, result.stderr).toMatchObject({ status: 2, stdout: '' });
-    expect(result.stderr).toContain('Configure harnessSmoke entries with project, config, issue and pr');
+    expect(result.stderr).toContain('Configure runtimeSmoke entries with project, config, issue and pr');
     expect(files.existsSync(paths.join(runtime, 'current'))).toBe(false);
   } finally { temp.remove(); }
 }, 30000);

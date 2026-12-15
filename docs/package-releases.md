@@ -46,13 +46,14 @@ The publisher recognizes a merged internal `release/*` PR with a change to
 uses that commit throughout packaging and publication. A later push to
 `main` does not change the selected SHA.
 
-The release at tag `vX.Y.Z` publishes three assets:
+The release at tag `vX.Y.Z` publishes four assets:
 
 | Asset | Contents |
 | --- | --- |
 | `i247.tgz` | Runtime package with the approved version in `package.json` and the source SHA in `dist/release.json` |
 | `i247.tgz.sha256` | SHA-256 and filename in `sha256sum --check` format |
 | `release.json` | JSON object with `version`, `sha`, `artifact`, and `sha256` |
+| `install-i247.sh` | Executable installer pinned to the published version, source SHA and archive digest |
 
 Lookup by version uses the exact version tag. Lookup by SHA enumerates
 published releases and matches the full SHA on the first line of the release
@@ -68,9 +69,10 @@ Their active installations are unchanged.
 ### Exact CI before merging
 
 Select a separate smoke-verified source runtime that contains the release CI
-entrypoint. If needed, provision one with `make update-from-source` using the
+entrypoint. If needed, provision one with `make install-from-source` using the
 existing factory configuration, a separate `RUNTIME` directory and a trusted
-source revision containing the entrypoint.
+source revision containing the entrypoint. This gate requires the verified source
+checkout. `i247 update --ref` activates a client package.
 
 ```sh
 make release RELEASE_PR=123 RUNTIME=/path/to/source-runtime DRY_RUN=1

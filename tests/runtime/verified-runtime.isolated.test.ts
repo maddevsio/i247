@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { runtimeCommand, runtimeRoot, updateRuntime } from '../../src/runtime/harness-runtime.js';
+import { runtimeCommand, runtimeRoot, updateRuntime } from '../../src/runtime/verified-runtime.js';
 
 import { spawnSync } from 'node:child_process';
 
@@ -75,7 +75,7 @@ it.each(['flat-current', 'flat-release'])('updates across catalog layouts: %s', 
       }
       return result;
     };
-    updateRuntime('update-from-source', context.root, context.config, 'HEAD', run, context.log);
+    updateRuntime('install-from-source', context.root, context.config, 'HEAD', run, context.log);
     const release = runtimePointer(context.root, 'current');
     expect(release).not.toBe(first);
     expect(runtimePointer(context.root, 'previous')).toBe(first);
@@ -96,7 +96,7 @@ function runtimeScenario(actualFs: typeof fs) {
 
   const source = `version: 1\nid: example\nroot: .\ncontext: {}\nprofiles:\n  default: {provider: claude, model: claude-opus-5-5, effort: medium}\nroles:\n  coordinator: {profile: default, permissions: []}\ntopology: {actors: {coordinator: {placement: standalone}}, entrypoint: coordinator}\n`;
 
-  const manifest = '\nharnessSmoke:\n  - {project: example, config: config.yaml, issue: 133, pr: 1}\n';
+  const manifest = '\nruntimeSmoke:\n  - {project: example, config: config.yaml, issue: 133, pr: 1}\n';
 
   const log = vi.fn();
 
@@ -143,7 +143,7 @@ function installRuntimeScenario(context: RuntimeScenario) {
 
   writeFileSync(config, source);
 
-  expect(() => updateRuntime('harness-install', root, config, 'HEAD', run, log)).toThrow('Configure harnessSmoke');
+  expect(() => updateRuntime('harness-install', root, config, 'HEAD', run, log)).toThrow('Configure runtimeSmoke');
 
   writeFileSync(config, source + manifest);
 
@@ -179,7 +179,7 @@ function checkRuntimeRegressions(context: RuntimeScenario, first: string) {
     { ...passed, owner: 'another implementer' },
   ]) {
     scenarioState.candidate = changed;
-    expect(() => updateRuntime('update-from-source', root, config, 'HEAD', run, log)).toThrow(/Smoke regression: example issue #133 (task-status|pr-status)\./);
+    expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow(/Smoke regression: example issue #133 (task-status|pr-status)\./);
     expect(runtimePointer(root, 'current')).toBe(first);
     expect(existsSync(join(root, 'previous'))).toBe(false);
     expect(actualFs.readdirSync(root)).toEqual(['bin', 'current', first.split('/').at(-1)]);
@@ -187,7 +187,7 @@ function checkRuntimeRegressions(context: RuntimeScenario, first: string) {
 
   for (const malformed of [null, { owner: 'ok', decisions: 'invalid' }]) {
     scenarioState.candidate = malformed;
-    expect(() => updateRuntime('update-from-source', root, config, 'HEAD', run, log)).toThrow();
+    expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow();
     expect(runtimePointer(root, 'current')).toBe(first);
   }
 }
@@ -201,13 +201,13 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   scenarioState.baseline = { owner: 'Unassigned', decisions: [{ ...passed.decisions[0], decision: { verdict: 'unknown' } }], rows: [{ id: 'RESULT', verdict: 'failed' }] };
 
-  assertBudget('runtime update wrapper delegates smoke CLI', () => updateRuntime('update-from-source', root, config, 'HEAD', run, log));
+  assertBudget('runtime update wrapper delegates smoke CLI', () => updateRuntime('install-from-source', root, config, 'HEAD', run, log));
 
   assertBudget('runtime rollback wrapper restores previous release', () => updateRuntime('harness-rollback', root, config, '', run, log));
 
   scenarioState.baseline = { ...scenarioState.baseline, owner: '❔ unknown', decisions: [{ ...passed.decisions[0], decision: null }] };
 
-  updateRuntime('update-from-source', root, config, 'HEAD', run, log);
+  updateRuntime('install-from-source', root, config, 'HEAD', run, log);
 
   updateRuntime('harness-rollback', root, config, '', run, log);
 
@@ -217,7 +217,7 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   for (const failure of ['conformance', 'task-status']) {
     scenarioState.fail = failure;
-    expect(() => updateRuntime('update-from-source', root, config, 'HEAD', run, log)).toThrow('controlled failure');
+    expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow('controlled failure');
     expect(runtimePointer(root, 'current')).toBe(first);
   }
 
@@ -225,7 +225,7 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   scenarioState.board = true;
 
-  updateRuntime('update-from-source', root, config, 'HEAD', run, log);
+  updateRuntime('install-from-source', root, config, 'HEAD', run, log);
 
   expect(calls.some(call => call.includes('board'))).toBe(true);
 
@@ -255,15 +255,15 @@ function checkRuntimeConfiguration(context: RuntimeScenario) {
 
   const invalidSha = () => 'invalid';
 
-  expect(() => updateRuntime('update-from-source', root, config, 'HEAD', invalidSha, log)).toThrow('full commit SHA');
+  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', invalidSha, log)).toThrow('full commit SHA');
 
   writeFileSync(config, source + manifest.replace('project: example', 'project: absent'));
 
-  expect(() => updateRuntime('update-from-source', root, config, 'HEAD', run, log)).toThrow('configured project');
+  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow('configured project');
 
   writeFileSync(config, source + manifest + '\ncapacitySource: {command: [no], cwd: ., cacheFile: cache}\n');
 
-  expect(() => updateRuntime('update-from-source', root, config, 'HEAD', run, log)).toThrow('built-in');
+  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow('built-in');
 
   writeFileSync(config, source + manifest);
 
@@ -273,7 +273,7 @@ function checkRuntimeConfiguration(context: RuntimeScenario) {
     return output;
   };
 
-  expect(() => updateRuntime('update-from-source', root, config, 'HEAD', missing, log)).toThrow('Smoke command unavailable');
+  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', missing, log)).toThrow('Smoke command unavailable');
 }
 
 function checkRuntimeActivation(context: RuntimeScenario) {
@@ -290,7 +290,7 @@ function checkRuntimeActivation(context: RuntimeScenario) {
     return rename(from, to);
   });
 
-  expect(() => updateRuntime('update-from-source', root, config, 'HEAD', run, log)).toThrow('activation unavailable');
+  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow('activation unavailable');
 
   expectReleasePointers(root, before, oldPrevious);
 
@@ -308,7 +308,7 @@ function checkRuntimeActivation(context: RuntimeScenario) {
       return remove(path, options);
     });
     const reporting = (line: string) => { if (failure === 'report' && line.startsWith('Runtime verified:')) throw new Error('post activation'); log(line); };
-    expect(() => updateRuntime('update-from-source', root, config, 'HEAD', run, reporting)).toThrow('post activation');
+    expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, reporting)).toThrow('post activation');
     const committed = runtimePointer(root, 'current');
     expect({ failure, committed }).not.toEqual({ failure, committed: prior });
     expect(existsSync(committed)).toBe(true);
@@ -337,7 +337,7 @@ function checkRuntimePointers(context: RuntimeScenario, first: string) {
     throw new Error('report observed another active pointer');
   };
 
-  expect(() => updateRuntime('update-from-source', root, config, 'HEAD', run, moved)).toThrow('another active pointer');
+  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, moved)).toThrow('another active pointer');
 
   expect(existsSync(preserved)).toBe(true);
 
@@ -345,7 +345,7 @@ function checkRuntimePointers(context: RuntimeScenario, first: string) {
 
   mkdirSync(join(root, '.update-lock'));
 
-  expect(() => updateRuntime('update-from-source', root, config, 'HEAD', run, log)).toThrow();
+  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow();
 }
 
 function expectReleasePointers(root: string, current: string, previous: string) {

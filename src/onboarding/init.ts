@@ -36,7 +36,7 @@ export function renderInitialConfig(root: string) {
   const facts = repositoryFacts(root);
   const id = facts.nameWithOwner.split('/')[1].toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^[^a-z]+/, 'project-');
   const doc = parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8'));
-  for (const key of ['harnessSmoke', 't3', 'capacitySource']) doc.delete(key);
+  for (const key of ['runtimeSmoke', 'harnessSmoke', 't3', 'capacitySource']) doc.delete(key);
   const standard = bootstrapSchema.parse(doc.toJS());
   const planning = standard.workflow?.entry?.roles;
   if (planning?.length !== 1) throw new VerbRefusal('Initial configuration requires one explicit workflow entry actor');

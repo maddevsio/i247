@@ -366,7 +366,7 @@ Generated reference documents are not committed or generated during delivery.
 
 ### Task section headings
 
-`githubReadiness.taskSections` sets four unique heading names in
+`github.readiness.taskSections` sets four unique heading names in
 order: problem/goal, in scope, out of scope, acceptance criteria. Omit it for the
 English task template. Artifact `language` does not select heading names.
 Creation, editing/adoption, AC evidence publication and readiness use this setting.

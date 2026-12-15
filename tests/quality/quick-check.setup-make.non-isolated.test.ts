@@ -1,4 +1,4 @@
-import { spawnSync, type spawn } from 'node:child_process';
+import { spawnSync, type spawn, type SpawnSyncReturns } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -32,11 +32,7 @@ it('installs once for missing or stale dependencies, keeps stdout clean and retr
     expect(cold.stderr).toContain('waiting on npm ci');
     expect(run(['build', 'typecheck']).stderr).toContain('setup: total');
     expect(readFileSync(join(temp.path, 'installs'), 'utf8')).toBe('ci\n');
-    const source = run(['update-from-source', 'CONFIG=previous config.yaml', 'RUNTIME=runtime copy', 'REF=pinned-sha']);
-    expect(source.status, source.stderr).toBe(0);
-    expect(source.stdout).toContain('previous config.yaml\nruntime copy\npinned-sha\n--import\ntsx\n');
-    expect(source.stdout).toContain('updateRuntime("update-from-source"');
-    expect(run(['update-from-source', 'CONFIG=', 'RUNTIME=runtime copy', 'REF=pinned-sha']).status).toBe(2);
+    expectSourceInstallWiring(run);
     const marker = join(temp.path, 'node_modules/.package-lock.json');
     for (const file of ['package-lock.json', 'package.json']) {
       for (const input of ['package.json', 'package-lock.json']) utimesSync(join(temp.path, input), 1, 1);
@@ -200,6 +196,16 @@ it('lists repository entry points with make help', () => {
   expect(result.stdout).toContain('make setup | check');
   expect(result.stdout).toContain('i247 --help');
 });
+
+function expectSourceInstallWiring(run: (args: string[]) => SpawnSyncReturns<string>) {
+  const source = run(['install-from-source', 'CONFIG=previous config.yaml', 'RUNTIME=runtime copy', 'REF=pinned-sha']);
+  const legacy = run(['update-from-source', 'CONFIG=previous config.yaml', 'RUNTIME=runtime copy', 'REF=pinned-sha']);
+  expect(legacy.stdout).toBe(source.stdout);
+  expect(source.status, source.stderr).toBe(0);
+  expect(source.stdout).toContain('previous config.yaml\nruntime copy\npinned-sha\n--import\ntsx\n');
+  expect(source.stdout).toContain('updateRuntime("install-from-source"');
+  expect(run(['update-from-source', 'CONFIG=', 'RUNTIME=runtime copy', 'REF=pinned-sha']).status).toBe(2);
+}
 
 function installNpmFixture(bin: string) {
     copyFileSync(process.execPath, join(bin, 'runtime-node'));

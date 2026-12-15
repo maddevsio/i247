@@ -22,7 +22,7 @@ superseded_by: null
 - Stored evidence — preserve original URLs; normalize discovery copies for boards, handover, priority CI and job identity.
 - Local identity — retain historical namespace in checkout, writer, throttle, CI dispatch, merge-plan and native-publication keys.
 - Storage — default new stores to i247; reuse an existing legacy `project-24-7` directory even when both directories exist.
-- Runtime — preserve absolute release pointers and external launchers, including other projects; HARNESS_RUNTIME still overrides defaults.
+- Runtime — preserve absolute release pointers and launchers. `I247_RUNTIME` overrides defaults, with `HARNESS_RUNTIME` as fallback.
 - Caches — use the same existing-directory fallback; npm cloud staging is ephemeral and uses i247.
 - Migration — never automatically move/merge live storage; retire legacy directories only through a separate quiescent operator migration.
 
@@ -38,5 +38,3 @@ superseded_by: null
 - Cutover — coordinator renames the repository and verifies live read/publish in the approved delivery window.
 - Approved migrations — explicit-path plans keep their approved digest; a changed config refuses and requires operator reconciliation.
 - Isolation — branch tests use controlled temporary directories and never change the installed runtime.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

@@ -1,7 +1,7 @@
 import { expect, it, vi, afterEach } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 import { commandCatalog } from '../../src/cli/command-catalog.js';
-import * as runtime from '../../src/runtime/harness-runtime.js';
+import * as runtime from '../../src/runtime/verified-runtime.js';
 import { schemaFlags } from '../../src/cli/command-schema.js';
 import { cliInput } from '../../src/cli/input.js';
 
@@ -9,6 +9,7 @@ afterEach(() => vi.restoreAllMocks());
 it('shows every catalog verb and its flags without loading configuration or admitting writes', async () => {
   const output: string[] = [];
   for (const args of [[], ['--help'], ['--format', 'json'], ['help'], ['board', '--help', '--format', 'json', '--config', '/missing-config']]) await runCli(args, text => output.push(text));
+  expect(output[0]).not.toMatch(/harness-install|harness-rollback/);
   for (const entry of commandCatalog) {
     expect(output[0]).toContain(entry.name);
     expect(entry.inputs).not.toMatch(/\b[A-Z][A-Z_]*=/);

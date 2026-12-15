@@ -1,7 +1,7 @@
 {
-  "name": "harness-install",
+  "name": "install-from-source",
   "inputs": "[--runtime path] --config path [--ref origin/main]",
-  "description": "Install a verified runtime",
+  "description": "Verify and activate an i247 runtime from a source checkout",
   "permission": null,
   "order": 32,
   "globalOptions": true

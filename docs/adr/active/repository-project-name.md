@@ -31,5 +31,3 @@ superseded_by: null
 - Implementation — audit references individually after #167.
 - Persistence — inspect before choosing compatibility handling.
 - Other repositories — leave unchanged.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { cpSync, symlinkSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { stringify } from 'yaml';
-import { activateRuntime } from '../../src/runtime/harness-runtime.js';
+import { activateRuntime } from '../../src/runtime/verified-runtime.js';
 import { schedulerLockState } from '../../src/schedules/schedule-ownership.js';
 import { scheduleStatus } from '../../src/schedules/schedule-observations.js';
 import { scheduleInstallation } from '../fixtures/schedule-fixture.js';

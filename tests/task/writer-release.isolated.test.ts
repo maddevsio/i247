@@ -66,7 +66,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     vi.stubEnv('I247_INVOKED_LAUNCHER', '/custom/runtime/bin/i247');
     check();
     saved = 'b';
-    expect(check).toThrow('checked runtime root /custom/runtime (override with HARNESS_RUNTIME)');
+    expect(check).toThrow('checked runtime root /custom/runtime (override with I247_RUNTIME)');
     saved = 'a';
     vi.stubEnv('HARNESS_RUNTIME', temp.path);
     check();

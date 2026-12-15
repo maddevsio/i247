@@ -7,18 +7,18 @@ the role threads. [Architecture](architecture.md)
 ## 1. Install the CLI
 
 Check the [prerequisites](../README.md#prerequisites) and authenticate GitHub CLI
-and your configured agent providers. Clone the factory repository and install
-from a clean checkout at the current default-branch revision:
+and your configured agent providers. Install the published CLI using the
+[latest installer](../README.md#quick-start) and add the reported directory to
+your PATH.
 
 ```sh
-make install
 i247 --version
 gh auth status
 ```
 
-Keep the installed checkout clean for live writes, or install a separate
-[verified runtime](harness-runtime.md). Use the selected trusted CLI consistently
-throughout the run.
+For an operator-managed source installation, follow the
+[verified source procedure](runtime.md#live-coordinator-entry-point).
+Use the selected trusted CLI throughout the run.
 
 ## 2. Prepare the target repository
 

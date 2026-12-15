@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import * as runtime from '../../src/runtime/harness-runtime.js';
+import * as runtime from '../../src/runtime/verified-runtime.js';
 import { runCliRuntime } from '../../src/cli/runtime.js';
 import { cliInput } from '../../src/cli/input.js';
 
 afterEach(() => vi.restoreAllMocks());
-it.each(['harness-install', 'harness-rollback'])('%s keeps JSON stdout separate from runtime logs', command => {
+it.each(['install-from-source', 'harness-install', 'harness-rollback'])('%s keeps JSON stdout separate from runtime logs', command => {
   vi.spyOn(runtime, 'updateRuntime').mockImplementation((_action, _root, _config, _ref, _run, log) => log!('Runtime verified'));
   const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);

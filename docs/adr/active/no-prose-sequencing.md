@@ -28,5 +28,3 @@ superseded_by: null
 
 - Ownership/dependencies — respect actual task constraints.
 - Work — keep moving within those constraints.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

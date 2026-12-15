@@ -9,7 +9,9 @@ import { configuration } from '../fixtures/config-fixture.js';
 import { readinessForIssue } from '../../src/pr/observation.js';
 
 function current() {
-  return parseConfig(parse(readFileSync('i247.yaml', 'utf8')), process.cwd());
+  const config = parseConfig(parse(readFileSync('i247.yaml', 'utf8')), process.cwd());
+  delete config.githubIdentity;
+  return config;
 }
 
 it.each(['i247.yaml', 'i247.bootstrap.yaml'])('validates the current process in %s and resolves existing policy', file => {

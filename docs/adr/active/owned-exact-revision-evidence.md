@@ -42,5 +42,3 @@ superseded_by: null
 - Migration — keep existing gh authentication by default and inspect pending receipts before enabling the App for a resource.
 
 - Advisory — keep one-off proof off git; save PR/ignored proof before deletion; docs: owner asks, explain need; no task-brief doc boilerplate; no enforcement.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

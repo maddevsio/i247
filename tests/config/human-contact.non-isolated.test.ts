@@ -56,6 +56,7 @@ it.each([
   ['entry.startsWith.feature', (entry: NonNullable<ReturnType<typeof configuration>['workflow']>['entry']) => { entry!.startsWith = { feature: 'missing' }; }],
 ] as const)('rejects unknown reference %s', (path, change) => {
   const config = fixture('i247.yaml');
+  delete config.githubIdentity;
   config.workflow!.entry = { roles: ['coordinator'], method: 'Approved task intake', startsWith: { feature: config.workflow!.initial } };
   change(config.workflow!.entry);
   expect(() => parseConfig(config)).toThrow(`$.workflow.${path}`);
@@ -63,6 +64,7 @@ it.each([
 
 it('rejects unsupported contact modes and empty entry methods', () => {
   const config = fixture('i247.yaml');
+  delete config.githubIdentity;
   expect(() => parseConfig({ ...config, roles: { ...config.roles, supervisor: { ...config.roles.supervisor, human: 'sometimes' } } })).toThrow('roles.supervisor.human');
   config.workflow!.entry = { roles: ['supervisor'], method: ' ' };
   expect(() => parseConfig(config)).toThrow('entry.method');

@@ -26,24 +26,14 @@ Linux and macOS are supported natively. Use WSL on Windows.
 curl -fsSL https://github.com/maddevsio/i247/releases/latest/download/install-i247.sh | bash
 ```
 
-The latest URL will work once the installer is published. To inspect it first:
-
-```sh
-curl -fL https://github.com/maddevsio/i247/releases/latest/download/install-i247.sh -o install-i247.sh
-less install-i247.sh
-bash install-i247.sh
-```
-
 ### Install a specific version
-
-`v0.1.1` is the first planned release with the installer asset.
 
 ```sh
 curl -fsSL https://github.com/maddevsio/i247/releases/download/v0.1.1/install-i247.sh | bash
 ```
 
 Add the reported launcher directory to your PATH, then run `i247 hello` in your project.
-[Runtime locations, verification, and updates](docs/harness-runtime.md#project-update-and-client-packages)
+[Runtime locations, verification, and updates](docs/runtime.md#project-update-and-client-packages)
 
 ## Install from source
 
@@ -85,7 +75,7 @@ assigned role and follow its next action. [Coordinator guide](docs/coordinator-e
 | Roles, task lifecycle and evidence | [Architecture](docs/architecture.md) · [Principles](docs/principles.md) |
 | Set up or adapt a project | [Configuration](docs/configuration.md) · [Examples](examples/config/README.md) · [Installation state](docs/operational-config.md) |
 | Commands and input formats | [CLI reference](docs/interfaces.md) · [Task commands](docs/task-verbs.md) |
-| Maintain the installation | [Verified runtime](docs/harness-runtime.md) · [Schedules](docs/external-schedules.md) |
+| Maintain the installation | [Verified runtime](docs/runtime.md) · [Schedules](docs/external-schedules.md) |
 | Check a candidate | [Verification](docs/verification.md) · [CI reports](docs/ci-brief.md) |
 
 Use `i247 <verb> --help` or `--schema` for command inputs and

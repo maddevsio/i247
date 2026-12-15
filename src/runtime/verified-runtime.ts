@@ -8,7 +8,7 @@ import { resolve, join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { loadConfig } from '../config/file.js';
-import { runtimeSmoke } from './harness-runtime-smoke.js';
+import { runtimeSmoke } from './smoke.js';
 
 const runtimeCommandTimeoutMs = 1_200_000;
 const runtimeOutputMebibytes = 16;
@@ -37,7 +37,8 @@ function runtimeConformance(release: string, env: NodeJS.ProcessEnv, run: typeof
 }
 
 export function runtimeRoot(): string {
-  if (process.env.HARNESS_RUNTIME) return resolve(process.env.HARNESS_RUNTIME);
+  const configured = process.env.I247_RUNTIME || process.env.HARNESS_RUNTIME;
+  if (configured) return resolve(configured);
   const launcher = process.env.I247_INVOKED_LAUNCHER;
   if (launcher) {
     const parent = dirname(dirname(resolve(launcher)));
@@ -112,11 +113,11 @@ export function activateRuntime(root: string, stage: ((release: string, current:
 
 /** Fresh releases never share dependencies with the development checkout or each other. */
 export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): void {
-  if (!['harness-install', 'update-from-source', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
+  if (!['install-from-source', 'harness-install', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
   const stage = action === 'harness-rollback' ? null : (release: string, current: string | null) => {
     const config = loadConfig(configPath);
-    const smoke = config.harnessSmoke;
-    if (!smoke?.length) throw new Error('Configure harnessSmoke entries with project, config, issue and pr before updating');
+    const smoke = config.runtimeSmoke;
+    if (!smoke?.length) throw new Error('Configure runtimeSmoke entries with project, config, issue and pr before updating');
     const manifest = smoke.map(entry => ({ ...entry, config: resolve(dirname(configPath), entry.config) }));
     const env = { ...process.env, MAKEFLAGS: '', MFLAGS: '', MAKELEVEL: '', npm_config_cache: join(release, '.npm-cache') };
     commandPhase('resolve revision');
@@ -130,7 +131,7 @@ export function updateRuntime(action: string, root: string, configPath: string, 
     run('npm', ['ci'], release, env);
     runtimeConformance(release, env, run);
     commandPhase('smoke verification');
-    runtimeSmoke(manifest, release, action === 'update-from-source' ? current : null, env, run, log);
+    runtimeSmoke(manifest, release, action === 'install-from-source' ? current : null, env, run, log);
     writeFileSync(join(release, '.verified-runtime.json'), JSON.stringify({ sha }));
     return `Runtime verified: ${sha} at ${release}`;
   };

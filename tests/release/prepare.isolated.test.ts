@@ -145,14 +145,14 @@ test('coalesces native and closing references and ignores a closing reference to
 test.each(['matched', 'different'])('handles a release App repository that is %s', async target => {
   const project = temporaryDirectory('release-app-');
   try {
-    const { githubReadiness, roles, ...factory } = parse(readFileSync('i247.yaml', 'utf8')) as {
-      githubReadiness: { repository: string; ciSource: { repository: string } }; roles: Record<string, { context?: unknown }>;
+    const { github: { readiness }, roles, ...factory } = parse(readFileSync('i247.yaml', 'utf8')) as {
+      github: { readiness: { repository: string; ciSource: { repository: string } } }; roles: Record<string, { context?: unknown }>;
     };
     for (const role of Object.values(roles)) delete role.context;
-    if (target === 'different') githubReadiness.repository = githubReadiness.ciSource.repository = 'other/project';
+    if (target === 'different') readiness.repository = readiness.ciSource.repository = 'other/project';
     const bot = { appId: 123, installationId: 456, privateKeyRef: 'env:I247_RELEASE_FIXTURE_KEY' };
     writeFileSync(join(project.path, 'i247.yaml'), JSON.stringify({
-      ...factory, roles, context: {}, github: { readiness: githubReadiness, identity: { bot } },
+      ...factory, roles, context: {}, github: { readiness, identity: { bot } },
     }));
     vi.spyOn(process, 'cwd').mockReturnValue(project.path);
     vi.stubEnv('I247_GITHUB_IDENTITY', 'bot');

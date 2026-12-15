@@ -81,6 +81,7 @@ it.each(['runtime', 'user'])('selects the external project through the %s launch
 
 function switchReviewGuidance(root: string, run: (args: string[], cwd: string) => ReturnType<typeof spawnSync>) {
   const config = readTrackedConfig('i247.yaml');
+  delete config.githubIdentity;
   config.root = root;
   config.context = { entry: 'README.md' };
   for (const role of Object.values(config.roles)) delete role.context;

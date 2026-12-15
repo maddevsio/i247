@@ -195,9 +195,9 @@ it.each([{ args: [] }, { args: ['--quiet'] }, { args: ['--config', '/target/conf
 
 it('reads installed verified releases without setup or build and hints how to repair incomplete ones', () => {
   fs.writeFileSync(join(temp.path, '.verified-runtime.json'), '{}');
-  expect(() => prepare(temp.path, '/target/config.yaml')).toThrow('harness-install --config /target/config.yaml --runtime');
+  expect(() => prepare(temp.path, '/target/config.yaml')).toThrow('install-from-source --config /target/config.yaml --runtime');
   installedMain('// installed briefing');
-  expect(() => prepare(temp.path)).toThrow('harness-install --config <target-config> --runtime');
+  expect(() => prepare(temp.path)).toThrow('install-from-source --config <target-config> --runtime');
   fs.mkdirSync(join(temp.path, 'node_modules'));
   fs.writeFileSync(join(temp.path, 'node_modules/.package-lock.json'), '{}');
   prepare(temp.path);

@@ -1,6 +1,6 @@
 # Policy migration inventory
 
-Companion to [the design](policies.md), AC-02 for #610. Baseline: `2f1f309a8680d2dd31bcd4772899096cf6e0f751`.
+Companion to [the design](../policies.md), AC-02 for #610. Baseline: `2f1f309a8680d2dd31bcd4772899096cf6e0f751`.
 Inventory derived from all `src/bootstrap/*.ts` string/template AST nodes and both
 communication JSON catalogs, plus `i247.yaml`; source locations below refer
 to that baseline. Rows identify source occurrences, not copied canonical prose.

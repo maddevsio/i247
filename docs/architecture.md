@@ -86,7 +86,7 @@ Publication observes the external effect to confirm the write.
   Use `i247 config reference` for supported settings and `i247 config show` for
   effective operational values. Follow the bootstrap route for provider profiles,
   GitHub permissions and a trusted CLI. [Onboarding](onboarding.md) ·
-  [Verified runtime](harness-runtime.md)
+  [Verified runtime](runtime.md)
 - **Schedule observations.** T3 schedules wake existing role threads. The
   foreground i247 scheduler runs configured sensor passes and sends digests.
   Inspect observed backend receipts before changing an existing schedule.

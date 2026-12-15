@@ -1,7 +1,7 @@
 .PHONY: help setup dependencies build typecheck lint lint-fix test conformance duplicates deadcode health quick check ci-check docs docs-refresh
 
 help:
-	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | typecheck | lint | lint-fix | test | duplicates | deadcode | health | placement | docs | docs-refresh | update-from-source | release' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
+	@printf '%s\n' 'Repository: make setup | check | quick | conformance | build | typecheck | lint | lint-fix | test | duplicates | deadcode | health | placement | docs | docs-refresh | install-from-source | release' 'Hosted CI: make ci-check PHASE=identity|plan|install|gates|smoke|conformance|summary' 'Factory commands: i247 --help'
 
 setup:
 	@sh scripts/check-prerequisites.sh
@@ -51,13 +51,13 @@ install: build
 	@node --experimental-strip-types --input-type=module -e 'import { installCli } from "./src/runtime/install-cli.ts"; console.log(installCli(process.cwd(), process.argv[1]))' "$(BINDIR)"
 
 # Project runtime built and verified from a pinned source revision.
-.PHONY: update-from-source
-update-from-source: export CONFIG := $(value CONFIG)
-update-from-source: export RUNTIME := $(value RUNTIME)
-update-from-source: export REF := $(value REF)
-update-from-source: node_modules/.package-lock.json
-	@test -n "$$CONFIG" && test -n "$$RUNTIME" && test -n "$$REF" || { printf '%s\n' 'Set CONFIG, RUNTIME and REF for update-from-source.' >&2; exit 2; }
-	@node --import tsx --input-type=module -e 'import { updateRuntime } from "./src/runtime/harness-runtime.ts"; const { CONFIG, RUNTIME, REF } = process.env; updateRuntime("update-from-source", RUNTIME, CONFIG, REF)'
+.PHONY: install-from-source update-from-source
+install-from-source update-from-source: export CONFIG := $(value CONFIG)
+install-from-source update-from-source: export RUNTIME := $(value RUNTIME)
+install-from-source update-from-source: export REF := $(value REF)
+install-from-source update-from-source: node_modules/.package-lock.json
+	@test -n "$$CONFIG" && test -n "$$RUNTIME" && test -n "$$REF" || { printf '%s\n' 'Set CONFIG, RUNTIME and REF for install-from-source.' >&2; exit 2; }
+	@node --import tsx --input-type=module -e 'import { updateRuntime } from "./src/runtime/verified-runtime.ts"; const { CONFIG, RUNTIME, REF } = process.env; updateRuntime("install-from-source", RUNTIME, CONFIG, REF)'
 
 .PHONY: placement
 placement:

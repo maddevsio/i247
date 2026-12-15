@@ -46,7 +46,7 @@ matrix also validates responses against the executable's current `--schema` outp
 
 `make conformance` runs the full success/refusal/retry matrix, including live verb
 catalog and `--schema` checks. Automation runs this separate phase only on CI push
-to main and before harness install/update. It is omitted from ordinary candidate
+to main and before verified source activation. It is omitted from ordinary candidate
 checks while all unit tests, 100% source coverage and static gates remain mandatory.
 The last delivered change's owner fixes a failed main conformance phase.
 

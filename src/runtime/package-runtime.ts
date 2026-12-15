@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { commandPhase } from '../platform/command-progress.js';
-import { activateRuntime, runtimeCommand } from './harness-runtime.js';
+import { activateRuntime, runtimeCommand } from './verified-runtime.js';
 
 import { archiveDigest, fullSourceSha, packageDigest, packageIdentityReceipt } from './package-provenance.js';
 

@@ -63,7 +63,7 @@ Independent decisions use one configured verb:
 i247 decide --role acceptor --session acceptor-thread --issue 8 --pr 17 --verdict accept --notes acceptance.txt
 ```
 
-`githubReadiness.decisions.<purpose>` selects roles, criterion, comment marker,
+`github.readiness.decisions.<purpose>` selects roles, criterion, comment marker,
 positive/negative verdict words, `required: all|any`, `kind` and guidance.
 A role may serve several purposes. For such roles, `decide --purpose <purpose>`
 selects the decision; `review` always selects review. Single-purpose roles may
@@ -71,7 +71,7 @@ omit `--purpose`. Assignment covers all configured purposes for the role, while
 each decision records only its own criterion. Use `task-assign --purpose <purpose>`
 to assign just one purpose, including separate agents with the same role. Earlier decisions must still pass
 before recording later ones. By default one independent agent may record several
-purposes on the same head; set `githubReadiness.allowSharedDecisionAgent: false`
+purposes on the same head; set `github.readiness.allowSharedDecisionAgent: false`
 to require separate agents. The implementer can never self-decide.
 `review` remains an alias for
 review roles; old `decisionRoles` configurations still load. `kind: human` is
@@ -515,7 +515,7 @@ i247 task-impl --role implementer --session worker-thread --issue 8 --pr 17 \
 Each row accepts status `verified`, `in-progress` or `failed`, evidence links and
 remaining work / owner. Prefix `remaining` with `[gates]` only when the sole remaining work is current result, CI, review and acceptance. Publication verifies these marked pending rows once all required current outcome facts pass. Unmarked rows, including post-landing live measurements, remain unchanged. Verified rows require evidence. Unknown or duplicate AC IDs
 refuse. JSON requests use the same `ac-evidence` JSON string flag value.
-`githubReadiness.prBody.summaryLimit` and `notesLimit` bound worker prose in
+`github.readiness.prBody.summaryLimit` and `notesLimit` bound worker prose in
 characters; the [publisher](../src/pr/publication.ts) owns fallback limits
 and the [schema](../src/config/config.ts) owns bounds. Refusals name the limit.
 Full revision identifiers remain in machine evidence; PR presentation uses short IDs.

@@ -8,7 +8,7 @@ import { build } from '../scripts/build/build.mjs';
 export function prepare(root, config = existsSync(join(root, 'i247.yaml')) ? join(root, 'i247.yaml') : '<target-config>') {
   if (existsSync(join(root, '.verified-runtime.json'))) {
     if (!existsSync(join(root, 'dist/main.js')) || !existsSync(join(root, 'node_modules/.package-lock.json'))) {
-      throw new Error(`Incomplete verified runtime at ${root}; repair from a clean factory checkout: bin/i247 harness-install --config ${config} --runtime ${dirname(root)} --ref origin/main`);
+      throw new Error(`Incomplete verified runtime at ${root}; repair from a clean factory checkout: bin/i247 install-from-source --config ${config} --runtime ${dirname(root)} --ref origin/main`);
     }
     return;
   }

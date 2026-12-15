@@ -1,5 +1,5 @@
 {
-  "verb": "harness-install",
+  "verb": "install-from-source",
   "name": "verified activation",
   "kind": "success",
   "args": [
@@ -130,7 +130,7 @@
   "expected": {
     "exit": 0,
     "output": {
-      "command": "harness-install",
+      "command": "install-from-source",
       "status": "verified"
     }
   }

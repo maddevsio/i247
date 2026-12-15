@@ -2,7 +2,7 @@ import { observeUpdateSchedules } from '../schedules/schedule-update-observation
 import { renderUpdateFindings, scheduleUpdateFindings } from '../schedules/schedule-update-findings.js';
 import { resolve } from 'node:path';
 import { checkRelease } from '../runtime/release-check.js';
-import { activateRuntime, runtimeRoot } from '../runtime/harness-runtime.js';
+import { activateRuntime, runtimeRoot } from '../runtime/verified-runtime.js';
 import { updatePackage, updatePackageFromSource } from '../runtime/package-runtime.js';
 import { updatePublishedPackage } from '../runtime/published-package.js';
 import { VerbRefusal } from '../model/verb-refusal.js';

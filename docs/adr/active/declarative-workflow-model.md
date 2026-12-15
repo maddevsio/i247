@@ -20,7 +20,7 @@ superseded_by: null
 - Model — optional project workflow names an initial stage and a stage dictionary.
 - Stages — declare owner, entry conditions, output, criteria, transitions and terminal status.
 - Conditions — entry conditions are conjunctive prose; transition conditions describe alternatives, never executable expressions.
-- Ownership — reference configured roles, a githubReadiness.decisions key, or topology.coordinator.
+- Ownership — reference configured roles, a github.readiness.decisions key, or topology.coordinator.
 - Decisions — inherit roles and criterion from the policy; verdicts, independence and all/any semantics remain there.
 - Criteria — reference taskDefaults.outcomes; meanings, sources and delivery requirements remain owned by those rows.
 - Outputs — describe expected artifacts, including delivery artifacts without a criterion.
@@ -52,5 +52,3 @@ superseded_by: null
 - Focused help — [PR #551](https://github.com/maddevsio/i247/pull/551) derives issue-scoped guidance from stages.
 - Entry/contact — [PR #562](https://github.com/maddevsio/i247/pull/562) configures workflow entry and role human contact.
 - Briefing — [PR #582](https://github.com/maddevsio/i247/pull/582) derives owners and publication timing; no expression engine is added.
-
-- language-neutral — Go: preserve this decision and its observable contract in Go; replace language-specific internals as needed.

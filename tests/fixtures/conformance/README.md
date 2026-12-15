@@ -13,7 +13,7 @@ against both the recorded schemas and the executable's current `--schema` output
 Equivalent schema declarations need not have identical JSON structure. Both Make
 entry points build `dist/main.js` first. Behavior scenarios execute only the compiled CLI. The smoke catalog comparison
 loads source registration metadata to detect missing built commands. Automation runs the full matrix as a separate CI
-phase on merge-result candidates, pushes to main and before harness install/update. A failed matrix
+phase on merge-result candidates, pushes to main and before verified source activation. A failed matrix
 prevents runtime activation; the last delivered owner fixes a failure on main.
 The unit suite still enforces 100% source coverage on every mandatory check.
 
@@ -42,7 +42,7 @@ uses a small adapter, following the existing explicit-interpreter boundary:
 | Exit codes, stdout/stderr, JSON/schema and ordered requests | Existing matrix assertions | Identical assertions and recorded scenarios |
 | npm shim coverage | Outside the compiled-entry adapter | Separate real installed-shim help/read smoke before the matrix |
 
-The harness-install/update scenarios intentionally install a fake `node` on
+The verified source installation scenarios intentionally install a fake `node` on
 `PATH` for runtime smoke child commands. Invoking the npm env-node shim as the
 matrix's initial executable would hit that fake before i247 starts. The adapter
 selects the matrix's real Node only for the initial launcher process, exactly as

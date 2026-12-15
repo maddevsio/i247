@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { storagePath } from '../../src/platform/storage-path.js';
 import * as aliases from '../../src/github/repository-alias.js';
-import { runtimeRoot } from '../../src/runtime/harness-runtime.js';
+import { runtimeRoot } from '../../src/runtime/verified-runtime.js';
 import * as bodies from '../fixtures/github-update/legacy-issue-body.js';
 import { canonicalState, canonicalText, taskUrl } from '../fixtures/github-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -15,6 +15,7 @@ it('uses fresh i247 storage and retains legacy storage across restart and compet
   try {
     vi.stubEnv('HOME', temp.path);
     vi.stubEnv('HARNESS_RUNTIME', undefined);
+    vi.stubEnv('I247_RUNTIME', undefined);
     expect(runtimeRoot()).toBe(join(temp.path, '.local/share/i247/runtime'));
     for (const base of [join(temp.path, '.cache'), join(temp.path, '.local/share')]) {
       expect(storagePath(base)).toBe(join(base, 'i247'));
@@ -30,6 +31,8 @@ it('uses fresh i247 storage and retains legacy storage across restart and compet
     expect(runtimeRoot()).toBe(join(temp.path, '.local/share/project-24-7/runtime'));
     vi.stubEnv('HARNESS_RUNTIME', join(temp.path, 'explicit'));
     expect(runtimeRoot()).toBe(join(temp.path, 'explicit'));
+    vi.stubEnv('I247_RUNTIME', join(temp.path, 'preferred'));
+    expect(runtimeRoot()).toBe(join(temp.path, 'preferred'));
   } finally { temp.remove(); }
 });
 
