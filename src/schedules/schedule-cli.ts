@@ -17,7 +17,12 @@ function renderStatus(result: ReturnType<typeof scheduleStatus>) {
   const plans = result.schedules.filter(row => row.desired.backend === 't3').map(row =>
     `${row.id}: owner ${row.desired.owner}; audience ${row.desired.audience.join(', ')}; expected ${row.expected}\nmodel input: ${row.procedure.modelInput}\n${row.procedure.steps.join('\n')}`);
   const context = plans.length ? [`installation: ${result.installationId ?? 'unknown'}; desired revision: ${result.desiredRevision ?? 'unknown'}`] : [];
-  return [renderScheduleHealth(result), ...context, ...plans, ...(plans.length ? [result.hint] : [])].filter(Boolean).join('\n') + '\n';
+  const observed = result.loop.observation;
+  const runtime = observed ? [`i247 schedule loop PID ${observed.pid} · running SHA ${observed.sha ?? 'unknown'}`,
+    ...(observed.firstSuccess ? [`First successful pass at ${observed.firstSuccess}`] : [])] : [];
+  const failure = observed?.failure;
+  const pass = failure ? [`i247 Scheduler pass failed ${failure.count} consecutive time(s) · ${failure.at} · ${failure.reason}`] : [];
+  return [renderScheduleHealth(result), ...runtime, ...pass, ...context, ...plans, ...(plans.length ? [result.hint] : [])].filter(Boolean).join('\n') + '\n';
 }
 
 function bindFromFile(config: FactoryConfig, values: CliContext['values']) {

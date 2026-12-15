@@ -1,3 +1,4 @@
+import * as runtime from '../../src/runtime/loaded-runtime.js';
 import { processInstance } from '../../src/platform/process-instance.js';
 import * as ownership from '../../src/schedules/schedule-ownership.js';
 import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
@@ -49,6 +50,25 @@ it('records actual recurring process/revision/attempt receipts without treating 
     expect(scheduleStatus(s.config, now + 1000).schedules[0].observations[0].lastAttempt!.at).toBe(new Date(now).toISOString());
     expect(send).toHaveBeenCalledTimes(1);
   } finally { s.directory.remove(); }
+});
+
+it('records the launcher and loaded SHA for a real one-shot attempt without attributing inherited attempts', async () => {
+  const s = managedSchedule(), now = Date.parse('2026-11-17T17:00:00Z');
+  const launcher = s.directory.path + '/bin/i247', sha = 'a'.repeat(40);
+  vi.stubEnv('I247_INVOKED_LAUNCHER', launcher);
+  const loaded = vi.spyOn(runtime, 'loadedRuntime').mockReturnValue({ root: s.directory.path, sha, activeAtStartup: true });
+  try {
+    const driver = { send: vi.fn() };
+    await runSchedules(s.config, 'example', false, { driver, now: () => now });
+    expect(scheduleStatus(s.config, now).schedules[0].observations[0]).toMatchObject({
+      invocation: { launcher, lastAttemptSha: sha }, lastAttempt: { result: 'success' },
+    });
+    await runSchedules(s.config, 'example', false, { driver, now: () => now + 1 });
+    expect(scheduleStatus(s.config, now + 1).schedules[0].observations[0].invocation).toEqual({ launcher });
+    vi.stubEnv('I247_INVOKED_LAUNCHER', 'relative-launcher');
+    await runSchedules(s.config, 'example', false, { driver, now: () => now + 2 });
+    expect(scheduleStatus(s.config, now + 2).schedules[0].observations[0].invocation).toBeUndefined();
+  } finally { loaded.mockRestore(); vi.unstubAllEnvs(); s.directory.remove(); }
 });
 
 it('refuses an obsolete explicit pin before acquisition, preserving unknown liveness and actual current routing', async () => {

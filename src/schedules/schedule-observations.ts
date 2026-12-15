@@ -12,6 +12,7 @@ import { scheduleHealth } from './schedule-health.js';
 import { runnerPassSource, runningReceipts, schedulerLockState, schedulerWriter } from './schedule-ownership.js';
 import type { ScheduleDeclaration } from '../config/schedule-config.js';
 import { selectedConfigSource } from '../config/source.js';
+import { observeScheduleLoop } from './schedule-loop-observation.js';
 import { processInstance } from '../platform/process-instance.js';
 
 /** Register an observed task/process; this cannot create, enable, restart or cancel it. */
@@ -58,10 +59,11 @@ export function scheduleStatus(config: FactoryConfig, now = Date.now()) {
   catch { availability = 'unavailable'; }
   const inventory = currentInventory(config, core, availability);
   const builtin = core?.guards['schedule-loop'] || inventory.schedules.some(row => row.desired.backend === 'i247');
-  const lock = builtin ? schedulerLockState(config) : 'free';
+  const lock = (builtin || availability === 'unavailable') ? schedulerLockState(config) : 'free';
   const health = scheduleHealth(inventory, now, lock === 'held' ? schedulerWriter(core) : undefined);
-  const loop = schedulerReadiness(config, core, health, lock);
-  return { ...health, healthy: health.healthy && !loop.hint, desiredRevision: inventory.revision, loop,
+  const observation = observeScheduleLoop(config, lock);
+  const loop = { ...schedulerReadiness(config, core, health, lock), ...(observation && { observation }) };
+  return { ...health, healthy: health.healthy && !loop.hint && !observation?.failure, desiredRevision: inventory.revision, loop,
     hint: 'Only actual backend readbacks establish scheduler state. No timer or process was created, enabled, restarted or cancelled.' };
 }
 
@@ -140,7 +142,7 @@ export function runnerScheduleCompleted(core: CoreState | undefined, id: string,
 
 /** Called by the actual foreground runner after its pass, never inferred from a desired declaration. */
 export function recordRunnerObservation(config: FactoryConfig, id: string, settings: Extract<ScheduleDeclaration, { backend: 'i247' }>,
-  execution: { now: number; enabled: boolean; nextRunAt: string | null; lastAttempt?: ScheduleObservation['lastAttempt']; completedAt?: string }) {
+  execution: { now: number; enabled: boolean; nextRunAt: string | null; lastAttempt?: ScheduleObservation['lastAttempt']; invocation?: ScheduleObservation['invocation']; completedAt?: string }) {
   const actual = processInstance(process.pid);
   if (actual.state !== 'running') throw new VerbRefusal('Current scheduler instance unavailable; no running receipt inferred');
   return coreStore(config).update((state, save) => {
@@ -158,7 +160,7 @@ export function recordRunnerObservation(config: FactoryConfig, id: string, setti
         const thread = resolveBinding(config, role).threadId;
         return thread ? [[role, thread]] : [];
       })), acceptedRevision: effectiveScheduleRevision(config, settings), timing: settings.timing, contents: settings.contents,
-      lastAttempt,
+      lastAttempt, invocation: execution.invocation,
       completedAt: execution.completedAt ?? (sameTiming ? previous.completedAt : undefined), obligationId: previous?.obligationId,
     };
     const receipts = state.schedules ?? {};

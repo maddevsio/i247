@@ -195,18 +195,45 @@ preserve that user's HOME/USERPROFILE. Commands run directly without a shell.
 
 Keep-alive examples (replace absolute paths and create log directories first):
 
-- Linux: `systemd-run --user --unit=i247-schedule --property=Restart=on-failure /absolute/node /absolute/i247/bin/i247.mjs schedule loop --config /absolute/factory.yaml`.
+- Linux: `systemd-run --user --unit=i247-schedule --property=Restart=on-failure /absolute/node /absolute/runtime/bin/i247 schedule loop --config /absolute/factory.yaml`.
   This transient unit lasts until reboot; for login startup put the same ExecStart
   and Restart in a user service and enable it with `systemctl --user enable --now i247-schedule`.
 - macOS: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.i247.schedule.plist`.
   Create that plist with Label `local.i247.schedule`, ProgramArguments containing
-  the absolute Node path, i247.mjs path, `schedule`, `loop`, `--config`, config
+  the absolute Node path, stable `/absolute/runtime/bin/i247` path, `schedule`, `loop`, `--config`, config
   path. Set RunAtLoad and KeepAlive to true and
   StandardOutPath / StandardErrorPath to absolute log paths.
 
 These use OS supervision only; i247 installs no service. Stop/disable the prior
 cron or OS timer before starting the loop. `schedule run` remains available for
 one pass, exits nonzero on failure, and refuses `--tick-seconds`.
+
+Use the installed runtime's stable launcher in the supervisor or timer. When
+`i247 update` switches to a different verified SHA, a loop started on the
+previous active runtime finishes its in-flight pass, releases the scheduler
+lock, and exits non-zero. A supervisor configured to restart on failure
+relaunches it through the same stable path. For loops predating runtime
+observations, restart the existing service once, for example with
+`systemctl --user restart i247-schedule`. Verify the new SHA and a successful
+pass with `i247 schedule status --format json`. The update prints its activation
+result and a separate follow-up summary for the selected installation.
+
+Source-checkout builds report their startup build SHA when available. Moving
+the checkout has no installed runtime pointer for the loop to verify. Restart
+that service manually after moving its checkout, or configure it to use the
+installed runtime's stable launcher. A pass error alone remains retryable.
+Status reports consecutive failures and the last error even when managed
+state cannot be read. The loop records these process-bound observations in
+the project's ignored `.state/schedule-loop-observation.json`.
+
+For externally invoked schedules, the update can use an observed absolute
+`invocation.launcher` in the schedule receipt. An optional
+`invocation.lastAttemptSha` identifies the source SHA of that receipt's last
+attempt. Supply those values only when established by the actual runner or
+backend. A stable path can select the new runtime on its next tick. A release
+path pinned to old code needs an authorized timer change and a verified next
+pass. Inspect the existing timer and its receipts if the launcher or outcome
+is unavailable.
 
 Actual backend/process receipts live in the installation's existing bounded
 `state.json` under `state.directory`. The runner records its actual PID, accepted

@@ -40,6 +40,10 @@ export const scheduleObservationSchema = z.strictObject({
   installationId: z.uuid(), scheduleId: z.string().regex(/^[a-z][a-z0-9_-]*$/),
   backend: z.enum(['t3', 'i247']), schedulerId: z.string().trim().min(1).max(persistedLimits.schedulerIdLimit),
   processInstance: text.optional(),
+  invocation: z.strictObject({
+    launcher: text.refine(isAbsolute),
+    lastAttemptSha: z.string().regex(/^[a-f0-9]{40}$/).optional(),
+  }).optional(),
   observedAt: z.iso.datetime(), source: text,
   availability: z.enum(['observed', 'unavailable']), enabled: z.boolean().nullable(), nextRunAt: z.iso.datetime().nullable(),
   ownerSession: text.nullable(), recipients: keyedText.refine(value => Object.keys(value).length <= persistedLimits.scheduleRecipientLimit, 'Schedule recipient bound exceeded'),

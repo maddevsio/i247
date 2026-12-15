@@ -1,3 +1,5 @@
+import { loadedRuntime } from '../runtime/loaded-runtime.js';
+import { isAbsolute } from 'node:path';
 import { audienceDigest, quietReason } from './schedule-digest.js';
 import { previewAudiences, selectPreview, type Preview, type PreviewResult, type SensorSchedule as Schedule } from './schedule-preview-options.js';
 import { millisecondsPerSecond } from '../model/time-units.js';
@@ -26,7 +28,7 @@ interface Dependencies { now?: () => number; driver?: SendDriver; preview?: Prev
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };
 type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
-type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver; core?: CoreState; observations: ScheduleAcquisitions; preview?: PreviewResult; force?: boolean; prepared: Map<string, { roles: string[]; report: Report }> };
+type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver; core?: CoreState; observations: ScheduleAcquisitions; preview?: PreviewResult; force?: boolean; prepared: Map<string, { roles: string[]; report: Report }>; invocation?: { launcher: string; sha?: string } };
 
 function currentAudienceThread(config: FactoryConfig, id: string, role: string) {
   const binding = resolveBinding(config, role);
@@ -140,6 +142,9 @@ function recordPass(config: FactoryConfig, id: string, settings: Schedule, conte
   const at = new Date(now).toISOString();
   recordRunnerObservation(config, id, settings, { now, enabled: !completed, nextRunAt: completed ? null : next,
     lastAttempt: failed || attempted ? { at, result: failed ? 'failed' : 'success' } : undefined,
+    invocation: context.invocation && {
+      launcher: context.invocation.launcher, lastAttemptSha: failed || attempted ? context.invocation.sha : undefined,
+    },
     completedAt: completed ? new Date(Math.max(...attempts.map(value => value!.at))).toISOString() : undefined });
 }
 
@@ -253,6 +258,12 @@ function runnerScheduling(config: FactoryConfig, project: string) {
   return config.scheduling;
 }
 
+function externalInvocation(loop: boolean, dryRun: boolean) {
+  const launcher = process.env.I247_INVOKED_LAUNCHER;
+  if (loop || dryRun || !launcher || !isAbsolute(launcher)) return;
+  return { launcher, sha: loadedRuntime()?.sha };
+}
+
 /** Own the existing lock across one pass or an entire foreground loop. */
 export function scheduleRunner(config: FactoryConfig, project: string, dryRun = false, dependencies: Dependencies = {}, loop = false) {
   const target = config;
@@ -260,12 +271,13 @@ export function scheduleRunner(config: FactoryConfig, project: string, dryRun = 
   const { preview } = dependencies;
   if (preview && (!dryRun || loop)) throw new VerbRefusal('Focused preview requires a dry-run pass');
   const store = scheduleStore(target.root);
+  const invocation = externalInvocation(loop, dryRun);
   const release = preview ? () => {} : schedulerOwnership(config, loop, dryRun);
   return {
     release,
     async pass(config = target) {
       const scheduling = runnerScheduling(config, project);
-      return runPass(config, project, dryRun, dependencies, store, scheduling);
+      return runPass(config, project, dryRun, dependencies, store, scheduling, invocation);
     },
   };
 }
@@ -281,7 +293,7 @@ function lifecycleBlocked(core?: CoreState) {
 }
 
 async function runPass(source: FactoryConfig, project: string, dryRun: boolean, dependencies: Dependencies, store: Store,
-  scheduling: ReturnType<typeof runnerScheduling>) {
+  scheduling: ReturnType<typeof runnerScheduling>, invocation?: AudienceContext['invocation']) {
   const { config, work, preview } = selectWork(source, scheduling, dependencies);
   const core = coreStore(config).read();
   const now = (dependencies.now ?? Date.now)();
@@ -293,7 +305,7 @@ async function runPass(source: FactoryConfig, project: string, dryRun: boolean, 
   }
   if (!selected.length && preview) previewAudiences(preview, work[0][1].audience, 'schedule already completed');
   const context: AudienceContext = { state: store.read(), store, now, dryRun, driver: dependencies.driver, core,
-    observations: new Map(), prepared: new Map(), preview, force: dependencies.preview?.force };
+    observations: new Map(), prepared: new Map(), preview, invocation, force: dependencies.preview?.force };
   const failures = await prepareDueSnapshots(config, project, selected, context);
   const messages = await dispatchPreparedDeclarations(config, project, selected, context, failures);
   return { ...base, messages };
