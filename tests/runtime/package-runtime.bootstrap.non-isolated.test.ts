@@ -20,7 +20,7 @@ beforeEach(() => {
   root = join(temp.path, 'runtime');
   consumer = join(temp.path, 'consumer');
   mkdirSync(consumer);
-  env = { ...nodeEnvironment(), HARNESS_RUNTIME: root, HOME: temp.path, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
+  env = { ...nodeEnvironment(), I247_RUNTIME: root, HOME: temp.path, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
 });
 
 afterEach(() => temp.remove());

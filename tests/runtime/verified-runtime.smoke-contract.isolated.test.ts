@@ -27,10 +27,10 @@ it('passes generated smoke argv through the owning CLI parser and real capacity 
   for (const key of ['HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME', 'XDG_DATA_HOME', 'OPENCODE_DB']) vi.stubEnv(key, temp.path);
   try {
     const path = paths.join(temp.path, 'config.yaml');
-    const config = { ...configuration(), harnessSmoke: [{ project: 'example', config: 'config.yaml', issue: 8, pr: 17 }] };
+    const config = { ...configuration(), runtimeSmoke: [{ project: 'example', config: 'config.yaml', issue: 8, pr: 17 }] };
     files.writeFileSync(path, stringify(config));
     const output = vi.fn<(text: string) => void>();
-    runtimeInstaller.updateRuntime('harness-install', paths.join(temp.path, 'runtime'), path, 'HEAD', (command, args) => {
+    runtimeInstaller.installFromSource(paths.join(temp.path, 'runtime'), path, 'HEAD', (command, args) => {
       if (args[0] === 'rev-parse') return 'a'.repeat(40);
       if (args[0] === 'clone') {
         const source = paths.join(args.at(-1)!, 'src/commands');

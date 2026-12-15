@@ -22,7 +22,7 @@
       },
       "entrypoint": "coordinator"
     },
-    "harnessSmoke": [
+    "runtimeSmoke": [
       {
         "project": "example",
         "config": "config.json",

@@ -37,7 +37,7 @@ function runtimeConformance(release: string, env: NodeJS.ProcessEnv, run: typeof
 }
 
 export function runtimeRoot(): string {
-  const configured = process.env.I247_RUNTIME || process.env.HARNESS_RUNTIME;
+  const configured = process.env.I247_RUNTIME;
   if (configured) return resolve(configured);
   const launcher = process.env.I247_INVOKED_LAUNCHER;
   if (launcher) {
@@ -112,9 +112,8 @@ export function activateRuntime(root: string, stage: ((release: string, current:
 }
 
 /** Fresh releases never share dependencies with the development checkout or each other. */
-export function updateRuntime(action: string, root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): void {
-  if (!['install-from-source', 'harness-install', 'harness-rollback'].includes(action)) throw new Error('Unknown runtime action');
-  const stage = action === 'harness-rollback' ? null : (release: string, current: string | null) => {
+export function installFromSource(root: string, configPath: string, ref: string, run = runtimeCommand, log = (line: string) => { process.stdout.write(`${line}\n`); }): void {
+  const stage = (release: string, current: string | null) => {
     const config = loadConfig(configPath);
     const smoke = config.runtimeSmoke;
     if (!smoke?.length) throw new Error('Configure runtimeSmoke entries with project, config, issue and pr before updating');
@@ -131,7 +130,7 @@ export function updateRuntime(action: string, root: string, configPath: string, 
     run('npm', ['ci'], release, env);
     runtimeConformance(release, env, run);
     commandPhase('smoke verification');
-    runtimeSmoke(manifest, release, action === 'install-from-source' ? current : null, env, run, log);
+    runtimeSmoke(manifest, release, current, env, run, log);
     writeFileSync(join(release, '.verified-runtime.json'), JSON.stringify({ sha }));
     return `Runtime verified: ${sha} at ${release}`;
   };

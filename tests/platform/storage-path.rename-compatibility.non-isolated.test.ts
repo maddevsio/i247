@@ -14,7 +14,6 @@ it('uses fresh i247 storage and retains legacy storage across restart and compet
   const temp = temporaryDirectory('rename-storage-');
   try {
     vi.stubEnv('HOME', temp.path);
-    vi.stubEnv('HARNESS_RUNTIME', undefined);
     vi.stubEnv('I247_RUNTIME', undefined);
     expect(runtimeRoot()).toBe(join(temp.path, '.local/share/i247/runtime'));
     for (const base of [join(temp.path, '.cache'), join(temp.path, '.local/share')]) {
@@ -29,8 +28,6 @@ it('uses fresh i247 storage and retains legacy storage across restart and compet
       }
     }
     expect(runtimeRoot()).toBe(join(temp.path, '.local/share/project-24-7/runtime'));
-    vi.stubEnv('HARNESS_RUNTIME', join(temp.path, 'explicit'));
-    expect(runtimeRoot()).toBe(join(temp.path, 'explicit'));
     vi.stubEnv('I247_RUNTIME', join(temp.path, 'preferred'));
     expect(runtimeRoot()).toBe(join(temp.path, 'preferred'));
   } finally { temp.remove(); }

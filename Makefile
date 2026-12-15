@@ -57,7 +57,7 @@ install-from-source update-from-source: export RUNTIME := $(value RUNTIME)
 install-from-source update-from-source: export REF := $(value REF)
 install-from-source update-from-source: node_modules/.package-lock.json
 	@test -n "$$CONFIG" && test -n "$$RUNTIME" && test -n "$$REF" || { printf '%s\n' 'Set CONFIG, RUNTIME and REF for install-from-source.' >&2; exit 2; }
-	@node --import tsx --input-type=module -e 'import { updateRuntime } from "./src/runtime/verified-runtime.ts"; const { CONFIG, RUNTIME, REF } = process.env; updateRuntime("install-from-source", RUNTIME, CONFIG, REF)'
+	@node --import tsx --input-type=module -e 'import { installFromSource } from "./src/runtime/verified-runtime.ts"; const { CONFIG, RUNTIME, REF } = process.env; installFromSource(RUNTIME, CONFIG, REF)'
 
 .PHONY: placement
 placement:

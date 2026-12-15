@@ -203,7 +203,7 @@ function expectSourceInstallWiring(run: (args: string[]) => SpawnSyncReturns<str
   expect(legacy.stdout).toBe(source.stdout);
   expect(source.status, source.stderr).toBe(0);
   expect(source.stdout).toContain('previous config.yaml\nruntime copy\npinned-sha\n--import\ntsx\n');
-  expect(source.stdout).toContain('updateRuntime("install-from-source"');
+  expect(source.stdout).toContain('installFromSource(RUNTIME');
   expect(run(['update-from-source', 'CONFIG=', 'RUNTIME=runtime copy', 'REF=pinned-sha']).status).toBe(2);
 }
 

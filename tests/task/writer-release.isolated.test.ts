@@ -28,7 +28,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 it('admits only clean primary main at origin/main or activated verified runtime revisions', () => {
   const temp = temporaryDirectory('writer-release-');
-  vi.stubEnv('HARNESS_RUNTIME', temp.path);
+  vi.stubEnv('I247_RUNTIME', temp.path);
   const source = process.cwd();
   let defaultBranch = 'main';
   let repositoryResult: ReturnType<typeof processes.spawnSync> | undefined;
@@ -62,13 +62,13 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     remote = 'b'; refused(); remote = 'a'; common = '/another/.git'; refused(); common = '.git';
     dirty = ' M src/cli/cli.ts'; refused(); dirty = '';
     branch = 'HEAD'; marker = true; refused(); activated = true; check();
-    vi.stubEnv('HARNESS_RUNTIME', '');
+    vi.stubEnv('I247_RUNTIME', '');
     vi.stubEnv('I247_INVOKED_LAUNCHER', '/custom/runtime/bin/i247');
     check();
     saved = 'b';
     expect(check).toThrow('checked runtime root /custom/runtime (override with I247_RUNTIME)');
     saved = 'a';
-    vi.stubEnv('HARNESS_RUNTIME', temp.path);
+    vi.stubEnv('I247_RUNTIME', temp.path);
     check();
     vi.mocked(fs.realpathSync).mockReturnValue('/another'); refused();
     vi.mocked(fs.realpathSync).mockReturnValue(source);
@@ -107,7 +107,7 @@ it('briefs an existing primary launcher until an activated verified runtime has 
   const primary = paths.join(temp.path, 'primary');
   const release = paths.join(runtime, 'release');
   const launcher = paths.join(runtime, 'bin/i247');
-  vi.stubEnv('HARNESS_RUNTIME', runtime);
+  vi.stubEnv('I247_RUNTIME', runtime);
   fs.mkdirSync(paths.join(primary, 'bin'), { recursive: true });
   fs.writeFileSync(paths.join(primary, 'bin/i247'), '#!/bin/sh\n', { mode: 0o755 });
   const gitOutput = (ref: string) => ref === 'HEAD' ? 'abc' : paths.join(primary, '.git');
@@ -178,7 +178,7 @@ function desiredWriterConfig(root: string) {
 
 it('allows sequential desired target edits only on a verified writer while retaining ordinary dirty-source refusals', async () => {
   const temp = temporaryDirectory('desired-writer-', process.cwd()), external = temporaryDirectory('external-config-');
-  vi.stubEnv('HARNESS_RUNTIME', paths.join(temp.path, 'runtime'));
+  vi.stubEnv('I247_RUNTIME', paths.join(temp.path, 'runtime'));
   const file = paths.join(temp.path, 'config.yaml'), other = paths.join(temp.path, 'other.yaml');
   const config = desiredWriterConfig(temp.path);
   const original = JSON.stringify(config);
@@ -243,7 +243,7 @@ it('admits a locally activated package through upstream changes and refuses mism
     [paths.join(root, 'package.json'), JSON.stringify({ name: 'i247', version: '0.2.0' })],
     [paths.join(root, 'dist/release.json'), JSON.stringify({ sha })],
   ]);
-  vi.stubEnv('HARNESS_RUNTIME', temp.path);
+  vi.stubEnv('I247_RUNTIME', temp.path);
   vi.mocked(fs.existsSync).mockImplementation(path => files.has(String(path)));
   vi.mocked(fs.realpathSync).mockImplementation(path => files.get(String(path))!);
   vi.mocked(fs.readFileSync).mockImplementation(path => files.get(String(path))!);

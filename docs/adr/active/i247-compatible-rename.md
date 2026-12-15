@@ -22,7 +22,7 @@ superseded_by: null
 - Stored evidence — preserve original URLs; normalize discovery copies for boards, handover, priority CI and job identity.
 - Local identity — retain historical namespace in checkout, writer, throttle, CI dispatch, merge-plan and native-publication keys.
 - Storage — default new stores to i247; reuse an existing legacy `project-24-7` directory even when both directories exist.
-- Runtime — preserve absolute release pointers and launchers. `I247_RUNTIME` overrides defaults, with `HARNESS_RUNTIME` as fallback.
+- Runtime — preserve absolute release pointers and launchers. `I247_RUNTIME` overrides defaults.
 - Caches — use the same existing-directory fallback; npm cloud staging is ephemeral and uses i247.
 - Migration — never automatically move/merge live storage; retire legacy directories only through a separate quiescent operator migration.
 

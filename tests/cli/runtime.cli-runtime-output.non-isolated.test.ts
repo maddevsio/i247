@@ -4,8 +4,9 @@ import { runCliRuntime } from '../../src/cli/runtime.js';
 import { cliInput } from '../../src/cli/input.js';
 
 afterEach(() => vi.restoreAllMocks());
-it.each(['install-from-source', 'harness-install', 'harness-rollback'])('%s keeps JSON stdout separate from runtime logs', command => {
-  vi.spyOn(runtime, 'updateRuntime').mockImplementation((_action, _root, _config, _ref, _run, log) => log!('Runtime verified'));
+it('keeps JSON stdout separate from source installation logs', () => {
+  const command = 'install-from-source';
+  vi.spyOn(runtime, 'installFromSource').mockImplementation((_root, _config, _ref, _run, log) => log!('Runtime verified'));
   const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const output = vi.fn<(text: string) => void>();
@@ -18,14 +19,14 @@ it.each(['install-from-source', 'harness-install', 'harness-rollback'])('%s keep
 });
 it('uses the default runtime and ref and refuses failed activations without JSON success', () => {
   vi.spyOn(runtime, 'runtimeRoot').mockReturnValue('/tmp/default-runtime');
-  vi.spyOn(runtime, 'updateRuntime').mockImplementation((_action, _root, _config, _ref, _run, log) => {
+  vi.spyOn(runtime, 'installFromSource').mockImplementation((_root, _config, _ref, _run, log) => {
     log!('Staging runtime');
     throw new Error('activation failed');
   });
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const output = vi.fn<(text: string) => void>();
-  expect(() => runCliRuntime(cliInput(['harness-install', '--config', 'config.json', '--format', 'json'], output))).toThrow('activation failed');
-  expect(runtime.updateRuntime).toHaveBeenCalledWith('harness-install', '/tmp/default-runtime', 'config.json', 'origin/main', undefined, expect.any(Function));
+  expect(() => runCliRuntime(cliInput(['install-from-source', '--config', 'config.json', '--format', 'json'], output))).toThrow('activation failed');
+  expect(runtime.installFromSource).toHaveBeenCalledWith('/tmp/default-runtime', 'config.json', 'origin/main', undefined, expect.any(Function));
   expect(output).not.toHaveBeenCalled();
   expect(stderr).toHaveBeenCalledExactlyOnceWith('Staging runtime\n');
 });

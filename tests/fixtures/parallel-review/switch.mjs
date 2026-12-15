@@ -49,7 +49,8 @@ initial.delivery.freshness = 'head-contains-base';
 initial.root = root;
 function configured(value) {
   if (value === undefined) delete initial.workflow.stages.review.requires; else initial.workflow.stages.review.requires = value ? ['SCOPE'] : ['SCOPE', 'CI'];
-  writeFileSync(configPath,JSON.stringify(initial));
+  const { githubIdentity, githubReadiness, ...fileConfig } = initial;
+  writeFileSync(configPath, JSON.stringify({ ...fileConfig, github: { identity: githubIdentity, readiness: githubReadiness } }));
   const config = readTrackedConfig(configPath);
   return readinessForIssue({...config.githubReadiness,delivery:config.delivery,workflow:readWorkflow(config,config)},issue);
 }

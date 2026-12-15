@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { runtimeCommand, runtimeRoot, updateRuntime } from '../../src/runtime/verified-runtime.js';
+import { activateRuntime, installFromSource, runtimeCommand, runtimeRoot } from '../../src/runtime/verified-runtime.js';
 
 import { spawnSync } from 'node:child_process';
 
@@ -35,7 +35,7 @@ it('bounds process failures and resolves configurable runtime paths', () => {
     vi.mocked(spawnSync).mockReturnValue(result as ReturnType<typeof spawnSync>);
     expect(() => runtimeCommand('git', ['clone'], '/tmp', {})).toThrow('Runtime command failed');
   }
-  vi.stubEnv('HARNESS_RUNTIME', '/tmp/controlled-runtime');
+  vi.stubEnv('I247_RUNTIME', '/tmp/controlled-runtime');
   expect(runtimeRoot()).toBe('/tmp/controlled-runtime');
 });
 it('installs isolated candidates, preserves current on failures and restores previous across restarts', async () => {
@@ -75,7 +75,7 @@ it.each(['flat-current', 'flat-release'])('updates across catalog layouts: %s', 
       }
       return result;
     };
-    updateRuntime('install-from-source', context.root, context.config, 'HEAD', run, context.log);
+    installFromSource(context.root, context.config, 'HEAD', run, context.log);
     const release = runtimePointer(context.root, 'current');
     expect(release).not.toBe(first);
     expect(runtimePointer(context.root, 'previous')).toBe(first);
@@ -137,30 +137,30 @@ type RuntimeScenario = ReturnType<typeof runtimeScenario>;
 function installRuntimeScenario(context: RuntimeScenario) {
   const { root, config, source, manifest, run, log, actualFs, calls, scenarioState } = context;
 
-  expect(() => updateRuntime('bad', root, config, 'HEAD', run, log)).toThrow('Unknown runtime');
-
-  expect(() => updateRuntime('harness-rollback', root, config, '', run, log)).toThrow('No previous');
+  expect(() => activateRuntime(root, null, log)).toThrow('No previous');
 
   writeFileSync(config, source);
 
-  expect(() => updateRuntime('harness-install', root, config, 'HEAD', run, log)).toThrow('Configure runtimeSmoke');
+  expect(() => installFromSource(root, config, 'HEAD', run, log)).toThrow('Configure runtimeSmoke');
 
   writeFileSync(config, source + manifest);
 
   vi.stubEnv('I247_CONFORMANCE_BINARY', '/untrusted/alternate');
   scenarioState.fail = 'conformance';
-  expect(() => updateRuntime('harness-install', root, config, 'HEAD', run, log)).toThrow('controlled failure');
+  expect(() => installFromSource(root, config, 'HEAD', run, log)).toThrow('controlled failure');
   expect(existsSync(join(root, 'current'))).toBe(false);
   scenarioState.fail = '';
 
-  assertBudget('runtime install wrapper delegates smoke CLI', () => updateRuntime('harness-install', root, config, 'HEAD', run, log));
+  const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  assertBudget('runtime install wrapper delegates smoke CLI', () => installFromSource(root, config, 'HEAD', run));
+  expect(stdout).toHaveBeenCalledWith('board: not provided by this revision\n');
+  stdout.mockRestore();
 
   const first = runtimePointer(root, 'current');
   expect(calls).toContainEqual(['npm', 'run', 'conformance']);
 
   expect(JSON.parse(actualFs.readFileSync(join(first, '.verified-runtime.json'), 'utf8'))).toEqual({ sha: 'a'.repeat(40) });
 
-  expect(log).toHaveBeenCalledWith('board: not provided by this revision');
   return first;
 }
 
@@ -179,7 +179,7 @@ function checkRuntimeRegressions(context: RuntimeScenario, first: string) {
     { ...passed, owner: 'another implementer' },
   ]) {
     scenarioState.candidate = changed;
-    expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow(/Smoke regression: example issue #133 (task-status|pr-status)\./);
+    expect(() => installFromSource(root, config, 'HEAD', run, log)).toThrow(/Smoke regression: example issue #133 (task-status|pr-status)\./);
     expect(runtimePointer(root, 'current')).toBe(first);
     expect(existsSync(join(root, 'previous'))).toBe(false);
     expect(actualFs.readdirSync(root)).toEqual(['bin', 'current', first.split('/').at(-1)]);
@@ -187,7 +187,7 @@ function checkRuntimeRegressions(context: RuntimeScenario, first: string) {
 
   for (const malformed of [null, { owner: 'ok', decisions: 'invalid' }]) {
     scenarioState.candidate = malformed;
-    expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow();
+    expect(() => installFromSource(root, config, 'HEAD', run, log)).toThrow();
     expect(runtimePointer(root, 'current')).toBe(first);
   }
 }
@@ -201,15 +201,15 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   scenarioState.baseline = { owner: 'Unassigned', decisions: [{ ...passed.decisions[0], decision: { verdict: 'unknown' } }], rows: [{ id: 'RESULT', verdict: 'failed' }] };
 
-  assertBudget('runtime update wrapper delegates smoke CLI', () => updateRuntime('install-from-source', root, config, 'HEAD', run, log));
+  assertBudget('runtime update wrapper delegates smoke CLI', () => installFromSource(root, config, 'HEAD', run, log));
 
-  assertBudget('runtime rollback wrapper restores previous release', () => updateRuntime('harness-rollback', root, config, '', run, log));
+  assertBudget('runtime rollback wrapper restores previous release', () => activateRuntime(root, null, log));
 
   scenarioState.baseline = { ...scenarioState.baseline, owner: '❔ unknown', decisions: [{ ...passed.decisions[0], decision: null }] };
 
-  updateRuntime('install-from-source', root, config, 'HEAD', run, log);
+  installFromSource(root, config, 'HEAD', run, log);
 
-  updateRuntime('harness-rollback', root, config, '', run, log);
+  activateRuntime(root, null, log);
 
   scenarioState.baseline = passed;
 
@@ -217,7 +217,7 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   for (const failure of ['conformance', 'task-status']) {
     scenarioState.fail = failure;
-    expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow('controlled failure');
+    expect(() => installFromSource(root, config, 'HEAD', run, log)).toThrow('controlled failure');
     expect(runtimePointer(root, 'current')).toBe(first);
   }
 
@@ -225,7 +225,7 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   scenarioState.board = true;
 
-  updateRuntime('install-from-source', root, config, 'HEAD', run, log);
+  installFromSource(root, config, 'HEAD', run, log);
 
   expect(calls.some(call => call.includes('board'))).toBe(true);
 
@@ -233,7 +233,7 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   expect(second).not.toBe(first);
 
-  updateRuntime('harness-rollback', root, config, '', run, log);
+  activateRuntime(root, null, log);
 
   expectReleasePointers(root, first, second);
 
@@ -241,7 +241,7 @@ function checkRuntimeTransitions(context: RuntimeScenario, first: string) {
 
   vi.spyOn(process.stdout, 'write').mockReturnValue(true);
 
-  updateRuntime('harness-rollback', root, config, '', run);
+  activateRuntime(root, null, line => { process.stdout.write(line); });
 
   expect(process.stdout.write).toHaveBeenCalledWith(expect.stringContaining('Runtime restored'));
 
@@ -255,15 +255,15 @@ function checkRuntimeConfiguration(context: RuntimeScenario) {
 
   const invalidSha = () => 'invalid';
 
-  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', invalidSha, log)).toThrow('full commit SHA');
+  expect(() => installFromSource(root, config, 'HEAD', invalidSha, log)).toThrow('full commit SHA');
 
   writeFileSync(config, source + manifest.replace('project: example', 'project: absent'));
 
-  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow('configured project');
+  expect(() => installFromSource(root, config, 'HEAD', run, log)).toThrow('configured project');
 
   writeFileSync(config, source + manifest + '\ncapacitySource: {command: [no], cwd: ., cacheFile: cache}\n');
 
-  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow('built-in');
+  expect(() => installFromSource(root, config, 'HEAD', run, log)).toThrow('built-in');
 
   writeFileSync(config, source + manifest);
 
@@ -273,7 +273,7 @@ function checkRuntimeConfiguration(context: RuntimeScenario) {
     return output;
   };
 
-  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', missing, log)).toThrow('Smoke command unavailable');
+  expect(() => installFromSource(root, config, 'HEAD', missing, log)).toThrow('Smoke command unavailable');
 }
 
 function checkRuntimeActivation(context: RuntimeScenario) {
@@ -290,7 +290,7 @@ function checkRuntimeActivation(context: RuntimeScenario) {
     return rename(from, to);
   });
 
-  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow('activation unavailable');
+  expect(() => installFromSource(root, config, 'HEAD', run, log)).toThrow('activation unavailable');
 
   expectReleasePointers(root, before, oldPrevious);
 
@@ -308,7 +308,7 @@ function checkRuntimeActivation(context: RuntimeScenario) {
       return remove(path, options);
     });
     const reporting = (line: string) => { if (failure === 'report' && line.startsWith('Runtime verified:')) throw new Error('post activation'); log(line); };
-    expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, reporting)).toThrow('post activation');
+    expect(() => installFromSource(root, config, 'HEAD', run, reporting)).toThrow('post activation');
     const committed = runtimePointer(root, 'current');
     expect({ failure, committed }).not.toEqual({ failure, committed: prior });
     expect(existsSync(committed)).toBe(true);
@@ -316,7 +316,7 @@ function checkRuntimeActivation(context: RuntimeScenario) {
     removeFault.mockRestore();
     if (failure === 'lock') rmSync(join(root, '.update-lock'), { recursive: true });
     // A fresh invocation recovers persisted state, then rollback uses the right release.
-    updateRuntime('harness-rollback', root, config, '', run, log);
+    activateRuntime(root, null, log);
     expectReleasePointers(root, prior, committed);
     expect(existsSync(committed)).toBe(true);
   }
@@ -337,7 +337,7 @@ function checkRuntimePointers(context: RuntimeScenario, first: string) {
     throw new Error('report observed another active pointer');
   };
 
-  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, moved)).toThrow('another active pointer');
+  expect(() => installFromSource(root, config, 'HEAD', run, moved)).toThrow('another active pointer');
 
   expect(existsSync(preserved)).toBe(true);
 
@@ -345,7 +345,7 @@ function checkRuntimePointers(context: RuntimeScenario, first: string) {
 
   mkdirSync(join(root, '.update-lock'));
 
-  expect(() => updateRuntime('install-from-source', root, config, 'HEAD', run, log)).toThrow();
+  expect(() => installFromSource(root, config, 'HEAD', run, log)).toThrow();
 }
 
 function expectReleasePointers(root: string, current: string, previous: string) {
@@ -360,7 +360,7 @@ function runtimePointer(root: string, name: string) {
 it('infers custom runtime roots from wrapper and direct release launchers', () => {
   const temp = temporaryDirectory('runtime-root-');
   try {
-    vi.stubEnv('HARNESS_RUNTIME', '');
+    vi.stubEnv('I247_RUNTIME', '');
     vi.stubEnv('I247_INVOKED_LAUNCHER', join(temp.path, 'bin/i247'));
     mkdirSync(join(temp.path, 'current'));
     expect(runtimeRoot()).toBe(temp.path);
@@ -370,9 +370,9 @@ it('infers custom runtime roots from wrapper and direct release launchers', () =
     writeFileSync(join(release, '.verified-runtime.json'), '{}');
     vi.stubEnv('I247_INVOKED_LAUNCHER', join(release, 'bin/i247'));
     expect(runtimeRoot()).toBe(temp.path);
-    vi.stubEnv('HARNESS_RUNTIME', '/explicit');
+    vi.stubEnv('I247_RUNTIME', '/explicit');
     expect(runtimeRoot()).toBe('/explicit');
-    vi.stubEnv('HARNESS_RUNTIME', '');
+    vi.stubEnv('I247_RUNTIME', '');
     vi.stubEnv('I247_INVOKED_LAUNCHER', join(temp.path, 'checkout/bin/i247'));
     expect(runtimeRoot()).not.toBe(temp.path);
   } finally { temp.remove(); }

@@ -106,12 +106,11 @@ a writer for [release CI](package-releases.md#exact-ci-before-merging).
 
 ## Existing installations
 
-The legacy `HARNESS_RUNTIME` override is used when `I247_RUNTIME` is unset or
-empty. Existing YAML can use `harnessSmoke` as a fallback for `runtimeSmoke`.
+See [runtime option renames](install-migration.md#runtime-option-renames) when
+changing launchers and smoke manifests during adoption.
 The `update-from-source` Make target still runs the same verification as
-`install-from-source`. The legacy CLI commands `harness-install` and
-`harness-rollback` retain their original arguments and output command names.
-The legacy install performs candidate-only smoke checks.
+`install-from-source`. Use `i247 rollback --runtime PATH` to restore the
+previous release.
 
 The updater reads each revision's command catalog separately, including the
 previous flat catalog layout. It sends the retired project selector only to
@@ -214,8 +213,13 @@ resolve the same archive. The updater checks the release manifest, Git tag,
 checksum, and package identity before running the candidate's local
 `config check`. A missing package can be built explicitly with `--ref`.
 
+v0.1.1 predates the `github` block. For this pinned update, pass a retained
+configuration with top-level `githubReadiness` and use ordinary GitHub CLI
+authentication. Keep the App-enabled configuration for runtimes that support
+`github.readiness` and `github.identity`.
+
 ```sh
-i247 update --runtime /path/to/client --config /path/to/factory.yaml --release v0.1.1 --format json
+i247 update --runtime /path/to/client --config /path/to/legacy-compatible.yaml --release v0.1.1 --format json
 ```
 
 Successful updates exit 0 and return JSON with `status: "verified"`, the

@@ -60,7 +60,7 @@ it.each([
   const active = readlinkSync(join(root, 'current'));
   const paths = readdirSync(root);
   mockReleaseCheck(version, sha);
-  vi.stubEnv('HARNESS_RUNTIME', root);
+  vi.stubEnv('I247_RUNTIME', root);
   try {
     await runCli(['update', '--check', '--format', 'json'], output);
     expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({

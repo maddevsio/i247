@@ -1,4 +1,4 @@
-import { runtimeRoot, updateRuntime } from '../runtime/verified-runtime.js';
+import { runtimeRoot, installFromSource } from '../runtime/verified-runtime.js';
 import { requireCliOptions, type CliContext } from './input.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
@@ -8,7 +8,7 @@ export function runCliRuntime(context: CliContext): void {
   const json = values.format === 'json';
   const log = (line: string) => { (json ? process.stderr : process.stdout).write(`${line}\n`); };
   try {
-    updateRuntime(context.command, root, values.config, values.ref ?? 'origin/main', undefined, log);
+    installFromSource(root, values.config, values.ref ?? 'origin/main', undefined, log);
     if (json) context.write(`${JSON.stringify({ command: context.command, runtime: root, status: 'verified' })}\n`);
   }
   catch (error) { throw new VerbRefusal(String(error)); }
