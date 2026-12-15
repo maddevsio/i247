@@ -4,7 +4,7 @@ import { repositoryAlias, repositoryStorageKey } from '../github/repository-alia
 import * as fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { BodyState } from '../publication/github-body.js';
 import type { Actor } from '../config/authorization.js';
@@ -16,6 +16,7 @@ const identitySchema = z.strictObject({ repository: z.string(), issue: z.number(
 type Identity = z.infer<typeof identitySchema>;
 const recordSchema = z.strictObject({ identity: identitySchema, path: z.string(), token: z.string(), branch: z.string().startsWith('refs/heads/').nullable(),
   plan: z.strictObject({ sha: commitShaSchema, head: commitShaSchema, pr: githubNumberSchema, done: z.boolean() }).nullable() });
+type CheckoutRecord = z.infer<typeof recordSchema>;
 
 /** All process paths come from the trusted checkout and Git's own worktree list. */
 export function taskCheckout(identity: Identity, checkout = process.cwd()) {
@@ -42,33 +43,49 @@ export function taskCheckout(identity: Identity, checkout = process.cwd()) {
     fs.writeFileSync(file + '.tmp', JSON.stringify(value), { mode: 0o600 });
     fs.renameSync(file + '.tmp', file);
   };
-  const occupied = (checkoutPath: string, branch: string | null) => fs.existsSync(dirname(file)) && fs.readdirSync(dirname(file)).filter(name => name.endsWith('.json')).some(name => {
-    const other = recordSchema.parse(JSON.parse(fs.readFileSync(join(dirname(file), name), 'utf8')));
-    return !other.plan?.done && (other.path === checkoutPath || (branch !== null && other.branch === branch));
-  });
+  const reservations = (checkoutPath: string, branch: string | null) => {
+    if (!fs.existsSync(dirname(file))) return [];
+    return fs.readdirSync(dirname(file)).filter(name => name.endsWith('.json') && name !== basename(file)).flatMap(name => {
+      const stored = join(dirname(file), name);
+      const other = recordSchema.parse(JSON.parse(fs.readFileSync(stored, 'utf8')));
+      return !other.plan?.done && (other.path === checkoutPath || (branch !== null && other.branch === branch)) ? [{ stored, other }] : [];
+    });
+  };
   const fingerprint = (checkoutPath: string) => {
     const info = fs.statSync(checkoutPath, { bigint: true });
     return [info.dev, info.ino, info.birthtimeNs].join(':');
   };
   const release = () => fs.rmSync(file);
-  return { cwd, git, trees, record, save, occupied, fingerprint, release };
+  return { cwd, git, trees, record, save, reservations, fingerprint, release, identity };
 }
 
 /** Called only after canonical ownership validation by the owner's own verbs. */
-export function bindTaskCheckout(repository: string, issue: number, assignmentId: string, actor: Actor, checkout?: string, decisionHead?: string) {
+export function bindTaskCheckout(repository: string, issue: number, assignmentId: string, actor: Actor, checkout?: string, decisionHead?: string, predecessors: string[] = []) {
   const identity = { repository, issue, assignmentId, ...actor };
   const context = taskCheckout(identity, checkout);
   const list = context.trees();
   const own = list.find(w => w.path === context.cwd);
   if (!own || own.path === list[0].path || (own.branch ? own.branch === list[0].branch : !decisionHead || own.sha !== decisionHead)) throw new VerbRefusal(`Task binding requires your linked worktree and its own branch; next: ${checkoutHint(issue, decisionHead)} in a linked worker worktree, then retry`);
   requireDetached(own.branch, decisionHead);
-  const branch = own.branch ?? null;
-  if (context.record) {
-    if (context.record.path !== own.path || context.record.branch !== branch || context.record.token !== context.fingerprint(own.path) || context.record.plan) throw new VerbRefusal(`Task checkout already bound or cleanup started; next: ${checkoutHint(issue, decisionHead)}; restore the assigned checkout or finish task-cleanup before reassignment`);
-    return;
-  }
-  if (context.occupied(own.path, branch)) throw new VerbRefusal('Checkout or branch is already bound to another task/session');
-  context.save({ identity: { ...identity, repository: repositoryStorageKey(identity.repository) }, path: own.path, token: context.fingerprint(own.path), branch, plan: null });
+  const binding = { identity: context.identity, path: own.path, token: context.fingerprint(own.path), branch: own.branch ?? null, plan: null };
+  if (context.record && !sameCheckout(context.record, binding)) throw new VerbRefusal(`Task checkout already bound or cleanup started; next: ${checkoutHint(issue, decisionHead)}; restore the assigned checkout or finish task-cleanup before reassignment`);
+  if (context.record && !predecessors.length) return;
+  const previous = context.reservations(binding.path, binding.branch);
+  if (previous.some(({ other }) => !canTransfer(other, binding, predecessors))) throw new VerbRefusal('Checkout or branch is already bound to another task/session');
+  if (!context.record) context.save(binding);
+  // Save the successor first so a failed local removal can be retried without losing ownership.
+  for (const { stored } of previous) fs.rmSync(stored);
+}
+
+function sameCheckout(record: CheckoutRecord, binding: CheckoutRecord) {
+  return record.path === binding.path && record.branch === binding.branch && record.token === binding.token && !record.plan;
+}
+
+function canTransfer(record: CheckoutRecord, binding: CheckoutRecord, predecessors: string[]) {
+  const { assignmentId } = record.identity;
+  return predecessors.includes(assignmentId)
+    && JSON.stringify(record.identity) === JSON.stringify({ ...binding.identity, assignmentId })
+    && sameCheckout(record, binding);
 }
 
 function requireDetached(branch: string | undefined, head: string | undefined) {

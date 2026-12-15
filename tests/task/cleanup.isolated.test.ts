@@ -30,9 +30,9 @@ const file = () => path.join(common, 'factory-checkouts', fs.readdirSync(path.jo
 function changeRecord(value: Record<string, unknown>) {
   fs.writeFileSync(file(), JSON.stringify({ ...JSON.parse(fs.readFileSync(file(), 'utf8')), ...value }));
 }
-function assignDecision(actor: typeof actors.reviewer, scope = ['SCOPE'], id = 'owned-work') {
+function assignDecision(actor: typeof actors.reviewer, scope = ['SCOPE'], id = 'owned-work', active = true) {
   const state = f.state();
-  state.decisionAssignments.push({ ...state.assignment!, ...actor, scope, id });  f.setState(state);
+  state.decisionAssignments.push({ ...state.assignment!, ...actor, scope, id, active });  f.setState(state);
 }
 function enterOther(branch: string) {
   const other = path.join(directory.path, 'other');  fs.mkdirSync(other);
@@ -85,8 +85,8 @@ it('refuses open issues, unmerged PRs, absent publication and foreign canonical 
   expect(() => run({ ...actors.implementer, sessionId: 'foreign' })).toThrow('own task');
   expect(() => run(actors.coordinator)).toThrow('Forbidden');
   expect(() => run({ role: 'constructor', sessionId: 'unknown' })).toThrow('Forbidden');
-  const released = f.state(); released.assignment = null; f.setState(released);
-  expect(() => run()).toThrow('own task');
+  const released = f.state(); released.assignment = null; f.setState(released); expect(() => run()).toThrow('own task');
+  f.clearFacts(); expect(() => run()).toThrow('own task');
   expect(() => runTaskVerb(f.config, actors.implementer, { command: 'task-cleanup', projectId: 'missing', issue: 8 })).toThrow('readiness contract');
   delete f.config.githubReadiness; expect(() => run()).toThrow('readiness contract');
   expect(removedCalls()).toHaveLength(0);
@@ -103,10 +103,10 @@ it('rejects a response for another issue or pull request before removing work', 
 
 it.each(['reviewer', 'acceptor'])('cleans only the separately bound %s checkout', role => {
   const actor = { role, sessionId: role };
-  assignDecision(actor);
+  assignDecision(actor, ['SCOPE'], 'released-without-binding', false); assignDecision(actor);
   expect(() => run(actor)).toThrow('No owned checkout binding');
-  expect(() => bind(actor)).toThrow('another task/session');
-  fs.rmSync(file()); bind(actor); expect(run(actor)).toMatchObject({ removed: [own, 'feature/task'] });
+  expect(() => bind(actor)).toThrow('another task/session'); fs.rmSync(file());
+  bind(actor); expect(run(actor)).toMatchObject({ removed: [own, 'feature/task'] });
 });
 it('refuses unique local commits and unknown ancestry before any destructive operation or plan', () => {
   unique = '1'; expect(() => run()).toThrow('not proven preserved');
