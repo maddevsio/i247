@@ -315,6 +315,7 @@ verification:
 githubReadiness:
   repository: maddevsio/i247
   bodyWriter: blitz-1306
+  trustedApprovers: [blitz-1306]
   issueStateLabels:
     in-progress: { name: 'in-progress', color: 'ededed' }
   stateLabels:

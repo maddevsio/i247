@@ -1,3 +1,4 @@
+import { appLogin } from '../github/accounting.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { githubReadTimeoutMs, githubRichResponseByteLimit } from '../github/transport-limits.js';
 import { commitShaSchema } from '../model/commit-sha.js';
@@ -109,7 +110,8 @@ export function observePr(config: ReadinessConfig, number: number, observedIssue
 export type PrObservation = ReturnType<typeof observePr>;
 
 /** Authenticated account guard is a writer convention, not T3 runtime-role authentication. */
-export function verifyBodyWriter(config: ReadinessConfig): void {
+export function verifyBodyWriter(config: Pick<ReadinessConfig, 'bodyWriter'>): void {
+  if (appLogin()) return;
   const user = currentUserSchema.parse(github('user'));
   if (user.login !== config.bodyWriter) throw new Error('Authenticated account is not the configured sole body writer');
 }

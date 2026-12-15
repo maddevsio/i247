@@ -1,3 +1,4 @@
+import { appLogin } from '../github/accounting.js';
 import * as githubProcess from '../github/process.js';
 import { z } from 'zod';
 import { retirePublications } from '../publication/state.js';
@@ -17,10 +18,10 @@ export function publishReviewComment(settings: ReadinessConfig, pr: number, sha:
   const root = `repos/${settings.repository}`;
   const current = publishedPullHeadSchema.parse(github(`${root}/pulls/${pr}`));
   if (current.head.sha !== sha) throw new Error('Decision candidate changed before comment publication');
-  const user = observations?.writerVerified ? { login: settings.bodyWriter } : githubUserSchema.parse(github('user'));
+  const writer = appLogin() ?? (observations?.writerVerified ? settings.bodyWriter : githubUserSchema.parse(github('user')).login);
   const body = `${marker}: ${verdict.toUpperCase()} @ ${sha}\n\n${notes}\n\n<!-- ${requestId} -->`;
   const endpoint = `${root}/issues/${pr}/comments`;
-  const exists = () => githubPages(endpoint, publicationCommentSchema).find(comment => comment.body === body && comment.user.login === user.login);
+  const exists = () => githubPages(endpoint, publicationCommentSchema).find(comment => comment.body === body && comment.user.login === writer);
   if (!exists()) githubProcess.githubExec('gh', ['api', endpoint, '--method', 'POST', '--input', '-'], {
     encoding: 'utf8', input: JSON.stringify({ body }), timeout: 30000, maxBuffer: 1048576, stdio: ['pipe', 'pipe', 'pipe'],
   });

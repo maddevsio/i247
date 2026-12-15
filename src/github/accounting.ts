@@ -81,3 +81,23 @@ export function githubAccountingSnapshot(): GithubAccountingSnapshot {
 function snapshotPoints(counts: ReturnType<typeof commandAccounting>): SnapshotValue {
   return counts && !counts.unknown && counts.pendingCosts === 0 ? counts.points : 'unknown';
 }
+
+type AppIdentity = { login: string; token: string; privateKeyVariable?: string };
+const identity = new AsyncLocalStorage<AppIdentity | null>();
+
+export function withGithubApp<T>(app: AppIdentity | null, operation: () => T): T {
+  return identity.run(app, operation);
+}
+
+export function appLogin() {
+  return identity.getStore()?.login;
+}
+
+export function githubEnvironment(env: NodeJS.ProcessEnv | undefined) {
+  const app = identity.getStore();
+  if (!app) return env;
+  const environment = { ...env ?? process.env };
+  delete environment.GH_DEBUG;
+  if (app.privateKeyVariable) delete environment[app.privateKeyVariable];
+  return { ...environment, GH_HOST: 'github.com', GH_TOKEN: app.token };
+}

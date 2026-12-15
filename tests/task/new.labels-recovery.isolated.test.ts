@@ -101,3 +101,13 @@ it('finds the unfinished creation receipt when a required inner heading was rena
   expect(f.created().body).toBe(editedBody);
   expect(f.created().labels).toContainEqual({ name: 'waiting' });
 });
+
+it('creates backlog under the ordinary issue writer without applying READY', () => {
+  const f = creation();
+  f.labels.add('backlog');
+  const create = (state: string) => f.command('task-new', { role: 'coordinator', session: 'labels-thread', title: 'Backlog child', state, text: f.source });
+  expect(() => create('auto')).toThrow(/priority/i);
+  const result = create('backlog');
+  expect(result).toMatchObject({ issue: 90, label: 'backlog' });
+  expect(f.created().labels).not.toContainEqual({ name: 'ready' });
+});

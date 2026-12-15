@@ -28,7 +28,7 @@ export function operationalValues(config: FactoryConfig, project: string) {
 
 export function applyOperational(config: FactoryConfig, project: string, values: Record<string, unknown>) {
   const allowed = operationalValues(config, project);
-  const changed = structuredClone(config);
+  const { githubIdentity, ...changed } = structuredClone(config);
   for (const [key, value] of Object.entries(values)) {
     if (!Object.hasOwn(allowed, key)) throw new VerbRefusal(`Not an operational key: ${key}`);
     const parts = key.split('.');
@@ -38,7 +38,7 @@ export function applyOperational(config: FactoryConfig, project: string, values:
   }
   const parsed = configSchema.safeParse(changed);
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, changed);
-  return copyConfigSource(config, parsed.data);
+  return copyConfigSource(config, githubIdentity ? { ...parsed.data, githubIdentity } : parsed.data);
 }
 
 /** YAML input errors are refusals, without parser excerpts or subprocess data. */

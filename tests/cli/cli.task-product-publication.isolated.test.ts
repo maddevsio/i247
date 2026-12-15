@@ -1,4 +1,6 @@
 import { assign, checked, configured, data, decide, review, run, verbState } from '../fixtures/task-verb-fixture.js';
+import { withGithubApp } from '../../src/github/accounting.js';
+import { fixtureBot } from "../fixtures/github-fixture.js";
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it } from 'vitest';
@@ -46,4 +48,19 @@ it('keeps the compatibility decision interface from impersonating reserved human
     scope: ['ACCEPTANCE'], verdict: 'passed', evidence: [verbState.f.pull.html_url], reason: checked,
   })).toThrow('reserved');
   expect(verbState.f.state().decisions).toHaveLength(1);
+});
+it('publishes separate review and acceptance sessions through one App and retains their comments after handoff', () => {
+  configured();
+  for (const [role, publish] of [['reviewer', review], ['acceptor', decide]] as const) {
+    assign(role);
+    withGithubApp(fixtureBot, () => publish());
+  }
+  const state = verbState.f.state();
+  expect(state.decisions.map(item => item.sessionId)).toEqual(['reviewer', 'acceptor']);
+  expect(verbState.comments.map(comment => comment.user.login)).toEqual([fixtureBot.login, fixtureBot.login]);
+  expect(state.decisions.map(item => item.evidence.at(-1))).toEqual(verbState.comments.map(comment => comment.html_url));
+  expect(verbState.f.state().requests.filter(item => item.command?.githubWriter === fixtureBot.login)
+    .every(item => item.command?.exit === 0)).toBe(true);
+  for (const retry of [review, decide]) retry();
+  expect(verbState.comments).toHaveLength(2);
 });

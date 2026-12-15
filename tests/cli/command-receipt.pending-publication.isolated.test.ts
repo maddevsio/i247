@@ -1,3 +1,4 @@
+import { withGithubApp } from "../../src/github/accounting.js";
 import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installation.js';
 import { commandReceipt, finishCommand, refuseUnfinishedCommand } from '../../src/cli/command-receipt.js';
 import { expect, it, vi } from 'vitest';
@@ -84,4 +85,21 @@ it('uses trusted actor identity for unfinished commands and permits finished or 
   receipt.command!.finishedAt = null;
   receipt.publication = { pr: 17, sha: candidateSha, workCycle: 1, status: 'superseded', error: null };
   refuseUnfinishedCommand(state, actors.coordinator);
+});
+
+it('keeps pending writes with their GitHub identity and accepts completed history after handoff', () => {
+  const state = canonicalState();
+  const writer = { login: 'fixture[bot]', token: 'fixture-token' };
+  const receipt = withGithubApp(writer, () => commandReceipt(actors.implementer, {
+    verb: 'task-impl', issue: 8, pr: 17, head: candidateSha, alias: 'implementer-8', recovery: 'Retry original result',
+  }, {}, state.updatedAt));
+  receipt.publication = { pr: 17, sha: candidateSha, workCycle: 1, status: 'pending', error: null };
+  state.requests.push(receipt);
+  expect(() => refusePendingPublication(state, receipt.id)).toThrow('different GitHub identity');
+  expect(() => refuseUnfinishedCommand(state, actors.implementer)).toThrow('different GitHub identity');
+  withGithubApp(writer, () => refusePendingPublication(state, receipt.id));
+  receipt.publication.status = 'published';
+  finishCommand(receipt, state.updatedAt, 0);
+  refusePendingPublication(state, undefined, actors.implementer);
+  expect(receipt.command?.githubWriter).toBe(writer.login);
 });

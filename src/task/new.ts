@@ -1,3 +1,5 @@
+import { appLogin, withGithubApp } from '../github/accounting.js';
+import { requireIntakeApproval, requireReadyWriter } from './intake-approval.js';
 import { admissionLabel } from './edit-state.js';
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import * as nativeTasks from './native.js';
@@ -5,7 +7,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 import { newTaskState } from './metadata.js';
 import { requestedPriority } from '../config/task-priority.js';
 import { taskState } from './state.js';
-import { commandReceipt, finishCommand } from '../cli/command-receipt.js';
+import { commandReceipt, finishCommand, requireSameGithubWriter } from '../cli/command-receipt.js';
 import { githubExec as execFileSync } from '../github/process.js';
 import { readFileSync } from 'node:fs';
 import { issueWriter } from '../findings/finding-authority.js';
@@ -27,7 +29,7 @@ import type { FactoryConfig } from '../config/config.js';
 const maximumTitleLength = 256;
 const firstPrintableAscii = 32;
 type CreatedIssue = { number: number; html_url: string };
-type CreationSnapshot = { body: string; labels: { name: string }[]; state?: string };
+type CreationSnapshot = { body: string; labels: { name: string }[]; state?: string; user?: { login: string } };
 
 /** Validate the entire request and referenced issues before the single creation write. Never retry an uncertain POST automatically. */
 export const runTaskNew: TaskCommand = (values, positionals, write) => {
@@ -42,6 +44,7 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
     verb: 'task-new', issue: 0, pr: null, head: null, alias: roleAlias(config, role),
     recovery: 'Inspect the original task-new action and reobserve the GitHub issue before an explicit retry',
   }, { title, body, requestedState, native: nativeTasks.taskNativeKey(intent) }, new Date().toISOString());
+  if (values.state === 'ready' || creation.admitsReady) withGithubApp(null, () => requireReadyWriter(creation.readiness));
   const result = createIssue(creation, command);
   const publishedLabel = withIssueWriter(repository, result.number, () => completeCreation(creation, result, command, String(values.session)));
   const receipt = { repository, label: publishedLabel, issue: result };
@@ -71,11 +74,14 @@ function completeCreation(creation: ReturnType<typeof prepareCreation>, issue: C
   const preflight = readCreation(endpoint);
   const before = issueProtocolState(settings, { ...issue, body: preflight.body });
   if (before) {
-    const started = before.requests.find(receipt => receipt.id === command.id && receipt.command?.verb === 'task-new')?.command;
+    const receipt = before.requests.find(receipt => receipt.id === command.id && receipt.command?.verb === 'task-new');
+    requireSameGithubWriter(receipt);
+    const started = receipt?.command;
     if (!started) throw new VerbRefusal(`Issue #${issue.number} has no matching creation receipt; inspect before retrying task-new`);
     const recovered = recoverCreation(project, before, command.id, started, { endpoint, number: issue.number, preflight, label });
     if (recovered) return recovered;
   }
+  requireCreationWriter(preflight);
   const intended = requirements(body, settings.taskSections);
   if (preflight.state === 'closed' || observedRequirements(preflight.body, settings.taskSections)?.hash !== intended.hash) {
     throw new VerbRefusal(`Issue #${issue.number} changed before creation receipt completion; inspect before retrying task-new`);
@@ -92,9 +98,32 @@ function completeCreation(creation: ReturnType<typeof prepareCreation>, issue: C
   if (project.tasks.driver === 'labels') requireLabelsPublication(preflight, latest, preflight.body, issue.number);
   else if (latest.body !== preflight.body) throw new VerbRefusal(`Issue #${issue.number} body changed during native publication; inspect before retry`);
   const labels = nativeTasks.taskAdmissionLabels(project, issue.number, latest.labels, requestedState, publication.native);
-  if (!sameLabels(labels, latest.labels.map(item => item.name))) writeCreationLabels(endpoint, issue.number, latest.body, labels);
+  publishCreationLabels(creation, settings, issue.number, latest, labels);
   finishCreationReceipt(project, issueProtocolState(settings, { ...issue, body: latest.body })!, command.id);
   return label;
+}
+
+function requireCreationWriter(preflight: CreationSnapshot) {
+  const creator = preflight.user?.login;
+  const bot = appLogin();
+  if (bot ? creator !== bot : creator?.endsWith('[bot]')) {
+    throw new VerbRefusal('Publication pending: different GitHub identity owns the created issue; restore the original credentials');
+  }
+}
+
+function publishCreationLabels(creation: ReturnType<typeof prepareCreation>, settings: ReturnType<typeof readinessForIssue>, number: number, latest: CreationSnapshot, labels: string[]) {
+  const { repository, project } = creation;
+  const endpoint = `repos/${repository}/issues/${number}`;
+  const publishLabels = () => {
+    if (!sameLabels(labels, latest.labels.map(item => item.name))) writeCreationLabels(endpoint, number, latest.body, labels);
+  };
+  if (labels.some(name => taskLabelEqual(name, project.policy.taskReadyLabel))) {
+    withGithubApp(null, () => {
+      requireReadyWriter(settings);
+      publishLabels();
+      if (settings.trustedApprovers) requireIntakeApproval(settings, { number: number, body: latest.body }, project.policy.taskReadyLabel);
+    });
+  } else publishLabels();
 }
 
 function recoverCreation(project: FactoryConfig, state: NonNullable<ReturnType<typeof issueProtocolState>>, requestId: string, started: NonNullable<ReturnType<typeof commandReceipt>['command']>, observation: {
@@ -157,7 +186,7 @@ function prepareCreation(values: Parameters<TaskCommand>[0], positionals: string
   const { intent, ready } = nativeTasks.prepareTaskNative(project, { ...values, ...(priority === null ? {} : { priority }) });
   const label = admissionLabel(project.policy, requestedState, ready);
   const payload = { title, body, labels: [requestedState === 'backlog' ? project.policy.taskBacklogLabel : project.policy.taskWaitingLabel] };
-  return { config, role, project, readiness, title, repository, body, label, payload, intent, requestedState };
+  return { config, role, project, readiness, title, repository, body, label, payload, intent, requestedState, admitsReady: taskLabelEqual(label, project.policy.taskReadyLabel) };
 }
 
 function creationState(value: string | boolean | undefined) {
@@ -176,5 +205,7 @@ function readCreation(endpoint: string): CreationSnapshot {
 
 function ensureCreationLabels(project: Parameters<typeof nativeTasks.publishTaskNative>[0], repository: string, label: string) {
   if (project.tasks.driver !== 'labels') return;
-  ensureLabel(repository, project.policy.taskWaitingLabel, label);
+  const ensure = () => ensureLabel(repository, project.policy.taskWaitingLabel, label);
+  if (taskLabelEqual(label, project.policy.taskReadyLabel)) withGithubApp(null, ensure);
+  else ensure();
 }

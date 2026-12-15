@@ -13,7 +13,7 @@ import { deliverySnapshotQuery, githubDeliverySnapshot } from '../../src/deliver
 import { observePr, readinessForIssue } from '../../src/pr/observation.js';
 import { prStatus } from '../../src/pr/readiness.js';
 import { graphqlBudget } from '../../src/github/query-budget.js';
-import { commandAccounting, withGithubCommand } from '../../src/github/accounting.js';
+import { commandAccounting, withGithubApp, withGithubCommand } from '../../src/github/accounting.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 let f: ReturnType<typeof githubFixture>;
@@ -225,4 +225,12 @@ it.each(['head-contains-base', 'merge-result'] as const)('uses %s recovery polic
   const snapshot = githubDeliverySnapshot(settings(), 17);
   if (strategy === 'merge-result') { expect(snapshot.ci).toBeNull(); expect(f.ciSpy).not.toHaveBeenCalled(); }
   else { expect(snapshot.ci?.status).toBe('success'); expect(f.ciSpy).toHaveBeenCalledOnce(); }
+});
+
+it('observes exact delivery facts without a human viewer lookup for a verified App', () => {
+  const app = { login: 'fixture[bot]', token: 'delivery-fixture-token' };
+  const snapshot = withGithubApp(app, () => githubDeliverySnapshot(settings(), 17));
+  expect(snapshot.head.sha).toBe(f.pull.head.sha);
+  expect(snapshot.facts.metadata?.assignment?.active).toBe(true);
+  expect(f.calls.some(call => call.endpoint === 'graphql' || call.endpoint === 'user')).toBe(false);
 });

@@ -26,6 +26,7 @@ superseded_by: null
 
 - Installations and projects need to tune operating policy without code changes (#174).
 - GitHub body boundaries and managed metadata formats are external or stored contracts.
+- GitHub identity — keep authorization independent of resource ownership and retained evidence; use an explicitly selected App or the configured gh writer.
 - Hashes, private permissions, expected-head leases and persist-before-side-effect rules protect integrity and ownership.
 - Provider endpoints, credential formats, windows and normalization ranges follow external wire semantics.
 - Node timer/numeric ranges, unit conversions, dates and colors are representation constraints.

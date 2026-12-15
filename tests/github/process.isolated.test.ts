@@ -1,3 +1,4 @@
+import { withGithubApp } from "../../src/github/accounting.js";
 import { changeGithubLimits } from '../../src/github/limits-state.js';
 import { githubNativeParallelReads as runParallelReads } from '../../src/github/native.js';
 import { parallelGithubReads } from '../../src/github/parallel-read.js';
@@ -158,4 +159,11 @@ it.each([false, true])('executes the private batch entry only for three permitte
     if (invalid) await expect(entry).rejects.toThrow();
     else { await entry; expect(write).toHaveBeenCalledWith(JSON.stringify(parallelPaths.map(() => ({ status: 0, stdout: '{}', stderr: '' })))); }
   } finally { write.mockRestore(); vi.doUnmock('node:fs'); }
+});
+
+it('passes the scoped App credential to the bounded parallel subprocess instead of using personal gh', () => {
+  const token = 'parallel-fixture-token';
+  vi.mocked(child.execFileSync).mockReturnValue(JSON.stringify([{ status: 0, stdout: '{}', stderr: '' }]));
+  expect(withGithubApp({ login: 'fixture[bot]', token }, () => parallelGithubReads([parallelPaths[0]]))).toEqual([{}]);
+  expect(vi.mocked(child.execFileSync).mock.lastCall?.[2]?.env).toMatchObject({ GH_HOST: 'github.com', GH_TOKEN: token });
 });

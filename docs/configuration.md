@@ -145,6 +145,20 @@ Values describe schema defaults, rather than installation-specific policy.
 - `delivery.queue.gitTimeoutMs`: `30000`
 - `delivery.queue.stateDirectory`: `".state/delivery-queue"`
 - `findingClasses`: `["race","stall","status-lie","contract","env","process","safety"]`
+- `github.readiness.decisions.*.carryOverOnBaseMerge`: `true`
+- `github.readiness.decisions.*.guidance`: `"code-review"`
+- `github.readiness.decisions.*.humanHandoff`: `false`
+- `github.readiness.decisions.*.kind`: `"agent"`
+- `github.readiness.decisions.*.marker`: `"Review"`
+- `github.readiness.decisions.*.required`: `"any"`
+- `github.readiness.decisions.*.verdicts`: `{"positive":"approve","negative":"changes"}`
+- `github.readiness.decisions.*.verdicts.negative`: `"changes"`
+- `github.readiness.decisions.*.verdicts.positive`: `"approve"`
+- `github.readiness.delivery.batch.max`: `3`
+- `github.readiness.delivery.carryCiAcrossCleanBaseMerge`: `false`
+- `github.readiness.delivery.freshness`: `"merge-result"`
+- `github.readiness.taskDefaults.outcomes[].requiredForDelivery`: `true`
+- `github.readiness.testFixture`: `false`
 - `githubReadiness.decisions.*.carryOverOnBaseMerge`: `true`
 - `githubReadiness.decisions.*.guidance`: `"code-review"`
 - `githubReadiness.decisions.*.humanHandoff`: `false`
@@ -398,12 +412,73 @@ available; `above` keeps its existing direction (it is not a low-space rule).
 No disk threshold, restriction, deletion or cleanup is enabled by this change.
 Standalone local load admission still selects only `load5`, without a disk stat.
 
+### GitHub App identity
+
+The normal GitHub CLI authentication remains the default. To use an installation
+token for factory writes, move the full `githubReadiness` block to
+`github.readiness` and add `github.identity.bot`. A project YAML accepts
+either readiness form. Preserve its repository, gh `bodyWriter`, checks,
+decision rules and other readiness settings.
+
+```text
+github:
+  identity:
+    bot:
+      appId: "env:I247_GITHUB_APP_ID"
+      installationId: "env:I247_GITHUB_APP_INSTALLATION_ID"
+      privateKeyRef: "env:I247_GITHUB_APP_PRIVATE_KEY"
+  readiness:
+    # Move the project's existing readiness fields here.
+    repository: example/warehouse
+    bodyWriter: warehouse-maintainer
+    requiredChecks: [check]
+    trustedApprovers: [warehouse-maintainer]
+```
+
+App and installation IDs can also be positive YAML integers. A private key
+always uses an environment reference. Install the App on the target repository
+with permissions for the operations it will perform. The trusted runtime
+verifies the configured installation, requests a short-lived token scoped to
+the selected repository, and verifies access before running the command.
+
+Copy `.env.example` to an ignored `.env` or to a private name outside the
+repository. Run `chmod 600 /path/to/private.env`, uncomment the four assignments
+and substitute the installation's values. Put the PEM in a quoted multiline
+value. Select that file when invoking the installed runtime:
+
+```sh
+I247_ENV_FILE=/path/to/private.env i247 task-new --config /path/to/i247.yaml \
+  --role coordinator --session ACTUAL_THREAD --title "Example" \
+  --input-file /path/to/task.md --state backlog
+```
+
+A launcher can instead export those variables for the single invocation.
+Variables in the process environment override values in the selected file.
+Each project can use the same variable names with its own file and
+installation. Configure separate Apps or install the same App on the target
+repositories. The runtime reads a dotenv file only when `I247_ENV_FILE` names it.
+Use ordinary `gh pr create` for the personal workflow. An assigned worker can
+use `i247 pr-create --issue N --head BRANCH --title TITLE` with its role, session
+and config after `task-start` and pushing the feature branch.
+
+Finish or reconcile pending publications with their original GitHub identity
+before handing a resource to another writer. Preserve the current i247
+assignment and session or use the normal release and reassignment commands.
+Completed evidence retains its author and candidate. Keep one active writer
+per resource or pending publication and use the same installation state.
+Local locks coordinate cooperating processes on one host. Coordinate
+ownership explicitly across machines before permitting a write.
+
 ### Trusted READY intake
 
-Set `githubReadiness.trustedApprovers` to a non-empty list of GitHub logins
+Set `github.readiness.trustedApprovers` (legacy `githubReadiness.trustedApprovers`) to a non-empty list of GitHub logins
 to require a trusted application of the configured READY label after the
 latest issue edit. Assignment refuses absent, stale or unverified evidence.
-Reapply READY after preparing the final issue requirements.
+Reapply READY after preparing the final issue requirements. READY operations,
+including creation with resolved dependencies, use the ordinary gh identity.
+The authenticated login must appear in the configured list before READY is
+applied. Omitting the list preserves normal admission without actor or
+freshness checks.
 
 To notify SUP of changes to the unapproved READY list, enable
 `sensors.ready-intake` with `audience: [supervisor]`. Select

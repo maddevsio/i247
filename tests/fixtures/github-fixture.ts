@@ -20,6 +20,12 @@ import { issueInstallation } from './github-update/issue-installation.js';
 import { githubBodySchema, githubGraphqlInputSchema, githubIssuePatchSchema, githubLabelsInputSchema, readGithubInput } from './input/github-request.js';
 
 
+export const fixtureBot = { login: 'fixture[bot]', token: 'fixture-installation-token' };
+
+export function fixtureCommentAuthor(options: ExecOptions) {
+  return options?.env?.GH_TOKEN === fixtureBot.token ? fixtureBot.login : 'blitz-1306';
+}
+
 export const bodyTime = '2026-11-10T20:00:00Z';
 export const canonicalText = '## Outcome and problem\n\nA bounded, verifiable result.\n';
 export const taskUrl = (number = 8) => `https://github.com/maddevsio/i247/issues/${number}`;
@@ -205,7 +211,7 @@ function issueComments(context: FixtureTransport, number: number, args: readonly
     const submitted = readGithubInput(options, githubBodySchema).body;
     const id = entries.length + 1;
     const url = issues.get(number)?.html_url ?? pull.html_url;
-    const comment = { id, body: submitted, user: { login: 'blitz-1306' }, html_url: `${url}#issuecomment-${id}`, created_at: bodyTime };
+    const comment = { id, body: submitted, user: { login: fixtureCommentAuthor(options) }, html_url: `${url}#issuecomment-${id}`, created_at: bodyTime };
     entries.push(comment);
     comments.set(number, entries);
     controls.afterWrite?.(args[1]);

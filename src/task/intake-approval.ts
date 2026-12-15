@@ -1,3 +1,4 @@
+import { github } from '../pr/observation.js';
 import type { FactoryConfig } from '../config/config.js';
 import { z } from 'zod';
 import { githubGraphqlRequest } from '../github/graphql.js';
@@ -18,6 +19,7 @@ const query = `query($owner:String!,$name:String!,$issue:Int!,$before:String){
     }
   }} rateLimit{cost remaining resetAt}
 }`;
+const userSchema = z.object({ login: z.string() });
 const response = z.object({ repository: z.object({ issue: z.object({
   body: z.string(), state: z.enum(['OPEN', 'CLOSED']), lastEditedAt: z.iso.datetime().nullable(),
   timelineItems: z.object({
@@ -74,4 +76,13 @@ export function requireIntakeApproval(policy: IntakePolicy, issue: IntakeIssue, 
   const status = intakeStatus(policy, issue, label, true);
   if (status.reason !== null) throw new VerbRefusal(status.reason);
   return status.requirements!;
+}
+
+/** Called with the ordinary gh identity before any READY mutation. */
+export function requireReadyWriter(policy: Pick<IntakePolicy, 'trustedApprovers'>) {
+  if (!policy.trustedApprovers) return;
+  const { login } = userSchema.parse(github('user'));
+  if (!policy.trustedApprovers.some(approver => approver.toLowerCase() === login.toLowerCase())) {
+    throw new VerbRefusal('READY requires a trusted GitHub approver using gh');
+  }
 }

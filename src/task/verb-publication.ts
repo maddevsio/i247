@@ -35,9 +35,13 @@ function linkDecision(context: ReceiptContext, input: Extract<OwnedVerbInput, { 
   if (!coversPurpose) {
     throw new VerbRefusal(`Decision recorded no current-cycle ${purpose} criterion; release and reassign the decision scope`);
   }
+  const linkId = `comment-${requestId}`;
+  const linked = recorded?.requests.find(receipt => receipt.id === linkId);
+  if (linked?.command?.exit === 0 && linked.publication?.status === 'published') {
+    return recordGithubDecision(config, actor, { projectId: input.projectId, issue: input.issue, requestId: linkId, action: 'retry' }, observations);
+  }
   const reference = publishReviewComment(settings, input.pr, pull!.head.sha, input.verdict, input.notes, requestId, policy!.marker, observations);
   const latest = issueProtocolState(settings, { ...issue, ...(observations.issue ?? issueBodySchema.parse(github(endpoint))) })!;
-  const linkId = `comment-${requestId}`;
   return recordGithubDecision(config, actor, latest.requests.some(r => r.id === linkId)
     ? { projectId: input.projectId, issue: input.issue, requestId: linkId, action: 'retry' }
     : { ...common, expectedVersion: latest.version, requestId: linkId, action: 'link-comment', decisionId: requestId, reference }, observations);

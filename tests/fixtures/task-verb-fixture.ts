@@ -8,7 +8,7 @@ import * as githubProcess from '../../src/github/process.js';
 import { runTaskVerb } from '../../src/task/verbs.js';
 import { dependencyHeader } from './dependency-fixture.js';
 import * as fixtureData from './fixture.js';
-import { canonicalState, githubFixture } from './github-fixture.js';
+import { canonicalState, fixtureCommentAuthor, githubFixture } from './github-fixture.js';
 import { githubBodySchema, readGithubInput } from './input/github-request.js';
 export { afterIssueFactsSaved } from './github-update/issue-installation.js';
 const { actors, candidateSha, fixtureConfigFile, previousSha } = fixtureData;
@@ -96,7 +96,7 @@ function decisionComments(args: Parameters<typeof child.execFileSync>[1], option
   if (args?.includes('POST')) {
     const inFlight = verbState.f.state().requests.findLast(receipt => receipt.command?.verb === 'review' || receipt.command?.verb === 'decide');
     if (inFlight) expect(inFlight.command).toMatchObject({ finishedAt: null, exit: null });
-    verbState.comments.push({ html_url: `https://github.com/maddevsio/i247/pull/17#issuecomment-${verbState.comments.length + 1}`, body: readGithubInput(options, githubBodySchema).body, user: { login: 'blitz-1306' } });
+    verbState.comments.push({ html_url: `https://github.com/maddevsio/i247/pull/17#issuecomment-${verbState.comments.length + 1}`, body: readGithubInput(options, githubBodySchema).body, user: { login: fixtureCommentAuthor(options) } });
     if (verbState.uncertain === 'comment') throw new Error('Comment outcome uncertain');
   }
   return JSON.stringify(verbState.readback ? verbState.comments : []);

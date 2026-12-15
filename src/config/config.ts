@@ -19,6 +19,7 @@ import { resolveExecutionTopology, validateConfigReferences } from './validation
 import { executionTopologySchema, rolePlacement } from './execution-topology/schema.js';
 import { normalizeConfigDurations } from './durations.js';
 import { z } from 'zod';
+import { githubIdentitySchema } from './github-identity.js';
 import { throttleSchema } from './throttle-schema.js';
 
 export const capabilitySchema = z.enum(['github.update', 'github.decision', 'capacity.snapshot', 'verification.run', 'work.submit', 'review.record', 'acceptance.record', 'config.operational', 'task.create', 'task.edit', 'task.backlog', 'finding.write', 'task.triage', 'supervision.read', 'task.assign', 'task.release', 'task.ready', 'delivery.execute', 'capacity.reset']);
@@ -111,6 +112,35 @@ const roleLimits = {
   roleCandidateLimit: 32,
 };
 
+const githubReadinessSchema = z.strictObject({
+  taskSections: taskSectionsSchema.optional(),
+  trustedApprovers: z.array(z.string().regex(/^[A-Za-z0-9-]+$/)).min(1).optional().describe("GitHub logins trusted to apply READY after the latest issue edit."),
+  testFixture: z.boolean().default(false).describe("Isolated fixture permission boundary; never enable for live work."),
+  repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).describe("GitHub owner/repository."),
+  progressLimitMs: z.int().positive().optional().describe("Age bound for reported progress in milliseconds."),
+  prBody: z.strictObject({ summaryLimit: z.int().positive().max(configurationLimits.prProseLimit), notesLimit: z.int().positive().max(configurationLimits.prProseLimit) }).optional().describe("PR prose character limits (defaults: summary 600, notes 400)."),
+  bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/).describe("GitHub login authorized to publish managed bodies."),
+  issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") }).describe("Issue label synchronized from active primary ownership.") }).optional().describe("Managed issue state labels."),
+  stateLabels: z.record(z.enum(['in-progress', 'in-review', 'changes-requested', 'in-acceptance', 'ready-to-deliver', 'needs-update']),
+    z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") })).refine(labels => unique(Object.values(labels).map(label => label.name)), 'State label names must be unique').optional().describe("Managed PR state labels."),
+  requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique').describe("Exact-head CI check names required for delivery."),
+  ciSource: ciSource.optional().describe("Candidate workflow identity contract."),
+  allowSharedDecisionAgent: z.boolean().optional().describe("Allow one agent to record several decision purposes on the same candidate (default true)."),
+  decisionRoles: z.strictObject({ review: z.array(identifier).min(1).describe("Independent code-review roles."), acceptance: z.array(identifier).min(1).describe("Independent product-acceptance roles.") }).optional().describe("Legacy independent decision role groups."),
+  decisions: z.record(identifier, z.strictObject({
+    roles: z.array(identifier).min(1).refine(unique, 'Decision roles must be unique').describe("Role permissions and profiles, keyed by role ID."),
+    carryOverOnBaseMerge: z.boolean().default(true).optional().describe("Allow evidence carry-over across proven clean base merges."),
+    criterion: z.string().regex(/^[A-Z][A-Z0-9-]+$/).describe("Outcome ID governed by this decision."),
+    marker: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/).default('Review').describe("Decision comment prefix."),
+    verdicts: z.strictObject({ positive: identifier.describe("Passing decision word."), negative: identifier.describe("Failing decision word.") }).refine(v => v.positive !== v.negative, 'Decision verdicts must differ').default({ positive: 'approve', negative: 'changes' }).describe("Positive and negative decision words."),
+    required: z.enum(['all', 'any']).default('any').describe("Whether all or any assigned decisions must pass."), kind: z.enum(['agent', 'human']).default('agent').describe("Agent or reserved human decision kind."),
+    guidance: z.enum(['code-review', 'product']).default('code-review').describe("Role decision guidance."), humanHandoff: z.boolean().default(false).describe("Require a For a human section in acceptance notes."),
+  })).optional().describe("Independent decision policies or architecture decision directory."),
+  taskDefaults: z.strictObject({ scopeLabel: text.describe("Task scope label."), outcomes: outcomeRows.describe("Shared exact-revision delivery outcome rows.") }).optional().describe("Shared issue outcomes and scope label."),
+  localCheck: z.enum(['full', 'quick']).optional().describe("Inherited project local verification mode."),
+  delivery: contractDeliverySchema.optional().describe('Inherited delivery strategy.'),
+}).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional().describe("GitHub publication and delivery contract.");
+
 export const configSchema = z.strictObject({
   version: z.literal(1).describe('Configuration format version.'),
   harnessSmoke: z.array(z.strictObject({ project: identifier.describe("Configured project ID."), config: text.describe("Configuration file path."), issue: githubNumberSchema.describe("Existing GitHub issue number."), pr: githubNumberSchema.describe("Existing pull request number.") })).min(1).optional().describe("Known read-only selectors for runtime verification."),
@@ -166,34 +196,11 @@ export const configSchema = z.strictObject({
     })).optional().describe("Allowed verification commands, keyed by check name."),
     capacity: z.strictObject({ github: z.strictObject({ reserve: z.int().nonnegative().default(configurationLimits.defaultGithubRestReserve).meta({ operational: true }).describe("REST core reserve for ordinary assignment."), graphqlReserve: z.int().nonnegative().default(configurationLimits.defaultGithubGraphqlReserve).meta({ operational: true }).describe("Independent GraphQL primary-point reserve.") }).prefault({}).describe("GitHub capacity policy."), throttle: throttleSchema.optional().describe("Optional quota admission and recovery policy.") }).prefault({}).describe("GitHub reserves and optional throttle policy."),
     delivery: deliverySchema,
-    githubReadiness: z.strictObject({
-      taskSections: taskSectionsSchema.optional(),
-      trustedApprovers: z.array(z.string().regex(/^[A-Za-z0-9-]+$/)).min(1).optional().describe("GitHub logins trusted to apply READY after the latest issue edit."),
-      testFixture: z.boolean().default(false).describe("Isolated fixture permission boundary; never enable for live work."),
-      repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/).describe("GitHub owner/repository."),
-      progressLimitMs: z.int().positive().optional().describe("Age bound for reported progress in milliseconds."),
-      prBody: z.strictObject({ summaryLimit: z.int().positive().max(configurationLimits.prProseLimit), notesLimit: z.int().positive().max(configurationLimits.prProseLimit) }).optional().describe("PR prose character limits (defaults: summary 600, notes 400)."),
-      bodyWriter: z.string().regex(/^[A-Za-z0-9-]+$/).describe("GitHub login authorized to publish managed bodies."),
-      issueStateLabels: z.strictObject({ 'in-progress': z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") }).describe("Issue label synchronized from active primary ownership.") }).optional().describe("Managed issue state labels."),
-      stateLabels: z.record(z.enum(['in-progress', 'in-review', 'changes-requested', 'in-acceptance', 'ready-to-deliver', 'needs-update']),
-        z.strictObject({ name: labelSchema.describe("Display name."), color: z.string().regex(/^[a-fA-F0-9]{6}$/).describe("Six-digit hexadecimal label color.") })).refine(labels => unique(Object.values(labels).map(label => label.name)), 'State label names must be unique').optional().describe("Managed PR state labels."),
-      requiredChecks: z.array(text).min(1).refine(unique, 'Check names must be unique').describe("Exact-head CI check names required for delivery."),
-      ciSource: ciSource.optional().describe("Candidate workflow identity contract."),
-      allowSharedDecisionAgent: z.boolean().optional().describe("Allow one agent to record several decision purposes on the same candidate (default true)."),
-      decisionRoles: z.strictObject({ review: z.array(identifier).min(1).describe("Independent code-review roles."), acceptance: z.array(identifier).min(1).describe("Independent product-acceptance roles.") }).optional().describe("Legacy independent decision role groups."),
-      decisions: z.record(identifier, z.strictObject({
-        roles: z.array(identifier).min(1).refine(unique, 'Decision roles must be unique').describe("Role permissions and profiles, keyed by role ID."),
-        carryOverOnBaseMerge: z.boolean().default(true).optional().describe("Allow evidence carry-over across proven clean base merges."),
-        criterion: z.string().regex(/^[A-Z][A-Z0-9-]+$/).describe("Outcome ID governed by this decision."),
-        marker: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/).default('Review').describe("Decision comment prefix."),
-        verdicts: z.strictObject({ positive: identifier.describe("Passing decision word."), negative: identifier.describe("Failing decision word.") }).refine(v => v.positive !== v.negative, 'Decision verdicts must differ').default({ positive: 'approve', negative: 'changes' }).describe("Positive and negative decision words."),
-        required: z.enum(['all', 'any']).default('any').describe("Whether all or any assigned decisions must pass."), kind: z.enum(['agent', 'human']).default('agent').describe("Agent or reserved human decision kind."),
-        guidance: z.enum(['code-review', 'product']).default('code-review').describe("Role decision guidance."), humanHandoff: z.boolean().default(false).describe("Require a For a human section in acceptance notes."),
-      })).optional().describe("Independent decision policies or architecture decision directory."),
-      taskDefaults: z.strictObject({ scopeLabel: text.describe("Task scope label."), outcomes: outcomeRows.describe("Shared exact-revision delivery outcome rows.") }).optional().describe("Shared issue outcomes and scope label."),
-      localCheck: z.enum(['full', 'quick']).optional().describe("Inherited project local verification mode."),
-      delivery: contractDeliverySchema.optional().describe('Inherited delivery strategy.'),
-    }).refine(value => !value.ciSource || value.ciSource.repository === value.repository, 'Readiness CI repository must match').optional().describe("GitHub publication and delivery contract."),
+    githubReadiness: githubReadinessSchema,
+    github: z.strictObject({
+      readiness: githubReadinessSchema,
+      identity: githubIdentitySchema.optional(),
+    }).optional().describe("GitHub readiness and opt-in installation identity."),
     supervision: z.strictObject({
       featureFreeze: z.boolean().optional().meta({ operational: true }).describe("Owner-approved freeze on new feature tickets; absent means unknown."),
     }).optional().describe("Supervisor briefing policy; guidance only, not assignment admission."),
@@ -235,9 +242,12 @@ export const configSchema = z.strictObject({
     delete runtimeRole.parent;
     return [id, runtimeRole];
   }));
-  return { ...config, roles, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
+  const { github, githubReadiness, ...project } = config;
+  if (github && githubReadiness) configProblem('github', 'Move the full githubReadiness block to github.readiness and remove githubReadiness', 'One GitHub readiness block', 'github.readiness');
+  const readiness = github?.readiness ?? githubReadiness;
+  return { ...project, ...(github?.identity ? { githubIdentity: github.identity } : {}), roles, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
   topology: resolveExecutionTopology(config.roles, config.topology),
-  githubReadiness: config.githubReadiness ? { ...config.githubReadiness, localCheck: config.ci.localCheck,
+  githubReadiness: readiness ? { ...readiness, localCheck: config.ci.localCheck,
     delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch,
       ...(config.delivery.targetBranch === undefined ? {} : { targetBranch: config.delivery.targetBranch }),
       ...(config.delivery.carryCiAcrossCleanBaseMerge ? { carryCiAcrossCleanBaseMerge: true } : {}) } as z.infer<typeof contractDeliverySchema> } : undefined };

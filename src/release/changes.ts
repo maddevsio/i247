@@ -51,7 +51,8 @@ function linkedIssues(pr: Pull) {
 }
 
 function migrationText(body: string) {
-  const text = /^##[ \t]+(?:Incompatible changes and migration|Migration)[ \t]*\r?\n([\s\S]*?)(?=^#{1,2}[ \t]|(?![\s\S]))/imu
+  const note = /^## Notes[ \t]*\r?\n\s*Migration: ([^\r\n]+)/mu.exec(body)?.[1].trim();
+  const text = note ?? /^##[ \t]+(?:Incompatible changes and migration|Migration)[ \t]*\r?\n([\s\S]*?)(?=^#{1,2}[ \t]|(?![\s\S]))/imu
     .exec(body)?.[1].trim();
   if (!text || /^none\.?$/iu.test(text)) return undefined;
   return text.replace(/\r?\n/gu, '\n  ');

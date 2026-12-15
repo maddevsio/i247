@@ -1,3 +1,5 @@
+import { commandRegistrations } from '../commands/registry.js';
+import { withSelectedGithubIdentity } from '../github/app-identity.js';
 import { prettyJson } from '../output/json.js';
 import { selectInstallation } from './installation.js';
 import { withConfigSnapshot } from '../config/file.js';
@@ -20,6 +22,9 @@ export function runCli(args: string[], write: (text: string) => void): void | Pr
   if (context.values.schema) { context.write(prettyJson(schemaDocument(context.command, context.values)) + '\n'); return; }
   return withConfigSnapshot(() => {
     const selected = selectInstallation(context);
-    return withIssueInstallation(selected, () => cliProgress.withCliProgress(context, () => withThrottleCommand(context, () => runContext(context))));
+    const command = context.command;
+    const writesGithub = command === 'github-call' || commandRegistrations.some(entry => entry.name === command && entry.releasedWriter);
+    const useIdentity = writesGithub && command !== 'task-ready' && command !== 'task-cleanup';
+    return withSelectedGithubIdentity(useIdentity ? selected : undefined, () => withIssueInstallation(selected, () => cliProgress.withCliProgress(context, () => withThrottleCommand(context, () => runContext(context)))));
   });
 }

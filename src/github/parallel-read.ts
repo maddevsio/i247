@@ -1,3 +1,4 @@
+import { githubEnvironment } from './accounting.js';
 import { bytesPerMebibyte } from '../model/byte-units.js';
 import { z } from 'zod';
 import { execFileSync } from 'node:child_process';
@@ -21,7 +22,7 @@ export function parallelGithubReads(paths: string[]) {
     if (index === paths.length) {
       paths.forEach(path => countGithubCall('gh', args(path)));
       return repliesSchema.length(paths.length).parse(JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('./parallel-main.js', import.meta.url))], {
-        input: JSON.stringify(paths), encoding: 'utf8', timeout: parallelReadTimeoutMs, maxBuffer: parallelOutputByteLimit,
+        env: githubEnvironment(undefined), input: JSON.stringify(paths), encoding: 'utf8', timeout: parallelReadTimeoutMs, maxBuffer: parallelOutputByteLimit,
       })));
     }
     const request = args(paths[index]);

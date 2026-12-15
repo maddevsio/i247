@@ -1,7 +1,7 @@
 import { observedRequirements } from './github-requirements.js';
 import { withIssueWriter } from './issue-writer.js';
 import type { Actor } from '../config/authorization.js';
-import { refuseUnfinishedCommand } from '../cli/command-receipt.js';
+import { refuseUnfinishedCommand, requireSameGithubWriter } from '../cli/command-receipt.js';
 import { z } from 'zod';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { BodyState } from './github-body.js';
@@ -21,6 +21,7 @@ export function admitPublicationWriter(settings: ReadinessConfig, actor: Actor) 
   const issue = issueBodySchema.parse(github(`repos/${settings.repository}/issues/${settings.issue}`));
   const state = issueProtocolState(settings, { ...issue, html_url: `https://github.com/${settings.repository}/issues/${settings.issue}` });
   supersedePublications(settings, state, undefined, issue.body ?? '');
+  requireSameGithubWriter(state?.requests.find(receipt => receipt.publication?.status === 'pending'));
   refuseUnfinishedCommand(state, actor);
 }
 

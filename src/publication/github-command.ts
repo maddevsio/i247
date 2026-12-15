@@ -1,6 +1,6 @@
 import { publishCommandOutcome } from './github-issue-outcome.js';
 import { issueProtocolState } from './github-issue-records.js';
-import { finishCommand } from '../cli/command-receipt.js';
+import { finishCommand, requireSameGithubWriter } from '../cli/command-receipt.js';
 import { writeIssue } from './github-body-write.js';
 import { issueResponse } from '../task/github-update-input.js';
 import { github, observePull, type ReadinessConfig } from '../pr/observation.js';
@@ -15,6 +15,7 @@ export function finishGithubCommand(settings: ReadinessConfig, requestId: string
   const state = issueProtocolState(settings, before)!;
   const receipt = state.requests.find(entry => entry.id === requestId)!;
   if (!receipt.command || receipt.command.finishedAt !== null) return state.version;
+  requireSameGithubWriter(receipt);
   let resultBody: string | undefined;
   if (exit === 0 && receipt.mutation) {
     if (receipt.publication && ['progress', 'record'].includes(receipt.mutation.action)) {

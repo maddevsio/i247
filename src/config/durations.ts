@@ -12,6 +12,7 @@ const fields = [
   ['policy', { ciWaitInitialMs: milliseconds, ciWaitMaxMs: milliseconds, ciWaitTimeoutMs: milliseconds, capacityReuseMs: milliseconds, capacityFreshMs: milliseconds, capacityHistoryMs: milliseconds }],
   ['tasks.stall', { afterHours: hours }],
   ['delivery.queue', { gitTimeoutMs: milliseconds, ciPollIntervalMs: milliseconds, ciWaitTimeoutMs: milliseconds }],
+  ['github.readiness', { progressLimitMs: milliseconds }],
   ['githubReadiness', { progressLimitMs: milliseconds }],
   ['capacity.throttle.providers.*.windows[]', { windowMinutes: minutes }],
   ['verification.*', { timeoutMs: milliseconds }],

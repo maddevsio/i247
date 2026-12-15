@@ -1,3 +1,5 @@
+import * as graph from '../../src/github/graphql.js';
+import { withGithubApp } from '../../src/github/accounting.js';
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
 import { admissionRefusal } from '../../src/task/state.js';
 import { dependencyHeader as header } from '../fixtures/dependency-fixture.js';
@@ -177,4 +179,33 @@ it('accepts canonical GitHub casing in promotion, readback and admission', () =>
   expect(admissionRefusal(['ready'], policy)).toBeNull();
   expect(admissionRefusal(['WAITING'], policy)).toContain('waiting blocks');
   expect(admissionRefusal(['BACKLOG'], policy)).toContain('backlog blocks');
+});
+
+it('replaces a stale READY event only with a fresh event from the ordinary trusted writer', () => {
+  const issue = issues.get(9)!;
+  issue.body = 'Current requirements';
+  issue.labels.push({ name: 'ready' });
+  const original = vi.mocked(execFileSync).getMockImplementation()!;
+  const login = 'trusted-owner';
+  const token = 'ready-fixture-token';
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    expect(options?.env?.GH_TOKEN).not.toBe(token);
+    if (args?.[1] === 'user') return JSON.stringify({ login });
+    return original(command, args, options);
+  });
+  const request = graph.githubGraphqlRequest;
+  const spy = vi.spyOn(graph, 'githubGraphqlRequest').mockImplementation((query, variables, headers) => {
+    if (!query.includes('lastEditedAt')) return request(query, variables, headers);
+    return { repository: { issue: { body: issue.body, state: 'OPEN', lastEditedAt: '2026-12-15T10:00:00Z',
+      timelineItems: { pageInfo: { hasPreviousPage: false, startCursor: null }, nodes: [{
+        __typename: 'LabeledEvent', label: { name: 'ready' }, actor: { login },
+        createdAt: writes.includes('ready') ? '2026-12-15T10:00:01Z' : '2026-12-15T10:00:00Z',
+      }] },
+    } } };
+  });
+  try {
+    const trusted = { ...settings(), trustedApprovers: [login] };
+    expect(withGithubApp({ login: 'fixture[bot]', token }, () => readyTask(trusted, 9)).changed).toBe(true);
+    expect(issue.labels.map(label => label.name)).toEqual(['custom', 'ready']);
+  } finally { spy.mockRestore(); }
 });

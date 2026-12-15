@@ -5,7 +5,7 @@ import { commitShaSchema } from '../model/commit-sha.js';
 import { acEvidence } from '../pr/body-input.js';
 import { snapshotHash } from './github-requirements.js';
 import type { Actor } from '../config/authorization.js';
-import { refuseUnfinishedCommand } from '../cli/command-receipt.js';
+import { refuseUnfinishedCommand, requireSameGithubWriter } from '../cli/command-receipt.js';
 import { historyLimits } from './github-history.js';
 import { AdmissionBusy } from '../model/verb-refusal.js';
 import { decisionNotesSchema } from '../config/decision-notes.js';
@@ -64,7 +64,7 @@ export const bodyStateSchema = z.looseObject({ schemaVersion: z.int().positive()
   executionHistory: z.array(executionSchema).max(historyLimits.executionHistoryLimit).optional(),
   decisions: z.array(decisionSchema).max(historyLimits.decisionHistoryLimit), requirementsHistory: z.array(z.looseObject({ requirements: requirementsSchema })).max(historyLimits.requirementsHistoryLimit),
   legacy: z.looseObject({ disposition: z.literal('historical-provenance-only'), references: z.array(reference).max(historyLimits.legacyReferenceLimit) }),
-  requests: z.array(z.looseObject({ id: text, digest: sha256DigestSchema, tool: z.enum(['github.update', 'github.decision']).optional(), mutation: z.strictObject({ action: text, purpose: text.optional(), targetId: text.optional(), assignmentId: text.optional() }).optional(), command: z.looseObject({ verb: text, issue: z.int().nonnegative(), pr: githubNumberSchema.nullable().optional(), head: sha.nullable().optional(), alias: text, role: text, sessionId: text.optional(), assignmentId: text.optional(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), exit: z.int().nullable(), recovery: text.optional() }).optional(), publication: z.looseObject({ pr: githubNumberSchema, sha, workCycle: z.int().positive(), status: z.enum(['pending', 'published', 'superseded']), error: text.nullable() }).nullable() })).max(historyLimits.requestHistoryLimit),
+  requests: z.array(z.looseObject({ id: text, digest: sha256DigestSchema, tool: z.enum(['github.update', 'github.decision']).optional(), mutation: z.strictObject({ action: text, purpose: text.optional(), targetId: text.optional(), assignmentId: text.optional() }).optional(), command: z.looseObject({ verb: text, issue: z.int().nonnegative(), pr: githubNumberSchema.nullable().optional(), head: sha.nullable().optional(), alias: text, role: text, githubWriter: text.optional(), sessionId: text.optional(), assignmentId: text.optional(), startedAt: z.iso.datetime(), finishedAt: z.iso.datetime().nullable(), exit: z.int().nullable(), recovery: text.optional() }).optional(), publication: z.looseObject({ pr: githubNumberSchema, sha, workCycle: z.int().positive(), status: z.enum(['pending', 'published', 'superseded']), error: text.nullable() }).nullable() })).max(historyLimits.requestHistoryLimit),
 });
 export type BodyState = z.infer<typeof bodyStateSchema>;
 
@@ -105,7 +105,10 @@ export function currentResult(state: BodyState | null, scope: string, revision: 
 /** Persisted request order is admission order: only the oldest pending request may retry. */
 export function refusePendingPublication(state: BodyState | null, requestId?: string, actor?: Actor) {
   const pending = state?.requests.find(r => r.publication?.status === 'pending');
-  if (pending && pending.id === requestId) return;
+  if (pending && pending.id === requestId) {
+    requireSameGithubWriter(pending);
+    return;
+  }
   if (actor) refuseUnfinishedCommand(state, actor);
   if (!pending) return;
   const owner = publicationOwner(state!, pending.id);

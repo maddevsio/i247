@@ -1,3 +1,4 @@
+import { withGithubApp } from '../github/accounting.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { configCommandFlag } from '../config/source.js';
@@ -28,6 +29,7 @@ import { issueProtocolState } from '../publication/github-issue-records.js';
 import { observedRequirements, requirements as canonicalRequirements } from '../publication/github-requirements.js';
 import { saveIssueFacts } from '../publication/installation-issue-state.js';
 import { finishGithubCommand } from '../publication/github-command.js';
+import { requireReadyWriter } from './intake-approval.js';
 import { assertBodyBudget } from '../github/body-budget.js';
 
 /** Edit requirements and admission labels; retain managed evidence bound to its original hash. */
@@ -128,6 +130,9 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
   const normalizedLabels = (names: string[]) => JSON.stringify(names.map(name => name.toLowerCase()).sort());
   const unchanged = nativeChanges.length === 0 && edit.existingRequirements === requirements.trim()
     && normalizedLabels(original.labels.map(l => l.name)) === normalizedLabels(labels);
+  const addsReady = labels.some(name => taskLabelEqual(name, edit.project.policy.taskReadyLabel))
+    && !original.labels.some(label => taskLabelEqual(label.name, edit.project.policy.taskReadyLabel));
+  if (addsReady) withGithubApp(null, () => requireReadyWriter(settings));
   const receipt = editReceipt(state, semantic, unchanged);
   if (edit.project.tasks.driver === 'labels') for (const name of labels) ensureLabel(settings.repository, name);
   if (!state.requests.includes(receipt)) {
@@ -137,7 +142,7 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
     state.updatedAt = receipt.command!.startedAt;
     saveIssueFacts(state, version, edit.config);
   }
-  return { ...edit, state, receipt, normalizedLabels };
+  return { ...edit, state, receipt, normalizedLabels, addsReady };
 }
 
 function editReceipt(state: NonNullable<ReturnType<typeof issueProtocolState>>, semantic: ReturnType<typeof commandLifecycle.commandReceipt>, unchanged: boolean) {
@@ -160,7 +165,10 @@ function completeEdit(edit: ReturnType<typeof prepareEdit>) {
   }
   const proposedLabels = nativeTasks.taskAdmissionLabels(edit.project, edit.number, latest.labels, edit.requestedState, publication.native);
   const labels = editStates.withholdUnapprovedReady(proposedLabels, edit.project.policy.taskReadyLabel, edit.approvalGuidance);
-  if (latest.body !== body || normalizedLabels(latest.labels.map(label => label.name)) !== normalizedLabels(labels)) github(endpoint, { body, labels });
+  if (latest.body !== body || normalizedLabels(latest.labels.map(label => label.name)) !== normalizedLabels(labels)) {
+    if (edit.addsReady) withGithubApp(null, () => github(endpoint, { body, labels }));
+    else github(endpoint, { body, labels });
+  }
   const after = readIssue();
   if (after.body !== body || normalizedLabels(after.labels.map(label => label.name)) !== normalizedLabels(labels)) {
     throw new VerbRefusal('Task edit readback mismatch; inspect before retry');

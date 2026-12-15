@@ -1,4 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { generateKeyPairSync } from 'node:crypto';
+import { join } from 'node:path';
+import { parse } from 'yaml';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { run } from '../../scripts/build/launcher-state.mjs';
 import { api, github, pages } from '../../src/release/github.ts';
@@ -136,4 +140,43 @@ test('coalesces native and closing references and ignores a closing reference to
   expect(notes).not.toMatch(/issue #24|migration|Thanks to/u);
   expect(api).toHaveBeenCalledExactlyOnceWith('issues/24');
   expect(github).toHaveBeenLastCalledWith('api', '--hostname', 'github.com', 'repos/other/repo/issues/25');
+});
+
+test.each(['matched', 'different'])('handles a release App repository that is %s', async target => {
+  const project = temporaryDirectory('release-app-');
+  try {
+    const { githubReadiness, roles, ...factory } = parse(readFileSync('i247.yaml', 'utf8')) as {
+      githubReadiness: { repository: string; ciSource: { repository: string } }; roles: Record<string, { context?: unknown }>;
+    };
+    for (const role of Object.values(roles)) delete role.context;
+    if (target === 'different') githubReadiness.repository = githubReadiness.ciSource.repository = 'other/project';
+    const bot = { appId: 123, installationId: 456, privateKeyRef: 'env:I247_RELEASE_FIXTURE_KEY' };
+    writeFileSync(join(project.path, 'i247.yaml'), JSON.stringify({
+      ...factory, roles, context: {}, github: { readiness: githubReadiness, identity: { bot } },
+    }));
+    vi.spyOn(process, 'cwd').mockReturnValue(project.path);
+    vi.stubEnv('I247_GITHUB_IDENTITY', 'bot');
+    if (target === 'different') {
+      await expect(import('../../src/release/prepare.ts')).rejects.toThrow('Release configuration must target');
+      expect(command).not.toHaveBeenCalled();
+      return;
+    }
+    const key = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' });
+    vi.stubEnv('I247_RELEASE_FIXTURE_KEY', String(key));
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json({ id: 456, app_id: 123, app_slug: 'release-fixture' }))
+      .mockResolvedValueOnce(Response.json({ token: 'release-fixture-token', expires_at: '2099-01-01T01:00:00Z' }))
+      .mockResolvedValueOnce(Response.json({ total_count: 1, repositories: [{ id: 789, full_name: 'maddevsio/i247' }] })));
+    proposal('', '');
+    command.mockReturnValueOnce(dev).mockReturnValue('');
+    vi.mocked(pages).mockReturnValueOnce([]).mockReturnValueOnce([pull(17, 'App identity', '## Notes\n\nMigration: Set up the new writer.\n\n## Final acceptance\n')]);
+    vi.mocked(github).mockReturnValueOnce('').mockReturnValueOnce('release-pr-url');
+    await import('../../src/release/prepare.ts');
+    expect(github).toHaveBeenCalledWith('api', 'repos/maddevsio/i247/pulls', '--method', 'POST',
+      '-f', 'base=main', '-f', expect.stringMatching(/^head=release\//), '-f', expect.stringMatching(/^title=Release/),
+      '-f', expect.stringContaining('Set up the new writer.'), '--jq', '.html_url');
+  } finally {
+    vi.unstubAllGlobals();
+    project.remove();
+  }
 });

@@ -1,3 +1,4 @@
+import { appLogin } from '../github/accounting.js';
 import { z } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
 import { maskComments } from '../cli/markdown-source.js';
@@ -55,7 +56,7 @@ export function publishIssueEvent(settings: Pick<ReadinessConfig, 'repository' |
 
 function postIssueEvent(settings: Pick<ReadinessConfig, 'repository' | 'issue' | 'bodyWriter'>, event: IssueEvent, body: string) {
   const endpoint = `repos/${settings.repository}/issues/${settings.issue}/comments`;
-  const find = () => findIssueEvent(endpoint, settings.bodyWriter, event);
+  const find = () => findIssueEvent(endpoint, appLogin() ?? settings.bodyWriter, event);
   const already = find();
   if (already) return already.html_url;
   const posted = commentSchema.parse(JSON.parse(githubExec('gh', ['api', endpoint, '--method', 'POST', '--input', '-'], {

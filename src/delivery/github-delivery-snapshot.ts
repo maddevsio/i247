@@ -1,3 +1,4 @@
+import { appLogin } from '../github/accounting.js';
 import { z } from 'zod';
 import { deliveryTargetGraphql } from '../github/delivery-target.js';
 import { ciSnapshot } from '../ci/ci.js';
@@ -27,6 +28,7 @@ export function deliverySnapshotQuery(pr: number, number: number, mergeResult = 
 }
 
 export function githubDeliverySnapshot(settings: ReadinessConfig, pr: number, knownCi?: PublicationObservations['ci']) {
+  if (appLogin()) return { ...legacyDeliverySnapshot(settings, pr, knownCi), workflowChanged: undefined, workflowScopes: undefined };
   const [owner, name] = settings.repository.split('/');
   let workflowScopes: string | undefined;
   const payload: unknown = graphql.githubGraphqlRequest(deliverySnapshotQuery(pr, settings.issue, settings.delivery.freshness === 'merge-result', settings.delivery.targetBranch), { owner, name }, headers => { workflowScopes = /^x-oauth-scopes:[ \t]*(.*)\r?$/im.exec(headers)?.[1]; });
