@@ -1,0 +1,85 @@
+[
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/issues/8"
+    ],
+    "stdout": {
+      "number": 8,
+      "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+      "state": "open",
+      "body": "## Outcome and problem\n\nA bounded, verifiable result.\n"
+    },
+    "input": ""
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7"
+    ],
+    "stdout": {
+      "default_branch": "main"
+    },
+    "input": ""
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/branches/main"
+    ],
+    "stdout": {
+      "commit": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "input": ""
+  },
+  {
+    "args": [
+      "api",
+      "user"
+    ],
+    "stdout": {
+      "login": "blitz-1306"
+    },
+    "input": ""
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls?state=all&head=maddevsio%3Afeature%2Ftask&base=main&per_page=100&page=1"
+    ],
+    "stdout": [],
+    "input": ""
+  },
+  {
+    "args": [
+      "api",
+      "repos/maddevsio/project-24-7/pulls",
+      "--method",
+      "POST",
+      "--input",
+      "-"
+    ],
+    "input": "{\"head\":\"feature/task\",\"base\":\"main\",\"title\":\"Task candidate\",\"body\":\"## Summary\\n\\nImplementation pending.\\n\\nCloses #8\\n\\n## Evidence\\n\\nPending.\\n\\n## Notes\\n\\nNone.\\n\\n## Final acceptance\\n\\nPending.\\n\"}",
+    "stdout": {
+      "head": {
+        "ref": "feature/task",
+        "repo": {
+          "full_name": "maddevsio/project-24-7"
+        }
+      },
+      "base": {
+        "ref": "main"
+      },
+      "title": "Task candidate",
+      "body": "## Summary\n\nImplementation pending.\n\nCloses #8\n\n## Evidence\n\nPending.\n\n## Notes\n\nNone.\n\n## Final acceptance\n\nPending.\n",
+      "number": 17,
+      "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+      "user": {
+        "login": "blitz-1306"
+      },
+      "state": "open"
+    }
+  }
+]

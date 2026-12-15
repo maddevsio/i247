@@ -1,0 +1,13 @@
+{
+  "args": [
+    "api",
+    "repos/maddevsio/project-24-7/issues/8"
+  ],
+  "stdout": {
+    "number": 8,
+    "html_url": "https://github.com/maddevsio/project-24-7/issues/8",
+    "state": "open",
+    "body": "## Outcome and problem\n\nA bounded, verifiable result.\n"
+  },
+  "input": ""
+}

@@ -1,0 +1,89 @@
+{
+  "verb": "pr-create",
+  "args": [
+    "--config",
+    "file-0.json",
+    "--role",
+    "implementer",
+    "--session",
+    "builder",
+    "--issue",
+    "8",
+    "--head",
+    "feature/task",
+    "--title",
+    "Task candidate",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "b84cfc888f0230d5"
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "pr": 17,
+      "url": "https://github.com/maddevsio/project-24-7/pull/17"
+    }
+  },
+  "name": "main path",
+  "kind": "success",
+  "transport": {
+    "$fixture": "b1291f6d67b171cf"
+  },
+  "processes": {
+    "git": [
+      {
+        "args": [
+          "--literal-pathspecs",
+          "-C",
+          "$ROOT",
+          "ls-files",
+          "-z",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--no-index",
+          "--quiet",
+          "--",
+          ".i247/"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "--literal-pathspecs",
+          "-C",
+          "$ROOT",
+          "ls-files",
+          "-z",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--no-index",
+          "--quiet",
+          "--",
+          ".i247/"
+        ],
+        "stdout": ""
+      }
+    ]
+  },
+  "modes": {
+    ".i247": 448
+  }
+}

@@ -1,4 +1,4 @@
-import { executionTopologySchema, type ExecutionTopologyConfig } from './schema.js';
+import type { ExecutionTopologyConfig } from './schema.js';
 
 /** Placement belongs to the configured role ID, independently of permissions and runtime instances. */
 export type ExecutionRole = Readonly<NonNullable<ExecutionTopologyConfig['actors']>[string]>;
@@ -33,14 +33,8 @@ export function validateExecutionTopology(input: ExecutionTopologyInput): Valida
     });
     validateParent(id, role, configured, input.actors, diagnostics);
   }
-  for (const field of executionTopologySchema.keyof().options) {
-    if (field !== 'actors') validateSelector(input, field, diagnostics);
-  }
   const { entrypoint } = input;
-  if (entrypoint !== undefined && Object.hasOwn(input.actors, entrypoint) && input.actors[entrypoint].placement !== 'standalone') diagnostics.push({
-    path: 'entrypoint', problem: `Entrypoint ${entrypoint} is a delegate`,
-    correction: 'Select a standalone role as the preferred cold-start entrypoint',
-  });
+  validateEntrypoint(input.actors, entrypoint, diagnostics);
   validateCycles(input.actors, diagnostics);
   if (diagnostics.length || entrypoint === undefined) return { valid: false, diagnostics };
   return { valid: true, graph: {
@@ -49,13 +43,18 @@ export function validateExecutionTopology(input: ExecutionTopologyInput): Valida
   } };
 }
 
-function validateSelector(input: ExecutionTopologyInput, field: keyof Omit<ExecutionTopologyConfig, 'actors'>, diagnostics: Diagnostic[]) {
-  const selected = input[field];
-  if (selected !== undefined && Object.hasOwn(input.actors, selected)) return;
-  diagnostics.push({
-    path: field, problem: selected === undefined ? `Missing ${field} actor selector` : `Unknown ${field} actor ${selected}`,
-    correction: `Set topology.${field} to one existing configured actor ID`,
-  });
+function validateEntrypoint(actors: ExecutionTopologyInput['actors'], entrypoint: string | undefined, diagnostics: Diagnostic[]) {
+  if (entrypoint === undefined || !Object.hasOwn(actors, entrypoint)) {
+    diagnostics.push({
+      path: 'entrypoint', problem: entrypoint === undefined ? 'Missing entrypoint actor selector' : `Unknown entrypoint actor ${entrypoint}`,
+      correction: 'Set topology.entrypoint to one existing configured actor ID',
+    });
+  } else if (actors[entrypoint].placement !== 'standalone') {
+    diagnostics.push({
+      path: 'entrypoint', problem: `Entrypoint ${entrypoint} is a delegate`,
+      correction: 'Select a standalone role as the preferred cold-start entrypoint',
+    });
+  }
 }
 
 function validateParent(id: string, role: ExecutionRole, configured: Set<string>, roles: ExecutionTopologyInput['actors'], diagnostics: Diagnostic[]) {

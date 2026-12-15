@@ -1,0 +1,10 @@
+{
+  "args": [
+    "api",
+    "user"
+  ],
+  "stdout": {
+    "login": "blitz-1306"
+  },
+  "input": ""
+}

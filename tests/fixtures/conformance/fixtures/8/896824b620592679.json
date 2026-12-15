@@ -1,0 +1,10 @@
+{
+  "args": [
+    "api",
+    "repos/maddevsio/project-24-7"
+  ],
+  "stdout": {
+    "default_branch": "main"
+  },
+  "input": ""
+}

@@ -1,3 +1,4 @@
+import { requireAppLinkedIssue } from './linked-issue.js';
 import type { CiJob } from '../ci/evidence.js';
 import { defaultPrProseLimits } from '../config/pr-prose-limits.js';
 import { createHash } from 'node:crypto';
@@ -52,6 +53,7 @@ export function publishWithJobs(config: prObservation.ReadinessConfig, number: n
   let body: string;
   if (prose) body = guardedProse(config, first, current, section, prose);
   else body = replaceReadiness(current, section);
+  requireAppLinkedIssue(config, body);
   if (body === current) return { changed: false, url: first.pull.html_url, head: first.pull.head.sha, stateLabel: status.stateLabel, [readbackFacts]: first };
   prObservation.github(`repos/${config.repository}/pulls/${number}`, { body });
   const readback = { ...first, pull: prObservation.observePull(config, number) };

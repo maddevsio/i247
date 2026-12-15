@@ -1,3 +1,4 @@
+import { requireAppLinkedIssue } from './linked-issue.js';
 import type { CiJob } from '../ci/evidence.js';
 import type { Actor } from '../config/authorization.js';
 import { ciActionableBrief } from '../ci/brief.js';
@@ -77,6 +78,7 @@ export function confirmPrCheck(config: ReadinessConfig, number: number, checked:
   const facts = { ...checked[readbackFacts], metadata: metadata === undefined ? checked[readbackFacts].metadata : metadata };
   const current = prStatus(config, facts, checked.nativeCi);
   const body = replaceReadiness(facts.pull.body!, readinessMarkdown(current));
+  requireAppLinkedIssue(config, body);
   if (body !== facts.pull.body) {
     github(`repos/${config.repository}/pulls/${number}`, { body });
   }

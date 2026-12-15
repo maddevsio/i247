@@ -1,3 +1,4 @@
+import { appLogin } from '../github/accounting.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import { releaseTaskCheckouts } from './checkout.js';
@@ -37,7 +38,7 @@ function linkDecision(context: ReceiptContext, input: Extract<OwnedVerbInput, { 
   }
   const linkId = `comment-${requestId}`;
   const linked = recorded?.requests.find(receipt => receipt.id === linkId);
-  if (linked?.command?.exit === 0 && linked.publication?.status === 'published') {
+  if (linked?.command?.exit === 0 && linked.command.githubWriter !== appLogin()) {
     return recordGithubDecision(config, actor, { projectId: input.projectId, issue: input.issue, requestId: linkId, action: 'retry' }, observations);
   }
   const reference = publishReviewComment(settings, input.pr, pull!.head.sha, input.verdict, input.notes, requestId, policy!.marker, observations);

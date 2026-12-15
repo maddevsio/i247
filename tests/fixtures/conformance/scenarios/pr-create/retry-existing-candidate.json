@@ -1,0 +1,223 @@
+{
+  "verb": "pr-create",
+  "args": [
+    "--config",
+    "file-0.json",
+    "--role",
+    "implementer",
+    "--session",
+    "builder",
+    "--issue",
+    "8",
+    "--head",
+    "feature/task",
+    "--title",
+    "Task candidate",
+    "--format",
+    "json"
+  ],
+  "files": {
+    "$fixture": "b84cfc888f0230d5"
+  },
+  "expected": {
+    "exit": 0,
+    "output": {
+      "pr": 17,
+      "url": "https://github.com/maddevsio/project-24-7/pull/17"
+    }
+  },
+  "name": "finds the previously created PR without repeating POST",
+  "kind": "retry",
+  "transport": [
+    {
+      "$fixture": "9fdbe041d2d8cca9"
+    },
+    {
+      "$fixture": "896824b620592679"
+    },
+    {
+      "$fixture": "0af4308f457bb87d"
+    },
+    {
+      "$fixture": "6499b0482210db8c"
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/pulls?state=all&head=maddevsio%3Afeature%2Ftask&base=main&per_page=100&page=1"
+      ],
+      "stdout": [],
+      "input": ""
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/pulls",
+        "--method",
+        "POST",
+        "--input",
+        "-"
+      ],
+      "input": "{\"head\":\"feature/task\",\"base\":\"main\",\"title\":\"Task candidate\",\"body\":\"## Summary\\n\\nImplementation pending.\\n\\nCloses #8\\n\\n## Evidence\\n\\nPending.\\n\\n## Notes\\n\\nNone.\\n\\n## Final acceptance\\n\\nPending.\\n\"}",
+      "stdout": "",
+      "exit": 1,
+      "stderr": "Controlled PR creation reply lost"
+    },
+    {
+      "$fixture": "9fdbe041d2d8cca9"
+    },
+    {
+      "$fixture": "896824b620592679"
+    },
+    {
+      "$fixture": "0af4308f457bb87d"
+    },
+    {
+      "$fixture": "6499b0482210db8c"
+    },
+    {
+      "args": [
+        "api",
+        "repos/maddevsio/project-24-7/pulls?state=all&head=maddevsio%3Afeature%2Ftask&base=main&per_page=100&page=1"
+      ],
+      "stdout": [
+        {
+          "head": {
+            "ref": "feature/task",
+            "repo": {
+              "full_name": "maddevsio/project-24-7"
+            }
+          },
+          "base": {
+            "ref": "main"
+          },
+          "title": "Task candidate",
+          "body": "## Summary\n\nImplementation pending.\n\nCloses #8\n\n## Evidence\n\nPending.\n\n## Notes\n\nNone.\n\n## Final acceptance\n\nPending.\n",
+          "number": 17,
+          "html_url": "https://github.com/maddevsio/project-24-7/pull/17",
+          "user": {
+            "login": "blitz-1306"
+          },
+          "state": "open"
+        }
+      ],
+      "input": ""
+    }
+  ],
+  "attempts": [
+    {
+      "exit": 1,
+      "stderr": "Controlled PR creation reply lost"
+    },
+    {
+      "exit": 0,
+      "output": {
+        "pr": 17,
+        "url": "https://github.com/maddevsio/project-24-7/pull/17"
+      }
+    }
+  ],
+  "processes": {
+    "git": [
+      {
+        "args": [
+          "--literal-pathspecs",
+          "-C",
+          "$ROOT",
+          "ls-files",
+          "-z",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--no-index",
+          "--quiet",
+          "--",
+          ".i247/"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "--literal-pathspecs",
+          "-C",
+          "$ROOT",
+          "ls-files",
+          "-z",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--no-index",
+          "--quiet",
+          "--",
+          ".i247/"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "--literal-pathspecs",
+          "-C",
+          "$ROOT",
+          "ls-files",
+          "-z",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--no-index",
+          "--quiet",
+          "--",
+          ".i247/"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "--literal-pathspecs",
+          "-C",
+          "$ROOT",
+          "ls-files",
+          "-z",
+          "--",
+          ".i247"
+        ],
+        "stdout": ""
+      },
+      {
+        "args": [
+          "-C",
+          "$ROOT",
+          "check-ignore",
+          "--no-index",
+          "--quiet",
+          "--",
+          ".i247/"
+        ],
+        "stdout": ""
+      }
+    ]
+  },
+  "modes": {
+    ".i247": 448
+  }
+}

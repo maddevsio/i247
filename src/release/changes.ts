@@ -1,3 +1,4 @@
+import { closingIssueReferences } from '../model/closing-issue-references.ts';
 import { api, github, pages } from './github.ts';
 import type { Change } from './notes.ts';
 import { repository } from './version.ts';
@@ -35,12 +36,10 @@ function linkedIssues(pr: Pull) {
     const issue = JSON.parse(line) as Issue;
     issues.set(issue.url, issue);
   }
-  const references = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+(?:https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/|([\w.-]+\/[\w.-]+)?#)([1-9]\d*)\b/giu;
-  for (const match of (pr.body ?? '').matchAll(references)) {
-    const repo = (match[1] ?? match[2] ?? repository).toLowerCase();
-    const url = `https://github.com/${repo}/issues/${match[3]}`;
+  for (const { repository: repo, number } of closingIssueReferences(pr.body ?? '', repository)) {
+    const url = `https://github.com/${repo}/issues/${number}`;
     if (issues.has(url)) continue;
-    const path = `issues/${match[3]}`;
+    const path = `issues/${number}`;
     const issue = repo === repository ? api<RestIssue>(path)
       : JSON.parse(github('api', '--hostname', 'github.com', `repos/${repo}/${path}`)) as RestIssue;
     if (!issue.pull_request) {
