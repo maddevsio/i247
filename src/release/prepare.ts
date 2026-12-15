@@ -2,6 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run as command } from '../../scripts/build/launcher-state.mjs';
+import { releaseChanges } from './changes.ts';
+import { renderNotes } from './notes.ts';
 import { github, pages } from './github.ts';
 import { isReleaseTag, releaseVersion, repository } from './version.ts';
 
@@ -35,8 +37,15 @@ try {
   const version = releaseVersion(baseline, tags, process.env.I247_RELEASE_VERSION);
   if (tags.includes(`v${version}`)) throw new Error(`Release tag v${version} already exists`);
   const branch = `release/${version}-${dev.slice(0, releaseBranchShaLength)}`;
-  const notes = run('git', 'log', '--format=- %s (%h)', `${changeBase()}..${dev}`);
-  const manifest = `# i247 v${version}\n\nIntegration SHA: ${dev}\n\n## Changes\n\n${notes}\n\n## Incompatible changes and migration\n\nReview the changes and replace this placeholder with migration instructions or “None”.\n`;
+  const commits = run('git', 'rev-list', '--first-parent', `${changeBase()}..${dev}`).split('\n').filter(Boolean);
+  const manifest = renderNotes(dev, releaseChanges(commits));
+  if (process.env.I247_RELEASE_NOTES_PREVIEW === '1') console.log(manifest);
+  else preparePull(dev, branch, version, manifest);
+} finally {
+  rmSync(worktree, { recursive: true, force: true });
+}
+
+function preparePull(dev: string, branch: string, version: string, manifest: string) {
   run('git', 'worktree', 'add', '--detach', worktree, dev);
   try {
     const exec = (cmd: string, ...args: string[]) => command(worktree, cmd, args);
@@ -50,6 +59,4 @@ try {
   } finally {
     run('git', 'worktree', 'remove', '--force', worktree);
   }
-} finally {
-  rmSync(worktree, { recursive: true, force: true });
 }

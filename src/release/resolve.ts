@@ -26,8 +26,8 @@ if (check.path.split('@')[0] === '.github/workflows/check.yml' && check.event ==
     if (typeof version !== 'string' || !version) throw new Error('Missing approved package version');
     releaseVersion(version, [], version);
     const notes = git('show', `${sha}:RELEASE.md`);
-    if (!notes.split('## Incompatible changes and migration')[1]?.trim() || notes.includes('replace this placeholder')) {
-      throw new Error('Release notes must document migration steps or state None');
+    if (!notes || notes.includes('replace this placeholder')) {
+      throw new Error('Release notes must be present and free of the migration placeholder');
     }
     appendFileSync(outputPath, `sha=${sha}\nversion=${version}\n`);
   }

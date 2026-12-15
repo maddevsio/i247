@@ -15,7 +15,7 @@ const pagesMock = vi.mocked(pages);
 const gh = vi.mocked(github);
 const sha = 'a'.repeat(40);
 const previous = 'b'.repeat(40);
-const notes = '## Incompatible changes and migration\n\nNone';
+const notes = '## Changes\n\n- Refresh help';
 const artifact = 'i247.tgz';
 const version = '0.1.4';
 const tag = `v${version}`;
@@ -103,7 +103,7 @@ test.each([
   [null, 'Missing approved package version', 'RELEASE.md'],
   ['01.2.3', 'stable SemVer', 'RELEASE.md'],
   [version, 'must change RELEASE.md', ''],
-  [version, 'must document migration', 'RELEASE.md'],
+  [version, 'must be present and free of the migration placeholder', 'RELEASE.md'],
 ])('rejects incomplete release inputs %o %s', async (selected, message, changed) => {
   trigger();
   pagesMock.mockReturnValue([releasePr()]);
@@ -116,7 +116,7 @@ test('rejects unreviewed migration notes', async () => {
   pagesMock.mockReturnValue([releasePr()]);
   git.mockReturnValueOnce('RELEASE.md').mockReturnValueOnce(JSON.stringify({ version }))
     .mockReturnValueOnce(`${notes}\nreplace this placeholder`);
-  await expect(import('../../src/release/resolve.ts')).rejects.toThrow('must document migration');
+  await expect(import('../../src/release/resolve.ts')).rejects.toThrow('must be present and free of the migration placeholder');
 });
 
 test('rejects malformed or ambiguous event identity', async () => {
@@ -168,6 +168,18 @@ describe('publication', () => {
       '-f', `name=i247 ${tag}`, '-F', 'draft=true', '-f', `body=Source SHA: ${sha}\n\n${notes}`);
     expect(gh.mock.calls.map(call => call[3])).toEqual([artifact, `${artifact}.sha256`, 'release.json', 'install-i247.sh'].map(name => join(directory, name)));
     expect(rest).toHaveBeenLastCalledWith('releases/1', '-X', 'PATCH', '-F', 'draft=false');
+  });
+
+  test('replaces the prepared source link with the checked package revision', async () => {
+    const integration = `[\`bbbbbbb\`](https://github.com/maddevsio/i247/commit/${previous})`;
+    const source = `[\`aaaaaaa\`](https://github.com/maddevsio/i247/commit/${sha})`;
+    git.mockReturnValueOnce(`Source SHA: ${integration}\nIntegration SHA: ${integration}\n\n${notes}`);
+    rest.mockReturnValueOnce([ref()]).mockReturnValueOnce(existingRelease({ draft: true, assets: [] }))
+      .mockReturnValueOnce(existingRelease());
+    await import('../../src/release/publish.ts');
+    expect(rest.mock.calls[1].at(-1)).toBe(
+      `body=Source SHA: ${sha}\n\nSource SHA: ${source}\nIntegration SHA: ${integration}\n\n${notes}`,
+    );
   });
 
   test('returns the existing release on an identical retry without changing assets', async () => {

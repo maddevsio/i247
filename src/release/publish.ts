@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../../scripts/build/launcher-state.mjs';
+import { publishedNotes } from './notes.ts';
 import { repository } from './version.ts';
 import { api, github, pages } from './github.ts';
 
@@ -71,7 +72,7 @@ if (existing && !existing.draft) {
   if (!ref) api('git/refs', '-f', `ref=refs/tags/${tag}`, '-f', `sha=${sha}`);
   const notes = run(process.cwd(), 'git', ['show', `${sha}:RELEASE.md`]);
   const draft = existing ?? api<Release>('releases', '-f', `tag_name=${tag}`, '-f', `target_commitish=${sha}`,
-    '-f', `name=i247 ${tag}`, '-F', 'draft=true', '-f', `body=Source SHA: ${sha}\n\n${notes}`);
+    '-f', `name=i247 ${tag}`, '-F', 'draft=true', '-f', `body=${publishedNotes(notes, sha)}`);
   uploadAssets(draft, tag, sha, output);
   console.log(api<Release>(`releases/${draft.id}`, '-X', 'PATCH', '-F', 'draft=false').html_url);
 }

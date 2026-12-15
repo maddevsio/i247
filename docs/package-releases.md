@@ -5,6 +5,20 @@ It prepares a branch from `origin/dev`, adds the package version and release
 notes, and opens a PR into `main`. The command uses a temporary worktree.
 The local branch and working files stay intact.
 
+Release preparation renders `RELEASE.md` from
+[`.github/release-notes.md`](../.github/release-notes.md). The notes list merged
+`dev` PRs in the integration range and credit their authors and the authors
+of explicitly linked issues. Use GitHub's closing-issue links or a closing
+reference such as `Closes #123` in the PR description. To supply migration
+instructions, add a `## Migration` section to the PR description. The release
+notes omit the section when no included PR supplies instructions.
+
+Run `I247_RELEASE_NOTES_PREVIEW=1 make release` to print the generated notes
+without creating a branch, PR or release. In preparation, both SHA links point
+to the integration commit. The publisher updates the linked source SHA to the
+checked package commit and retains the full SHA on the first line for existing
+installers. GitHub builds its Contributors section from the @mentions.
+
 The suggested stable SemVer starts from the greater of the package version
 on `dev` and the highest remote stable `vX.Y.Z` tag. For `0.x` it increments
 the patch. From `1.0.0` it increments the minor and resets the patch to zero.
@@ -20,14 +34,9 @@ Before approving the release PR:
 2. If the proposed version needs adjustment, run
    `npm version 0.1.4 --no-git-tag-version --ignore-scripts` on the release PR
    branch and commit the resulting `package.json` and `package-lock.json`.
-   Update the PR title and the heading in `RELEASE.md` to match. The publisher
-   reads the version from the checked commit's `package.json`.
-3. Replace the migration placeholder in `RELEASE.md`. Describe each known
-   incompatibility and the steps consumers must take, or record `None`.
-   For example, if the bindings flag migration is included, tell operators
-   to replace `config check --native` with `config check --bindings` in automation
-   before upgrading.
-4. Merge the reviewed PR into `main`. Wait for **Check** on the exact merge
+   Update the PR title to match. The publisher reads the version from the
+   checked commit's `package.json`.
+3. Merge the reviewed PR into `main`. Wait for **Check** on the exact merge
    SHA and then **Publish i247 release**. If the Check run was canceled, rerun
    Check on that original run. If publication was interrupted, rerun the
    publication workflow.
