@@ -20,12 +20,18 @@ while agents carry the work through a visible, repeatable process.
 
 Linux and macOS are supported natively. Use WSL on Windows.
 
-## Install from GitHub Releases
+## Quick start
 
-Download and run the installer for the latest stable release:
+```sh
+curl -fsSL https://github.com/maddevsio/i247/releases/latest/download/install-i247.sh | bash
+```
+
+The latest URL works once the latest stable release publishes `install-i247.sh`.
+To download and inspect the installer before running it:
 
 ```sh
 curl -fL https://github.com/maddevsio/i247/releases/latest/download/install-i247.sh -o install-i247.sh
+less install-i247.sh
 bash install-i247.sh
 ```
 

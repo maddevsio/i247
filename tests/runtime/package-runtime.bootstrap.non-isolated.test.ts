@@ -63,13 +63,22 @@ function releaseTransport(assets: string) {
   mkdirSync(bin);
   writeFileSync(join(bin, 'curl'), `#!/bin/bash
 set -eu
-while [[ "$1" != "--output" ]]; do shift; done
-destination="$2"
+destination=
+while (( $# > 1 )); do
+  case "$1" in
+    --output) destination="$2"; shift ;;
+  esac
+  shift
+done
 url="${'${@: -1}'}"
 echo "$url" >> "$I247_FIXTURE_CALLS"
 case "$url" in
   https://github.com/maddevsio/i247/releases/latest/download/install-i247.sh|https://github.com/maddevsio/i247/releases/download/v${version}/*)
-    cp "$I247_FIXTURE_ASSETS/${'${url##*/}'}" "$destination" ;;
+    if [[ -n "$destination" ]]; then
+      cp "$I247_FIXTURE_ASSETS/${'${url##*/}'}" "$destination"
+    else
+      cat "$I247_FIXTURE_ASSETS/${'${url##*/}'}"
+    fi ;;
   *) exit 22 ;;
 esac
 `, { mode: 0o755 });
@@ -107,14 +116,22 @@ function changeUpstream() {
   return { base, tips: [advanced, diverged] };
 }
 
-it.each(['latest/download', `download/v${version}`])('bootstraps from %s and grants an authorized writer without smoke fixtures', selector => {
+it.each([
+  { selector: 'latest/download', streamed: true },
+  { selector: `download/v${version}`, streamed: false },
+])('bootstraps from $selector and grants an authorized writer without smoke fixtures', ({ selector, streamed }) => {
   const assets = releaseFiles();
   const calls = releaseTransport(assets);
   const installer = join(temp.path, 'installer.sh');
   const releases = 'https://github.com/maddevsio/i247/releases';
-  run('curl', '--output', installer, `${releases}/${selector}/install-i247.sh`);
+  const url = `${releases}/${selector}/install-i247.sh`;
   const launcher = join(root, 'bin/i247');
-  expect(run('bash', installer)).toContain(`Launcher: ${launcher}`);
+  if (streamed) {
+    expect(run('bash', '-o', 'pipefail', '-c', 'curl -fsSL "$1" | bash', 'bootstrap', url)).toContain(`Launcher: ${launcher}`);
+  } else {
+    run('curl', '--output', installer, url);
+    expect(run('bash', installer)).toContain(`Launcher: ${launcher}`);
+  }
   expect(readFileSync(calls, 'utf8').trim().split('\n').slice(1)).toEqual(
     ['release.json', 'i247.tgz.sha256', 'i247.tgz'].map(name => `${releases}/download/v${version}/${name}`),
   );
