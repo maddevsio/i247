@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { z } from 'zod';
 import { orcaExecutable } from '../ade/caller.js';
@@ -29,9 +30,20 @@ const verbComponents = 2;
 
 export type OrcaAutomation = z.infer<typeof automation>;
 
-function host<Schema extends z.ZodType>(args: string[], schema: Schema): z.infer<Schema> {
+/** A scheduled invocation must use its exact executable or refuse before any host call. */
+export function orcaScheduleExecutable(requirePin = false) {
+  const pin = process.env.ORCA_CLI_COMMAND;
+  if (requirePin && !pin) throw new VerbRefusal('Orca scheduled admission requires its absolute ORCA_CLI_COMMAND pin');
   const cli = orcaExecutable(process.env);
+  if (pin && (!isAbsolute(pin) || pin !== cli)) {
+    throw new VerbRefusal('Local Orca CLI unavailable at the exact ORCA_CLI_COMMAND pin; verify and repin the disabled timer');
+  }
   if (!cli) throw new VerbRefusal('Local Orca CLI unavailable; register orca-ide and retry');
+  return cli;
+}
+
+function host<Schema extends z.ZodType>(args: string[], schema: Schema): z.infer<Schema> {
+  const cli = orcaScheduleExecutable();
   const result = spawnSync(cli, [...args, '--environment', 'local', '--json'], {
     encoding: 'utf8', timeout: commandTimeoutMs, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'],
   });

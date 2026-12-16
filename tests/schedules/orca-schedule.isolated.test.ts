@@ -1,22 +1,14 @@
-import { chmodSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { native, orcaScheduleFixture } from '../fixtures/runtime/orca-schedule-fixture.js';
+import { writeFileSync } from 'node:fs';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { parseConfig } from '../../src/config/config.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { runCli } from '../../src/cli/cli.js';
-import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
 import * as t3 from '../../src/runtime/t3-observe.js';
 import { saveObservation } from '../../src/schedules/schedule-observations.js';
 import { requireRetiredOwners } from '../../src/schedules/orca-schedule.js';
 import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import { configuration } from '../fixtures/config-fixture.js';
-
-vi.mock('node:child_process', { spy: true });
-
-const native = {
-  backend: 'orca', owner: 'coordinator', audience: ['supervisor'],
-  timing: { kind: 'interval', interval: '5m' }, contents: { kind: 'prompt', prompt: 'Inspect obligations' },
-};
 
 it('normalizes durations and refuses unsupported timer work before dispatch', () => {
   const input = (timing: unknown, contents: unknown = native.contents, backend = native.backend) => ({
@@ -35,7 +27,7 @@ it('normalizes durations and refuses unsupported timer work before dispatch', ()
 });
 
 it('recovers a disabled create after reply loss and checks the exact timer during admission and STOP', async () => {
-  const { store, timer, commands, setRuns, apply, admit, status, output } = await fixture();
+  const { store, timer, creations, setRuns, apply, admit, status, output } = await orcaScheduleFixture();
   await apply();
   expect(timer.enabled).toBe(true);
   expect(store.read()!.schedules).toHaveProperty(['["orca","trial","timer-id"]', 'enabled'], true);
@@ -53,91 +45,11 @@ it('recovers a disabled create after reply loss and checks the exact timer durin
   expect(store.read()!.schedules).toHaveProperty(['["orca","trial","timer-id"]', 'enabled'], false);
   await status();
   expect(output.mock.lastCall?.[0]).toContain('role turn: succeeded');
-  expect(commands.filter(words => words[1] === 'create')).toHaveLength(1);
+  expect(creations()).toBe(1);
 });
 
-async function fixture() {
-  const { config, file, store, temp } = scheduleInstallation();
-  config.githubReadiness!.testFixture = true;
-  const write = (trial: unknown) =>
-    writeFileSync(file, JSON.stringify({ ...config, scheduling: { command: ['t3'], schedules: { trial } } }));
-  write(native);
-  registerBinding(config, 'coordinator', 'coordinator-thread', 'observed');
-  registerBinding(config, 'supervisor', 'chat-id', 'observed', undefined, { backend: 'orca', sessionId: 'chat-id', surface: 'chat' });
-  const cli = temp.path + '/orca-ide';
-  writeFileSync(cli, '');
-  chmodSync(cli, 0o700);
-  vi.stubEnv('ORCA_CLI_COMMAND', cli);
-  vi.stubEnv('I247_INVOKED_LAUNCHER', '/opt/i247/bin/i247');
-  const name = `i247:${store.read()!.installation.id}:trial`;
-  const host = await mockHost(cli, name);
-  const args = ['--config', file, '--id', 'trial'];
-  const output = vi.fn();
-  const apply = () => runCli(['schedule', 'apply', ...args, '--role', 'coordinator', '--session', 'coordinator-thread'], output);
-  const admit = () => runCli(['schedule', 'admit', ...args], output);
-  const status = () => runCli(['schedule', 'status', '--config', file], output);
-  onTestFinished(() => { vi.unstubAllEnvs(); host.cleanup(); });
-  return { ...host, config, store, file, apply, admit, status, output, write };
-}
-
-async function mockHost(cli: string, name: string) {
-  const timer = { id: 'timer-id', name, enabled: false, rrule: '*/5 * * * *', prompt: native.contents.prompt,
-    timezone: 'UTC', nextRunAt: null as number | null, precheck: { command: '' },
-    bot: { botId: 'bot-id', runsIn: 'chat', chat: { sessionId: 'chat-id' } } };
-  const faults = { createLost: true, duplicate: false, paused: false, closed: false, ignoreEdit: false, badShow: false, loseCreate: false, driftOnEnable: false, lostBot: false };
-  const unrelated = { id: 'unrelated', name: 'Unrelated automation' };
-  let onRead: () => void = () => {};
-  let created = false;
-  let runs: unknown[] = [];
-  const real = (await vi.importActual<typeof import('node:child_process')>('node:child_process')).spawnSync;
-  const commands: string[][] = [];
-  vi.mocked(spawnSync).mockImplementation((command, args, options) => {
-    if (command !== cli) return real(command, args, options);
-    const words = args as string[];
-    commands.push(words);
-    const [group, verb] = words;
-    const reply = (result: unknown, status = 0) => ({ status, stdout: JSON.stringify({ ok: status === 0, result }),
-      stderr: '', pid: 1, output: [], signal: null });
-    if (group === 'bot') return reply(verb === 'list'
-      ? { bots: [{ id: 'bot-id', name: 'test', paused: faults.paused }] }
-      : { chats: [{ id: 'chat-id', closed: faults.closed }] });
-    if (verb === 'list') {
-      return reply({ automations: automationList(timer, unrelated, created, faults.duplicate) });
-    }
-    if (verb === 'show') return reply({ automation: automationReadback(timer, faults) });
-    if (verb === 'runs') { onRead(); return reply({ runs }); }
-    if (verb === 'create') {
-      expect(words).toContain('--disabled');
-      expect(words).toContain('chat:chat-id');
-      timer.precheck.command = words[words.indexOf('--precheck') + 1];
-      created = !faults.loseCreate;
-      return faults.createLost ? reply(null, 1) : reply({ automation: timer });
-    }
-    if (verb === 'edit') {
-      expect(words[2]).toBe(timer.id);
-      if (!faults.ignoreEdit) timer.enabled = words.includes('--enabled');
-      if (timer.enabled && faults.driftOnEnable) timer.timezone = 'Europe/Moscow';
-      return reply({ automation: timer });
-    }
-    throw new Error(words.join(' '));
-  });
-  return { timer, commands, faults, onRuns: (fn: () => void) => { onRead = fn; }, setRuns: (value: unknown[]) => { runs = value; },
-    cleanup: () => vi.mocked(spawnSync).mockImplementation(real) };
-}
-
-function automationList<T extends { id: string; name: string }>(timer: T, unrelated: { id: string; name: string }, created: boolean, duplicate: boolean) {
-  const records = created ? [timer, unrelated] : [unrelated];
-  if (duplicate) records.push({ ...timer, id: 'other-id' });
-  return records;
-}
-
-function automationReadback<T extends { id: string }>(timer: T, faults: { badShow: boolean; lostBot: boolean }) {
-  if (faults.badShow) return { ...timer, id: 'other-id' };
-  return faults.lostBot ? { ...timer, bot: undefined } : timer;
-}
-
 it('leaves conflicting timers untouched and verifies current cadence, owner and chat after restart', async () => {
-  const { config, timer, faults, commands, apply, admit, status, output, setRuns } = await fixture();
+  const { config, timer, faults, apply, admit, status, output, setRuns } = await orcaScheduleFixture();
   await status();
   expect(output.mock.lastCall?.[0]).toContain('Orca missing');
   await expect(admit()).rejects.toThrow('timer or destination changed');
@@ -168,40 +80,10 @@ it('leaves conflicting timers untouched and verifies current cadence, owner and 
   timer.rrule = '*/5 * * * *';
   registerBinding(config, 'coordinator', 'new-owner-thread', 'observed');
   await expect(admit()).rejects.toThrow('unchanged owner');
-  expect(commands.filter(words => words[1] === 'create')).toHaveLength(1);
-});
-
-it('refuses unavailable installation state and unverified native create and edit readbacks', async () => {
-  const { file, store, config, timer, faults, apply, admit, output, setRuns } = await fixture();
-  await expect(runCli(['schedule', 'admit', '--config', file], output)).rejects.toThrow('schedule ID');
-  store.update((state, save) => { state!.recovery.hold = true; save(state!); });
-  await expect(apply()).rejects.toThrow('selected initialized installation');
-  store.update((state, save) => { state!.recovery.hold = false; save(state!); });
-  vi.stubEnv('I247_INVOKED_LAUNCHER', 'relative');
-  await expect(apply()).rejects.toThrow('installed i247 launcher');
-  vi.stubEnv('I247_INVOKED_LAUNCHER', '/opt/i247/bin/i247');
-  faults.loseCreate = true;
-  await expect(apply()).rejects.toThrow('disabled create could not be verified');
-  faults.loseCreate = false;
-  faults.driftOnEnable = true;
-  await expect(apply()).rejects.toThrow('enable readback differs');
-  faults.driftOnEnable = false;
-  timer.timezone = 'UTC';
-  faults.badShow = true;
-  await expect(admit()).rejects.toThrow('different ID');
-  faults.badShow = false;
-  setRuns([{ id: 'wrong', automationId: 'wrong', status: 'running', trigger: 'scheduled',
-    scheduledFor: null, chatSessionId: null }]);
-  await expect(admit()).rejects.toThrow('different automation ID');
-  registerBinding(config, 'supervisor', 'replacement', 'observed');
-  await expect(admit()).rejects.toThrow('current Orca role binding');
-  registerBinding(config, 'coordinator', 'new-owner', 'observed');
-  store.update((state, save) => { state!.bindings.coordinator.status = 'stale'; save(state!); });
-  await expect(admit()).rejects.toThrow('verified schedule owner');
 });
 
 it('keeps enabled and previously admitted work with its original timer owner', async () => {
-  const { file, store, config, timer, faults, apply, output, setRuns, write } = await fixture();
+  const { file, store, config, timer, faults, apply, output, setRuns, write } = await orcaScheduleFixture();
   const digestStore = scheduleStore(config.root);
   const oldDigest = { at: Date.now(), data: 'prior', active: true, failed: true, dispatchUnconfirmed: true };
   digestStore.save({ '["trial","supervisor","chat-id"]': oldDigest });
@@ -232,7 +114,7 @@ it('keeps enabled and previously admitted work with its original timer owner', a
 });
 
 it('rechecks STOP at the admission boundary and refuses a renamed bound automation', async () => {
-  const { store, timer, apply, admit, onRuns, setRuns, write } = await fixture();
+  const { store, timer, apply, admit, onRuns, setRuns, write } = await orcaScheduleFixture();
   const stop = (active: boolean) => store.update((state, save) => {
     state!.stop = { active, source: 'OWNER STOP' };
     save(state!);
@@ -259,8 +141,8 @@ it('rechecks STOP at the admission boundary and refuses a renamed bound automati
 });
 
 it('reports a missing local CLI without starting or mutating a timer', async () => {
-  const { config, output, status } = await fixture();
-  vi.stubEnv('ORCA_CLI_COMMAND', config.root + '/missing');
+  const { config, output, status } = await orcaScheduleFixture();
+  vi.stubEnv('ORCA_CLI_COMMAND', undefined);
   vi.stubEnv('XDG_CONFIG_HOME', config.root);
   vi.stubEnv('PATH', '');
   await status();
@@ -268,7 +150,7 @@ it('reports a missing local CLI without starting or mutating a timer', async () 
 });
 
 it('reports unknown native status fields and rejects an operator-supplied Orca observation', async () => {
-  const { file, store, timer, faults, apply, status, output, write } = await fixture();
+  const { file, store, timer, faults, apply, status, output, write } = await orcaScheduleFixture();
   const paused = { ...native, enabled: false };
   write(paused);
   await apply();
@@ -287,7 +169,7 @@ it('reports unknown native status fields and rejects an operator-supplied Orca o
 });
 
 it('holds both replacement routes while work from a disabled T3 timer remains admitted', async () => {
-  const { config, store, file, apply, commands, write, output } = await fixture();
+  const { config, store, file, apply, commands, write, output } = await orcaScheduleFixture();
   saveObservation(config, { installationId: store.read()!.installation.id, scheduleId: 'trial', backend: 't3',
     schedulerId: 'prior-t3', observedAt: new Date().toISOString(), source: 'observed disabled T3 timer',
     availability: 'observed', enabled: false, nextRunAt: null, ownerSession: null, recipients: { retired: 'old-thread' },

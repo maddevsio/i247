@@ -13,7 +13,7 @@ import { schedulerOwnership } from './schedule-ownership.js';
 import { saveObservation } from './schedule-observations.js';
 import { scheduleStore } from './schedule-store.js';
 import { effectiveScheduleRevision } from './schedule-revision.js';
-import { createOrcaAutomation, orcaAutomation, orcaAutomations, orcaRuns, orcaTarget, setOrcaEnabled,
+import { createOrcaAutomation, orcaAutomation, orcaAutomations, orcaRuns, orcaScheduleExecutable, orcaTarget, setOrcaEnabled,
   type OrcaAutomation } from './orca-schedule-host.js';
 
 type Settings = Extract<ScheduleDeclaration, { backend: 'orca' }>;
@@ -37,11 +37,12 @@ function shellArgument(value: string) {
   return "'" + value.replaceAll("'", "'\\''") + "'";
 }
 
-function precheck(config: FactoryConfig, id: string) {
+function precheck(config: FactoryConfig, id: string, cli: string) {
   const launcher = process.env.I247_INVOKED_LAUNCHER;
   const source = selectedConfigSource(config);
   if (!launcher || !isAbsolute(launcher) || !source) throw new VerbRefusal('Use the installed i247 launcher to configure an Orca precheck');
-  return [launcher, 'schedule', 'admit', '--config', source, '--id', id].map(shellArgument).join(' ');
+  const command = [launcher, 'schedule', 'admit', '--config', source, '--id', id].map(shellArgument).join(' ');
+  return `ORCA_CLI_COMMAND=${shellArgument(cli)} ${command}`;
 }
 
 function desired(config: FactoryConfig, id: string, state: CoreState, settings: Settings) {
@@ -49,7 +50,8 @@ function desired(config: FactoryConfig, id: string, state: CoreState, settings: 
   if (binding.session?.backend !== 'orca' || binding.session.surface !== 'chat' || binding.mismatch) throw new VerbRefusal('Verify the current Orca role binding before enabling this timer');
   const cron = orcaIntervalCron(settings.timing.intervalSeconds);
   const sessionId = binding.session.sessionId;
-  return { name: scheduleName(state, id), cron, sessionId, bot: orcaTarget(sessionId), precheck: precheck(config, id), prompt: settings.contents.prompt };
+  const cli = orcaScheduleExecutable();
+  return { name: scheduleName(state, id), cron, sessionId, bot: orcaTarget(sessionId), cli, precheck: precheck(config, id, cli), prompt: settings.contents.prompt };
 }
 
 function matches(timer: OrcaAutomation, plan: ReturnType<typeof desired>) {
@@ -128,7 +130,7 @@ function lastFiring(timer: OrcaAutomation, runs: ReturnType<typeof orcaRuns>) {
   return { id: run.id, sessionId: target, turn };
 }
 
-function observe(config: FactoryConfig, state: CoreState, id: string, settings: Settings, timer: OrcaAutomation, ownerSession: string) {
+function observe(config: FactoryConfig, state: CoreState, id: string, settings: Settings, timer: OrcaAutomation, ownerSession: string, orcaCli?: string) {
   const runs = orcaRuns(timer.id);
   if (!timer.enabled && runs.some(run => !terminal.has(run.status))) {
     throw new VerbRefusal('Orca timer disabled; wait for previously admitted runs before treating it as retired');
@@ -138,7 +140,7 @@ function observe(config: FactoryConfig, state: CoreState, id: string, settings: 
     installationId: state.installation.id, scheduleId: id, backend: 'orca', schedulerId: timer.id,
     observedAt: new Date().toISOString(), source: 'Actual local Orca automation readback', availability: 'observed',
     enabled: timer.enabled, nextRunAt: nextRun(timer),
-    ownerSession, recipients: sessionId ? { [settings.audience[0]]: sessionId } : {},
+    ownerSession, orcaCli, recipients: sessionId ? { [settings.audience[0]]: sessionId } : {},
     acceptedRevision: timer.enabled ? effectiveScheduleRevision(config, settings) : null,
     timing: timer.enabled ? settings.timing : null, contents: timer.enabled ? settings.contents : null,
   });
@@ -158,17 +160,17 @@ export async function applyOrcaSchedule(config: FactoryConfig, id: string, setti
     const plan = desired(config, id, state, settings);
     timer ??= create(plan, state, id);
     if (!matches(timer, plan)) throw new VerbRefusal('Existing Orca timer target, cadence or precheck differs; disable and reconcile the observed ID');
-    if (timer.enabled) requireTimerOwner(state, id, timer.id, ownerSession);
+    if (timer.enabled) requireTimerOwner(state, id, timer.id, ownerSession, plan.cli);
     if (!timer.enabled && orcaRuns(timer.id).some(run => !terminal.has(run.status))) {
       throw new VerbRefusal('Prior Orca runs are unresolved; reconcile before enabling');
     }
     if (installation(config).stop?.active || !matches(timer, desired(config, id, state, settings))) {
       throw new VerbRefusal('STOP or target changed before Orca enablement');
     }
-    if (!timer.enabled) observe(config, state, id, settings, timer, ownerSession);
+    if (!timer.enabled) observe(config, state, id, settings, timer, ownerSession, plan.cli);
     const enabled = setEnabled(timer, true);
     if (!matches(enabled, plan)) throw new VerbRefusal('Orca enable readback differs from the verified configuration');
-    return observe(config, state, id, settings, enabled, ownerSession);
+    return observe(config, state, id, settings, enabled, ownerSession, plan.cli);
   } finally { release(); }
 }
 
@@ -178,6 +180,7 @@ export async function admitOrcaSchedule(config: FactoryConfig, id: string) {
   if (!settings || settings.backend !== 'orca' || !settings.enabled || state.stop?.active) {
     throw new VerbRefusal('Orca scheduled run skipped by current configuration or STOP');
   }
+  const cli = orcaScheduleExecutable(true);
   await requireRetiredOwners(config, state, id, 'orca');
   const owner = resolveBinding(config, settings.owner);
   if (!owner.session || owner.mismatch) throw new VerbRefusal('Orca scheduled run requires the verified schedule owner');
@@ -186,15 +189,16 @@ export async function admitOrcaSchedule(config: FactoryConfig, id: string) {
   if (!timer?.enabled || !matches(timer, desired(config, id, state, settings))) {
     throw new VerbRefusal('Orca scheduled run skipped because the timer or destination changed');
   }
-  requireTimerOwner(state, id, timer.id, owner.session.sessionId);
+  requireTimerOwner(state, id, timer.id, owner.session.sessionId, cli);
   requireNoOverlappingRun(timer.id);
   if (installation(config).stop?.active) throw new VerbRefusal('Orca scheduled run skipped by STOP');
 }
 
-function requireTimerOwner(state: CoreState, id: string, timerId: string, session: string) {
+function requireTimerOwner(state: CoreState, id: string, timerId: string, session: string, cli: string) {
   const evidence = Object.values(state.schedules ?? {}).find(receipt => receipt.backend === 'orca' &&
     receipt.schedulerId === timerId && receipt.scheduleId === id && receipt.ownerSession === session);
   if (!evidence) throw new VerbRefusal('Orca scheduled run requires an observed timer and unchanged owner session');
+  if (evidence.orcaCli !== cli) throw new VerbRefusal('Orca CLI pin differs from the verified apply receipt; disable and reconcile the same timer');
 }
 
 function requireNoOverlappingRun(timerId: string) {

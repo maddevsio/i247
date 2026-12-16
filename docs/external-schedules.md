@@ -461,6 +461,13 @@ List the open bot chats with `orca-ide bot chats --bot BOT --environment local
 requires explicit recovery of the binding. An existing T3 pin must be resolved
 before changing the recipient backend.
 
+Set `ORCA_CLI_COMMAND` to the absolute path of the registered local Orca CLI
+when applying from a host with multiple Orca executables. Apply verifies host
+readback through that executable and pins its absolute path in the scheduled
+precheck. If the executable moves or the saved precheck differs, keep the same
+timer disabled, correct its precheck by ID, and apply again to record the pin
+before enabling.
+
 Run `i247 schedule apply --config PATH --id native-bot-test --role supervisor
 --session OWNER_SESSION` from the installed launcher. Apply uses
 `orca-ide automations create --disabled --bot BOT --runs-in chat:CHAT_ID`
