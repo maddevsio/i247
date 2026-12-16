@@ -148,19 +148,23 @@ request with `orca-ide agent wait "$REQUEST" --timeout 1 --environment local
 receipt is historical evidence. If admission is unknown and no ID was saved,
 reconcile with the chat owner and the original invocation records. An explicit
 operator retry requires proven refusal before admission and correction of its
-cause. A rejected accepted card is still an admitted message.
+cause. A rejected accepted card is still an admitted message. In the native Orca
+check, `i247 config apply` and subsequent observations retained the same saved
+request through its own successful turn without resending.
 
 Terminal messaging is an explicit operator action. Immediately before sending,
 read `i247 task-status --issue "$ISSUE" --format json` and the dispatch and
 worker receipts above. Require the current active assignment, exact task,
 dispatch, parent and assignee IDs, `dispatch.status: dispatched` and a worker
-observation with `status: live`, `exactWorker: true` and `addressable: true`. If any fact is missing or settled, reconcile the retained
-dispatch with the assignment owner. Only after those checks use:
+observation with `status: live`, `exactWorker: true` and `addressable: true`.
+Confirm that the bound native terminal is idle and active, then use:
 
 ```sh
-orca-ide orchestration send --to "dispatch:$DISPATCH" --subject "$SUBJECT" --body "$TEXT" --environment local --json
+orca-ide orchestration send --to "dispatch:$DISPATCH" --subject "$SUBJECT" --body "$TEXT" --delivery immediate --environment local --json
 ```
 
-Record the terminal send's own result. A terminal send can reopen a settled
-dispatch, so keep this route manual and reconcile uncertainty with the assignment
-owner. Live pilot observations are pending.
+The immediate send was accepted for the exact active, idle terminal, and that
+terminal acknowledged it. A busy terminal refused the immediate send. Reconcile
+busy, held, settled or unknown targets with the assignment owner before any
+further send. Keep this route manual and require immediate delivery. The default
+queue can reopen a dispatch that settles between observation and send.

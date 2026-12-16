@@ -186,5 +186,4 @@ i247 task-start --config "$CONFIG" --role implementer --session "$SESSION" --iss
 
 Hand off the start receipt, PR, exact head and local check result via the same
 publication route described above. Independent decision workers verify their own
-placement and exact detached candidate before publishing a verdict. The live
-Orca and T3 comparison remains pending.
+placement and exact detached candidate before publishing a verdict. See the [verified Orca and T3 pilot deliveries](onboarding.md#prepare-a-local-orca-pilot).

@@ -263,7 +263,7 @@ that managed block when editing requirements. No native types or fields are quer
 
 ## Prepare a local Orca pilot
 
-The planned live comparison uses Orca Desktop 1.4.311, local Codex chats and
+The live comparison used Orca Desktop 1.4.311, local Codex chats and
 the project's configured GitHub App. Register the Orca IDE CLI in Desktop
 settings. On Linux use `orca-ide`. Check `orca-ide status --environment local
 --json` and confirm the advertised caller is the intended live native chat.
@@ -276,4 +276,12 @@ runtime root and select it in each actual pilot shell. Verify the effective
 config, launcher SHA, installation state, worktree and GitHub App identity.
 Verify branch push identity separately. Retain both ADEs' issue and PR links,
 exact tested SHA, Actions run, independent decisions and guarded delivery
-receipts. This is the pilot procedure. Live comparison evidence is still pending.
+receipts.
+
+Both pilots completed the guarded workflow and delivery using the GitHub App.
+[Orca issue #1111](https://github.com/maddevsio/i247/issues/1111) ·
+[Orca PR #1114](https://github.com/maddevsio/i247/pull/1114) ·
+[T3 issue #1112](https://github.com/maddevsio/i247/issues/1112) ·
+[T3 PR #1115](https://github.com/maddevsio/i247/pull/1115).
+See [Orca placement and messaging](coordinator-entry.md#orca-placement-and-messaging)
+for the observed chat and terminal results.
