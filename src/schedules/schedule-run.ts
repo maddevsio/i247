@@ -187,19 +187,19 @@ function admittedSchedules(config: FactoryConfig, core: CoreState | undefined, w
 }
 
 function dueAudiences(config: FactoryConfig, id: string, settings: Schedule, context: AudienceContext) {
-  return settings.audience.filter(role => {
-    const thread = currentAudienceSession(config, id, role).sessionId;
-    if (!context.driver && !reconcileOrcaDigest(context, id, role, thread)) return false;
-    const previous = context.state[audienceKey(id, settings, role, thread)];
-    return scheduleDue(settings, previous, context.now, context.force);
+  const targets = settings.audience.map(role => {
+    const session = currentAudienceSession(config, id, role);
+    return { role, session, key: audienceKey(id, settings, role, session.sessionId) };
   });
+  if (!context.driver && !reconcileOrcaDigest(context, id, targets)) return [];
+  return targets.filter(({ key }) => scheduleDue(settings, context.state[key], context.now, context.force)).map(({ role }) => role);
 }
 
 async function prepareDueSnapshots(config: FactoryConfig, project: string, selected: [string, Schedule][], context: AudienceContext) {
   const failures = new Map<string, unknown>();
   for (const [id, settings] of selected) {
     try {
-      requireRetiredOwners(context.core, id, 'i247');
+      await requireRetiredOwners(config, context.core, id, 'i247');
       const due = dueAudiences(config, id, settings, context);
       previewAudiences(context.preview, settings.audience.filter(role => !due.includes(role)), 'not due');
       if (!due.length) continue;

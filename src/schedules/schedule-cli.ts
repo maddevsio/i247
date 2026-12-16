@@ -99,7 +99,7 @@ function admitFromCli(config: FactoryConfig, values: CliContext['values']) {
   if (!values.id || values['input-file'] || values['dry-run'] || values['tick-seconds'] || values.project !== config.id) {
     throw new VerbRefusal('schedule admit requires the selected installation and schedule ID');
   }
-  admitOrcaSchedule(config, values.id);
+  return admitOrcaSchedule(config, values.id);
 }
 
 export async function runScheduleCli({ values, positionals, output }: CliContext) {
@@ -107,8 +107,7 @@ export async function runScheduleCli({ values, positionals, output }: CliContext
   const preview = previewOptions(positionals[1], values);
   const config = loadConfig(values.config);
   if (positionals[1] === 'admit') {
-    admitFromCli(config, values);
-    return;
+    return admitFromCli(config, values);
   }
   if (positionals[1] === 'apply') return applyT3ScheduleCli(config, values, output);
   if (positionals[1] === 'bind') {

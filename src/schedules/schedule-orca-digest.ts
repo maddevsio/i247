@@ -16,11 +16,13 @@ function cli() {
   return command;
 }
 
-export function reconcileOrcaDigest(context: Context, id: string, role: string, sessionId: string) {
+type Target = { role: string; key: string; session: { backend: string; sessionId: string } };
+
+export function reconcileOrcaDigest(context: Context, id: string, targets: Target[]) {
   for (const [key, receipt] of Object.entries(context.state)) {
     if (!receipt.orca || !receipt.dispatchUnconfirmed) continue;
-    const [schedule, audience] = JSON.parse(key) as string[];
-    if (schedule !== id || audience !== role) continue;
+    const [schedule, role] = JSON.parse(key) as string[];
+    if (schedule !== id) continue;
     const { requestId, sessionId: previous } = receipt.orca;
     if (context.dryRun) return false;
     if (!requestId) throw new VerbRefusal(`Schedule ${id}/${role}: Orca admission unknown without a request ID; reconcile the original chat before retrying`);
@@ -34,11 +36,25 @@ export function reconcileOrcaDigest(context: Context, id: string, role: string, 
       receipt.dispatchUnconfirmed = false;
       receipt.failed = result.admission === 'refused';
     }
-    context.store.save(context.state);
-    if (receipt.dispatchUnconfirmed) return false;
-    if (previous !== sessionId) throw new VerbRefusal(`Schedule ${id}/${role}: reconciled prior Orca session; verify the new binding before the next pass`);
+    try {
+      if (receipt.dispatchUnconfirmed) return false;
+      retainReconciledComparison(context.state, id, role, previous, targets, receipt);
+    } finally {
+      context.store.save(context.state);
+    }
   }
   return true;
+}
+
+function retainReconciledComparison(state: ScheduleState, id: string, role: string, sessionId: string, targets: Target[], receipt: Receipt) {
+  const current = targets.find(target => target.role === role);
+  if (current && current.session.sessionId !== sessionId) {
+    throw new VerbRefusal(`Schedule ${id}/${role}: reconciled prior Orca session; verify the new binding before the next pass`);
+  }
+  for (const target of targets) {
+    if (target.session.backend !== 'orca' || target.session.sessionId !== sessionId || state[target.key]) continue;
+    state[target.key] = { ...receipt, orca: undefined };
+  }
 }
 
 export function sendOrcaDigest(context: Context, receipt: Receipt, sessionId: string, text: string) {

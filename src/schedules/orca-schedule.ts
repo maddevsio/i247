@@ -1,3 +1,4 @@
+import { requireT3ScheduleDrained } from '../runtime/t3-observe.js';
 import { millisecondsPerMinute } from '../model/time-units.js';
 import { isAbsolute } from 'node:path';
 import { authorize } from '../config/authorization.js';
@@ -70,10 +71,13 @@ function exactTimer(state: CoreState, id: string) {
   return timer;
 }
 
-export function requireRetiredOwners(state: CoreState | undefined, id: string, backend: ScheduleDeclaration['backend']) {
+export async function requireRetiredOwners(config: FactoryConfig, state: CoreState | undefined, id: string, backend: ScheduleDeclaration['backend']) {
   const prior = Object.values(state?.schedules ?? {}).filter(receipt => receipt.scheduleId === id && receipt.backend !== backend);
   if (prior.some(receipt => receipt.enabled !== false || receipt.availability !== 'observed')) {
     throw new VerbRefusal(`Schedule ${id}: verify retirement of the prior backend before enabling its replacement`);
+  }
+  for (const receipt of prior.filter(receipt => receipt.backend === 't3')) {
+    await requireT3ScheduleDrained(receipt.schedulerId, [...new Set(Object.values(receipt.recipients))], config.t3?.environmentId);
   }
   for (const receipt of prior.filter(receipt => receipt.backend === 'orca')) {
     const timer = orcaAutomation(receipt.schedulerId);
@@ -141,7 +145,7 @@ function observe(config: FactoryConfig, state: CoreState, id: string, settings: 
   return { ...stored, firing: lastFiring(timer, runs) };
 }
 
-export function applyOrcaSchedule(config: FactoryConfig, id: string, settings: Settings, ownerSession: string) {
+export async function applyOrcaSchedule(config: FactoryConfig, id: string, settings: Settings, ownerSession: string) {
   const release = schedulerOwnership(config, false, true);
   try {
     const state = installation(config);
@@ -149,7 +153,7 @@ export function applyOrcaSchedule(config: FactoryConfig, id: string, settings: S
     if (state.stop?.active || !settings.enabled) {
       return timer && observe(config, state, id, settings, setEnabled(timer, false), ownerSession);
     }
-    requireRetiredOwners(state, id, 'orca');
+    await requireRetiredOwners(config, state, id, 'orca');
     requireNoPendingDigest(config, id);
     const plan = desired(config, id, state, settings);
     timer ??= create(plan, state, id);
@@ -168,13 +172,13 @@ export function applyOrcaSchedule(config: FactoryConfig, id: string, settings: S
   } finally { release(); }
 }
 
-export function admitOrcaSchedule(config: FactoryConfig, id: string) {
+export async function admitOrcaSchedule(config: FactoryConfig, id: string) {
   const state = installation(config);
   const settings = config.scheduling?.schedules[id];
   if (!settings || settings.backend !== 'orca' || !settings.enabled || state.stop?.active) {
     throw new VerbRefusal('Orca scheduled run skipped by current configuration or STOP');
   }
-  requireRetiredOwners(state, id, 'orca');
+  await requireRetiredOwners(config, state, id, 'orca');
   const owner = resolveBinding(config, settings.owner);
   if (!owner.session || owner.mismatch) throw new VerbRefusal('Orca scheduled run requires the verified schedule owner');
   authorize(config, { role: settings.owner, sessionId: owner.session.sessionId }, 'config.operational');

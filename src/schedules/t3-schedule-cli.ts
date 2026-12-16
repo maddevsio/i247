@@ -32,7 +32,7 @@ export async function applyT3ScheduleCli(config: FactoryConfig, values: CliConte
   if (desired?.backend === 'orca') {
     requireOwner(config, role, session, desired.owner, 'orca');
     requireReleasedWriter(config.githubReadiness?.testFixture === true, path);
-    const result = applyOrcaSchedule(config, id, desired, session);
+    const result = await applyOrcaSchedule(config, id, desired, session);
     output(result ?? null, () => result ? `Orca ${result.receipt.schedulerId} · ${result.receipt.enabled ? 'enabled' : 'disabled'}\n` : 'No native Orca timer observed\n');
     return;
   }
@@ -43,7 +43,7 @@ export async function applyT3ScheduleCli(config: FactoryConfig, values: CliConte
     throw new VerbRefusal('T3 schedule apply requires initialized installation state and an explicit release of any recovery or STOP hold.');
   }
   requireReleasedWriter(config.githubReadiness?.testFixture === true, path);
-  requireRetiredOwners(state, id, 't3');
+  await requireRetiredOwners(config, state, id, 't3');
   const result = await applyT3Schedule(config, row);
   output(result, () => `${result.action} · ${renderT3Schedule(result)}\n`);
 }

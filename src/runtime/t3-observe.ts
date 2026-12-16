@@ -84,6 +84,31 @@ export async function observeT3ScheduleDestination(threadId: string) {
   });
 }
 
+/** Prove the old timer is disabled and its exact continuation thread has drained. */
+export async function requireT3ScheduleDrained(taskId: string, recipients: string[], environmentId?: string) {
+  const observed = await readObservation(async (origin, token) => {
+    const { tasks } = await readSchedules(origin, token);
+    const task = tasks.find(task => task.id === taskId);
+    if (!task?.threadId || task.enabled || task.threadMode !== 'continue' ||
+      recipients.length !== 1 || recipients[0] !== task.threadId) {
+      throw t3Refusal('UNAVAILABLE', 'cannot verify the disabled T3 timer and its original continuation target');
+    }
+    const result = queueProjection.safeParse(await boundedThread(origin, token, task.threadId));
+    if (!result.success || result.data.projection.thread.id !== task.threadId) {
+      throw t3Refusal('INCOMPATIBLE', 'cannot verify the original T3 target run projection');
+    }
+    return { runs: result.data.projection.runs };
+  });
+  if (environmentId && observed.environmentId !== environmentId) {
+    throw t3Refusal('UNAVAILABLE', 'the T3 environment differs from the configured installation');
+  }
+  if (observed.runs.some(run => unsettledScheduleRun.has(run.status))) {
+    throw t3Refusal('UNAVAILABLE', 'previously admitted T3 work may still be queued or running');
+  }
+}
+
+const unsettledScheduleRun = new Set(['preparing', 'queued', 'starting', 'running', 'waiting']);
+
 /** Use a separate short-lived operate session only for an admitted schedule write. */
 export async function writeT3Schedule(environmentId: string, request: { tag: 'scheduledTasks.upsert' | 'scheduledTasks.setEnabled'; payload: object }) {
   const { home, origin, descriptor } = await discoverT3Reader();

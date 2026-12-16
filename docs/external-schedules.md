@@ -483,7 +483,10 @@ selected installation and current STOP, owner and target before admission.
 Verify the disabled readback and drain previously admitted runs before
 retirement. If configuration already names a replacement backend, restore the
 prior declaration long enough for its owner to apply the disable and record the
-retired receipt before selecting the replacement. Native apply shares the local
+retired receipt before selecting the replacement. A replacement for a T3 timer
+requires live confirmation that the old timer is disabled and its original
+continuation thread has drained. Missing or ambiguous T3 evidence holds the
+replacement. Native apply shares the local
 scheduler writer lock. If a foreground loop holds it, stop that loop cleanly
 before applying, then restart the same loop. To resume, clear STOP under the
 normal installation procedure,
@@ -495,7 +498,9 @@ For the digest, run the existing `i247 schedule loop --config PATH` and inspect
 the schedule outcome. The loop evaluates sensors and sends only when the
 condition matches. Orca delivery saves the request ID when available. Use
 `orca-ide agent wait REQUEST_ID --timeout 1 --environment local --json` to inspect
-the admitted turn. Unresolved requests hold delivery until reconciled. If the
+the admitted turn. Unresolved requests hold the schedule even if an audience
+role is removed or renamed. After reconciliation, a renamed role targeting the
+same Orca chat retains the prior comparison so an unchanged digest stays quiet. If the
 send response omitted the request ID, inspect the original chat and preserve
 the unknown intent instead of automatically resending. Pause the digest via
 `enabled: false` or installation STOP, and restart the same configured loop to

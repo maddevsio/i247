@@ -42,8 +42,7 @@ async function digestFixture() {
     const [, mode, id, text] = args as string[];
     if (mode === 'send') {
       expect(id).toBe('chat');
-      const [receipt] = Object.values(scheduleStore(config.root).read());
-      expect(receipt.dispatchUnconfirmed).toBe(true);
+      expect(Object.values(scheduleStore(config.root).read()).some(receipt => receipt.dispatchUnconfirmed)).toBe(true);
       sends.push(text);
     } else expect(id).toBe('request');
     const response = replies[mode as keyof typeof replies];
@@ -122,4 +121,29 @@ it('retries a confirmed refusal when due and can recover an unavailable local CL
   expect(receipt().dispatchUnconfirmed).toBe(false);
   replies.send = accepted;
   expect((await step(1)).messages).toHaveLength(1);
+});
+
+it.each([undefined, 'request'])('retains a lost response across an audience rename with request %s', async requestId => {
+  const { config, replies, sends, step } = await digestFixture();
+  const original = replies.send;
+  const completed = replies.wait;
+  replies.send = { ok: false, error: { code: 'transport_failure', data: { requestId } } };
+  await expect(step(1)).rejects.toThrow('Orca digest admission unknown');
+  const schedule = config.scheduling!.schedules.digest;
+  schedule.audience = ['coordinator'];
+  registerBinding(config, 'coordinator', 'chat', 'same verified destination', undefined,
+    { backend: 'orca', sessionId: 'chat', surface: 'chat' });
+  if (!requestId) {
+    await expect(step(2)).rejects.toThrow('without a request ID');
+    expect(sends).toHaveLength(1);
+    return;
+  }
+  replies.wait = { ok: true, result: { status: 'timed_out', requestId } };
+  expect((await step(2)).messages).toEqual([]);
+  replies.wait = completed;
+  expect((await step(1)).messages).toEqual([]);
+  expect(sends).toHaveLength(1);
+  replies.send = original;
+  expect((await step(2)).messages).toHaveLength(1);
+  expect(sends).toHaveLength(2);
 });

@@ -5,8 +5,9 @@ import { parseConfig } from '../../src/config/config.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { runCli } from '../../src/cli/cli.js';
 import { scheduleInstallation } from '../fixtures/schedule-fixture.js';
-import { requireRetiredOwners } from '../../src/schedules/orca-schedule.js';
+import * as t3 from '../../src/runtime/t3-observe.js';
 import { saveObservation } from '../../src/schedules/schedule-observations.js';
+import { requireRetiredOwners } from '../../src/schedules/orca-schedule.js';
 import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import { configuration } from '../fixtures/config-fixture.js';
 
@@ -215,7 +216,7 @@ it('keeps enabled and previously admitted work with its original timer owner', a
   faults.lostBot = true;
   await apply();
   faults.lostBot = false;
-  requireRetiredOwners(store.read(), 'trial', 'i247');
+  await requireRetiredOwners(config, store.read(), 'trial', 'i247');
   write({ ...native, backend: 'i247', contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } });
   timer.enabled = true;
   await expect(pass()).rejects.toThrow('prior Orca automation');
@@ -225,10 +226,6 @@ it('keeps enabled and previously admitted work with its original timer owner', a
   write(native);
   await expect(apply()).rejects.toThrow('Prior Orca runs are unresolved');
   setRuns([]);
-  saveObservation(config, { installationId: store.read()!.installation.id, scheduleId: 'trial', backend: 't3',
-    schedulerId: 'prior-t3', observedAt: new Date().toISOString(), source: 'observed retired timer',
-    availability: 'observed', enabled: false, nextRunAt: null, ownerSession: null, recipients: {},
-    acceptedRevision: null, timing: null, contents: null });
   await apply();
   await runCli(['schedule', 'admit', '--config', file, '--id', 'trial'], output);
   expect(store.read()!.schedules).toHaveProperty(['["orca","trial","timer-id"]', 'enabled'], true);
@@ -287,4 +284,23 @@ it('reports unknown native status fields and rejects an operator-supplied Orca o
   writeFileSync(receipt, JSON.stringify(store.read()?.schedules?.[`["orca","trial","${timer.id}"]`]));
   await expect(runCli(['schedule', 'bind', '--config', file, '--role', 'coordinator', '--session',
     'coordinator-thread', '--input-file', receipt], output)).rejects.toThrow('verified local Orca automation receipts');
+});
+
+it('holds both replacement routes while work from a disabled T3 timer remains admitted', async () => {
+  const { config, store, file, apply, commands, write, output } = await fixture();
+  saveObservation(config, { installationId: store.read()!.installation.id, scheduleId: 'trial', backend: 't3',
+    schedulerId: 'prior-t3', observedAt: new Date().toISOString(), source: 'observed disabled T3 timer',
+    availability: 'observed', enabled: false, nextRunAt: null, ownerSession: null, recipients: { retired: 'old-thread' },
+    acceptedRevision: null, timing: null, contents: null });
+  const drain = vi.spyOn(t3, 'requireT3ScheduleDrained').mockRejectedValue(new Error('previously admitted T3 work'));
+  onTestFinished(() => drain.mockRestore());
+  await expect(apply()).rejects.toThrow('previously admitted T3 work');
+  expect(commands.some(words => words[1] === 'create')).toBe(false);
+  write({ ...native, backend: 'i247', contents: { kind: 'sensors', sensors: ['capacity'], condition: 'changed' } });
+  await expect(runCli(['schedule', 'run', '--config', file], output)).rejects.toThrow('previously admitted T3 work');
+  expect(drain).toHaveBeenCalledWith('prior-t3', ['old-thread'], config.t3?.environmentId);
+  drain.mockResolvedValue();
+  write(native);
+  await apply();
+  await runCli(['schedule', 'admit', '--config', file, '--id', 'trial'], output);
 });

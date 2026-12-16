@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { descriptor, emptySchedule, frame, native, reply, requestedAt, send, session, threadId } from '../fixtures/runtime/t3-transport.js';
-import { observeT3ScheduleDestination, writeT3Schedule } from '../../src/runtime/t3-observe.js';
+import { chunk, descriptor, emptyQueue, emptySchedule, frame, native, reply, requestedAt, send, session, threadId } from '../fixtures/runtime/t3-transport.js';
+import { observeT3ScheduleDestination, requireT3ScheduleDrained, writeT3Schedule } from '../../src/runtime/t3-observe.js';
 
 const thread = {
   id: threadId, projectId: 'observed-host-project', archivedAt: null, deletedAt: null,
@@ -69,4 +69,34 @@ it('surfaces read permission refusals from the subscription', async () => {
     _tag: 'Exit', requestId: '1', exit: { _tag: 'Failure', cause: [{ _tag: 'Fail', error: { _tag: 'EnvironmentAuthorizationError' } }] },
   })));
   await expect(observe()).rejects.toThrow('T3 denied orchestration:read permission');
+});
+
+const retired = { id: 'old-timer', title: 'Old T3 task', prompt: 'Old prompt', projectId: 'project', threadId,
+  threadMode: 'continue', enabled: false, schedule: { type: 'interval', everyMs: 60000 } };
+
+function drain(task: object = retired, recipients = [threadId], environment = descriptor.environmentId) {
+  send.mockImplementationOnce((_data, socket) => frame(socket, JSON.stringify(chunk({ ...emptySchedule, tasks: [task] }))));
+  return requireT3ScheduleDrained(retired.id, recipients, environment);
+}
+
+it.each(['queued', 'running', 'completed'])('rechecks a disabled T3 timer and its original thread with a %s run', async status => {
+  reply.thread = () => Response.json({ ...emptyQueue, projection: { ...emptyQueue.projection,
+    runs: [{ id: 'old-run', status, ordinal: 1, requestedAt }] } });
+  const result = drain();
+  if (status === 'completed') await expect(result).resolves.toBeUndefined();
+  else await expect(result).rejects.toThrow('previously admitted T3 work');
+});
+
+it('holds a replacement when T3 retirement evidence is unavailable', async () => {
+  await expect(drain({ ...retired, enabled: true })).rejects.toThrow('disabled T3 timer');
+  await expect(drain({ ...retired, id: 'other' })).rejects.toThrow('disabled T3 timer');
+  await expect(drain({ ...retired, threadMode: 'new_thread' })).rejects.toThrow('original continuation target');
+  await expect(drain(retired, [])).rejects.toThrow('original continuation target');
+  await expect(drain(retired, ['different-thread'])).rejects.toThrow('original continuation target');
+  await expect(drain(retired, [threadId], 'another-environment')).rejects.toThrow('environment differs');
+  reply.thread = () => Response.json({});
+  await expect(drain()).rejects.toThrow('original T3 target run projection');
+  reply.thread = () => Response.json({ ...emptyQueue, projection: { ...emptyQueue.projection, thread: { id: 'other' } } });
+  await expect(drain()).rejects.toThrow('original T3 target run projection');
+  await expect(requireT3ScheduleDrained('missing', [threadId])).rejects.toThrow('disabled T3 timer');
 });
