@@ -99,10 +99,13 @@ make install-from-source CONFIG="$config" RUNTIME="$runtime" REF="$sha"
 "$runtime/bin/i247" --config "$config" briefing --role coordinator
 ```
 
-Without an explicit runtime path, the CLI honors `I247_RUNTIME` and otherwise
-uses the launcher installation or the default runtime location
-(`~/.local/share/i247/runtime`). Choose a separate source runtime when preparing
-a writer for [release CI](package-releases.md#exact-ci-before-merging).
+Without an explicit runtime path, the CLI uses `I247_RUNTIME` when set, then
+the installation associated with the verified launcher when it can identify one.
+Otherwise, it defaults to `~/.local/share/project-24-7/runtime` if the legacy
+`~/.local/share/project-24-7` directory exists, even if both storage directories
+exist. Fresh installations without the legacy directory default to
+`~/.local/share/i247/runtime`. Choose a separate source runtime when preparing a
+writer for [release CI](package-releases.md#exact-ci-before-merging).
 
 ## Existing installations
 
