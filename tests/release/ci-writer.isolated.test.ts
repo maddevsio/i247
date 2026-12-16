@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { run } from '../../scripts/build/launcher-state.mjs';
-import { releaseCiWriter } from '../../src/release/ci-writer.ts';
+import { releaseCiWriter } from '../../tools/release/ci-writer.ts';
 
 vi.mock('../../scripts/build/launcher-state.mjs');
 const sha = 'a'.repeat(40);
@@ -27,7 +27,7 @@ function pointer(name: string, marker?: string) {
 test('selects a compatible retained writer behind an active client package', () => {
   pointer('current');
   const root = pointer('previous', sha);
-  vi.mocked(run).mockReturnValueOnce(sha).mockReturnValueOnce('').mockReturnValueOnce('');
+  vi.mocked(run).mockReturnValueOnce(sha).mockReturnValueOnce('').mockReturnValueOnce('src/release/ci-main.ts');
   expect(releaseCiWriter(runtime)).toEqual({ root, sha, entry: join(root, 'src/release/ci-main.ts') });
 });
 
@@ -37,6 +37,6 @@ test.each([
 ])('refuses %s source as the writer', (kind, marker, head, dirty) => {
   pointer('current', marker);
   vi.mocked(run).mockReturnValueOnce(head).mockReturnValueOnce(dirty);
-  if (kind === 'prior release') vi.mocked(run).mockImplementationOnce(() => { throw new Error('path absent'); });
+  if (kind === 'prior release') vi.mocked(run).mockReturnValueOnce('');
   expect(() => releaseCiWriter(runtime)).toThrow('No verified source writer');
 });

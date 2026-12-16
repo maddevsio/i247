@@ -1,4 +1,4 @@
-import { millisecondsPerSecond } from '../model/time-units.js';
+import { millisecondsPerSecond } from '../../src/model/time-units.js';
 import type { Reporter, TestModule, TestCase, TestSpecification, TestRunEndReason } from 'vitest/node';
 import { CheckOutput } from './check-output.ts';
 

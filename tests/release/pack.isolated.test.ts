@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { run } from '../../scripts/build/launcher-state.mjs';
 
-import { stagePackage } from '../../src/release/package-stage.ts';
+import { stagePackage } from '../../tools/package/package-stage.ts';
 
-vi.mock('../../src/release/package-stage.ts');
+vi.mock('../../tools/package/package-stage.ts');
 vi.mock('../../scripts/build/launcher-state.mjs');
 const command = vi.mocked(run);
 const sha = 'f'.repeat(40);
@@ -44,7 +44,7 @@ function pack(stamp: string, manifest = { name: 'i247', version }) {
 
 test('packages the selected revision and records the archive digest and exact pins', async () => {
   pack(sha);
-  await import('../../src/release/pack.ts');
+  await import('../../tools/release/pack.ts');
   expect(stagePackage).toHaveBeenCalledWith(source, output, sha);
   expect(command.mock.calls).toEqual([
     [source, 'git', ['rev-parse', 'HEAD']],
@@ -63,22 +63,22 @@ test('packages the selected revision and records the archive digest and exact pi
 test.each([['main', version], [sha, '0.2.0']])('refuses unapproved SHA or version %s %s', async (head, actual) => {
   command.mockReturnValue(head);
   writeFileSync(join(source, 'package.json'), JSON.stringify({ version: actual }));
-  await expect(import('../../src/release/pack.ts')).rejects.toThrow('approved revision and version');
+  await expect(import('../../tools/release/pack.ts')).rejects.toThrow('approved revision and version');
   expect(command).toHaveBeenCalledTimes(1);
 });
 
 test('refuses an artifact with inconsistent source metadata', async () => {
   pack('wrong-sha');
-  await expect(import('../../src/release/pack.ts')).rejects.toThrow('wrong source SHA');
+  await expect(import('../../tools/release/pack.ts')).rejects.toThrow('wrong source SHA');
 });
 
 test.each([{ name: 'other', version }, { name: 'i247', version: '0.2.0' }])('rejects incorrect archive identity %o', async manifest => {
   pack(sha, manifest);
-  await expect(import('../../src/release/pack.ts')).rejects.toThrow('wrong name or version');
+  await expect(import('../../tools/release/pack.ts')).rejects.toThrow('wrong name or version');
 });
 
 test('refuses a checkout with unpublished changes', async () => {
   command.mockReturnValueOnce(sha).mockReturnValueOnce(' M README.md');
-  await expect(import('../../src/release/pack.ts')).rejects.toThrow('clean source checkout');
+  await expect(import('../../tools/release/pack.ts')).rejects.toThrow('clean source checkout');
   expect(stagePackage).not.toHaveBeenCalled();
 });

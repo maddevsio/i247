@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { abbreviateCommitSha } from '../model/git-identity.ts';
-import { repository } from './version.ts';
+import { abbreviateCommitSha } from '../../src/model/git-identity.ts';
+import { repository } from '../../src/release/version.ts';
 
 const repoUrl = `https://github.com/${repository}`;
 const sourceLine = /^Source SHA: [^\r\n]*(?:\r?\n)?/gmu;

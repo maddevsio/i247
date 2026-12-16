@@ -14,6 +14,7 @@ export function checkPlacement(root: string) {
   const files = (directory: string) => readdirSync(join(root, directory), { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile()).map(entry => join(entry.parentPath, entry.name).slice(join(root, directory).length + 1));
   const source = files('src');
+  const tools = existsSync(join(root, 'tools')) ? files('tools') : [];
   const tests = files('tests');
   const errors: string[] = [];
   if (existsSync(join(root, 'bin'))) {
@@ -26,9 +27,9 @@ export function checkPlacement(root: string) {
   for (const path of source) errors.push(...sourcePlacementErrors(path, rules));
   for (const path of tests.filter(path => path.endsWith('.test.ts'))) {
     const owner = path.slice(0, -'.test.ts'.length).split('.')[0] + '.ts';
-    if (!source.includes(owner)) errors.push(`Orphan test: tests/${path} (expected src/${owner})`);
+    if (!source.includes(owner) && !tools.includes(owner)) errors.push(`Orphan test: tests/${path} (expected src/${owner} or tools/${owner})`);
   }
-  for (const path of [...source.map(path => `src/${path}`), ...tests.map(path => `tests/${path}`)]) {
+  for (const path of [...source.map(path => `src/${path}`), ...tools.map(path => `tools/${path}`), ...tests.map(path => `tests/${path}`)]) {
     const directory = dirname(path);
     counts.set(directory, (counts.get(directory) ?? 0) + 1);
   }

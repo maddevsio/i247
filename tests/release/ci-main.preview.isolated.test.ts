@@ -1,13 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { expect, test } from 'vitest';
 import { run } from '../../scripts/build/launcher-state.mjs';
 
 const [head, base, merge] = ['a', 'b', 'c'].map(character => character.repeat(40));
 const repository = 'maddevsio/i247';
-const entry = 'src/release/ci-main.ts';
 
 function writeTransportFixtures(bin: string) {
   writeFileSync(join(bin, 'git'), `#!/bin/sh
@@ -15,8 +14,8 @@ case "$*" in
   'ls-remote https://github.com/${repository}.git refs/pull/123/merge')
     printf '%s\\t%s\\n' '${merge}' 'refs/pull/123/merge' ;;
   '--no-optional-locks rev-parse HEAD'|'--no-optional-locks status --porcelain --untracked-files=no'|\\
-  '--no-optional-locks cat-file -e HEAD:${entry}'|\\
-  'rev-parse HEAD'|'status --porcelain --untracked-files=no'|'cat-file -e HEAD:${entry}')
+  '--no-optional-locks ls-tree --name-only HEAD -- tools/release/ci-main.ts src/release/ci-main.ts'|\\
+  'rev-parse HEAD'|'status --porcelain --untracked-files=no')
     exec "$RELEASE_FIXTURE_GIT" "$@" ;;
   *) touch "$RELEASE_FIXTURE_UNEXPECTED"; exit 1 ;;
 esac
@@ -39,12 +38,13 @@ esac
 `, { mode: 0o755 });
 }
 
-test('make release preview leaves the verified writer index untouched and refuses tracked changes', () => {
+test.each(['tools/release/ci-main.ts', 'src/release/ci-main.ts'])(
+  'make release preview preserves the index and refuses tracked changes for %s', entry => {
   const fixture = mkdtempSync(join(realpathSync(tmpdir()), 'release-ci-preview-'));
   try {
     const writer = join(fixture, 'writer');
     const bin = join(fixture, 'bin');
-    mkdirSync(join(writer, 'src/release'), { recursive: true });
+    mkdirSync(join(writer, dirname(entry)), { recursive: true });
     mkdirSync(bin);
     const git = (...args: string[]) => run(writer, 'git', args).trim();
     git('init', '--quiet');

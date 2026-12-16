@@ -2,9 +2,9 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSyn
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { run } from '../../scripts/build/launcher-state.mjs';
-import { stagePackage } from '../../src/release/package-stage.ts';
-import { sourceInventory } from '../../src/release/package-policy.ts';
-import { checkArchive } from '../../src/release/package-archive.ts';
+import { stagePackage } from '../../tools/package/package-stage.ts';
+import { sourceInventory } from '../../tools/package/package-policy.ts';
+import { checkArchive } from '../../tools/package/package-archive.ts';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 vi.mock('../../scripts/build/launcher-state.mjs');
@@ -69,14 +69,12 @@ test('packs from an isolated build and install, and pins README links without re
 test.each(['extra', 'missing', 'type', 'readme', 'valid'])('checks the exact archive inventory for %s', violation => {
   const excluded = [
     '.build-stamp.json', 'code-quality/report', 'npm-cache-scenarios.json',
-    'documentation/guide.js', 'test-progress/reporter.js',
-    'quality/organisation-main.js', 'quality/organisation-main.js.map', 'quality/organisation-main.d.ts',
   ];
   for (const path of excluded) write(source, `dist/${path}`);
   const retained = ['dist/quality/organisation.js', 'dist/release/version.js', 'dist/release.json'];
   for (const path of retained) write(source, path);
   const paths = [...sourceInventory(source), ...retained, ...bundle(source)];
-  if (violation === 'extra') paths.push('dist/unexpected.js');
+  if (violation === 'extra') paths.push('tools/release/pack.ts');
   if (violation === 'missing') paths.splice(paths.indexOf('dist/release.json'), 1);
   if (violation === 'type') {
     command.mockReturnValueOnce(paths.map(path => `package/${path}`).join('\n'))
@@ -90,7 +88,7 @@ test.each(['extra', 'missing', 'type', 'readme', 'valid'])('checks the exact arc
     return;
   }
   const expected = {
-    extra: 'dist/unexpected.js', missing: 'dist/release.json', type: paths[0], readme: 'README.md',
+    extra: 'tools/release/pack.ts', missing: 'dist/release.json', type: paths[0], readme: 'README.md',
   }[violation];
   expect(() => checkArchive(source, 'fake.tgz', source, sha)).toThrow(expected);
 });
@@ -103,6 +101,7 @@ test('checks a source checkout before build and reports unexpected nested files'
 
 test.each([
   ['files', ['bin/*'], 'bin/*'],
+  ['files', ['tools/'], 'tools/'],
   ['files', undefined, 'missing files array'],
   ['files', [], 'Missing package.json#files rule'],
   ['bin', undefined, 'package.json#bin'],

@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { configExampleErrors, readExample } from './config-examples.js';
 import { documentedCommandErrors } from './commands.js';
-import { readTrackedConfig } from '../config/tracked-config.js';
+import { readTrackedConfig } from '../../src/config/tracked-config.js';
 
 /** Run offline drift checks over the maintained guides and shipped config examples. */
 export function checkDocs(root: string, refresh: boolean): string[] {

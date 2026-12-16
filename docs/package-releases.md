@@ -51,8 +51,9 @@ run `make package-check ARCHIVE=/path/to/i247.tgz` from the matching revision
 with the matching clean `dist/` (including its release stamp) and lockfile-resolved
 production dependencies installed. Release CI stages a clean compilation and
 production install and checks the tarball against both before uploading.
-The archive excludes compiled documentation, test progress, and the three
-`dist/quality/organisation-main` outputs. The archived README links to excluded repository files at the packaged source SHA.
+The runtime build compiles `src/`. Repository tooling under `tools/` stays
+out of the build and archive. The archived README links to excluded repository
+files at the packaged source SHA.
 
 The release at tag `vX.Y.Z` publishes four assets:
 
@@ -80,7 +81,9 @@ Select a separate smoke-verified source runtime that contains the release CI
 entrypoint. If needed, provision one with `make install-from-source` using the
 existing factory configuration, a separate `RUNTIME` directory and a trusted
 source revision containing the entrypoint. This gate requires the verified source
-checkout. `i247 update --ref` activates a client package.
+checkout. The writer selector accepts the tracked entrypoint at
+`tools/release/ci-main.ts` or the retained `src/release/ci-main.ts` layout.
+`i247 update --ref` activates a client package.
 
 ```sh
 make release RELEASE_PR=123 RUNTIME=/path/to/source-runtime DRY_RUN=1

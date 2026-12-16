@@ -73,12 +73,12 @@ release: export I247_RELEASE_BASE := $(value BASE_SHA)
 release: export I247_RELEASE_MERGE := $(value MERGE_SHA)
 release:
 	@if [ -n "$$I247_RELEASE_PR$$I247_RELEASE_DRY_RUN$$I247_RELEASE_HEAD$$I247_RELEASE_BASE$$I247_RELEASE_MERGE" ]; then \
-		node --experimental-strip-types src/release/ci-main.ts; \
+		node --experimental-strip-types tools/release/ci-main.ts; \
 	else \
-		node --experimental-strip-types src/release/prepare.ts; \
+		node --experimental-strip-types tools/release/prepare.ts; \
 	fi
 
 .PHONY: package-check
 package-check: export ARCHIVE := $(value ARCHIVE)
 package-check:
-	@node --experimental-strip-types --input-type=module -e 'import { sourceInventory } from "./src/release/package-policy.ts"; import { checkArchive } from "./src/release/package-archive.ts"; import { execFileSync } from "node:child_process"; import { resolve } from "node:path"; const root = process.cwd(); const archive = process.env.ARCHIVE; if (archive) checkArchive(root, resolve(archive), root, execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim()); else sourceInventory(root);'
+	@node --experimental-strip-types --input-type=module -e 'import { sourceInventory } from "./tools/package/package-policy.ts"; import { checkArchive } from "./tools/package/package-archive.ts"; import { execFileSync } from "node:child_process"; import { resolve } from "node:path"; const root = process.cwd(); const archive = process.env.ARCHIVE; if (archive) checkArchive(root, resolve(archive), root, execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim()); else sourceInventory(root);'

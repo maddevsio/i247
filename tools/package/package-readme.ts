@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { repository } from './version.ts';
+import { repository } from '../../src/release/version.ts';
 
 const localLink = /\]\(((?![a-z][a-z\d+.-]*:|\/|#)[^\s)#]+)(#[^\s)]*)?\)/giu;
 

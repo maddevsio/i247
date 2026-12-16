@@ -9,7 +9,7 @@ import { dispatchCliCi, showCliCi } from '../../src/cli/ci.js';
 import { selectedCliInput as cliInput } from '../fixtures/input/selected-cli.js';
 import * as configFile from '../../src/config/file.js';
 import * as occupancy from '../../src/ci/occupancy.js';
-import { shellCommands } from '../../src/documentation/shell.js';
+import { shellCommands } from '../../tools/documentation/shell.js';
 import { readFileSync } from 'node:fs';
 import * as queue from '../../src/ci/queue-ci.js';
 

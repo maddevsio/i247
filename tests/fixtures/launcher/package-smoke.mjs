@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFile
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { publishedNotes } from '../../../src/release/notes.ts';
+import { publishedNotes } from '../../../tools/release/notes.ts';
 import { verifyInstaller, verifyPublishedUpdate } from './release-installer.mjs';
 
 const root = process.cwd();
@@ -20,7 +20,7 @@ try {
   if (origin !== 'source' || version !== JSON.parse(readFileSync('package.json', 'utf8')).version) throw new Error('Checkout version metadata differs');
   if (execute(launcher, ['--version']) !== source + '\n') throw new Error('Checkout SHA-only output differs');
   const assets = join(temp, 'assets');
-  execute(process.execPath, ['src/release/pack.ts', root, assets, source, version], root, { npm_config_offline: 'false' });
+  execute(process.execPath, ['tools/release/pack.ts', root, assets, source, version], root, { npm_config_offline: 'false' });
   const archive = join(assets, 'i247.tgz');
   const prefix = join(temp, 'prefix');
   mkdirSync(prefix);

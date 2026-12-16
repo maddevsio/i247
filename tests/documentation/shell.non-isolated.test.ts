@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { shellCommands } from '../../src/documentation/shell.ts';
+import { shellCommands } from '../../tools/documentation/shell.ts';
 it('splits unquoted chains and strips comments without losing quoted or escaped words', () => {
   expect(shellCommands('i247 help&&make check;make quick||i247 help|echo done')).toEqual([
     ['i247', 'help'], ['make', 'check'], ['make', 'quick'], ['i247', 'help'], ['echo', 'done'],

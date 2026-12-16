@@ -1,6 +1,6 @@
-import { githubNativeExec } from '../github/native.ts';
-import { githubReadTimeoutMs, githubRichResponseByteLimit } from '../github/transport-limits.ts';
-import { repository } from './version.ts';
+import { githubNativeExec } from '../../src/github/native.ts';
+import { githubReadTimeoutMs, githubRichResponseByteLimit } from '../../src/github/transport-limits.ts';
+import { repository } from '../../src/release/version.ts';
 
 export function github(...args: string[]) {
   return githubNativeExec('gh', args, {

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test, vi } from 'vitest';
 import { githubReadTimeoutMs, githubRichResponseByteLimit } from '../../src/github/transport-limits.ts';
-import { api, pages } from '../../src/release/github.ts';
+import { api, pages } from '../../tools/release/github.ts';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 const command = vi.mocked(execFileSync);

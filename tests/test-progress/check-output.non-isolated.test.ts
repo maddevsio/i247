@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { CheckOutput } from '../../src/test-progress/check-output.js';
+import { CheckOutput } from '../../tools/test-progress/check-output.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 const temporary = temporaryDirectory('progress-');

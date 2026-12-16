@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { makeCommandErrors } from '../../src/documentation/make-command.ts';
+import { makeCommandErrors } from '../../tools/documentation/make-command.ts';
 it('separates required, attached and optional numeric GNU Make operands from targets', () => {
   for (const args of [
     ['-C', '/tmp/project', '-f', 'Other.mk', '-I', 'include', 'check'],

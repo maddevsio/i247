@@ -9,11 +9,6 @@ const distExclusions = [
   'dist/.build-stamp.json',
   'dist/code-quality/',
   'dist/npm-cache-scenarios.json',
-  'dist/documentation/',
-  'dist/test-progress/',
-  'dist/quality/organisation-main.js',
-  'dist/quality/organisation-main.js.map',
-  'dist/quality/organisation-main.d.ts',
 ];
 const rules = [...explicit, 'dist/', ...distExclusions.map(path => `!${path}`)];
 

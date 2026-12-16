@@ -133,8 +133,7 @@ T3 RPC, transport, read-session and projection adapters live in `src/t3/`.
 Tests mirror source paths. For example, `tests/board/pagination.isolated.test.ts`
 owns `src/board/pagination.ts`, and `pagination.error.isolated.test.ts` would name a
 variant of the same owner. Shared
-helpers and data live in `tests/fixtures/`. Every test must name an existing source
-owner; fixture helpers are counted toward their directory's file limit too.
+helpers and data live in `tests/fixtures/`. Every test must name an existing owner under `src/` or `tools/`; fixture helpers are counted toward their directory's file limit too.
 
 Work receipt migrations live under `src/state/work-migrations/` and use the
 `0001-purpose.ts` filename format. The receipt exporter creates a fresh database
@@ -147,6 +146,10 @@ Transport depends on shared model and platform code, config may also use
 transport, and output may also use config. Domain report and publication
 adapters live above these layers. See the
 [repository structure lint decision](adr/active/lint-repository-structure.md).
+Runtime source may not use relative literal imports into the repository
+`tools/` directory. Tools and tests can import runtime modules. The project
+uses no import-path aliases. Introducing an alias or a computed repository
+module path requires preserving the same boundary.
 
 ## Local and hosted checks
 

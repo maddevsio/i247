@@ -1,5 +1,5 @@
-import { withSelectedGithubIdentity } from '../github/app-identity.ts';
-import { appLogin } from '../github/accounting.ts';
+import { withSelectedGithubIdentity } from '../../src/github/app-identity.ts';
+import { appLogin } from '../../src/github/accounting.ts';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +7,7 @@ import { run as command } from '../../scripts/build/launcher-state.mjs';
 import { releaseChanges } from './changes.ts';
 import { renderNotes } from './notes.ts';
 import { github, pages } from './github.ts';
-import { isReleaseTag, releaseVersion, repository } from './version.ts';
+import { isReleaseTag, releaseVersion, repository } from '../../src/release/version.ts';
 
 const releaseBranchShaLength = 12;
 const root = process.cwd();
@@ -28,7 +28,7 @@ function changeBase(): string {
 async function releaseProject() {
   if (!process.env.I247_GITHUB_IDENTITY && !process.env.I247_ENV_FILE) return;
   const { tsImport } = await import('tsx/esm/api');
-  const module = await tsImport('../config/tracked-config.ts', import.meta.url) as typeof import('../config/tracked-config.ts');
+  const module = await tsImport('../../src/config/tracked-config.ts', import.meta.url) as typeof import('../../src/config/tracked-config.ts');
   const project = module.readTrackedConfig(join(root, 'i247.yaml'));
   if (project.githubReadiness?.repository !== repository) throw new Error(`Release configuration must target ${repository}`);
   return project;

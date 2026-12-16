@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { refreshDefaults } from '../../src/documentation/defaults.ts';
+import { refreshDefaults } from '../../tools/documentation/defaults.ts';
 it('locates malformed, unknown and missing-default selectors without rewriting', () => {
   const report = vi.fn<Parameters<typeof refreshDefaults>[2]>();
   for (const source of ['<!-- defaults:start x -->', '<!-- defaults:end -->', '<!-- defaults:start x -->\na\n<!-- defaults:end -->']) {

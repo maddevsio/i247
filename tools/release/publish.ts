@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../../scripts/build/launcher-state.mjs';
 import { publishedNotes } from './notes.ts';
-import { repository } from './version.ts';
+import { repository } from '../../src/release/version.ts';
 import { api, github, pages } from './github.ts';
 
 type Asset = { id: number; name: string; digest?: string | null; state: string; size: number };

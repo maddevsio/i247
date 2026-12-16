@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { docLinkError } from '../../src/documentation/links.ts';
+import { docLinkError } from '../../tools/documentation/links.ts';
 it('checks file paths, encoded names and heading anchors including duplicate headings', () => {
   const root = mkdtempSync(join(tmpdir(), 'i247-links-'));
   const doc = join(root, 'a.md');

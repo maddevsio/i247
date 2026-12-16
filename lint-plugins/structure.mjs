@@ -30,6 +30,7 @@ const dependencies = {
   config: ['config', 'github', 'platform', 'model'],
   output: ['output', 'config', 'github', 'platform', 'model'],
 };
+const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const sourceRoot = fileURLToPath(new URL('../src/', import.meta.url));
 
 /** @param {ImportArgument} node */
@@ -50,30 +51,55 @@ const importDirection = {
     const file = relative(sourceRoot, context.filename);
     const layer = file.split(sep)[0];
     const allowed = dependencies[layer];
-    /** @param {ImportArgument | null | undefined} node */
-    function check(node) {
-      if (!node) return;
-      const reference = literalPath(node);
-      if (!reference?.startsWith('.')) return;
+    return importVisitors((node, reference) => {
       const target = join(dirname(file), reference).split(sep)[0];
       if (!allowed.includes(target)) {
         context.report({ node, messageId: 'direction', data: { layer, reference, allowed: allowed.join(', ') } });
       }
-    }
-    return {
-      ImportDeclaration: node => check(node.source),
-      ExportNamedDeclaration: node => check(node.source),
-      ExportAllDeclaration: node => check(node.source),
-      ImportExpression: node => check(node.source),
-      TSImportType: node => check(node.source),
-      CallExpression: node => {
-        if (node.callee.type === 'Identifier' && node.callee.name === 'require') check(node.arguments[0]);
-      },
-    };
+    });
   },
 };
 
+/** @type {Rule} */
+const noRuntimeToolsImport = {
+  meta: {
+    messages: { toolsImport: 'Runtime source cannot import repository tools: {{reference}}.' },
+  },
+  create(context) {
+    const file = relative(repositoryRoot, context.filename);
+    if (file.split(sep)[0] !== 'src') return {};
+    return importVisitors((node, reference) => {
+      const target = join(dirname(file), reference).split(sep)[0];
+      if (target === 'tools') context.report({ node, messageId: 'toolsImport', data: { reference } });
+    });
+  },
+};
+
+/**
+ * Check local literal specifiers. The repository has no import aliases.
+ * @param {(node: ImportArgument, reference: string) => void} visit
+ * @returns {ReturnType<Rule['create']>}
+ */
+function importVisitors(visit) {
+  /** @param {ImportArgument | null | undefined} node */
+  function check(node) {
+    if (!node) return;
+    const reference = literalPath(node);
+    if (reference?.startsWith('.')) visit(node, reference);
+  }
+  return {
+    ImportDeclaration: node => check(node.source),
+    ExportNamedDeclaration: node => check(node.source),
+    ExportAllDeclaration: node => check(node.source),
+    ImportExpression: node => check(node.source),
+    TSImportType: node => check(node.source),
+    CallExpression: node => {
+      if (node.callee.type === 'Identifier' && node.callee.name === 'require') check(node.arguments[0]);
+    },
+  };
+}
+
 export default {
   meta: { name: 'i247-structure' },
-  rules: { 'side-effect-entry': sideEffectEntry, 'import-direction': importDirection },
+  rules: { 'side-effect-entry': sideEffectEntry, 'import-direction': importDirection, 'no-runtime-tools-import': noRuntimeToolsImport },
 };

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../../scripts/build/launcher-state.mjs';
 
-import { stagePackage } from './package-stage.ts';
+import { stagePackage } from '../package/package-stage.ts';
 
 const [, , source, output, sha, version] = process.argv;
 const exec = (cmd: string, ...args: string[]) => run(source, cmd, args).trim();

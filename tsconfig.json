@@ -19,6 +19,7 @@
   },
   "include": [
     "src/**/*.ts",
+    "tools/**/*.ts",
     "tests/**/*.ts",
     "lint-plugins/**/*",
     "vitest.config.ts",

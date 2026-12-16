@@ -1,7 +1,7 @@
-import { closingIssueReferences } from '../model/closing-issue-references.ts';
+import { closingIssueReferences } from '../../src/model/closing-issue-references.ts';
 import { api, github, pages } from './github.ts';
 import type { Change } from './notes.ts';
-import { repository } from './version.ts';
+import { repository } from '../../src/release/version.ts';
 
 type Pull = {
   number: number;

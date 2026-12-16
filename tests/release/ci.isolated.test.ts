@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { run } from '../../scripts/build/launcher-state.mjs';
-import { api, github, pages } from '../../src/release/github.ts';
-import { releaseCiWriter } from '../../src/release/ci-writer.ts';
-import { dispatchReleaseCi, releaseCiPlan } from '../../src/release/ci.ts';
+import { api, github, pages } from '../../tools/release/github.ts';
+import { releaseCiWriter } from '../../tools/release/ci-writer.ts';
+import { dispatchReleaseCi, releaseCiPlan } from '../../tools/release/ci.ts';
 
 vi.mock('../../scripts/build/launcher-state.mjs');
-vi.mock('../../src/release/github.ts');
-vi.mock('../../src/release/ci-writer.ts');
+vi.mock('../../tools/release/github.ts');
+vi.mock('../../tools/release/ci-writer.ts');
 
 const [head, base, merge] = ['a', 'b', 'c'].map(value => value.repeat(40));
 const repository = 'maddevsio/i247';
 const ref = 'release/0.1.0-0123456789ab';
-const writer = { root: '/runtime/source', sha: base, entry: '/runtime/source/src/release/ci-main.ts' };
+const writer = { root: '/runtime/source', sha: base, entry: '/runtime/source/tools/release/ci-main.ts' };
 
 function pull() {
   return { number: 123, state: 'open', mergeable: true, merge_commit_sha: merge,
@@ -44,7 +44,7 @@ afterEach(() => {
 
 test('the release entrypoint preview reports the observed tuple and actual dispatch without writes', async () => {
   fixture();
-  await import('../../src/release/ci-main.ts');
+  await import('../../tools/release/ci-main.ts');
   expect(console.log).toHaveBeenCalledOnce();
   expect(JSON.parse(vi.mocked(console.log).mock.calls[0][0] as string)).toMatchObject({
     repository, pr: 123, target: 'main', head, base, merge, writer,
@@ -63,8 +63,8 @@ test('the release entrypoint preview reports the observed tuple and actual dispa
 test('the release entrypoint hands live dispatch to the verified writer', async () => {
   vi.stubEnv('I247_RELEASE_DRY_RUN', '0');
   vi.mocked(run).mockReturnValue('writer result');
-  await import('../../src/release/ci-main.ts');
-  expect(run).toHaveBeenCalledExactlyOnceWith('/runtime/source/src/release', process.execPath,
+  await import('../../tools/release/ci-main.ts');
+  expect(run).toHaveBeenCalledExactlyOnceWith('/runtime/source/tools/release', process.execPath,
     ['--experimental-strip-types', writer.entry, '--writer'], expect.objectContaining({ timeout: 300000 }));
   expect(github).not.toHaveBeenCalled();
 });
@@ -79,9 +79,9 @@ test('the verified writer dispatches one exact request', async () => {
   vi.stubEnv('I247_RELEASE_HEAD', head);
   vi.stubEnv('I247_RELEASE_BASE', base);
   vi.stubEnv('I247_RELEASE_MERGE', merge);
-  vi.mocked(releaseCiWriter).mockReturnValue({ ...writer, entry: new URL('../../src/release/ci-main.ts', import.meta.url).pathname });
+  vi.mocked(releaseCiWriter).mockReturnValue({ ...writer, entry: new URL('../../tools/release/ci-main.ts', import.meta.url).pathname });
   fixture();
-  await import('../../src/release/ci-main.ts');
+  await import('../../tools/release/ci-main.ts');
   expect(github).toHaveBeenCalledExactlyOnceWith('workflow', 'run', 'check.yml', '--repo', `github.com/${repository}`, '--ref', 'main',
     '--field', `expected_sha=${head}`, '--field', 'candidate_short_sha=aaaaaaa', '--field', `candidate_ref=${ref}`,
     '--field', 'candidate_pr=123', '--field', `expected_merge=${merge}`, '--field', `expected_base=${base}`,
@@ -90,18 +90,18 @@ test('the verified writer dispatches one exact request', async () => {
 
 test('refuses when the writer changed before execution', async () => {
   writerMode();
-  await expect(import('../../src/release/ci-main.ts')).rejects.toThrow('writer changed');
+  await expect(import('../../tools/release/ci-main.ts')).rejects.toThrow('writer changed');
   expect(github).not.toHaveBeenCalled();
 });
 
 test.each(['I247_RELEASE_RUNTIME', 'I247_RELEASE_PR', 'I247_RELEASE_DRY_RUN'])('refuses incomplete entrypoint settings (%s)', async key => {
   vi.stubEnv(key, undefined);
-  await expect(import('../../src/release/ci-main.ts')).rejects.toThrow('Set RELEASE_PR, RUNTIME and DRY_RUN');
+  await expect(import('../../tools/release/ci-main.ts')).rejects.toThrow('Set RELEASE_PR, RUNTIME and DRY_RUN');
 });
 
 test('fails closed without a verified writer', async () => {
   vi.mocked(releaseCiWriter).mockImplementation(() => { throw new Error('No verified source writer'); });
-  await expect(import('../../src/release/ci-main.ts')).rejects.toThrow('No verified source writer');
+  await expect(import('../../tools/release/ci-main.ts')).rejects.toThrow('No verified source writer');
   expect(api).not.toHaveBeenCalled();
   expect(github).not.toHaveBeenCalled();
 });

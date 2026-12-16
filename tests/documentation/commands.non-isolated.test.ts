@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { documentedCommandErrors as errors } from '../../src/documentation/commands.ts';
+import { documentedCommandErrors as errors } from '../../tools/documentation/commands.ts';
 it('validates verbs, flags and required fields without executing examples', () => {
   expect(errors('', [], true)).toEqual([]);
   expect(errors('gh variable set CI_RUNS_ON --repo maddevsio/i247 --body data', [], true)).toEqual([]);

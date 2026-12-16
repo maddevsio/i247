@@ -189,7 +189,7 @@ function phaseCommands(phase: string, script: string, directory: string, expecte
   }
   if (phase === 'install') return [{ name: 'install', command: 'npm', args: ['ci'] }];
   const commands = gates.filter(name => phase === 'gates' || name === phase).map(name => ({
-    name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=./src/test-progress/reporter.ts', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],
+    name, command: 'npm', args: name === 'tests' ? ['test', '--', '--reporter=default', '--reporter=./tools/test-progress/reporter.ts', '--reporter=json', `--outputFile.json=${directory}/tests.json`] : ['run', name],
   }));
   // The workflow starts from main and executes this adapter from the tested merge.
   if ((phase === 'organisation' || phase === 'gates') && expected.includes('configuration')) {

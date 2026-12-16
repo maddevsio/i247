@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { runCli } from '../../src/cli/cli.js';
-import { shellCommands } from '../../src/documentation/shell.js';
+import { shellCommands } from '../../tools/documentation/shell.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { expect, it } from 'vitest';
 import { z } from 'zod';

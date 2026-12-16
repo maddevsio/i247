@@ -134,6 +134,7 @@
     {
       "files": [
         "src/**/*.ts",
+        "tools/**/*.ts",
         "tests/**/*.ts",
         "lint-plugins/**/*.ts",
         "lint-plugins/**/*.mjs"
@@ -181,6 +182,7 @@
     {
       "files": [
         "src/**/*.ts",
+        "tools/**/*.ts",
         "lint-plugins/**/*.mjs"
       ],
       "rules": {
@@ -201,6 +203,12 @@
             "ignoreTypeIndexes": false
           }
         ]
+      }
+    },
+    {
+      "files": ["src/**/*.ts"],
+      "rules": {
+        "i247-structure/no-runtime-tools-import": "error"
       }
     },
     {

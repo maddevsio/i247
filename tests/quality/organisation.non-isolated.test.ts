@@ -21,7 +21,7 @@ const sharedFixtures = Array.from({ length: 64 }, (_, index) => `tests/fixtures/
 
 it('accepts entry points, mirrored variants and shared fixtures at the exact directory limit', () => {
   const workReceiptSources = ['src/state/work-receipts.ts', 'src/state/work-migrations/0001-checkpoint.ts'];
-  const root = fixture(['src/main.ts', 'src/ci/ci-runner-main.ts', 'tests/domain/owner.failure.test.ts', ...workReceiptSources, ...sharedFixtures]);
+  const root = fixture(['src/main.ts', 'src/ci/ci-runner-main.ts', 'tests/domain/owner.failure.test.ts', 'tools/release/pack.ts', 'tests/release/pack.test.ts', ...workReceiptSources, ...sharedFixtures]);
   for (const path of workReceiptSources) copyFileSync(path, join(root, path));
   const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
   try { expect(() => runOrganisationCheck()).not.toThrow(); }
@@ -32,7 +32,7 @@ it('reports every top-level domain file, orphan test and over-limit directory', 
   writeFileSync(join(root, 'src/stray.json'), '{}');
   expect(() => runOrganisationCheck(root)).toThrow([
     'Top-level domain file: src/stray.json; use src/<domain>/<file>',
-    'Orphan test: tests/domain/missing.test.ts (expected src/domain/missing.ts)',
+    'Orphan test: tests/domain/missing.test.ts (expected src/domain/missing.ts or tools/domain/missing.ts)',
     'Directory file limit: tests/fixtures (65 > 64)',
   ].join('\n'));
 });

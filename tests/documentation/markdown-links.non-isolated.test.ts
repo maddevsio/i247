@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { markdownLinks } from '../../src/documentation/markdown-links.ts';
+import { markdownLinks } from '../../tools/documentation/markdown-links.ts';
 it('resolves full, collapsed, shortcut and image references with normalized labels', () => {
   const source = '[Text][ SOME   ID ] [Some Id][] [some id] ![image][Some Id]\n[Some Id]: <file name.md> "title"\n[some id]: ignored.md';
   const links = markdownLinks(source);

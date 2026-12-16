@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { TestCase, TestModule, TestSpecification } from 'vitest/node';
-import TestProgress from '../../src/test-progress/reporter.js';
-import { CheckOutput } from '../../src/test-progress/check-output.js';
+import TestProgress from '../../tools/test-progress/reporter.js';
+import { CheckOutput } from '../../tools/test-progress/check-output.js';
 
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 

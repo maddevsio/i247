@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { TestModule, TestSpecification } from 'vitest/node';
-import TestProgress from '../../src/test-progress/reporter.js';
+import TestProgress from '../../tools/test-progress/reporter.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 const temporary = temporaryDirectory('interrupted-progress-');

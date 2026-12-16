@@ -1,6 +1,7 @@
 {
   "path": [
     "src",
+    "tools",
     "tests",
     "lint-plugins",
     "vitest.config.ts",
@@ -52,10 +53,10 @@
       "**/tests/fixtures/conformance/process.mjs",
       "**/commands/*/entry.ts",
       "**/local-check-main.ts",
-      "src/release/prepare.ts",
-      "src/release/resolve.ts",
-      "src/release/pack.ts",
-      "src/release/publish.ts"
+      "tools/release/prepare.ts",
+      "tools/release/resolve.ts",
+      "tools/release/pack.ts",
+      "tools/release/publish.ts"
     ]
   },
   "ignorePattern": [

@@ -60,3 +60,23 @@ new RuleTester({ cwd: fileURLToPath(new URL('../', import.meta.url)) }).run('imp
     errors: [{ line: 2, message }],
   })),
 });
+
+const update = 'src/runtime/update.ts';
+const pack = '../../tools/release/pack.js';
+new RuleTester({ cwd: fileURLToPath(new URL('../', import.meta.url)) }).run(
+  'no-runtime-tools-import', plugin.rules['no-runtime-tools-import'], {
+    valid: [
+      { filename: update, code: 'import "../release/version.js"; import "../../tools-extra/helper.js";' },
+      { filename: 'tools/release/verify.ts', code: 'import "../../src/release/version.js";' },
+    ],
+    invalid: [
+      [update, `import "${pack}";`],
+      [update, `import type { Pack } from "${pack}";`],
+      [update, `type Pack = typeof import("${pack}");`],
+      [update, `export { pack } from "${pack}";`],
+      ['src/runtime/nested/read.ts', 'export * from "../../../tools/release/pack.js";'],
+      [update, `import("${pack}");`],
+      [update, `require("${pack}");`],
+    ].map(([filename, code]) => ({ filename, code, errors: [{ messageId: 'toolsImport' }] })),
+  },
+);

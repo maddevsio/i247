@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { readFileSync } from 'node:fs';
-import { configExampleErrors, defaultBlock } from '../../src/documentation/config-examples.ts';
+import { configExampleErrors, defaultBlock } from '../../tools/documentation/config-examples.ts';
 
 const baseline: unknown = parse(readFileSync('i247.bootstrap.yaml', 'utf8'));
 it('validates complete and nested fragments with the production schema', () => {
