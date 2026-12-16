@@ -2,6 +2,9 @@ import { expect, it } from 'vitest';
 import { configuration } from '../fixtures/fixture.js';
 import { deliveryWorkflowFixture } from '../fixtures/config-fixture.js';
 import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
+import { registerBinding } from '../../src/config/state/bindings.js';
+import { coreStore } from '../../src/config/state/core-store.js';
+import type { Caller } from '../../src/ade/caller.js';
 import { runVerbCommand } from '../../src/cli/verb-cli.js';
 
 it('renders the same configured destination for each caller and retains T3 launch fields', () => {
@@ -16,18 +19,19 @@ it('renders the same configured destination for each caller and retains T3 launc
   const orca = readStartupBriefing(startupContext(config, 'coordinator', config.id, undefined, undefined, false,
     { backend: 'orca', sessionId: 'caller', send: true }));
   expect(orca.communication).toContain('in its registered T3 session');
-  expect(orca.communication).not.toContain('registered-t3');
+  expect(orca.communication).toContain('registered-t3');
   expect(orca.launch[0]).not.toHaveProperty('hostTool');
   expect(orca.permissions).toEqual(t3.permissions);
 });
 
 it('uses neutral role guidance when no supervising actor is configured', () => {
   const config = configuration();
+  delete config.supervisor;
   const supervisor = config.roles.supervisor;
   supervisor.permissions = supervisor.permissions.filter(permission => permission !== 'supervision.read');
   const source = startupContext(config, 'coordinator', config.id, undefined, undefined, false,
     { backend: null, sessionId: null });
-  expect(readStartupBriefing(source).communication).toContain('Contact the assigned supervising role using its registered session.');
+  expect(readStartupBriefing(source).communication).toContain('Confirm the registered recipient for supervising role before sending.');
 });
 
 it('requires an explicit trusted session before starting a task even with a propagated marker', () => {
@@ -40,4 +44,27 @@ it('requires an explicit trusted session before starting a task even with a prop
     if (old === undefined) delete process.env.T3CODE_THREAD_ID;
     else process.env.T3CODE_THREAD_ID = old;
   }
+});
+
+
+it('routes actual startup briefings using the recipient backend and role binding', () => {
+  const config = configuration();
+  config.workflow = deliveryWorkflowFixture();
+  delete config.supervisor;
+  coreStore(config).initialize();
+  registerBinding(config, 'coordinator', 'orca-coordinator', 'verified chat fixture', undefined,
+    { backend: 'orca', sessionId: 'orca-coordinator', surface: 'chat' });
+  registerBinding(config, 'supervisor', 'orca-supervisor', 'verified chat fixture', undefined,
+    { backend: 'orca', sessionId: 'orca-supervisor', surface: 'chat' });
+  const orca = { backend: 'orca', sessionId: 'caller', send: true } as const;
+  const brief = (role: string, caller: Caller) =>
+    readStartupBriefing(startupContext(config, role, config.id, undefined, undefined, false, caller)).communication;
+  expect(brief('implementer', orca)).toContain("`orca-ide agent send 'orca-coordinator' '<message>' --environment local`");
+  expect(brief('coordinator', orca)).toContain("`orca-ide agent send 'orca-supervisor' '<message>' --environment local`");
+  expect(brief('implementer', { backend: 't3', sessionId: 'caller' })).toContain('registered native chat orca-coordinator');
+  expect(brief('implementer', { backend: null, sessionId: null })).toContain('using its registered session');
+  expect(brief('implementer', { ...orca, send: false })).toContain('verify the Orca messaging capability');
+
+  config.supervisor = { threadId: 'legacy-override' };
+  expect(brief('coordinator', { backend: 't3', sessionId: 'caller' })).toContain('t3_thread_send for legacy-override');
 });

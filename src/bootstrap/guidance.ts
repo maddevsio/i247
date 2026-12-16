@@ -174,10 +174,12 @@ function communicationGuidance({ caller, roleId, role, config, project }: Startu
 function callerContact(caller: NonNullable<StartupInputs['caller']>, role: StartupInputs['role'], project: StartupInputs['project']) {
   if (role.permissions.includes('task.assign')) {
     const supervisor = Object.keys(project.roles).find(id => project.roles[id].permissions.includes('supervision.read'));
-    return contactHint(caller, supervisor ?? 'supervising role', resolveBinding(project, 'supervision').threadId);
+    const legacy = resolveBinding(project, 'supervision');
+    const bound = supervisor ? resolveBinding(project, supervisor).session : undefined;
+    return contactHint(caller, supervisor ?? 'supervising role', legacy.provenance === 'config-pin' ? legacy.session : bound ?? legacy.session);
   }
   const targets = project.workflow?.entry?.roles ?? ['planning role'];
-  const contact = targets.map(target => contactHint(caller, target, resolveBinding(project, target).threadId)).join(' ');
+  const contact = targets.map(target => contactHint(caller, target, resolveBinding(project, target).session)).join(' ');
   return `${contact} Recheck task-status on the assignment event if assignment is still pending.`;
 }
 

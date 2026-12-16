@@ -7,7 +7,9 @@ import { resolveCaller } from '../../src/ade/caller.js';
 import { contactHint } from '../../src/ade/guidance.js';
 import { probe } from '../../src/onboarding/process.js';
 
-vi.mock('../../src/onboarding/process.js', () => ({ probe: vi.fn() }));
+vi.mock('../../src/onboarding/process.js', async importOriginal => ({
+  ...await importOriginal<typeof import('../../src/onboarding/process.js')>(), probe: vi.fn(),
+}));
 const read = vi.mocked(probe);
 let root: string;
 beforeEach(() => {
@@ -101,14 +103,18 @@ it('accepts a named override on PATH and skips the Linux shim on macOS', () => {
   } finally { Object.defineProperty(process, 'platform', platform); }
 });
 
-it('shows the verified command form only for an unbound role', () => {
+it('shows verified command forms for registered compatible recipients', () => {
   const command = executable(join(root, 'cli'));
   read.mockReturnValueOnce(status()).mockReturnValueOnce('Usage: orca-ide agent send <id> <text>\n--environment');
   const caller = resolveCaller({ ORCA_AGENT_SESSION_ID: 'chat', ORCA_CLI_COMMAND: command });
-  expect(contactHint(caller, 'coordinator')).toContain('orca-ide agent send <session> <message> --environment local');
-  expect(contactHint(caller, 'coordinator', 't3-id')).toBe('Contact coordinator in its registered T3 session.');
-  expect(contactHint({ backend: 'orca', sessionId: 'chat', send: false }, 'coordinator')).toContain('verify the available Orca messaging capability');
-  expect(contactHint({ backend: 't3', sessionId: 'caller' }, 'coordinator', 't3-id')).toContain('t3_thread_send for t3-id');
-  expect(contactHint(resolveCaller({}), 'coordinator', 't3-id')).toBe('Contact the assigned coordinator using its registered session.');
+  const t3 = { backend: 't3', sessionId: 't3-id' } as const;
+  const orca = { backend: 'orca', sessionId: 'orca-id', surface: 'chat' } as const;
+  expect(contactHint(caller, 'coordinator')).toBe('Confirm the registered recipient for coordinator before sending.');
+  expect(contactHint(caller, 'coordinator', orca)).toContain("orca-ide agent send 'orca-id' '<message>' --environment local");
+  expect(contactHint(caller, 'worker', { ...orca, surface: 'terminal' })).toContain('Reconcile the active Orca dispatch');
+  expect(contactHint(caller, 'coordinator', t3)).toContain('registered T3 session t3-id');
+  expect(contactHint({ backend: 'orca', sessionId: 'chat', send: false }, 'coordinator', orca)).toContain('verify the Orca messaging capability');
+  expect(contactHint({ backend: 't3', sessionId: 'caller' }, 'coordinator', t3)).toContain('t3_thread_send for t3-id');
+  expect(contactHint(resolveCaller({}), 'coordinator', t3)).toBe('Contact the assigned coordinator using its registered session.');
   expect(read).toHaveBeenNthCalledWith(2, command, ['agent', 'send', '--environment', 'local', '--help'], process.cwd(), 3000);
 });
