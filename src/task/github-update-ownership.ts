@@ -1,3 +1,4 @@
+import { verifyOrcaAssignment } from './orca-assignment.js';
 import { requireWorkflowRole } from '../publication/workflow-admission.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { authorize, type Actor } from '../config/authorization.js';
@@ -45,11 +46,7 @@ function releaseOwnership(config: FactoryConfig, actor: Actor, input: Extract<Up
 
   assignment.active = false;
 
-  state.progress = null;
-
-  state.execution = null;
-
-  state.decisionAssignments.forEach(a => { a.active = false; });
+  resetExecution(state);
 
   state.binding = null;
 }
@@ -68,15 +65,13 @@ function assignOwnership(config: FactoryConfig, actor: Actor, input: Extract<Upd
 
   state.assignmentHistory?.forEach(entry => { entry.checkoutReleasedAt ??= now; });
 
-  state.assignment = { id: input.targetId, owner: input.targetOwner, role: input.targetRole, sessionId: input.targetSession, workCycle: (state.assignment?.workCycle ?? 0) + 1, scope: input.scope, reference: state.issue, at: now, active: true };
+  const workCycle = (state.assignment?.workCycle ?? 0) + 1;
+  const placement = verifyOrcaAssignment(config, actor, input, workCycle, settings.repository);
+  state.assignment = { ...assignmentFields(input, workCycle, now, placement), reference: state.issue };
 
-  state.binding = { threadId: input.targetSession, link: input.targetReference, reference: input.targetReference };
+  state.binding = { ...(placement ? { session: placement.session } : { threadId: input.targetSession }), link: input.targetReference, reference: input.targetReference };
 
-  state.progress = null;
-
-  state.execution = null;
-
-  state.decisionAssignments.forEach(assignment => { assignment.active = false; });
+  resetExecution(state);
 }
 
 function independentOwnership(config: FactoryConfig, actor: Actor, input: Extract<Update, { action: 'assign-decision' | 'rework' }>, state: BodyState, settings: ReadinessConfig, now: string) {
@@ -85,7 +80,7 @@ function independentOwnership(config: FactoryConfig, actor: Actor, input: Extrac
 
   if (!state.assignment?.active) throw new VerbRefusal('Active primary assignment required; next: Read task-status and ask the coordinator to reconcile ownership before retrying');
   if (input.action === 'rework') reworkOwnership(input, state);
-  else assignDecision(config, input, state, settings, now);
+  else assignDecision(config, actor, input, state, settings, now);
 }
 
 function reworkOwnership(input: Extract<Update, { action: 'rework' }>, state: BodyState) {
@@ -99,14 +94,10 @@ function reworkOwnership(input: Extract<Update, { action: 'rework' }>, state: Bo
 
   state.assignment!.workCycle++;
 
-  state.decisionAssignments.forEach(a => { a.active = false; });
-
-  state.progress = null;
-
-  state.execution = null;
+  resetExecution(state);
 }
 
-function assignDecision(config: FactoryConfig, input: Extract<Update, { action: 'assign-decision' }>, state: BodyState, settings: ReadinessConfig, now: string) {
+function assignDecision(config: FactoryConfig, actor: Actor, input: Extract<Update, { action: 'assign-decision' }>, state: BodyState, settings: ReadinessConfig, now: string) {
 
   const roles = decisionsFor(settings)[input.purpose]?.roles;
 
@@ -117,8 +108,22 @@ function assignDecision(config: FactoryConfig, input: Extract<Update, { action: 
   const target = { role: input.targetRole, scope: input.scope };
   if (state.decisionAssignments.some(a => a.id === input.targetId || (a.active && decisionScopesOverlap(a, target)))) throw new VerbRefusal('Decision scope already assigned; no duplicate assignment; next: Read task-status and ask the coordinator to reconcile ownership before retrying');
 
-  requireDecisionAssignment(settings, state, input.purpose);
+  const head = requireDecisionAssignment(settings, state, input.purpose, input.targetReference.startsWith('orca-session://'));
+  const placement = verifyOrcaAssignment(config, actor, input, state.assignment!.workCycle, settings.repository, head);
 
-  state.decisionAssignments.push({ id: input.targetId, owner: input.targetOwner, role: input.targetRole, sessionId: input.targetSession,
-    workCycle: state.assignment!.workCycle, scope: input.scope, reference: input.targetReference, at: now, active: true });
+  state.decisionAssignments.push({ ...assignmentFields(input, state.assignment!.workCycle, now, placement), reference: input.targetReference });
+}
+
+
+function assignmentFields(input: Extract<Update, { action: 'assign' | 'assign-decision' }>, workCycle: number,
+  at: string, placement: ReturnType<typeof verifyOrcaAssignment>) {
+  return { ...placement, id: input.targetId, owner: input.targetOwner,
+    role: input.targetRole, sessionId: input.targetSession, workCycle, scope: input.scope, at, active: true };
+}
+
+
+function resetExecution(state: BodyState) {
+  state.progress = null;
+  state.execution = null;
+  for (const assignment of state.decisionAssignments) assignment.active = false;
 }

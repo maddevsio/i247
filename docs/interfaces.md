@@ -333,3 +333,57 @@ Keep role/session in startup flags. File extensions do not select the encoding:
 a leading `---` line detects Markdown; otherwise input is JSON. Use
 `--input-format json|markdown` to select explicitly, including with `--input -`.
 Prefer front matter + Markdown for long text and JSON for short requests.
+
+## ADE session bindings
+
+`i247 state bind` records the observed session for a role. Use the native ID
+as `--value` and in `--session` or `--target-session` where the verb calls for that
+identity. The normalized session contains `backend` and `sessionId`. Existing T3
+bindings with only `threadId` read back as T3, and T3 pins and retained
+`t3-thread://` links remain readable.
+
+```json
+{"backend":"t3","sessionId":"<thread-id>"}
+```
+
+For Orca, include `session` in the existing `--placement` object. Use
+`{"kind":"standalone","role":"coordinator","session":{"backend":"orca","sessionId":"<id>","surface":"chat"}}`
+for a native Codex chat confirmed by Orca. For a supervised worker:
+
+```json
+{
+  "kind": "delegate",
+  "role": "implementer",
+  "parentRole": "coordinator",
+  "parentThreadId": "<creator-session-id>",
+  "task": "1106",
+  "session": {
+    "backend": "orca",
+    "sessionId": "<assignee-session-id>",
+    "surface": "terminal",
+    "launchRef": {"id": "ctx_<dispatch>", "lookupId": "task_<orca-task>"}
+  },
+  "orca": {
+    "workCycle": 1,
+    "sha": "<full-launch-sha>",
+    "checkout": "/absolute/worker/worktree",
+    "branch": "refs/heads/feature"
+  }
+}
+```
+
+The existing `parentThreadId` field holds the native parent session ID for
+the selected backend. `launchRef.id` is the dispatch ID. `lookupId` is the Orca
+task ID used to retrieve that dispatch. Keep both along with the expected
+repository, role, issue, cycle and SHA in the launch handoff. Independent
+decision workers use `branch: null` and a separate checkout at the candidate head.
+
+An accepted launch remains pending until the dispatch has a native assignee ID
+and the exact worker and checkout can be read back. A terminal handle alone
+cannot establish assignment. On mismatch, reconcile the named fact against the
+existing receipt. For a lost response, use `orchestration request-show --request
+<id>` or replay the same known request. Without a request ID, inspect the
+existing Orca task with `dispatch-show`, then check the exact dispatch with
+`worker-show` before considering a replacement. An absent receipt or unknown
+liveness leaves placement unresolved. After a known chat reset, re-brief and
+bind explicitly.

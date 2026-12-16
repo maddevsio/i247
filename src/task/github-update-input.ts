@@ -14,18 +14,19 @@ export const retryInput = z.strictObject({ projectId: text, issue: githubNumberS
 
 const assignmentScopeLimit = 30;
 const acceptanceEvidenceLimit = 20;
+const assignmentReference = z.union([z.url().startsWith('t3-thread://'), z.url().startsWith('orca-session://')]);
 const scope = z.array(text).min(1).max(assignmentScopeLimit).refine(v => new Set(v).size === v.length, 'Duplicate scope');
 
 export const githubUpdateInput = z.discriminatedUnion('action', [retryInput,
   z.strictObject({ ...base, action: z.literal('reconcile') }),
   z.strictObject({ ...base, action: z.literal('triage'), decision: triageAction, reason: text }),
   z.strictObject({ ...base, action: z.literal('release'), assignmentId: text, workCycle: z.int().positive(), disposition: z.enum(['stopped', 'completed']), reason: text, reference: z.url() }),
-  z.strictObject({ ...base, action: z.literal('assign'), targetId: text, targetOwner: text, targetRole: text, targetSession: text, targetReference: z.url().startsWith('t3-thread://'), scope }),
+  z.strictObject({ ...base, action: z.literal('assign'), targetId: text, targetOwner: text, targetRole: text, targetSession: text, targetReference: assignmentReference, scope }),
   z.strictObject({ ...base, action: z.literal('progress'), pr: githubNumberSchema, workCycle: z.int().positive(), progress: progressSchema.omit({ at: true, role: true, sessionId: true, assignmentId: true, operationId: true, workCycle: true, requirementsHash: true, substantiveHash: true }) }),
   z.strictObject({ ...base, action: z.literal('start'), assignmentId: text, workCycle: z.int().positive(), facts: checkpointFactsSchema }),
   z.strictObject({ ...base, action: z.literal('checkpoint'), assignmentId: text, workCycle: z.int().positive(), facts: checkpointFactsSchema, progress: text.nullable() }),
   z.strictObject({ ...base, action: z.literal('assign-decision'), purpose: z.string().regex(/^[a-z][a-z0-9_-]*$/), targetId: text,
-    targetOwner: text, targetRole: text, targetSession: text, targetReference: z.url().startsWith('t3-thread://'), scope }),
+    targetOwner: text, targetRole: text, targetSession: text, targetReference: assignmentReference, scope }),
   z.strictObject({ ...base, action: z.literal('rework'), pr: githubNumberSchema, workCycle: z.int().positive() }),
 ]);
 

@@ -2,6 +2,7 @@ import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import { applicationStateSchema } from './application-schema.js';
 import { scheduleDeclarationSchema } from '../schedule-config.js';
+import { orcaCheckoutSchema, sessionSchema } from '../../model/session.js';
 export const persistedLimits = {
   stateTextLimit: 16_000,
   ownedPathLimit: 4_096,
@@ -31,10 +32,25 @@ const keyedText = safeRecordInput.pipe(z.record(text, text));
 const ownedPath = z.string().min(1).max(persistedLimits.ownedPathLimit).refine(path => !isAbsolute(path) && path.split(/[\\/]/).every(part => part.length > 0 && part !== '.' && part !== '..'), 'Owned path must stay inside the managed directory');
 export const bindingPlacementSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('standalone'), role: text }),
-  z.strictObject({ kind: z.literal('delegate'), role: text, parentRole: text, parentThreadId: text, task: text }),
+  z.strictObject({ kind: z.literal('delegate'), role: text, parentRole: text, parentThreadId: text, task: text,
+    orca: orcaCheckoutSchema.optional(),
+  }),
+]);
+export const bindingReceiptSchema = z.discriminatedUnion('kind', [
+  bindingPlacementSchema.options[0].extend({ session: sessionSchema.optional() }),
+  bindingPlacementSchema.options[1].extend({ session: sessionSchema.optional() }),
 ]);
 export type BindingPlacement = z.infer<typeof bindingPlacementSchema>;
-const binding = z.strictObject({ threadId: text, source: text, observedAt: z.iso.datetime(), status: z.enum(['registered', 'stale']), placement: bindingPlacementSchema.optional() });
+const bindingMetadata = {
+  source: text, observedAt: z.iso.datetime(), status: z.enum(['registered', 'stale']),
+  placement: bindingPlacementSchema.optional(),
+};
+const legacyBinding = z.strictObject({ ...bindingMetadata, threadId: text });
+export const legacyBindingRecords = safeRecordInput.pipe(z.record(text, legacyBinding));
+const binding = z.union([
+  legacyBinding,
+  z.strictObject({ ...bindingMetadata, threadId: z.never().optional(), session: sessionSchema }),
+]);
 /** Actual backend readbacks only. Desired declarations do not establish these facts. */
 export const scheduleObservationSchema = z.strictObject({
   installationId: z.uuid(), scheduleId: z.string().regex(/^[a-z][a-z0-9_-]*$/),

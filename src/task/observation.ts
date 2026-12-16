@@ -12,7 +12,7 @@ type Progress = NonNullable<BodyState['progress']>;
 type TaskRecord =
   | RecordBase & { kind: 'assignment'; issue: string; role: string; requirements: BodyState['requirements'] }
   | RelatedRecord & { kind: 'requirements-reconcile'; requirements: BodyState['requirements'] }
-  | RelatedRecord & { kind: 'binding-receipt'; threadId: string; link: string }
+  | RelatedRecord & { kind: 'binding-receipt' } & NonNullable<BodyState['binding']>
   | RelatedRecord & Pick<Progress, 'reason' | 'next' | 'trigger' | 'evidence' | 'slices' | 'requirementsHash'> & { kind: 'worker-progress'; revision: string };
 
 const reference = z.url();

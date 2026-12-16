@@ -30,10 +30,16 @@ function readWorkerBoard(config: FactoryConfig, project: string): WorkerBoard | 
   catch { return null; }
 }
 
+function t3ObservationBinding(binding: ObservationSubject['binding']) {
+  const { key, link, stateStatus, provenance, mismatch, registered, liveness, recovery, threadId } = binding;
+  return { key, link, stateStatus, provenance, mismatch, liveness, recovery,
+    registered: registered?.threadId ? registered : null, threadId: threadId ?? null };
+}
+
 /** Acquire only resolved current graph subjects; workers are never selected by global role ID. */
 async function observeThread(config: FactoryConfig, subject: ObservationSubject, policy: SensorConfig['threadObservation'], remaining: number, queueDeadline?: number) {
   const { role, key, binding, placement } = subject;
-  const resolved = { ...binding, threadId: binding.threadId ?? null };
+  const resolved = t3ObservationBinding(binding);
   if (!config.scheduling || !binding.threadId || remaining <= 0) {
     return { status: 'unknown', subjectRole: role, key, placement, binding: resolved,
       reason: binding.recovery ?? (remaining <= 0 ? 'Thread observation deadline elapsed' : 'scheduling.command unavailable; no executable observation') };

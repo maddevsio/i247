@@ -1,3 +1,4 @@
+import { normalizeSession } from '../../model/session.js';
 import { primaryRoot } from './path.js';
 import { createHash } from 'node:crypto';
 import type { FactoryConfig } from '../config.js';
@@ -50,7 +51,7 @@ function sessionTransition(config: FactoryConfig, key: string, record: CoreState
   const role = base.role;
   if (!Object.hasOwn(config.roles, role!)) return { ...base, action: 'reconcile-placement', reason: 'Recorded role is absent from desired configuration; explicitly hand off active work before replacing or retiring its session' };
   try {
-    requireSessionPlacement(config, { role: role!, sessionId: record.threadId }, record.placement.kind === 'delegate' ? record.placement.task : undefined);
+    requireSessionPlacement(config, { role: role!, sessionId: normalizeSession(record).sessionId }, record.placement.kind === 'delegate' ? record.placement.task : undefined);
     return { ...base, action: 'verify-profile', reason: 'Recorded placement matches the desired graph; profile/model consumption remains unobserved. No replacement or restart performed' };
   } catch (error) {
     return { ...base, action: placementChanged(record.placement, base.desiredPlacement!) ? 'reconcile-placement' : 'observe-session', reason: String(error) };
@@ -65,7 +66,7 @@ function placementChanged(observed: BindingPlacement, desired: ExecutionRole) {
 function sessionFacts(config: FactoryConfig, key: string, record: CoreState['bindings'][string], revision: string) {
   const role = record.placement?.role ?? (Object.hasOwn(config.roles, key) ? key : null);
   const configured = role !== null && Object.hasOwn(config.roles, role);
-  return { key, role, threadId: record.threadId, observedPlacement: record.placement ?? null,
+  return { key, role, threadId: normalizeSession(record).sessionId, observedPlacement: record.placement ?? null,
     desiredPlacement: role === null ? null : config.topology.actors[role] ?? null,
     profile: configured ? config.roles[role!].profile : null,
     desiredRevision: revision, acceptedRevision: null, profileConsumption: 'unknown', liveness: 'unknown' };

@@ -34,7 +34,7 @@ export function delegateStart(config: FactoryConfig, assignment: Assignment, iss
     return checkpoint ?? { state: 'ready', phase: '⏳ pending — assigned; ready to start', reason: 'Current task-scoped delegate placement receipt verified. Worker start is pending.',
       next: `${owner} runs task-start with its assigned session and worker checkout`, trigger, nextCommand: null };
   } catch (error) {
-    const { next, nextCommand } = placementAction(config, role, sessionId, parentRole, String(issue));
+    const { next, nextCommand } = placementAction(config, assignment, parentRole, String(issue));
     return { state: 'blocked', phase: '⛔ blocked — assigned; start-blocked',
       reason: checkpoint ? `${checkpoint.reason} ${(error as Error).message}` : (error as Error).message,
       trigger: checkpoint ? 'Configured parent verifies delegate placement and worker reconciles the checkpoint' : 'Configured parent registers verified delegate placement, then the worker runs task-start',
@@ -49,7 +49,12 @@ function checkpointBlocker(owner: string) {
     trigger: 'Worker reconciles the current checkpoint', nextCommand: null };
 }
 
-function placementAction(config: FactoryConfig, role: string, sessionId: string, parentRole: string, task: string) {
+function placementAction(config: FactoryConfig, assignment: Assignment, parentRole: string, task: string) {
+  const { role, sessionId } = assignment;
+  if (assignment.session?.backend === 'orca') return {
+    next: `${parentRole}: reconcile the existing Orca task and dispatch readback for #${task}, then explicitly bind the verified worker.`,
+    nextCommand: null,
+  };
   const parent = observeHostParent(config, sessionId);
   if (!parent) return { next: `${parentRole}: read the T3 child receipt for ${sessionId} to observe its actual parent thread ID and confirm the launch was for task #${task}, then run state bind.`, nextCommand: null };
   const verify = `Verify task #${task} against the T3 launch receipt for ${sessionId}`;

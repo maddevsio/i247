@@ -505,3 +505,12 @@ Retain the previous YAML for rollback to an older runtime. The loader preserves
 the source file. Permanent chat addresses are resolved from installation state.
 Workflow stages describe the role route. Assignment, ownership and exact-revision
 delivery checks protect shared resources at the command boundaries.
+
+### Orca role sessions
+
+Register Orca sessions in installation state using the selected project config.
+A supervised worker's launch handoff should identify that config, repository,
+role, issue, work cycle and exact revision. Follow the repository setup policy
+and report any denied setup before proceeding. Existing configured T3 thread
+pins retain their meaning. See the [session binding contract](interfaces.md#ade-session-bindings)
+for the placement receipt and recovery steps.

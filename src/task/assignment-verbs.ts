@@ -1,3 +1,4 @@
+import { resolveBinding, sessionBindingKey } from '../config/state/bindings.js';
 import { isoHourMinute } from '../model/time-units.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
 import { releaseTaskCheckouts } from './checkout.js';
@@ -52,8 +53,12 @@ export function assignOperation(context: ReceiptContext, input: AssignmentInput)
   checkAssignmentReserve(context, input);
   const purpose = assignmentPurpose(policies, input);
   if (purpose && !state?.assignment?.active) throw new VerbRefusal('Active primary assignment required before decision assignment');
+  const key = sessionBindingKey(input.targetRole, input.targetSession, String(input.issue));
+  const session = resolveBinding(config, key).session ?? resolveBinding(config, input.targetRole).session;
+  const reference = session?.backend === 'orca' && session.sessionId === input.targetSession
+    ? `orca-session://session/${encodeURIComponent(input.targetSession)}` : threadReference(config, input.targetSession);
   return { ...common, action: purpose ? 'assign-decision' : 'assign', ...(purpose ? { purpose } : {}), targetId: requestId,
-    targetOwner: assignmentOwner(context, input, purpose), targetRole: input.targetRole, targetSession: input.targetSession, targetReference: threadReference(config, input.targetSession),
+    targetOwner: assignmentOwner(context, input, purpose), targetRole: input.targetRole, targetSession: input.targetSession, targetReference: reference,
     scope: assignmentScope(context, purpose, input.targetRole, input.purpose) };
 }
 

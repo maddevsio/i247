@@ -32,7 +32,7 @@ function executable(path: string) {
   } catch { return false; }
 }
 
-function orcaExecutable(env: NodeJS.ProcessEnv) {
+export function orcaExecutable(env: NodeJS.ProcessEnv) {
   const onPath = (name: string) => (env.PATH ?? '').split(delimiter).filter(Boolean).map(dir => resolve(dir, name));
   const linux = process.platform === 'linux';
   const override = env.ORCA_CLI_COMMAND?.trim();
