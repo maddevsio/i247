@@ -5,7 +5,7 @@ import { runtimeStatePath } from '../config/local-ignore.js';
 import { primaryRoot, safePath } from '../config/state/path.js';
 import type { FactoryConfig } from '../config/config.js';
 import { processInstance } from '../platform/process-instance.js';
-import { fullSourceSha } from '../runtime/package-provenance.js';
+import { fullSourceSha } from '../runtime/package-pins.js';
 import { schedulerLockState } from './schedule-ownership.js';
 
 const failureReasonLimit = 1000;

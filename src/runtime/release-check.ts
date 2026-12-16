@@ -1,7 +1,8 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { isReleaseTag, newerRelease } from '../release/version.js';
-import { fullSourceSha, packageIdentity } from './package-provenance.js';
+import { fullSourceSha } from './package-pins.js';
+import { packageIdentity } from './package-provenance.js';
 import { latestPublishedRelease, releaseTagSha } from './published-package.js';
 
 type RuntimeIdentity = { version: string; sha: string };

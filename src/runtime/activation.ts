@@ -1,0 +1,104 @@
+import { bytesPerMebibyte } from '../model/byte-units.js';
+import { cliCommand, nodeEnvironment } from './cli-command.js';
+import { commandPhase, progressQuiet } from '../platform/command-progress.js';
+import { fileURLToPath } from 'node:url';
+import { storagePath } from '../platform/storage-path.js';
+import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, existsSync, writeFileSync } from 'node:fs';
+import { resolve, join, dirname } from 'node:path';
+import { homedir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+
+const runtimeCommandTimeoutMs = 1_200_000;
+const runtimeOutputMebibytes = 16;
+const runtimeCommandByteLimit = runtimeOutputMebibytes * bytesPerMebibyte;
+
+/** All external execution is bounded here; callers may replace the process boundary. */
+export function runtimeCommand(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): string {
+  const npm = command === 'npm';
+  const resolved = cliCommand([command, ...args]);
+  const executable = npm ? process.execPath : resolved[0];
+  const parameters = npm ? ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', progressEntry(), command, ...args] : resolved.slice(1);
+  const result = spawnSync(executable, parameters, { cwd, env: { ...nodeEnvironment(env), I247_QUIET_PROGRESS: progressQuiet() ? '1' : '0' }, ...(npm ? { stdio: ['ignore', 'pipe', 'inherit'] as const } : {}), encoding: 'utf8', timeout: runtimeCommandTimeoutMs, maxBuffer: runtimeCommandByteLimit });
+  if (result.error || result.status !== 0) throw new Error(`Runtime command failed: ${command} ${args[0]}`, { cause: result.stdout || result.stderr });
+  return result.stdout;
+}
+
+function progressEntry(): string {
+  const built = new URL('./progress-process-main.js', import.meta.url);
+  return fileURLToPath(existsSync(built) ? built : new URL('./progress-process-main.ts', import.meta.url));
+}
+
+export function runtimeRoot(): string {
+  const configured = process.env.I247_RUNTIME;
+  if (configured) return resolve(configured);
+  const launcher = process.env.I247_INVOKED_LAUNCHER;
+  if (launcher) {
+    const parent = dirname(dirname(resolve(launcher)));
+    if (existsSync(join(parent, 'current'))) return parent;
+    if (existsSync(join(parent, '.verified-runtime.json'))) return dirname(parent);
+  }
+  return resolve(join(storagePath(join(homedir(), '.local/share')), 'runtime'));
+}
+
+function target(path: string): string | null {
+  return existsSync(path) ? readlinkSync(path) : null;
+}
+
+function switchLink(root: string, name: string, destination: string): void {
+  const pending = join(root, `${name}.pending`);
+  rmSync(pending, { force: true });
+  symlinkSync(destination, pending);
+  renameSync(pending, join(root, name));
+}
+
+/** Source and package releases share the same journal and pointer transaction. */
+export function activateRuntime(root: string, stage: ((release: string, current: string | null) => string | null) | null, log: (line: string) => void): boolean {
+  root = resolve(root);
+  mkdirSync(root, { recursive: true });
+  // Exclusive directory lock survives a crash: an operator must inspect before removing it.
+  const lock = join(root, '.update-lock');
+  mkdirSync(lock);
+  try {
+    const journal = join(root, 'activation.json');
+    const finishActivation = () => {
+      if (!existsSync(journal)) return;
+      const saved = JSON.parse(readFileSync(journal, 'utf8')) as { from: string | null; to: string };
+      if (target(join(root, 'current')) === saved.to && saved.from) switchLink(root, 'previous', saved.from);
+      rmSync(journal);
+    };
+    // Complete an interrupted pointer update before accepting another operation.
+    finishActivation();
+    const current = target(join(root, 'current'));
+    const activate = (release: string) => {
+      const bin = join(root, 'bin');
+      mkdirSync(bin, { recursive: true });
+      switchLink(bin, 'i247', '../current/bin/i247');
+      writeFileSync(journal, JSON.stringify({ from: current, to: release }));
+      switchLink(root, 'current', release);
+      finishActivation();
+    };
+    if (!stage) {
+      const previous = target(join(root, 'previous'));
+      if (!previous) throw new Error('No previous runtime; install a verified release first');
+      activate(previous);
+      log(`Runtime restored: ${previous}`);
+      return current !== null;
+    }
+    const release = mkdtempSync(join(root, 'release-'));
+    try {
+      const message = stage(release, current && resolve(root, current));
+      if (message === null) {
+        rmSync(release, { recursive: true, force: true });
+        return false;
+      }
+      commandPhase('activate');
+      activate(release);
+      log(message);
+      return current !== null;
+    } catch (error) {
+      // Activation is committed once current points at this release, even if reporting fails.
+      if (target(join(root, 'current')) !== release && target(join(root, 'previous')) !== release) rmSync(release, { recursive: true, force: true });
+      throw error;
+    }
+  } finally { rmSync(lock, { recursive: true }); }
+}

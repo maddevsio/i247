@@ -9,6 +9,9 @@ function archiveFiles(root: string, archive: string, expected: Set<string>) {
   const names = run(root, 'tar', ['-tzf', archive]).trimEnd().split('\n');
   const types = run(root, 'tar', ['-tvzf', archive]).trimEnd().split('\n');
   for (const [index, name] of names.entries()) {
+    if (name.split('/').includes('node_modules')) {
+      throw new Error(`Unexpected bundled dependency archive member: ${name}`);
+    }
     if (types[index]?.[0] !== '-' || !name.startsWith(prefix) || !expected.delete(name.slice(prefix.length))) {
       throw new Error(`Unexpected archive member or type: ${name}`);
     }

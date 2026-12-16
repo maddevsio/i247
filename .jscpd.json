@@ -44,6 +44,7 @@
       "**/ci-runner-main.ts",
       "**/test-progress/reporter.ts",
       "src/github/auth-main.ts",
+      "src/runtime/package-install-main.ts",
       "**/health-main.ts",
       "**/install-dependencies-main.ts",
       "**/quick-check-main.ts",

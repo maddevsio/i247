@@ -1,13 +1,16 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { isReleaseTag, repository } from '../release/version.js';
 import { commandPhase } from '../platform/command-progress.js';
 import { runtimeCommand } from './verified-runtime.js';
-import { updatePackage } from './package-runtime.js';
+import { invokeInstaller, updatePackage } from './package-runtime.js';
 
-import { archiveDigest, fullSourceSha } from './package-provenance.js';
+import { archiveDigest, fullSourceSha } from './package-pins.js';
+const installer = 'install-i247.sh';
 const archive = 'i247.tgz';
 const api = `https://api.github.com/repos/${repository}`;
 const releases = `https://github.com/${repository}/releases`;
@@ -20,6 +23,7 @@ const releasePage = z.array(releaseEntry);
 const manifest = z.object({
   version: z.string(), sha: z.string().regex(fullSourceSha),
   sha256: z.string().regex(archiveDigest), artifact: z.literal(archive),
+  installer: z.object({ protocol: z.number(), sha256: z.string().regex(archiveDigest) }).optional(),
 });
 const tagRef = z.object({ object: z.object({ type: z.literal('commit'), sha: z.string() }) });
 
@@ -83,11 +87,22 @@ export function updatePublishedPackage(root: string, config: string, selector: s
   const { tag, download, pin, releaseNotes } = pinnedRelease(findRelease(selector, requestedTag), selector);
   Object.assign(identity, { sha: pin.sha, version: pin.version, releaseNotes });
   log(`Published i247 ${tag} (${pin.sha}): ${releaseNotes}`);
-  if (fetchRelease(`${download}/${archive}.sha256`) !== `${pin.sha256}  ${archive}\n`) {
-    throw new Error(`Published i247 checksum does not match release.json for ${tag}`);
-  }
   const scratch = mkdtempSync(join(tmpdir(), 'i247-published-'));
   try {
+    if (pin.installer) {
+      if (pin.installer.protocol !== 1) throw new Error(`Unsupported i247 installer protocol: ${pin.installer.protocol}`);
+      const script = join(scratch, installer);
+      commandPhase('download verified release installer');
+      fetchRelease(`${download}/${installer}`, ['--output', script]);
+      if (createHash('sha256').update(readFileSync(script)).digest('hex') !== pin.installer.sha256) {
+        throw new Error(`Published i247 installer digest mismatch for ${tag}`);
+      }
+      return invokeInstaller('bash', [script, '--protocol', '1', resolve(root), resolve(config), pin.version, pin.sha],
+        process.cwd(), process.env, pin, runtimeCommand);
+    }
+    if (fetchRelease(`${download}/${archive}.sha256`) !== `${pin.sha256}  ${archive}\n`) {
+      throw new Error(`Published i247 checksum does not match release.json for ${tag}`);
+    }
     const artifact = join(scratch, archive);
     commandPhase('download published package');
     fetchRelease(`${download}/${archive}`, ['--output', artifact]);

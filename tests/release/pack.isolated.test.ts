@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -56,7 +57,8 @@ test('packages the selected revision and records the archive digest and exact pi
   const sha256 = 'c9ef77cdc211a9e6c2a32876ef36d52cfa61c7a42193d9c2198be8957d60de81';
   expect(readFileSync(join(output, 'install-i247.sh'), 'utf8')).toBe(`#!/bin/bash\n${version} ${sha} ${sha256}\n`);
   const metadata: unknown = JSON.parse(readFileSync(join(output, 'release.json'), 'utf8'));
-  expect(metadata).toEqual({ version, sha, artifact: 'i247.tgz', sha256 });
+  const installerDigest = createHash('sha256').update(readFileSync(join(output, 'install-i247.sh'))).digest('hex');
+  expect(metadata).toEqual({ version, sha, artifact: 'i247.tgz', sha256, installer: { protocol: 1, sha256: installerDigest } });
   expect(readFileSync(join(output, 'i247.tgz.sha256'), 'utf8')).toBe(`${sha256}  i247.tgz\n`);
 });
 

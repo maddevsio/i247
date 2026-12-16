@@ -3,6 +3,38 @@ set -euo pipefail
 
 # The release packer replaces these pins before publishing the asset.
 read -r version sha digest <<< '@I247_RELEASE_PINS@'
+runtime=''
+config=''
+format=manual
+case ${1-} in
+    --protocol)
+        if [[ $# != 6 || $2 != 1 ]]; then
+            echo 'Unsupported i247 installer protocol; expected v1 arguments' >&2
+            exit 2
+        fi
+        format=json
+        runtime=$3
+        config=$4
+        if [[ $runtime != /* || $config != /* || $5 != "$version" || $6 != "$sha" ]]; then
+            echo 'i247 installer target or absolute paths do not match protocol v1' >&2
+            exit 2
+        fi
+        ;;
+    --config)
+        if [[ $# != 2 ]]; then
+            echo 'Usage: install-i247.sh [--config PATH]' >&2
+            exit 2
+        fi
+        config=$2
+        ;;
+    '')
+        ;;
+    *)
+        echo 'Usage: install-i247.sh [--config PATH]' >&2
+        exit 2
+        ;;
+esac
+
 release="https://github.com/maddevsio/i247/releases/download/v${version}"
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
@@ -28,15 +60,4 @@ if (metadata.version !== version || metadata.sha !== sha || metadata.sha256 !== 
 JS
 
 tar -xzf "$scratch/i247.tgz" -C "$scratch"
-node --input-type=module - "$scratch" "$version" "$sha" "$digest" <<'JS'
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-
-const [, , scratch, version, sha, digest] = process.argv;
-const load = name => import(pathToFileURL(join(scratch, 'package/dist/runtime', name + '.js')));
-const { runtimeRoot } = await load('verified-runtime');
-const { updatePackage } = await load('package-runtime');
-const root = runtimeRoot();
-updatePackage(root, undefined, { version, sha, digest, artifact: join(scratch, 'i247.tgz') }, console.log);
-console.log(`Launcher: ${resolve(root, 'bin/i247')}`);
-JS
+node "$scratch/package/dist/runtime/package-install-main.js" "$scratch/i247.tgz" "$sha" "$digest" "$version" "$runtime" "$config" "$format"

@@ -173,8 +173,9 @@ i247 update --runtime /path/to/client --config /path/to/factory.yaml --artifact 
 i247 rollback --runtime /path/to/client
 ```
 
-For package activation from source, the client command packs a pinned commit in a temporary
-checkout and uses the same client activation. Use `--repo` to select a trusted
+For package activation from source, the client checks out the exact pinned commit in a temporary
+checkout and runs that revision’s package installer. Older revisions without the entry point use
+the legacy npm pack path. Use `--repo` to select a trusted
 repository explicitly. With no `--repo`, the current directory supplies the
 repository. Release CI requires the separate smoke-verified source runtime.
 
@@ -184,7 +185,9 @@ i247 update --runtime /path/to/client --config /path/to/factory.yaml --ref aaaaa
 
 The release installer uses the same package activation and verifies the archive
 against the version, source SHA and digest embedded in the downloaded installer.
-The installer runs before project setup. Run `i247 hello` in the target repo to
+The archive ships a lockfile. The installer reaches the staged candidate without
+preinstalled dependencies, then runs `npm ci --omit=dev --ignore-scripts` once
+before launcher and config validation. The installer runs before project setup. Run `i247 hello` in the target repo to
 configure the project and validate bindings. It needs no existing issue or PR
 for smoke checks. Provide the target configuration when explicitly updating an
 existing installation so the candidate can validate compatibility.
@@ -210,9 +213,34 @@ An unknown result includes a `reason`. Checks fetch no package archive.
 
 Published updates use `curl` to read public i247 release assets. Use `--release` with a stable SemVer version
 (with or without the `v` prefix) or the full lowercase source SHA. Both selectors
-resolve the same archive. The updater checks the release manifest, Git tag,
-checksum, and package identity before running the candidate's local
-`config check`. A missing package can be built explicitly with `--ref`.
+resolve the same release. The launcher checks the release manifest and Git tag,
+then verifies the selected installer's SHA-256 before invoking it. A missing
+package can be built explicitly with `--ref`.
+
+Installer protocol 1 takes `--protocol 1 RUNTIME CONFIG VERSION SHA`.
+Paths are absolute and the version and full source SHA must match the installer’s
+pins. Exit 0 returns a JSON object containing `version`, `sha`, and
+`restartRequired` on stdout. Diagnostics go to stderr. The installer owns the
+runtime lock, candidate validation, and pointer switch. Unsupported protocols,
+digest mismatches and installer errors stop the update. Older releases without
+the protocol entry use the legacy archive path.
+
+### Migrate directly from v0.1.2
+
+Download the new target release’s pinned `install-i247.sh` and verify its
+SHA-256 against that release’s trusted metadata. Run it with the existing
+runtime root and configuration. The v0.1.2 built-in updater requires a
+self-contained archive, so use the new installer for this migration.
+
+```sh
+I247_RUNTIME=/path/to/client bash install-i247.sh --config /path/to/factory.yaml
+/path/to/client/bin/i247 version --format json
+```
+
+Check that the source SHA matches the target. The installer reuses the existing
+config and state. If you need to restore v0.1.2, run
+`/path/to/client/bin/i247 rollback --runtime /path/to/client` and verify the
+restored SHA.
 
 v0.1.1 predates the `github` block. For this pinned update, pass a retained
 configuration with top-level `githubReadiness` and use ordinary GitHub CLI

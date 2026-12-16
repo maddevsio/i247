@@ -132,9 +132,10 @@ function releaseAssets() {
   const archive = 'checked archive';
   const sha256 = createHash('sha256').update(archive).digest('hex');
   writeFileSync(join(directory, artifact), archive);
-  writeFileSync(join(directory, 'install-i247.sh'), 'pinned installer');
+  const installer = 'pinned installer';
+  writeFileSync(join(directory, 'install-i247.sh'), installer);
   writeFileSync(join(directory, `${artifact}.sha256`), `${sha256}  ${artifact}\n`);
-  writeFileSync(join(directory, 'release.json'), JSON.stringify({ artifact, sha256, sha, version }));
+  writeFileSync(join(directory, 'release.json'), JSON.stringify({ artifact, sha256, sha, version, installer: { protocol: 1, sha256: createHash('sha256').update(installer).digest('hex') } }));
   vi.spyOn(process, 'argv', 'get').mockReturnValue(['node', 'publish.mjs', directory, sha, version]);
 }
 
@@ -226,6 +227,7 @@ describe('publication conflicts', () => {
 
   test.each([
     ['sha', previous], ['version', '0.2.0'], ['artifact', 'other.tgz'], ['sha256', 'incorrect'],
+    ['installer', undefined], ['installer', { protocol: 2 }], ['installer', { protocol: 1, sha256: 'incorrect' }],
   ])('rejects a mismatched packaged %s before making GitHub calls', async (field, value) => {
     const metadataPath = join(directory, 'release.json');
     const clean: unknown = JSON.parse(readFileSync(metadataPath, 'utf8'));

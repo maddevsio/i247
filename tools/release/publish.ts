@@ -49,9 +49,10 @@ function uploadAssets(release: Release, tag: string, sha: string, output: string
 
 const [, , output, sha, version] = process.argv;
 const tag = `v${version}`;
-const metadata = JSON.parse(readFileSync(join(output, 'release.json'), 'utf8')) as { sha: string; version: string; artifact: string; sha256: string };
+const metadata = JSON.parse(readFileSync(join(output, 'release.json'), 'utf8')) as { sha: string; version: string; artifact: string; sha256: string; installer?: { protocol: number; sha256: string } };
 const digest = hash(join(output, files[0]));
 if (metadata.sha !== sha || metadata.version !== version || metadata.artifact !== files[0] || metadata.sha256 !== digest
+  || metadata.installer?.protocol !== 1 || metadata.installer.sha256 !== hash(join(output, files[3]))
   || readFileSync(join(output, files[1]), 'utf8') !== `${digest}  ${files[0]}\n`) {
   throw new Error('Release assets do not match the approved revision, version and digest');
 }

@@ -5,9 +5,9 @@ import { join, relative, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { commandPhase } from '../platform/command-progress.js';
 import { launcherSha } from './launcher-version.js';
-import { activateRuntime, runtimeCommand } from './verified-runtime.js';
+import { activateRuntime, runtimeCommand } from './activation.js';
 
-import { archiveDigest, fullSourceSha, packageDigest, packageIdentityReceipt } from './package-provenance.js';
+import { archiveDigest, fullSourceSha, packageDigest, packageIdentityReceipt } from './package-pins.js';
 
 type PackagePin = { artifact: string; sha: string; digest: string; version?: string };
 
@@ -73,6 +73,11 @@ export function updatePackage(root: string, config: string | undefined, pin: Pac
       throw new Error('Package name or version does not match the selected i247 release');
     }
     version = manifest.version;
+    if (existsSync(join(release, 'package-lock.json'))) {
+      if (existsSync(join(release, 'node_modules'))) throw new Error('Locked release contains bundled dependencies');
+      commandPhase('install locked production dependencies');
+      runtimeCommand('npm', ['ci', '--omit=dev', '--ignore-scripts'], release, process.env);
+    }
     commandPhase('verify installed package and configuration');
     symlinkSync('i247.mjs', join(release, 'bin/i247'));
     verifyLauncher('./bin/i247', release, pin.sha);
@@ -91,6 +96,23 @@ export function updatePackage(root: string, config: string | undefined, pin: Pac
   return { restartRequired, sha: pin.sha, version };
 }
 
+export function invokeInstaller(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv,
+  pin: { sha: string; version?: string }, run = runtimeCommand) {
+  let output: string;
+  try { output = run(command, args, cwd, env); }
+  catch (error) {
+    const diagnostic = (error as Error).cause;
+    if (typeof diagnostic !== 'string' || !diagnostic.trim()) throw error;
+    throw new Error(`${(error as Error).message}: ${diagnostic.trim()}`, { cause: error });
+  }
+  const result = JSON.parse(output) as { sha?: unknown; version?: unknown; restartRequired?: unknown } | null;
+  if (result?.sha !== pin.sha || typeof result.version !== 'string' || typeof result.restartRequired !== 'boolean'
+    || (pin.version !== undefined && result.version !== pin.version)) {
+    throw new Error('i247 installer returned a result inconsistent with the pinned target');
+  }
+  return { sha: pin.sha, version: result.version, restartRequired: result.restartRequired };
+}
+
 /** Build a client artifact from a trusted, pinned commit and use normal package activation. */
 export function updatePackageFromSource(root: string, config: string, sha: string, repo: string | undefined, log: (line: string) => void, run = runtimeCommand) {
   if (!fullSourceSha.test(sha)) throw new Error('Source update requires a full commit SHA for --ref');
@@ -102,6 +124,10 @@ export function updatePackageFromSource(root: string, config: string, sha: strin
     run('git', ['clone', '--no-hardlinks', '--no-checkout', '--', repo ?? process.cwd(), checkout], process.cwd(), env);
     run('git', ['checkout', '--detach', sha], checkout, env);
     if (run('git', ['rev-parse', 'HEAD'], checkout, env).trim() !== sha) throw new Error('Source checkout differs from the pinned revision');
+    const installer = 'tools/package/install-from-ref.ts';
+    if (existsSync(join(checkout, installer))) {
+      return invokeInstaller('node', ['--experimental-strip-types', installer, '1', resolve(root), resolve(config), sha], checkout, env, { sha }, run);
+    }
     run('npm', ['ci'], checkout, env);
     run('npm', ['pack', '--pack-destination', scratch], checkout, env);
     const archives = readdirSync(scratch).filter(name => name.endsWith('.tgz'));

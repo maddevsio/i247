@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fullSourceSha } from './package-provenance.js';
+import { fullSourceSha } from './package-pins.js';
 
 export function releaseSha(release: string): string | undefined {
   return readSha(join(release, '.verified-runtime.json')) ?? readSha(join(release, 'dist/release.json'));

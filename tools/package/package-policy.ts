@@ -4,7 +4,7 @@ import { join } from 'node:path';
 const launcher = 'bin/i247.mjs';
 const explicit = [launcher, 'scripts/build/build.mjs', 'scripts/build/launcher-state.mjs', 'i247.bootstrap.yaml'];
 const sourceDirectories = ['bin', 'scripts/build'];
-const implicit = ['LICENSE', 'README.md', 'package.json'];
+const implicit = ['LICENSE', 'README.md', 'package.json', 'package-lock.json'];
 const distExclusions = [
   'dist/.build-stamp.json',
   'dist/code-quality/',
@@ -37,8 +37,8 @@ function checkMetadata(manifest: Manifest) {
   for (const key of ['main', 'browser'] as const) {
     if (manifest[key] && !explicit.includes(manifest[key])) throw new Error(`Unsafe package.json#${key}: ${manifest[key]}`);
   }
-  if (manifest.bundleDependencies !== true || manifest.bundledDependencies !== undefined) {
-    throw new Error('Expected package.json#bundleDependencies to select all production dependencies');
+  if (manifest.bundleDependencies !== undefined || manifest.bundledDependencies !== undefined) {
+    throw new Error('Unexpected package.json#bundleDependencies or bundledDependencies');
   }
 }
 
@@ -73,14 +73,5 @@ function filesAt(root: string, path: string, exclusions: string[]): string[] {
 
 export function builtInventory(root: string) {
   requireFile(root, 'dist/release.json');
-  const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')) as {
-    packages: Record<string, { dev?: boolean; optional?: boolean }>;
-  };
-  const bundles = Object.entries(lock.packages).filter(([path, entry]) => path.startsWith('node_modules/') && !entry.dev
-    && (!entry.optional || existsSync(join(root, path))));
-  const nested = bundles.map(([path]) => `${path}/node_modules/`);
-  return [...filesAt(root, 'dist', distExclusions), ...bundles.flatMap(([path]) => {
-    requireFile(root, `${path}/package.json`);
-    return filesAt(root, path, nested);
-  })];
+  return filesAt(root, 'dist', distExclusions);
 }

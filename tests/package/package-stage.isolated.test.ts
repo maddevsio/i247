@@ -44,25 +44,20 @@ function list(paths: string[]) {
     .mockReturnValueOnce('-rw-r--r--\n'.repeat(paths.length)).mockReturnValueOnce(pinned);
 }
 
-function bundle(root: string) {
-  const paths = ['node_modules/yaml/package.json', 'node_modules/yaml/index.js'];
-  for (const path of paths) write(root, path);
-  return paths;
-}
-
-test('packs from an isolated build and install, and pins README links without rewriting source', () => {
+test.each(['release', 'source'] as const)('packs a lean %s archive and pins README links without rewriting source', origin => {
   command.mockReturnValueOnce('').mockImplementationOnce((_cwd: string, _cmd: string, args: string[]) => {
     write(dirname(args.at(-1)!), 'dist/main.js');
     return '';
-  }).mockImplementationOnce((root: string) => { bundle(root); return ''; })
-    .mockImplementationOnce((root: string) => {
-      expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe(pinned);
-      expect(readFileSync(join(root, 'dist/release.json'), 'utf8')).toBe(JSON.stringify({ sha, origin: 'release' }));
-      return JSON.stringify([{ filename: 'i247-test.tgz' }]);
-    });
-  list([...sourceInventory(source), 'dist/main.js', 'dist/release.json', ...bundle(output)]);
-  expect(stagePackage(source, output, sha)).toBe(join(output, 'i247-test.tgz'));
-  expect(readdirSync(output)).toEqual(['node_modules']);
+  }).mockImplementationOnce((root: string) => {
+    expect(readFileSync(join(root, 'package/README.md'), 'utf8')).toBe(pinned);
+    expect(readFileSync(join(root, 'package/dist/release.json'), 'utf8')).toBe(JSON.stringify({ sha, origin }));
+    expect(readFileSync(join(root, 'package/package-lock.json'), 'utf8')).toBe(readFileSync(join(source, 'package-lock.json'), 'utf8'));
+    return '';
+  });
+  list([...sourceInventory(source), 'dist/main.js', 'dist/release.json']);
+  const packed = origin === 'release' ? stagePackage(source, output, sha) : stagePackage(source, output, sha, origin);
+  expect(packed).toBe(join(output, 'i247-package.tgz'));
+  expect(readdirSync(output)).toEqual([]);
   expect(readFileSync(join(source, 'README.md'), 'utf8')).toBe(readme);
 });
 
@@ -73,8 +68,8 @@ test.each(['extra', 'missing', 'type', 'readme', 'valid'])('checks the exact arc
   for (const path of excluded) write(source, `dist/${path}`);
   const retained = ['dist/quality/organisation.js', 'dist/release/version.js', 'dist/release.json'];
   for (const path of retained) write(source, path);
-  const paths = [...sourceInventory(source), ...retained, ...bundle(source)];
-  if (violation === 'extra') paths.push('tools/release/pack.ts');
+  const paths = [...sourceInventory(source), ...retained];
+  if (violation === 'extra') paths.push('node_modules/yaml/index.js');
   if (violation === 'missing') paths.splice(paths.indexOf('dist/release.json'), 1);
   if (violation === 'type') {
     command.mockReturnValueOnce(paths.map(path => `package/${path}`).join('\n'))
@@ -88,9 +83,30 @@ test.each(['extra', 'missing', 'type', 'readme', 'valid'])('checks the exact arc
     return;
   }
   const expected = {
-    extra: 'tools/release/pack.ts', missing: 'dist/release.json', type: paths[0], readme: 'README.md',
+    extra: 'node_modules/yaml/index.js', missing: 'dist/release.json', type: paths[0], readme: 'README.md',
   }[violation];
   expect(() => checkArchive(source, 'fake.tgz', source, sha)).toThrow(expected);
+});
+
+test.each([
+  ['node_modules', 'directory'],
+  ['node_modules/yaml/index.js', 'file'],
+  ['dist/runtime/node_modules', 'directory'],
+  ['dist/runtime/node_modules/yaml/index.js', 'file'],
+])('rejects the actual archive dependency member %s even under an inventoried build path', async (path, type) => {
+  const { run: execute } = await vi.importActual<typeof import('../../scripts/build/launcher-state.mjs')>('../../scripts/build/launcher-state.mjs');
+  command.mockImplementation(execute);
+  write(source, 'dist/release.json');
+  const member = `package/${path}`;
+  if (type === 'directory') mkdirSync(join(output, member), { recursive: true });
+  else write(output, member);
+  if (path.startsWith('dist/') && type === 'file') write(source, path);
+  const artifact = join(output, 'injected.tgz');
+  execute(output, 'tar', ['-czf', artifact, member]);
+  const name = type === 'directory' ? `${member}/` : member;
+  expect(() => checkArchive(source, artifact, source, sha)).toThrow(
+    `Unexpected bundled dependency archive member: ${name}`,
+  );
 });
 
 test('checks a source checkout before build and reports unexpected nested files', () => {

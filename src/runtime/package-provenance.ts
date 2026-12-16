@@ -2,10 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 
-export const packageIdentityReceipt = '.package-identity.json';
-export const packageDigest = '.package-digest';
-export const fullSourceSha = /^[a-f0-9]{40}$/u;
-export const archiveDigest = /^[a-f0-9]{64}$/u;
+import { archiveDigest, fullSourceSha, packageDigest, packageIdentityReceipt } from './package-pins.js';
 
 const manifest = z.object({ name: z.literal('i247'), version: z.string() });
 const stamp = z.object({ sha: z.string().regex(fullSourceSha) });

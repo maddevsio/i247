@@ -59,15 +59,17 @@ The release at tag `vX.Y.Z` publishes four assets:
 
 | Asset | Contents |
 | --- | --- |
-| `i247.tgz` | Runtime package with the approved version in `package.json` and the source SHA in `dist/release.json` |
+| `i247.tgz` | Runtime package with `package-lock.json`, the approved version in `package.json` and the source SHA in `dist/release.json` |
 | `i247.tgz.sha256` | SHA-256 and filename in `sha256sum --check` format |
-| `release.json` | JSON object with `version`, `sha`, `artifact`, and `sha256` |
+| `release.json` | JSON object with `version`, `sha`, `artifact`, `sha256` and `installer` (protocol and SHA-256) |
 | `install-i247.sh` | Executable installer pinned to the published version, source SHA and archive digest |
 
 Lookup by version uses the exact version tag. Lookup by SHA enumerates
 published releases and matches the full SHA on the first line of the release
 body (`Source SHA: <sha>`). Both lookups can verify `release.json` against
-the tag target and use its checksum to verify the downloaded package.
+the tag target and use the installer digest to verify the target installer. The
+installer verifies the package and installs its locked production dependencies
+in the staging directory. The archive contains no `node_modules`.
 Published release retries return the existing release for the same version
 and SHA. A reserved version at a different SHA fails with the conflicting
 SHA. The workflow preserves the existing tag and release in that case.
