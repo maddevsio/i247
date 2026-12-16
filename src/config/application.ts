@@ -1,6 +1,6 @@
 import { resolveBinding } from './state/bindings.js';
 import { resolvePolicies } from './policy-resolve.js';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { FactoryConfig } from './config.js';
 import { deliveryExecution } from './delivery-config.js';
 import { deliveryStageRoles, readWorkflow } from './workflow.js';
@@ -32,32 +32,78 @@ function announcementRecipient(config: FactoryConfig) {
   const role = roles[0];
   const permissions = config.roles[role]?.permissions;
   if (!permissions?.includes('github.update') || !permissions.includes('delivery.execute')) throw new VerbRefusal(`Workflow delivery recipient ${role} requires github.update and delivery.execute; routing grants no authority`);
-  const threadId = resolveBinding(config, role).threadId ?? null;
-  return { role, threadId };
+  const { session, threadId } = resolveBinding(config, role);
+  return { role, threadId: threadId ?? null,
+    ...(session?.backend === 'orca' && session.surface === 'chat' ? { orcaSessionId: session.sessionId } : {}) };
+
 }
 
 export function reconcileApplication(config: FactoryConfig, previous?: ApplicationState): ApplicationState {
   const snapshot = applicationSnapshot(config);
   const recipient = announcementRecipient(config);
-  const { role, threadId } = recipient;
+  const { role } = recipient;
   const ruleConfig = structuredClone(config);
   ruleConfig.delivery = { ...config.delivery, strategy: snapshot.projection.mode };
   const rule = resolvePolicies(ruleConfig, { role, verb: 'deliver-queue', point: 'turn' }).find(line => line.startsWith('delivery-batching:')) ?? '';
-  if (previous?.current.revision === snapshot.revision) {
-    const changedRoute = JSON.stringify(previous.current.recipient) !== JSON.stringify(recipient);
-    return { ...previous, current: { ...previous.current, recipient, rule }, pending: changedRoute || previous.pending.length ? [recipient] : [] };
+  const sameRevision = previous?.current.revision === snapshot.revision;
+  const sameRoute = sameRevision && JSON.stringify(previous.current.recipient) === JSON.stringify(recipient);
+  if (sameRoute) return { ...previous, current: { ...previous.current, rule } };
+
+  const baseline = effectiveBaseline(previous, sameRevision);
+  const supersededNotices = retainSuperseded(previous);
+  const orcaNotice = newOrcaNotice(snapshot.revision, recipient);
+  return {
+    current: { ...snapshot, before: baseline, recipient, rule },
+    pending: orcaNotice || (!sameRevision && baseline?.revision === snapshot.revision) ? [] : [recipient],
+    latestConsumedRevision: previous?.latestConsumedRevision ?? null,
+    ...(orcaNotice && { orcaNotice }),
+    ...(supersededNotices && { supersededNotices }),
+  };
+}
+
+function effectiveBaseline(previous: ApplicationState | undefined, sameRevision: boolean) {
+  if (!previous) return null;
+  const { current, latestConsumedRevision } = previous;
+  if (sameRevision || latestConsumedRevision !== current.revision) return current.before;
+  return { revision: current.revision, projection: current.projection };
+}
+
+function retainSuperseded(previous?: ApplicationState) {
+  const notice = previous?.orcaNotice;
+  const history = previous?.supersededNotices;
+  if (!notice || notice.admission === 'pending' || notice.turn === 'succeeded') return history;
+  return [...(history ?? []), notice];
+}
+
+function newOrcaNotice(revision: string, recipient: ApplicationState['current']['recipient']) {
+  if (!recipient.orcaSessionId) return undefined;
+  return {
+    id: randomUUID(), revision, role: recipient.role,
+    recipient: { backend: 'orca' as const, sessionId: recipient.orcaSessionId },
+    admission: 'pending' as const, turn: 'pending' as const,
+  };
+}
+
+function announcementReport(state: ApplicationState) {
+  const { current, pending, orcaNotice: notice, supersededNotices } = state;
+  if (notice) {
+    let next = null;
+    if (notice.requestId && notice.turn === 'pending' && notice.admission !== 'refused') {
+      next = 'Repeat config apply to observe the saved Orca request.';
+    } else if (notice.turn !== 'succeeded') {
+      next = 'Reconcile the Orca receipt before any manual retry.';
+    }
+    return { status: notice.turn, pending, notice, superseded: supersededNotices, next };
   }
-  const before = previous?.current.before ?? null;
-  const consumed = previous && previous.latestConsumedRevision === previous.current.revision;
-  const baseline = consumed ? { revision: previous.current.revision, projection: previous.current.projection } : before;
-  return { current: { ...snapshot, before: baseline, recipient, rule }, pending: baseline?.revision === snapshot.revision ? [] : [{ role, threadId }], latestConsumedRevision: previous?.latestConsumedRevision ?? null };
+  const completed = current.before?.revision === current.revision ? 'not-required' : 'queued';
+  return { status: pending.length ? 'pending' : completed, pending, superseded: supersededNotices,
+    next: pending.length ? `Observe/register the explicit delivery recipient ${current.recipient.role} with state bind, inspect deliberate pin mismatches and scheduling.command, then retry config apply with the same selected --config; uncertain delivery may duplicate this revision.` : null };
 }
 
 export function applicationReport(project: string, state: ApplicationState) {
   const { current, latestConsumedRevision } = state;
   const consumed = latestConsumedRevision === current.revision;
   const before = current.before;
-  const completedAnnouncement = before?.revision === current.revision ? 'not-required' : 'queued';
   return {
     kind: 'config-application', project, revision: current.revision,
     change: { key: 'delivery.strategy', oldEffective: before?.projection.strategy ?? null,
@@ -66,8 +112,7 @@ export function applicationReport(project: string, state: ApplicationState) {
       component: 'deliver-queue', applicationStatus: consumed ? 'consumed' : 'ready-for-next-invocation', restartRequired: false,
       baselineStatus: before ? 'observed' : 'unknown' },
     queueConsumption: { latestRevision: latestConsumedRevision, status: consumed ? 'observed' : 'pending' },
-    announcement: { status: state.pending.length ? 'pending' : completedAnnouncement, pending: state.pending,
-      next: state.pending.length ? `Observe/register the explicit delivery recipient ${current.recipient.role} with state bind, inspect deliberate pin mismatches and scheduling.command, then retry config apply with the same selected --config; uncertain delivery may duplicate this revision.` : null },
+    announcement: announcementReport(state),
     rule: current.rule,
     hint: `Next deliver-queue: use ${current.projection.mode}, ${current.projection.batchMax} decided PR(s) per candidate CI. Refresh the delivery-batching rule before the next action; preserve active action snapshots.`,
   };

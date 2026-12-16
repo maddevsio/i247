@@ -260,3 +260,20 @@ ready, waiting and backlog labels retain their meaning. Use `task-new` and
 Dependencies and hierarchy live in the issue's managed metadata, with issue
 identities retained and dependency closure reobserved before admission. Preserve
 that managed block when editing requirements. No native types or fields are queried.
+
+## Prepare a local Orca pilot
+
+The planned live comparison uses Orca Desktop 1.4.311, local Codex chats and
+the project's configured GitHub App. Register the Orca IDE CLI in Desktop
+settings. On Linux use `orca-ide`. Check `orca-ide status --environment local
+--json` and confirm the advertised caller is the intended live native chat.
+Register each existing standalone role chat with the Orca placement input in
+[ADE session bindings](interfaces.md#ade-session-bindings).
+
+Before managed pilot writes, follow the supervising owner's approved scope.
+Install the exact candidate with `i247 install-from-source` into a dedicated
+runtime root and select it in each actual pilot shell. Verify the effective
+config, launcher SHA, installation state, worktree and GitHub App identity.
+Verify branch push identity separately. Retain both ADEs' issue and PR links,
+exact tested SHA, Actions run, independent decisions and guarded delivery
+receipts. This is the pilot procedure. Live comparison evidence is still pending.

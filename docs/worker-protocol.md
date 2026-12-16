@@ -168,3 +168,23 @@ Read JSON status as the CI result; command exit success alone does not prove CI 
 and required checks govern readiness. Supervisor handles current user-approved GitHub
 tasks and explicit manual reconciliation within the delegated product scope.
 See [coordinator entry](coordinator-entry.md) for routing policy.
+
+## Orca worker placement and handoff
+
+In the assigned shell, compare the active assignment from
+`i247 task-status --issue "$ISSUE" --format json` with the original dispatch ID,
+task ID, surface and work cycle. Read the exact dispatch and worker receipts
+with the commands in [Orca placement and messaging](coordinator-entry.md#orca-placement-and-messaging).
+Use `orca-ide worktree show --worktree "id:$WORKTREE" --environment local --json`
+and compare the repository, checkout, branch and SHA with the recorded launch
+handoff and local Git. Confirm the actual native chat ID or terminal context
+matches the worker surface. Then record the start from the verified runtime:
+
+```sh
+i247 task-start --config "$CONFIG" --role implementer --session "$SESSION" --issue "$ISSUE" --checkout "$PWD"
+```
+
+Hand off the start receipt, PR, exact head and local check result via the same
+publication route described above. Independent decision workers verify their own
+placement and exact detached candidate before publishing a verdict. The live
+Orca and T3 comparison remains pending.

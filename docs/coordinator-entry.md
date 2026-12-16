@@ -126,3 +126,41 @@ board. Use one coordinator writer for this sequence. The primary assignment writ
 serialize the check and write through the repository writer lock. Writers on
 different hosts can both observe a free slot before either publishes, so keep
 one active coordinator writer per repository.
+
+## Orca placement and messaging
+
+For a native chat, read `orca-ide agent show "$SESSION" --environment local
+--json` and bind the observed chat with `i247 state bind` using the Orca
+placement input in [ADE session bindings](interfaces.md#ade-session-bindings). For a
+supervised worker, reconcile the original launch with:
+
+```sh
+orca-ide orchestration dispatch-show --task "$TASK" --full --environment local --json
+orca-ide orchestration worker-show --dispatch "$DISPATCH" --full --environment local --json
+```
+
+For a configuration notice, `i247 config apply` targets the registered native
+chat of the sole delivery owner using `orca-ide agent send "$SESSION" "$TEXT"
+--environment local --json`. Under the announcement result, inspect admission,
+turn and request ID independently. A repeat apply observes the saved
+request with `orca-ide agent wait "$REQUEST" --timeout 1 --environment local
+--json`. A queued notice can outlast the current invocation. A superseded
+receipt is historical evidence. If admission is unknown and no ID was saved,
+reconcile with the chat owner and the original invocation records. An explicit
+operator retry requires proven refusal before admission and correction of its
+cause. A rejected accepted card is still an admitted message.
+
+Terminal messaging is an explicit operator action. Immediately before sending,
+read `i247 task-status --issue "$ISSUE" --format json` and the dispatch and
+worker receipts above. Require the current active assignment, exact task,
+dispatch, parent and assignee IDs, `dispatch.status: dispatched` and a worker
+observation with `status: live`, `exactWorker: true` and `addressable: true`. If any fact is missing or settled, reconcile the retained
+dispatch with the assignment owner. Only after those checks use:
+
+```sh
+orca-ide orchestration send --to "dispatch:$DISPATCH" --subject "$SUBJECT" --body "$TEXT" --environment local --json
+```
+
+Record the terminal send's own result. A terminal send can reopen a settled
+dispatch, so keep this route manual and reconcile uncertainty with the assignment
+owner. Live pilot observations are pending.
