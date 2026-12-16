@@ -1,7 +1,8 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { run } from '../../scripts/build/launcher-state.mjs';
 import { pages } from './github.ts';
-import { isReleaseBranch, releaseVersion, repository } from '../../src/release/version.ts';
+import { repository } from '../../src/release/version.ts';
+import { isReleaseBranch, releaseVersion } from './version.ts';
 
 type ReleasePr = { number: number; merged_at: string | null; merge_commit_sha: string; base: { ref: string }; head: { ref: string; repo: { full_name: string } | null } };
 

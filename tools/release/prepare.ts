@@ -7,7 +7,8 @@ import { run as command } from '../../scripts/build/launcher-state.mjs';
 import { releaseChanges } from './changes.ts';
 import { renderNotes } from './notes.ts';
 import { github, pages } from './github.ts';
-import { isReleaseTag, releaseVersion, repository } from '../../src/release/version.ts';
+import { isReleaseTag, repository } from '../../src/release/version.ts';
+import { releaseVersion } from './version.ts';
 
 const releaseBranchShaLength = 12;
 const root = process.cwd();

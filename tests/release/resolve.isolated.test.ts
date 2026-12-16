@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { run } from '../../scripts/build/launcher-state.mjs';
 import { api, github, pages } from '../../tools/release/github.ts';
-import { releaseVersion, repository } from '../../src/release/version.ts';
+import { repository } from '../../src/release/version.ts';
+import { releaseVersion } from '../../tools/release/version.ts';
 
 vi.mock('../../scripts/build/launcher-state.mjs');
 vi.mock('../../tools/release/github.ts');

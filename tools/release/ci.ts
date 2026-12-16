@@ -2,7 +2,8 @@ import { abbreviateCommitSha, mergeParentCount } from '../../src/model/git-ident
 import { candidateTitle } from '../../src/ci/ci-identity.ts';
 import { run } from '../../scripts/build/launcher-state.mjs';
 import { api, github, pages } from './github.ts';
-import { isReleaseBranch, repository } from '../../src/release/version.ts';
+import { repository } from '../../src/release/version.ts';
+import { isReleaseBranch } from './version.ts';
 
 const target = 'main';
 const workflow = 'check.yml';
