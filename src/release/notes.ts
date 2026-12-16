@@ -3,7 +3,7 @@ import { abbreviateCommitSha } from '../model/git-identity.ts';
 import { repository } from './version.ts';
 
 const repoUrl = `https://github.com/${repository}`;
-const sourceLine = /^Source SHA: \[`[a-f0-9]{7}`\]\(https:\/\/github\.com\/maddevsio\/i247\/commit\/[a-f0-9]{40}\)/u;
+const sourceLine = /^Source SHA: [^\r\n]*(?:\r?\n)?/gmu;
 
 type Context = { [key: string]: string | number | boolean | Context[] };
 type Issue = { number: number; url: string; author: { login: string } | null };
@@ -28,12 +28,8 @@ function render(template: string, context: Context): string {
     });
 }
 
-function linkedSource(sha: string) {
-  return `Source SHA: [\`${abbreviateCommitSha(sha)}\`](${repoUrl}/commit/${sha})`;
-}
-
 export function publishedNotes(notes: string, sha: string) {
-  return `Source SHA: ${sha}\n\n${notes.replace(sourceLine, linkedSource(sha))}`;
+  return `Source SHA: ${sha}\n\n${notes.replace(sourceLine, '').trimStart()}`;
 }
 
 export function renderNotes(sha: string, changes: Change[]) {

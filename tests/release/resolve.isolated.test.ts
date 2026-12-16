@@ -170,15 +170,14 @@ describe('publication', () => {
     expect(rest).toHaveBeenLastCalledWith('releases/1', '-X', 'PATCH', '-F', 'draft=false');
   });
 
-  test('replaces the prepared source link with the checked package revision', async () => {
+  test('publishes one source identity and retains the prepared integration link', async () => {
     const integration = `[\`bbbbbbb\`](https://github.com/maddevsio/i247/commit/${previous})`;
-    const source = `[\`aaaaaaa\`](https://github.com/maddevsio/i247/commit/${sha})`;
     git.mockReturnValueOnce(`Source SHA: ${integration}\nIntegration SHA: ${integration}\n\n${notes}`);
     rest.mockReturnValueOnce([ref()]).mockReturnValueOnce(existingRelease({ draft: true, assets: [] }))
       .mockReturnValueOnce(existingRelease());
     await import('../../src/release/publish.ts');
     expect(rest.mock.calls[1].at(-1)).toBe(
-      `body=Source SHA: ${sha}\n\nSource SHA: ${source}\nIntegration SHA: ${integration}\n\n${notes}`,
+      `body=Source SHA: ${sha}\n\nIntegration SHA: ${integration}\n\n${notes}`,
     );
   });
 

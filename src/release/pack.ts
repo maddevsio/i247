@@ -3,6 +3,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../../scripts/build/launcher-state.mjs';
 
+import { stagePackage } from './package-stage.ts';
+
 const [, , source, output, sha, version] = process.argv;
 const exec = (cmd: string, ...args: string[]) => run(source, cmd, args).trim();
 
@@ -10,10 +12,9 @@ if (exec('git', 'rev-parse', 'HEAD') !== sha
   || (JSON.parse(readFileSync(join(source, 'package.json'), 'utf8')) as { version: string }).version !== version) {
   throw new Error('Package checkout does not match the approved revision and version');
 }
+if (exec('git', 'status', '--porcelain')) throw new Error('Package requires a clean source checkout');
 mkdirSync(output, { recursive: true });
-exec('make', 'dependencies');
-const [{ filename }] = JSON.parse(exec('npm', 'pack', '--json', '--pack-destination', output)) as { filename: string }[];
-const packed = join(output, filename);
+const packed = stagePackage(source, output, sha);
 const stamp = JSON.parse(exec('tar', '-xOzf', packed, 'package/dist/release.json')) as { sha: string };
 if (stamp.sha !== sha) throw new Error('Built package has the wrong source SHA');
 const manifest = JSON.parse(exec('tar', '-xOzf', packed, 'package/package.json')) as { name: string; version: string };

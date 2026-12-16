@@ -3,21 +3,23 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFile
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { publishedNotes } from '../../../src/release/notes.ts';
+import { verifyInstaller, verifyPublishedUpdate } from './release-installer.mjs';
 
 const root = process.cwd();
 const temp = mkdtempSync(join(tmpdir(), 'i247-package-'));
 let retained = false;
-function execute(command, args, cwd = root) {
-  const result = spawnSync(command, args, { cwd, encoding: 'utf8', env: { ...process.env, npm_config_offline: 'true' } });
+function execute(command, args, cwd = root, env = {}) {
+  const result = spawnSync(command, args, { cwd, encoding: 'utf8', env: { ...process.env, npm_config_offline: 'true', ...env } });
   if (result.status !== 0) throw new Error(`${command} failed: ${result.stderr}`);
   return result.stdout;
 }
 try {
   const source = execute(resolve('bin/i247'), ['--version']).trim();
-  const packed = JSON.parse(execute('npm', ['pack', '--json', '--pack-destination', temp]));
-  const archive = join(temp, packed[0].filename);
-  const entries = execute('tar', ['-tzf', archive], temp).split('\n');
-  if (entries.includes('package/i247.yaml') || !entries.includes('package/i247.bootstrap.yaml')) throw new Error('Package config assets incorrect');
+  const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
+  const assets = join(temp, 'assets');
+  execute(process.execPath, ['src/release/pack.ts', root, assets, source, version], root, { npm_config_offline: 'false' });
+  const archive = join(assets, 'i247.tgz');
   const prefix = join(temp, 'prefix');
   mkdirSync(prefix);
   execute('npm', ['install', '--offline', '--ignore-scripts', '--omit=dev', '--prefix', prefix, archive], temp);
@@ -38,6 +40,9 @@ case "$1 $2" in
 esac
 `, { mode: 0o755 });
   process.env.PATH = `${fakeBin}:${process.env.PATH}`;
+  execute('git', ['init', '-q'], target);
+  if (!execute(binary, ['hello'], target).includes('i247 init --draft')) throw new Error('Installed hello did not offer project setup');
+  if (!execute(binary, ['init', '--draft'], target).includes('outside/target')) throw new Error('Installed init draft did not resolve the target');
   execute(binary, ['init', '--defaults'], target);
   const nested = join(target, 'nested'); mkdirSync(nested);
   if (!execute(binary, ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Installed target config discovery failed');
@@ -48,13 +53,17 @@ esac
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime target config discovery failed');
   execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', join(target, 'i247.yaml')], target);
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime repair did not preserve target config');
+  verifyInstaller(execute, temp, assets, version, source);
+  const config = join(target, 'i247.yaml');
+  const notes = publishedNotes(`Source SHA: ${source}\nIntegration SHA: ${source}\n`, source);
+  verifyPublishedUpdate(execute, binary, temp, assets, version, source, config, notes);
   if (process.env.GITHUB_ENV) {
     const adapter = join(temp, 'i247-conformance');
     writeFileSync(adapter, `#!/bin/sh\nset -eu\nroot=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)\nexec "$I247_CONFORMANCE_NODE" "$root/prefix/node_modules/i247/bin/i247.mjs" "$@"\n`, { mode: 0o755 });
     appendFileSync(process.env.GITHUB_ENV, `I247_PACKAGE_TEMP=${temp}\nI247_CONFORMANCE_BINARY=${adapter}\n`);
     retained = true; // The following CI matrix owns this job-scoped package.
   }
-  console.log('Packed offline installation: exact source SHA, help and config reference passed.');
+  console.log('Packed offline installation: version, hello, draft, config check, pinned update and both installer URLs passed.');
 } finally {
   if (!retained) rmSync(temp, { recursive: true, force: true });
 }

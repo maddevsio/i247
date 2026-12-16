@@ -53,15 +53,18 @@
     "vitest": "5.1.0"
   },
   "files": [
-    "bin/",
-    "scripts/build/",
-    "examples/config/",
+    "bin/i247.mjs",
+    "scripts/build/build.mjs",
+    "scripts/build/launcher-state.mjs",
+    "i247.bootstrap.yaml",
     "dist/",
-    "docs/",
-    "README.md",
     "!dist/.build-stamp.json",
     "!dist/code-quality/",
     "!dist/npm-cache-scenarios.json",
-    "i247.bootstrap.yaml"
+    "!dist/documentation/",
+    "!dist/test-progress/",
+    "!dist/quality/organisation-main.js",
+    "!dist/quality/organisation-main.js.map",
+    "!dist/quality/organisation-main.d.ts"
   ]
 }

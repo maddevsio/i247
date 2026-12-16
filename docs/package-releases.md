@@ -15,9 +15,8 @@ notes omit the section when no included PR supplies instructions.
 
 Run `I247_RELEASE_NOTES_PREVIEW=1 make release` to print the generated notes
 without creating a branch, PR or release. In preparation, both SHA links point
-to the integration commit. The publisher updates the linked source SHA to the
-checked package commit and retains the full SHA on the first line for existing
-installers. GitHub builds its Contributors section from the @mentions.
+to the integration commit. The publisher writes the checked package commit as the full SHA on the first
+line for existing installers and retains the Integration SHA link. GitHub builds its Contributors section from the @mentions.
 
 The suggested stable SemVer starts from the greater of the package version
 on `dev` and the highest remote stable `vX.Y.Z` tag. For `0.x` it increments
@@ -45,6 +44,15 @@ The publisher recognizes a merged internal `release/*` PR with a change to
 `RELEASE.md`. It reads the checked SHA from the successful Check run and
 uses that commit throughout packaging and publication. A later push to
 `main` does not change the selected SHA.
+
+Run `make package-check` to validate the publish selection from a clean checkout
+before installing dependencies or compiling. To validate an existing tarball,
+run `make package-check ARCHIVE=/path/to/i247.tgz` from the matching revision
+with the matching clean `dist/` (including its release stamp) and lockfile-resolved
+production dependencies installed. Release CI stages a clean compilation and
+production install and checks the tarball against both before uploading.
+The archive excludes compiled documentation, test progress, and the three
+`dist/quality/organisation-main` outputs. The archived README links to excluded repository files at the packaged source SHA.
 
 The release at tag `vX.Y.Z` publishes four assets:
 

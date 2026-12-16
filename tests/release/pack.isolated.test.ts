@@ -4,6 +4,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { run } from '../../scripts/build/launcher-state.mjs';
 
+import { stagePackage } from '../../src/release/package-stage.ts';
+
+vi.mock('../../src/release/package-stage.ts');
 vi.mock('../../scripts/build/launcher-state.mjs');
 const command = vi.mocked(run);
 const sha = 'f'.repeat(40);
@@ -31,19 +34,21 @@ afterEach(() => {
 });
 
 function pack(stamp: string, manifest = { name: 'i247', version }) {
-  command.mockReturnValueOnce(sha).mockReturnValueOnce('').mockImplementationOnce(() => {
-    writeFileSync(join(output, 'i247-0.1.4.tgz'), 'test archive');
-    return JSON.stringify([{ filename: 'i247-0.1.4.tgz' }]);
-  }).mockReturnValueOnce(JSON.stringify({ sha: stamp })).mockReturnValueOnce(JSON.stringify(manifest));
+  command.mockReturnValueOnce(sha).mockReturnValueOnce('').mockReturnValueOnce(JSON.stringify({ sha: stamp })).mockReturnValueOnce(JSON.stringify(manifest));
+  vi.mocked(stagePackage).mockImplementation(() => {
+    const archive = join(output, 'i247-0.1.4.tgz');
+    writeFileSync(archive, 'test archive');
+    return archive;
+  });
 }
 
 test('packages the selected revision and records the archive digest and exact pins', async () => {
   pack(sha);
   await import('../../src/release/pack.ts');
+  expect(stagePackage).toHaveBeenCalledWith(source, output, sha);
   expect(command.mock.calls).toEqual([
     [source, 'git', ['rev-parse', 'HEAD']],
-    [source, 'make', ['dependencies']],
-    [source, 'npm', ['pack', '--json', '--pack-destination', output]],
+    [source, 'git', ['status', '--porcelain']],
     [source, 'tar', ['-xOzf', join(output, 'i247-0.1.4.tgz'), 'package/dist/release.json']],
     [source, 'tar', ['-xOzf', join(output, 'i247-0.1.4.tgz'), 'package/package.json']],
   ]);
@@ -70,4 +75,10 @@ test('refuses an artifact with inconsistent source metadata', async () => {
 test.each([{ name: 'other', version }, { name: 'i247', version: '0.2.0' }])('rejects incorrect archive identity %o', async manifest => {
   pack(sha, manifest);
   await expect(import('../../src/release/pack.ts')).rejects.toThrow('wrong name or version');
+});
+
+test('refuses a checkout with unpublished changes', async () => {
+  command.mockReturnValueOnce(sha).mockReturnValueOnce(' M README.md');
+  await expect(import('../../src/release/pack.ts')).rejects.toThrow('clean source checkout');
+  expect(stagePackage).not.toHaveBeenCalled();
 });
