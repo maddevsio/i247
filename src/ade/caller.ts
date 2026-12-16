@@ -8,7 +8,7 @@ import { cliCommand } from '../runtime/cli-command.js';
 export type Caller =
   | { backend: null; sessionId: null; reason?: string }
   | { backend: 't3'; sessionId: string }
-  | { backend: 'orca'; sessionId: string; send: boolean };
+  | { backend: 'orca'; sessionId: string; send: string | false };
 
 const deadlineMs = 3000;
 const thread = z.object({ thread: z.object({
@@ -55,7 +55,7 @@ function orcaCaller(marker: string, env: NodeJS.ProcessEnv): Caller {
   const caller = parsed.data.result.caller;
   if (!sessionId || !caller || normalize(caller.orcaSessionId) !== sessionId) return unavailable('Orca did not confirm the advertised live native chat.');
   const help = probe(command, ['agent', 'send', '--environment', 'local', '--help'], process.cwd(), deadlineMs);
-  return { backend: 'orca', sessionId, send: Boolean(help && /Usage:.*agent send <id> <text>/.test(help) && help.includes('--environment')) };
+  return { backend: 'orca', sessionId, send: help && /Usage:.*agent send <id> <text>/.test(help) && help.includes('--environment') ? command : false };
 }
 
 export function resolveCaller(env = process.env): Caller {

@@ -21,7 +21,7 @@ it('reports unresolved caller evidence without offering a T3 launch', async () =
 it('checks Orca startup without a T3 prerequisite', async () => {
   ready();
   await withStartupFixture(async fixture => {
-    const result = await inspectStartup(fixture.path, { backend: 'orca', sessionId: 'chat', send: true });
+    const result = await inspectStartup(fixture.path, { backend: 'orca', sessionId: 'chat', send: '/orca-ide' });
     expect(result.step).toBe('ade');
     expect(result.hostAction).toBeUndefined();
     expect(vi.mocked(probe).mock.calls.some(([cmd]) => cmd.endsWith('t3'))).toBe(false);

@@ -13,7 +13,7 @@ export function contactHint(caller: Caller, role: string, recipient?: Session): 
     return `Reconcile the active Orca dispatch for ${role} before contacting its registered terminal ${recipient.sessionId}.`;
   }
   if (caller.backend === 'orca' && caller.send) {
-    return `Contact ${role} via \`orca-ide agent send ${quote(recipient.sessionId)} '<message>' --environment local\`.`;
+    return `Contact ${role} via \`${quote(caller.send)} agent send ${quote(recipient.sessionId)} '<message>' --environment local\`.`;
   }
   return `Contact ${role} from Orca in its registered native chat ${recipient.sessionId}; verify the Orca messaging capability before sending.`;
 }

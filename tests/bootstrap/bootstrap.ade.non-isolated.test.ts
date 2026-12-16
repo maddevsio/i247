@@ -17,7 +17,7 @@ it('renders the same configured destination for each caller and retains T3 launc
   expect(t3.launch[0]?.hostTool).toBe('delegate_task');
 
   const orca = readStartupBriefing(startupContext(config, 'coordinator', config.id, undefined, undefined, false,
-    { backend: 'orca', sessionId: 'caller', send: true }));
+    { backend: 'orca', sessionId: 'caller', send: '/orca-ide' }));
   expect(orca.communication).toContain('in its registered T3 session');
   expect(orca.communication).toContain('registered-t3');
   expect(orca.launch[0]).not.toHaveProperty('hostTool');
@@ -56,11 +56,11 @@ it('routes actual startup briefings using the recipient backend and role binding
     { backend: 'orca', sessionId: 'orca-coordinator', surface: 'chat' });
   registerBinding(config, 'supervisor', 'orca-supervisor', 'verified chat fixture', undefined,
     { backend: 'orca', sessionId: 'orca-supervisor', surface: 'chat' });
-  const orca = { backend: 'orca', sessionId: 'caller', send: true } as const;
+  const orca = { backend: 'orca', sessionId: 'caller', send: '/orca-ide' } as const;
   const brief = (role: string, caller: Caller) =>
     readStartupBriefing(startupContext(config, role, config.id, undefined, undefined, false, caller)).communication;
-  expect(brief('implementer', orca)).toContain("`orca-ide agent send 'orca-coordinator' '<message>' --environment local`");
-  expect(brief('coordinator', orca)).toContain("`orca-ide agent send 'orca-supervisor' '<message>' --environment local`");
+  expect(brief('implementer', orca)).toContain("`'/orca-ide' agent send 'orca-coordinator' '<message>' --environment local`");
+  expect(brief('coordinator', orca)).toContain("`'/orca-ide' agent send 'orca-supervisor' '<message>' --environment local`");
   expect(brief('implementer', { backend: 't3', sessionId: 'caller' })).toContain('registered native chat orca-coordinator');
   expect(brief('implementer', { backend: null, sessionId: null })).toContain('using its registered session');
   expect(brief('implementer', { ...orca, send: false })).toContain('verify the Orca messaging capability');
