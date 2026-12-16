@@ -137,10 +137,10 @@ it('does not resurrect the old application record after state reconciliation dur
   expect(applicationStore(s.config).read()).toBeUndefined();
 });
 
-it('keeps a concurrent definitive observation when the earlier wait times out', () => {
+it.each(['timed_out', 'unproven'])('keeps concurrent success when the earlier wait returns %s', status => {
   const s = scenario(receipt('request'), () => {
     expect(s.apply().announcement.status).toBe('succeeded');
-    return wait('timed_out');
+    return wait(status);
   }, wait('done', { turn: 'own', outcome: 'success' }));
   expect(s.apply().announcement.status).toBe('succeeded');
   expect(s.calls.filter(args => args[1] === 'send')).toHaveLength(1);
@@ -151,4 +151,28 @@ it('retains an ID in a structured pre-admission refusal without starting a wait'
   s.apply();
   expect(s.read().orcaNotice).toMatchObject({ requestId: 'request', admission: 'refused', turn: 'unknown' });
   expect(s.calls).toHaveLength(1);
+});
+
+it.each([
+  { ok: true, result: { receipt: { requestId: 'request', orcaSessionId: 12 } } },
+  { ok: false, error: { data: { orchestrationRequestId: 'request', requestId: 12 } } },
+])('recovers a valid request ID from a malformed response %j', send => {
+  const s = scenario(send, wait('unproven'), wait('done', { turn: 'own', outcome: 'success' }));
+  expect(s.apply().announcement.status).toBe('unknown');
+  expect(s.read().orcaNotice).toMatchObject({ requestId: 'request', admission: 'unknown' });
+  expect(s.apply().announcement.status).toBe('succeeded');
+  expect(s.apply().announcement.status).toBe('succeeded');
+  expect(s.calls.map(args => args.slice(1, 3))).toEqual([
+    ['send', 'chat'], ['wait', 'request'], ['wait', 'request'],
+  ]);
+});
+
+it('lets verified success settle after a concurrent inconclusive observation', () => {
+  const s = scenario(receipt('request'), () => {
+    expect(s.apply().announcement.status).toBe('unknown');
+    return wait('done', { turn: 'own', outcome: 'success' });
+  }, wait('unproven'));
+  expect(s.apply().announcement.status).toBe('succeeded');
+  expect(s.apply().announcement.status).toBe('succeeded');
+  expect(s.calls).toHaveLength(3);
 });

@@ -2,7 +2,7 @@ import { orcaExecutable } from '../ade/caller.js';
 import { observeOrcaChat, sendOrcaChat } from '../ade/orca-messaging.js';
 import { applicationReport, renderApplication } from '../config/application.js';
 import type { applicationStore } from '../config/application-store.js';
-import type { ApplicationState } from '../config/state/application-schema.js';
+import type { ApplicationState, OrcaNotice } from '../config/state/application-schema.js';
 
 type Store = ReturnType<typeof applicationStore>;
 
@@ -22,9 +22,13 @@ export function claimOrcaNotice(project: string, state: ApplicationState, save: 
   save(state);
 }
 
+function unsettled(notice: OrcaNotice) {
+  return notice.admission !== 'refused' && (notice.turn === 'pending' || notice.turn === 'unknown');
+}
+
 export function observeOrcaNotice(store: Store, state: ApplicationState) {
   const notice = state.orcaNotice;
-  if (!notice?.requestId || notice.turn !== 'pending' || notice.admission === 'refused') return state;
+  if (!notice?.requestId || !unsettled(notice)) return state;
   const cli = orcaExecutable(process.env);
   if (!cli) return state;
   const outcome = observeOrcaChat(cli, { ...notice, requestId: notice.requestId });
@@ -32,8 +36,9 @@ export function observeOrcaNotice(store: Store, state: ApplicationState) {
     if (!current) return state;
     const matched = current.orcaNotice?.id === notice.id ? current.orcaNotice :
       current.supersededNotices?.find(item => item.id === notice.id);
-    if (matched?.turn === 'pending') {
-      Object.assign(matched, outcome);
+    if (matched && unsettled(matched)) {
+      if (outcome.admission !== 'unknown') matched.admission = outcome.admission;
+      matched.turn = outcome.turn;
       save(current);
     }
     return current;

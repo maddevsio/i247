@@ -88,7 +88,7 @@ function announcementReport(state: ApplicationState) {
   const { current, pending, orcaNotice: notice, supersededNotices } = state;
   if (notice) {
     let next = null;
-    if (notice.requestId && notice.turn === 'pending' && notice.admission !== 'refused') {
+    if (notice.requestId && ['pending', 'unknown'].includes(notice.turn) && notice.admission !== 'refused') {
       next = 'Repeat config apply to observe the saved Orca request.';
     } else if (notice.turn !== 'succeeded') {
       next = 'Reconcile the Orca receipt before any manual retry.';

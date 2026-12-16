@@ -18,8 +18,15 @@ const envelope = z.object({
   }).optional(),
 });
 
+const receiptFields = z.object({
+  result: z.object({ receipt: z.object({ requestId: id.optional().catch(undefined) }).optional().catch(undefined) }).optional().catch(undefined),
+  error: z.object({ data: z.object({
+    orchestrationRequestId: id.optional().catch(undefined), requestId: id.optional().catch(undefined),
+  }).optional().catch(undefined) }).optional().catch(undefined),
+});
+
 function decode(raw: string | null) {
-  try { return envelope.safeParse(JSON.parse(String(raw))).data; }
+  try { return JSON.parse(String(raw)) as unknown; }
   catch { return undefined; }
 }
 
@@ -46,14 +53,16 @@ function admission(reply: Reply | undefined, sessionId: string): Admission {
 }
 
 export function sendOrcaChat(cli: string, sessionId: string, text: string): Pick<OrcaNotice, 'admission' | 'requestId'> {
-  const reply = invoke(cli, ['agent', 'send', sessionId, text], sendDeadlineMs);
-  const data = reply?.error?.data;
-  const requestId = reply?.result?.receipt?.requestId ?? data?.orchestrationRequestId ?? data?.requestId;
+  const raw = invoke(cli, ['agent', 'send', sessionId, text], sendDeadlineMs);
+  const reply = envelope.safeParse(raw).data;
+  const fields = receiptFields.safeParse(raw).data;
+  const data = fields?.error?.data;
+  const requestId = fields?.result?.receipt?.requestId ?? data?.orchestrationRequestId ?? data?.requestId;
   return { admission: admission(reply, sessionId), ...(requestId && { requestId }) };
 }
 
 export function observeOrcaChat(cli: string, notice: OrcaNotice & { requestId: string }): Pick<OrcaNotice, 'admission' | 'turn'> {
-  const reply = invoke(cli, ['agent', 'wait', notice.requestId, '--timeout', '1'], waitDeadlineMs);
+  const reply = envelope.safeParse(invoke(cli, ['agent', 'wait', notice.requestId, '--timeout', '1'], waitDeadlineMs)).data;
   if (!reply) return { admission: notice.admission, turn: 'pending' };
   const result = reply.result;
   if (!reply.ok || result?.requestId !== notice.requestId ||
