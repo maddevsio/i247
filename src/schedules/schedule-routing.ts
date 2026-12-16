@@ -5,7 +5,7 @@ import { type DigestMessage, type SendDriver } from './schedule-driver.js';
 import { deliverT3Digest, previewT3Digest } from '../runtime/t3-digest-delivery.js';
 
 export function scheduleThread(project: FactoryConfig, role: string) {
-  return resolveBinding(project, role).threadId;
+  return resolveBinding(project, role).session?.sessionId;
 }
 
 type DigestRoute = { id: string; role: string; steer: boolean };
@@ -18,7 +18,7 @@ export async function previewMessage(config: FactoryConfig, route: DigestRoute, 
   driver?: SendDriver, preview?: PreviewResult) {
   const proposal = { ...message, status: 'dry-run' as const };
   if (!preview) return proposal;
-  const text = driver ? message.message : await previewT3Digest({
+  const text = driver || resolveBinding(config, route.role).session?.backend === 'orca' ? message.message : await previewT3Digest({
     threadId: message.threadId, text: message.message, scope: digestScope(config, route.id), steer: route.steer,
   });
   if (text === undefined) {

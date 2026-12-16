@@ -1,8 +1,9 @@
 # Schedules and observed backend state
 
-One configuration declares both T3 model wake-ups and i247 sensor digests.
-Declarations are desired intent, not proof of an installed task or running process.
-T3 owns model execution; the existing i247 foreground loop owns sensor passes.
+One configuration declares native T3 and Orca prompt timers and i247 sensor
+digests. Use actual backend observations to verify the installed timer or running
+process. The T3 and Orca timers dispatch prompts. The existing i247 foreground
+loop owns sensor passes.
 Agents act on observed facts; missing observations remain unknown.
 
 Configure one trial first. Add `scheduling` at the root of the selected single-project config:
@@ -18,7 +19,7 @@ scheduling:
       enabled: true
       delivery: queue
       steerWhen: urgent
-      timing: { kind: interval, intervalSeconds: 300 }
+      timing: { kind: interval, interval: 5m }
       audience: [supervisor, coordinator]
       contents:
         kind: sensors
@@ -34,7 +35,7 @@ are deliberate config pins; they take precedence and report mismatches.
 
 ## Inventory, actual receipts and T3 wake-ups
 
-Read both backends through the same inventory:
+Read the configured backends through the same inventory:
 
 ```sh
 i247 schedule status --config /absolute/factory.yaml --format json
@@ -49,7 +50,7 @@ receipts remain in history; unknown retirement does not authorize a replacement.
 A T3 declaration uses `backend: t3`, an explicit owner and audience, and
 `contents: { kind: prompt, prompt: ... }` or
 `contents: { kind: context, reference: ... }` with a configured context key.
-Recurring timing is `kind: interval` with `intervalSeconds` (at least 60 for T3);
+Recurring timing is `kind: interval` with a duration such as `interval: 5m` (at least 60 seconds for T3);
 one-shot timing is `kind: once` with an ISO `at` timestamp.
 The owner manages intent; the audience identifies recipients, not new authority.
 
@@ -424,3 +425,85 @@ A successful read can return an empty list. Discovery, protocol, authentication,
 missing thread and disconnected transport failures exit with a diagnostic.
 Requests and subprocesses have timeouts. Run the same command again after
 reconnecting to obtain a new observation.
+
+## Local Orca bot chat timers and digests
+
+Use the registered local Orca 1.4.311 CLI and an explicitly bound role. The
+exact bot chat timer uses the chat's agent and settings. Configure one owner
+per schedule. The owner can be a different role from the recipient.
+
+```yaml
+scheduling:
+  command: [t3]
+  schedules:
+    native-bot-test:
+      backend: orca
+      owner: supervisor
+      audience: [supervisor]
+      timing: {kind: interval, interval: 5m}
+      contents: {kind: prompt, prompt: "Run the supervisor pass."}
+    supervisor-feed:
+      backend: i247
+      owner: coordinator
+      audience: [supervisor]
+      timing: {kind: interval, interval: 15m}
+      contents: {kind: sensors, sensors: [schedule-health], condition: changed}
+```
+
+Use an existing configured sensor in place of `schedule-health` when needed.
+Orca intervals use UTC slots. Five minutes maps to `*/5 * * * *` and one hour
+maps to `0 * * * *`. Choose whole minutes that divide 60 evenly. Existing
+`intervalSeconds` declarations continue to load. Supply one timing spelling.
+
+List the open bot chats with `orca-ide bot chats --bot BOT --environment local
+--json`. Verify the exact chat ID and record the recipient using the
+[Orca role binding procedure](configuration.md#orca-role-sessions). A closed chat
+requires explicit recovery of the binding. An existing T3 pin must be resolved
+before changing the recipient backend.
+
+Run `i247 schedule apply --config PATH --id native-bot-test --role supervisor
+--session OWNER_SESSION` from the installed launcher. Apply uses
+`orca-ide automations create --disabled --bot BOT --runs-in chat:CHAT_ID`
+with the configured prompt, UTC cadence and scheduled admission command.
+It checks `automations show` before enabling by ID. After an interrupted create,
+repeat apply only after checking `automations list` for the exact managed name
+and `automations show ID` for the matching target, prompt, cadence and precheck.
+Multiple matches require operator reconciliation by ID.
+
+Use `i247 schedule status --config PATH` to obtain the automation ID, target,
+next run and last natural firing. Inspect `orca-ide automations runs --id ID
+--environment local --json` for the scheduled run ID, chat session and outcome.
+Confirm the prompt and completed response in that chat. Without correlated chat
+evidence the role turn is unknown. Orca's direct **Run now** bypasses precheck
+and is an operator override. Use natural scheduled firings for proof.
+
+For pause, set `enabled: false` and apply. Apply also reconciles STOP by
+disabling the observed timer by ID. The native scheduled precheck checks the
+selected installation and current STOP, owner and target before admission.
+Verify the disabled readback and drain previously admitted runs before
+retirement. If configuration already names a replacement backend, restore the
+prior declaration long enough for its owner to apply the disable and record the
+retired receipt before selecting the replacement. Native apply shares the local
+scheduler writer lock. If a foreground loop holds it, stop that loop cleanly
+before applying, then restart the same loop. To resume, clear STOP under the
+normal installation procedure,
+enable the declaration and apply again. After restart, inspect the same
+automation ID and binding before resuming. If the timer or chat is unavailable,
+retain the prior identity and reconcile it before adopting a replacement.
+
+For the digest, run the existing `i247 schedule loop --config PATH` and inspect
+the schedule outcome. The loop evaluates sensors and sends only when the
+condition matches. Orca delivery saves the request ID when available. Use
+`orca-ide agent wait REQUEST_ID --timeout 1 --environment local --json` to inspect
+the admitted turn. Unresolved requests hold delivery until reconciled. If the
+send response omitted the request ID, inspect the original chat and preserve
+the unknown intent instead of automatically resending. Pause the digest via
+`enabled: false` or installation STOP, and restart the same configured loop to
+resume. Keep the existing schedule cache for delivery recovery.
+
+Workspace automation is a separate optional role setup. The Orca trial used
+`--workspace WORKSPACE --workspace-mode existing --reuse-session` and observed
+two natural runs in the same workspace and session. Restart continuity was
+untested. Verify and bind the actual session before permitting managed role
+writes. A replacement session requires a fresh verified binding. The managed
+native apply path above targets an exact existing bot chat.

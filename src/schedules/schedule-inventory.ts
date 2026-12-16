@@ -33,8 +33,8 @@ export function scheduleInventory(config: Config, declarations: unknown, context
         && core!.pending.some(pending => pending.id === value.obligationId));
       const expected = expectedScheduleState(core, entry.enabled, completed, mandatory);
       return { id, desired: entry, expected, mandatory, expectedRevision: effectiveScheduleRevision(config, entry),
-        owner: bindingFor(entry.owner, context.bindings),
-        recipients: entry.audience.map(role => bindingFor(role, context.bindings)),
+        owner: bindingFor(entry.owner, context.bindings, entry.backend),
+        recipients: entry.audience.map(role => bindingFor(role, context.bindings, entry.backend)),
         observations: observations.map(value => publicObservation(value, entry.audience)), procedure: procedure(entry, config),
       };
     }) };
@@ -67,11 +67,14 @@ function publicContents(contents: NonNullable<ScheduleObservation['contents']>):
   return { kind: 'sensors', sensors: [...contents.sensors], condition: contents.condition };
 }
 
-function bindingFor(role: string, bindings: ScheduleInventoryContext['bindings']) {
+function bindingFor(role: string, bindings: ScheduleInventoryContext['bindings'], backend: ScheduleDeclaration['backend']) {
   const binding = Object.hasOwn(bindings, role) ? bindings[role] : undefined;
-  return { role, route: 'session', threadId: binding?.threadId ?? null, provenance: binding?.provenance ?? 'unresolved',
-    mismatch: binding?.mismatch ?? false, stale: binding?.registered?.status === 'stale',
-    stateAvailable: binding?.stateStatus === 'available' };
+  if (!binding) return { role, route: 'session', threadId: null, provenance: 'unresolved',
+    mismatch: false, stale: false, stateAvailable: false };
+  const session = backend === 't3' ? undefined : binding.session;
+  return { role, route: 'session', threadId: session?.sessionId ?? binding.threadId ?? null,
+    ...(session?.backend === 'orca' && { backend: session.backend }), provenance: binding.provenance,
+    mismatch: binding.mismatch, stale: binding.registered?.status === 'stale', stateAvailable: binding.stateStatus === 'available' };
 }
 
 export function completedOnce(observation: ScheduleObservation, core: NonNullable<ScheduleInventoryContext['core']>) {
@@ -84,6 +87,8 @@ export function completedOnce(observation: ScheduleObservation, core: NonNullabl
 function procedure(entry: ScheduleDeclaration, config: Config) {
   if (entry.backend === 'i247') return { modelInput: null,
     steps: ['Use the existing i247 schedule run/loop after reconciliation; do not start a second loop.'] };
+  if (entry.backend === 'orca') return { modelInput: entry.contents.prompt,
+    steps: ['Apply the native Orca timer against the verified bot chat binding.'] };
   const modelInput = entry.contents.kind === 'prompt' ? entry.contents.prompt
     : `Use configured context ${entry.contents.reference}: ${config.context[entry.contents.reference]}`;
   return { modelInput, steps: [

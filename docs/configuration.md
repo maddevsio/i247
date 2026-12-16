@@ -497,8 +497,15 @@ Delegates require `parent` naming a configured role. Keep
 Use unit-bearing values such as `policy.ciWaitInitial: 15s`,
 `tasks.stall.after: 1h` and `verification.quick.timeout: 20m`. Supported
 suffixes are `ms`, `s`, `m`, `h` and `d`. Previous numeric fields still
-load in their original units. Supply one spelling per field. Schedule timing
-continues to use `intervalSeconds`.
+load in their original units. Supply one spelling per field. Schedule timing accepts `timing: {kind: interval, interval: 15m}`.
+Legacy `intervalSeconds: 900` produces the same timing. Schedule intervals
+resolve to whole seconds within the configured limits.
+
+| Timer owner | Content kinds | Run settings and destination |
+| --- | --- | --- |
+| `t3` | `prompt`, `context` | Native T3 timer settings and bound T3 sessions. Context references render as text. |
+| `orca` | `prompt` | One verified local bot chat with its existing agent settings. A whole-minute UTC interval must divide an hour. |
+| `i247` | `sensors` | Configured sensors, `changed` or `threshold`, and digest options. The recipient can be bound in T3 or Orca. |
 
 Validate the proposed YAML on a copy with `i247 config check --config PATH`.
 Retain the previous YAML for rollback to an older runtime. The loader preserves

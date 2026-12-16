@@ -54,7 +54,7 @@ const binding = z.union([
 /** Actual backend readbacks only. Desired declarations do not establish these facts. */
 export const scheduleObservationSchema = z.strictObject({
   installationId: z.uuid(), scheduleId: z.string().regex(/^[a-z][a-z0-9_-]*$/),
-  backend: z.enum(['t3', 'i247']), schedulerId: z.string().trim().min(1).max(persistedLimits.schedulerIdLimit),
+  backend: z.enum(['t3', 'i247', 'orca']), schedulerId: z.string().trim().min(1).max(persistedLimits.schedulerIdLimit),
   processInstance: text.optional(),
   invocation: z.strictObject({
     launcher: text.refine(isAbsolute),

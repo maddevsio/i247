@@ -12,7 +12,7 @@ const finding = (status: Health, action: boolean, reason: string): Finding => ({
 
 type Writer = Pick<CoreState['guards'][string], 'pid' | 'processInstance'>;
 
-function external(row: Row) { return row.desired.backend === 't3'; }
+function external(row: Row) { return row.desired.backend !== 'i247'; }
 
 /** Classify independent timer observations and the current built-in writer's outcomes. */
 export function scheduleHealth(inventory: ScheduleInventory, now: number, writer?: Writer) {

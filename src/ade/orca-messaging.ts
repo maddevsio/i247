@@ -61,7 +61,7 @@ export function sendOrcaChat(cli: string, sessionId: string, text: string): Pick
   return { admission: admission(reply, sessionId), ...(requestId && { requestId }) };
 }
 
-export function observeOrcaChat(cli: string, notice: OrcaNotice & { requestId: string }): Pick<OrcaNotice, 'admission' | 'turn'> {
+export function observeOrcaChat(cli: string, notice: OrcaNotice & { requestId: string }): Required<Pick<OrcaNotice, 'admission' | 'turn'>> {
   const reply = envelope.safeParse(invoke(cli, ['agent', 'wait', notice.requestId, '--timeout', '1'], waitDeadlineMs)).data;
   if (!reply) return { admission: notice.admission, turn: 'pending' };
   const result = reply.result;
@@ -72,7 +72,7 @@ export function observeOrcaChat(cli: string, notice: OrcaNotice & { requestId: s
   return turnOutcome(result, notice.admission);
 }
 
-function turnOutcome(result: NonNullable<Reply['result']>, admission: Admission): Pick<OrcaNotice, 'admission' | 'turn'> {
+function turnOutcome(result: NonNullable<Reply['result']>, admission: Admission): Required<Pick<OrcaNotice, 'admission' | 'turn'>> {
   if (result.status === 'timed_out') return { admission: 'accepted', turn: 'pending' };
   if (result.status === 'refused') {
     return result.reason === 'send_refused' ? { admission: 'refused', turn: 'unknown' } : { admission: 'accepted', turn: 'failed' };

@@ -1,3 +1,4 @@
+import { requireRetiredOwners } from './orca-schedule.js';
 import { loadedRuntime } from '../runtime/loaded-runtime.js';
 import { isAbsolute } from 'node:path';
 import { audienceDigest, quietReason } from './schedule-digest.js';
@@ -22,6 +23,7 @@ import { scheduledTeamAdvice } from '../sensors/team-advice.js';
 import { teamAdviceSettings } from '../config/sensor-config.js';
 import { schedulerOwnership } from './schedule-ownership.js';
 import { collectSchedule, observeSchedule, type ScheduleAcquisitions } from './schedule-acquisition.js';
+import { reconcileOrcaDigest, sendOrcaDigest, verifyOrcaDispatch } from './schedule-orca-digest.js';
 import { T3DispatchRefused } from '../t3/orchestration-rpc.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver; preview?: Preview }
@@ -30,12 +32,12 @@ type Report = NonNullable<DigestMessage['digest']>;
 type Store = ReturnType<typeof scheduleStore>;
 type AudienceContext = { state: ScheduleState; store: Store; now: number; dryRun: boolean; driver?: SendDriver; core?: CoreState; observations: ScheduleAcquisitions; preview?: PreviewResult; force?: boolean; prepared: Map<string, { roles: string[]; report: Report }>; invocation?: { launcher: string; sha?: string } };
 
-function currentAudienceThread(config: FactoryConfig, id: string, role: string) {
+function currentAudienceSession(config: FactoryConfig, id: string, role: string) {
   const binding = resolveBinding(config, role);
   if (binding.mismatch || binding.registered?.status === 'stale' || binding.stateStatus !== 'available') throw new VerbRefusal(`Schedule ${id}: reconcile obsolete or unavailable binding for ${role} before acquisition or delivery`);
-  const threadId = scheduleThread(config, role);
-  if (!threadId) throw new VerbRefusal(`Schedule ${id}: no thread for ${role}`);
-  return threadId;
+  const session = binding.session;
+  if (!session) throw new VerbRefusal(`Schedule ${id}: no thread for ${role}`);
+  return session;
 }
 
 function acquiredCycle(config: FactoryConfig, report: Report, context: AudienceContext): AcquiredSense {
@@ -72,7 +74,7 @@ function newDigestReceipt(context: AudienceContext, key: string, comparison: Ret
   send: boolean, teamAdvice: ScheduleState[string]['teamAdvice']) {
   const previous = context.state[key];
   const dispatchUnconfirmed = send ? undefined : previous?.dispatchUnconfirmed;
-  context.state[key] = { at: context.now, ...comparison, active, failed: send || Boolean(dispatchUnconfirmed), dispatchUnconfirmed, teamAdvice };
+  context.state[key] = { at: context.now, ...comparison, active, failed: send || Boolean(dispatchUnconfirmed), dispatchUnconfirmed, teamAdvice, orca: send ? undefined : previous?.orca };
   if (!context.dryRun) context.store.save(context.state);
   return send;
 }
@@ -93,9 +95,11 @@ function withCapacityPolicy(config: FactoryConfig, project: string, report: Repo
 async function runAudience(config: FactoryConfig, project: string, id: string, settings: Schedule, role: string,
   context: AudienceContext, cycle: AcquiredSense) {
   const { state, store, now, dryRun, driver } = context;
-  const threadId = currentAudienceThread(config, id, role);
+  const session = currentAudienceSession(config, id, role);
+  const threadId = session.sessionId;
   const key = audienceKey(id, settings, role, threadId);
   const previous = state[key];
+  const orca = session.backend === 'orca' && !driver;
   const capacityDetail = config.roles[role]?.permissions.includes('supervision.read') === true;
   const evaluation = withCapacityPolicy(config, project, await sense(config, project, undefined, role, cycle));
   const scheduled = scheduledAdvice(config, evaluation, cycle, previous, role);
@@ -114,6 +118,11 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const route = { id, role, steer };
   if (dryRun) return previewMessage(config, route, message, context.driver, context.preview);
   const receipt = state[key];
+  if (orca) {
+    verifyOrcaDispatch(config, id, role, threadId, now);
+    sendOrcaDigest(context, receipt, threadId, message.message);
+    return { ...message, status: 'sent' as const };
+  }
   const sender = scheduleDriver(config, route, () => {
     receipt.dispatchUnconfirmed = true;
     store.save(state);
@@ -179,7 +188,8 @@ function admittedSchedules(config: FactoryConfig, core: CoreState | undefined, w
 
 function dueAudiences(config: FactoryConfig, id: string, settings: Schedule, context: AudienceContext) {
   return settings.audience.filter(role => {
-    const thread = currentAudienceThread(config, id, role);
+    const thread = currentAudienceSession(config, id, role).sessionId;
+    if (!context.driver && !reconcileOrcaDigest(context, id, role, thread)) return false;
     const previous = context.state[audienceKey(id, settings, role, thread)];
     return scheduleDue(settings, previous, context.now, context.force);
   });
@@ -189,6 +199,7 @@ async function prepareDueSnapshots(config: FactoryConfig, project: string, selec
   const failures = new Map<string, unknown>();
   for (const [id, settings] of selected) {
     try {
+      requireRetiredOwners(context.core, id, 'i247');
       const due = dueAudiences(config, id, settings, context);
       previewAudiences(context.preview, settings.audience.filter(role => !due.includes(role)), 'not due');
       if (!due.length) continue;

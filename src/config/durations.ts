@@ -16,6 +16,7 @@ const fields = [
   ['githubReadiness', { progressLimitMs: milliseconds }],
   ['capacity.throttle.providers.*.windows[]', { windowMinutes: minutes }],
   ['verification.*', { timeoutMs: milliseconds }],
+  ['scheduling.schedules.*.timing', { intervalSeconds: millisecondsPerSecond }],
   ['scheduling.schedules.*', { digestBudgetMs: milliseconds }],
   ['sensors.*', { timeoutMs: milliseconds, waitingMinutes: minutes, windowDays: days, historyDays: days }],
   ['sensors.*.briefing', { timeoutMs: milliseconds }],
@@ -23,7 +24,7 @@ const fields = [
 ] as const;
 
 function durationName(internal: string) {
-  return internal.replace(/(?:Ms|Minutes|Hours|Days)$/, '');
+  return internal.replace(/(?:Ms|Minutes|Hours|Days|Seconds)$/, '');
 }
 
 /** Map the schema's legacy numeric paths to their YAML duration spellings. */

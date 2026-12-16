@@ -1,3 +1,5 @@
+import { observedOrcaDigests } from './schedule-orca-digest.js';
+import { admitOrcaSchedule, inspectOrcaSchedule } from './orca-schedule.js';
 import { renderSensorDiagnostics } from '../sensors/sensor-diagnostics.js';
 import { loadConfig } from '../config/file.js';
 import type { CliContext } from '../cli/input.js';
@@ -40,7 +42,7 @@ function previewOptions(command: string, values: CliContext['values']) {
     throw new VerbRefusal('--force, --diagnostics and --override require schedule run --id with --dry-run');
   }
   if (!focused) {
-    if (values.id && command !== 'apply') throw new VerbRefusal('--id requires schedule apply or schedule run --dry-run');
+    if (values.id && !['apply', 'admit'].includes(command)) throw new VerbRefusal('--id requires schedule apply or schedule run --dry-run');
     return;
   }
   return { id: focused, force: values.force === true, diagnostics: values.diagnostics === true,
@@ -78,10 +80,36 @@ function runLoopCli(config: FactoryConfig, project: string, values: CliContext['
     tick, values['dry-run'] === true, values.config, brief && (active => output(null, () => brief(active))));
 }
 
+function reportStatus(config: FactoryConfig, output: CliContext['output']) {
+  const result = scheduleStatus(config);
+  const orca = result.schedules.filter(row => row.desired.backend === 'orca').map(row => inspectOrcaSchedule(config, row.id));
+  const orcaDigests = result.schedules.some(row => row.desired.backend === 'i247' &&
+    row.recipients.some(target => 'backend' in target && target.backend === 'orca')) ? observedOrcaDigests(config.root) : [];
+  const projected = { ...result, ...(orca.length && { orca }), ...(orcaDigests.length && { orcaDigests }) };
+  output(projected, () => renderStatus(result) + orca.map(renderOrcaTimer).join('') +
+    orcaDigests.map(row => `${row.schedule}: ${row.role} · Orca ${row.sessionId} · firing ${row.at} · request ${row.requestId ?? 'unknown'} · role turn: ${row.turn}\n`).join(''));
+}
+
+function renderOrcaTimer(row: ReturnType<typeof inspectOrcaSchedule>) {
+  if (row.status !== 'observed') return `${row.id}: Orca ${row.status} ${'reason' in row ? row.reason : ''}\n`;
+  return `${row.id}: Orca ${row.timerId} · ${row.enabled ? 'enabled' : 'disabled'} · next ${row.nextRunAt ?? 'unknown'}\nTarget: ${row.target.role} · Orca ${row.target.sessionId ?? 'unknown'}\nLast firing: ${row.firing?.id ?? 'unknown'} · role turn: ${row.firing?.turn ?? 'unknown'}\n`;
+}
+
+function admitFromCli(config: FactoryConfig, values: CliContext['values']) {
+  if (!values.id || values['input-file'] || values['dry-run'] || values['tick-seconds'] || values.project !== config.id) {
+    throw new VerbRefusal('schedule admit requires the selected installation and schedule ID');
+  }
+  admitOrcaSchedule(config, values.id);
+}
+
 export async function runScheduleCli({ values, positionals, output }: CliContext) {
-  if (!values.config || !values.project || positionals.length !== schedulePositionals || !['run', 'loop', 'status', 'bind', 'apply'].includes(positionals[1])) throw new VerbRefusal('schedule run|loop|status|bind|apply requires config and project');
+  if (!values.config || !values.project || positionals.length !== schedulePositionals || !['run', 'loop', 'status', 'bind', 'apply', 'admit'].includes(positionals[1])) throw new VerbRefusal('schedule run|loop|status|bind|apply requires config and project');
   const preview = previewOptions(positionals[1], values);
   const config = loadConfig(values.config);
+  if (positionals[1] === 'admit') {
+    admitFromCli(config, values);
+    return;
+  }
   if (positionals[1] === 'apply') return applyT3ScheduleCli(config, values, output);
   if (positionals[1] === 'bind') {
     const result = bindFromFile(config, values);
@@ -91,8 +119,7 @@ export async function runScheduleCli({ values, positionals, output }: CliContext
   if (values['input-file']) throw new VerbRefusal('--input-file requires schedule bind');
   if (positionals[1] === 'status') {
     if (values['tick-seconds'] || values['dry-run']) throw new VerbRefusal('schedule status observes only; no loop or execution options');
-    const result = scheduleStatus(config);
-    output(result, () => renderStatus(result));
+    reportStatus(config, output);
     return;
   }
   if (positionals[1] === 'loop') return runLoopCli(config, values.project, values, output);

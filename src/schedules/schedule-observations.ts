@@ -19,6 +19,7 @@ import { processInstance } from '../platform/process-instance.js';
 export function bindScheduleObservation(config: FactoryConfig, actor: Actor, input: unknown, now = Date.now()) {
   authorize(config, actor, 'config.operational');
   const receipt = scheduleObservationSchema.parse(input);
+  if (receipt.backend === 'orca') throw new VerbRefusal('Use schedule apply for verified local Orca automation receipts');
   const desired = config.scheduling?.schedules[receipt.scheduleId];
   if (!desired || desired.backend !== receipt.backend) throw new VerbRefusal('Schedule receipt must name a configured schedule and its backend');
   if (actor.role !== desired.owner) throw new VerbRefusal('Only the declared schedule owner may bind its observed receipt');
@@ -36,7 +37,7 @@ function verifyProcess(receipt: ScheduleObservation) {
   if (actual.state !== 'running' || actual.identity !== receipt.processInstance) throw new VerbRefusal('Scheduler process is absent, foreign or unavailable; preserve its binding and register an unavailable/disabled observation with actual process instance');
 }
 
-function saveObservation(config: FactoryConfig, receipt: ScheduleObservation) {
+export function saveObservation(config: FactoryConfig, receipt: ScheduleObservation) {
   return coreStore(config).update((state, save) => {
     if (!state || state.lifecycle !== 'initialized') throw new VerbRefusal('Initialize or restore installation state before binding a scheduler receipt');
     if (receipt.installationId !== state.installation.id) throw new VerbRefusal('Foreign installation scheduler receipt refused');
@@ -140,11 +141,19 @@ export function runnerScheduleCompleted(core: CoreState | undefined, id: string,
     && (completedOnce(receipt, core) || Boolean(receipt.completedAt && receipt.lastAttempt?.result === 'success')));
 }
 
+function runnerRecipients(config: FactoryConfig, roles: string[]) {
+  return Object.fromEntries(roles.flatMap(role => {
+    const session = resolveBinding(config, role).session;
+    return session ? [[role, session.sessionId]] : [];
+  }));
+}
+
 /** Called by the actual foreground runner after its pass, never inferred from a desired declaration. */
 export function recordRunnerObservation(config: FactoryConfig, id: string, settings: Extract<ScheduleDeclaration, { backend: 'i247' }>,
   execution: { now: number; enabled: boolean; nextRunAt: string | null; lastAttempt?: ScheduleObservation['lastAttempt']; invocation?: ScheduleObservation['invocation']; completedAt?: string }) {
   const actual = processInstance(process.pid);
   if (actual.state !== 'running') throw new VerbRefusal('Current scheduler instance unavailable; no running receipt inferred');
+  const ownerSession = resolveBinding(config, settings.owner).session?.sessionId ?? null;
   return coreStore(config).update((state, save) => {
     if (!state || state.lifecycle !== 'initialized') return;
     const key = JSON.stringify(['i247', id, String(process.pid), actual.identity]), previous = state.schedules?.[key];
@@ -155,11 +164,8 @@ export function recordRunnerObservation(config: FactoryConfig, id: string, setti
       installationId: state.installation.id, scheduleId: id, backend: 'i247', schedulerId: String(process.pid),
       processInstance: actual.identity,
       observedAt: new Date(execution.now).toISOString(), source: runnerPassSource, availability: 'observed',
-      enabled: execution.enabled, nextRunAt: execution.nextRunAt, ownerSession: resolveBinding(config, settings.owner).threadId ?? null,
-      recipients: Object.fromEntries(settings.audience.flatMap(role => {
-        const thread = resolveBinding(config, role).threadId;
-        return thread ? [[role, thread]] : [];
-      })), acceptedRevision: effectiveScheduleRevision(config, settings), timing: settings.timing, contents: settings.contents,
+      enabled: execution.enabled, nextRunAt: execution.nextRunAt, ownerSession,
+      recipients: runnerRecipients(config, settings.audience), acceptedRevision: effectiveScheduleRevision(config, settings), timing: settings.timing, contents: settings.contents,
       lastAttempt, invocation: execution.invocation,
       completedAt: execution.completedAt ?? (sameTiming ? previous.completedAt : undefined), obligationId: previous?.obligationId,
     };
