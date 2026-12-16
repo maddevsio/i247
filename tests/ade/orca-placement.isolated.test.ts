@@ -90,6 +90,8 @@ const placement = { kind: 'delegate', role: 'implementer', task: '7', parentRole
 it.each([
   [{}, ['/worker', sha, branch], null],
   [{ branch: 'HEAD' }, ['/worker', sha, undefined], null],
+  [{ branch: '' }, ['/worker', sha, undefined], null],
+  [{ branch: null }, ['/worker', sha, undefined], null],
   [{ path: '/elsewhere' }, [], 'path mismatch'],
   [{}, ['/elsewhere'], 'path mismatch'],
   [{ head: 'old' }, ['/worker'], 'SHA mismatch'],
@@ -97,7 +99,7 @@ it.each([
   [{ branch: 'refs/heads/other' }, ['/worker', sha], 'branch mismatch'],
   [{}, ['/worker', sha, 'refs/heads/other'], 'branch mismatch'],
 ] as const)('compares Orca checkout %j with independent Git readback', (change, git, problem) => {
-  const detached = 'branch' in change && change.branch === 'HEAD';
+  const detached = 'branch' in change && (change.branch === 'HEAD' || !change.branch);
   read.mockReturnValueOnce(receipt({ dispatch })).mockReturnValueOnce(receipt(workerReceipt));
   read.mockReturnValueOnce(receipt({ worktree: { ...worktree, head: sha, ...change } }));
   for (const value of git) read.mockReturnValueOnce(value);

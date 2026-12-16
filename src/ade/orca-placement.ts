@@ -21,7 +21,9 @@ const workerSchema = z.object({
   projection: z.object({ resource: z.object({ releaseState: id.nullable().optional() }).optional() }).optional(),
 });
 const worktreeSchema = z.object({ worktree: z.object({
-  id, projectId: id, path: id.refine(isAbsolute), head: id, branch: z.string().nullable(),
+  id, projectId: id, path: id.refine(isAbsolute), head: id,
+  // Orca 1.4.311 uses an empty branch for a detached worktree.
+  branch: z.string().nullable().transform(branch => branch && branch !== 'HEAD' ? branch : null),
   hostId: z.literal('local'), isMainWorktree: z.literal(false), isBare: z.literal(false),
 }) });
 const agentSchema = z.object({
@@ -84,7 +86,7 @@ export function verifyOrcaPlacement(placement: BindingPlacement, session: OrcaSe
   const git = (args: string[]) => probe('git', args, cwd, deadlineMs);
   if (worktree.path !== cwd || git(['rev-parse', '--show-toplevel']) !== cwd) throw new VerbRefusal('Orca checkout path mismatch; reconcile the launch handoff');
   if (worktree.head !== expected.sha || git(['rev-parse', 'HEAD']) !== expected.sha) throw new VerbRefusal('Orca checkout SHA mismatch; reconcile the launch handoff');
-  if ((worktree.branch === 'HEAD' ? null : worktree.branch) !== expected.branch
+  if (worktree.branch !== expected.branch
     || (git(['symbolic-ref', '--quiet', 'HEAD']) ?? null) !== expected.branch) throw new VerbRefusal('Orca checkout branch mismatch; reconcile the launch handoff');
   return { terminalHandle, projectId: worktree.projectId };
 }
