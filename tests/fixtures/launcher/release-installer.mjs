@@ -47,7 +47,7 @@ function transportEnvironment(temp, assets, version) {
 
 export function verifyPublishedUpdate(execute, binary, temp, assets, version, sha, config, body) {
   const env = transportEnvironment(temp, assets, version);
-  const required = ['release.json', 'i247.tgz.sha256', 'i247.tgz'];
+  const required = ['release.json', 'i247.tgz.sha256', 'i247.tgz', 'install-i247.sh'];
   const release = { tag_name: `v${version}`, draft: false, body, assets: required.map(name => ({ name })) };
   writeFileSync(join(assets, 'release-list.json'), JSON.stringify([release]));
   writeFileSync(join(assets, 'release-tag.json'), JSON.stringify({ object: { type: 'commit', sha } }));

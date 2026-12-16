@@ -24,6 +24,10 @@ try {
   const archive = join(assets, 'i247.tgz');
   const prefix = join(temp, 'prefix');
   mkdirSync(prefix);
+  // npm install of a tarball resolves dependencies through registry metadata, even if npm ci has cached their tarballs.
+  const { packages } = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+  const pinned = Object.keys(packages[''].dependencies).map(name => `${name}@${packages[`node_modules/${name}`].version}`);
+  execute('npm', ['cache', 'add', ...pinned], temp, { npm_config_offline: 'false' });
   execute('npm', ['install', '--offline', '--ignore-scripts', '--omit=dev', '--prefix', prefix, archive], temp);
   const binary = join(prefix, 'node_modules/.bin/i247');
   if (!execute(binary, ['--help'], temp).includes('i247')) throw new Error('Package help missing');
