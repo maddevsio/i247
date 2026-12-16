@@ -1,0 +1,11 @@
+{
+  "verb": "version",
+  "kind": "success",
+  "name": "reads local version metadata without external requests",
+  "args": ["--format", "json"],
+  "processes": {
+    "git": [{ "args": ["rev-parse", "HEAD"], "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "optional": true }]
+  },
+  "transport": [],
+  "expected": { "exit": 0 }
+}

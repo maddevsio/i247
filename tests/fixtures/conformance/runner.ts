@@ -16,7 +16,7 @@ export type Scenario = {
   transport: { args: string[]; stdout: unknown; input?: string; stderr?: string; exit?: number; headers?: boolean }[];
   modes?: Record<string, number>;
   links?: Record<string, string>;
-  processes?: Record<string, { args: string[]; stdout?: string; files?: Record<string, string>; exit?: number }[]>;
+  processes?: Record<string, { args: string[]; stdout?: string; files?: Record<string, string>; exit?: number; optional?: boolean }[]>;
   attempts?: Scenario['expected'][];
   expected: { exit: number; stderr?: string; output?: unknown; operational?: {
     config: string; project: string; overrides?: { key: string; value: unknown; source: string }[];
@@ -99,7 +99,9 @@ export async function runScenario(scenario: Scenario, schema?: z.ZodType) {
     });
     expect(Number(readFileSync(join(root, 'cursor'), 'utf8'))).toBe(scenario.transport.length);
     for (const [command, steps] of Object.entries(scenario.processes ?? {})) {
-      expect(Number(readFileSync(join(root, `${command}-cursor`), 'utf8'))).toBe(steps.length);
+      const cursor = join(root, `${command}-cursor`);
+      if (steps.every(step => step.optional) && !existsSync(cursor)) continue;
+      expect(Number(readFileSync(cursor, 'utf8'))).toBe(steps.length);
     }
   } finally { stop?.(); remove(); }
 }

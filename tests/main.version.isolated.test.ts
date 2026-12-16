@@ -91,3 +91,18 @@ it.each([
     expect(execFileSync).toHaveBeenCalledTimes(kind === 'checkout' ? 4 : 0);
   } finally { process.argv = oldArgv; vi.restoreAllMocks(); vi.clearAllMocks(); }
 });
+
+it.each([
+  ['--config', 'version', 'hello'],
+  ['--schema', 'version'],
+  ['--role', 'version', 'briefing'],
+])('leaves %j on the regular CLI path', async (...args) => {
+  const argv = process.argv;
+  const launcher = resolve('bin/i247.mjs');
+  vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+  try {
+    process.argv = [process.execPath, launcher, ...args];
+    vi.resetModules();
+    await expect(import(pathToFileURL(launcher).href)).rejects.toThrow('Package is missing compiled dist/main.js');
+  } finally { process.argv = argv; vi.restoreAllMocks(); }
+});

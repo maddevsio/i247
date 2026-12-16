@@ -1,0 +1,13 @@
+{
+  "group": "observations",
+  "publication": false,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "version": { "type": "string" },
+      "origin": { "enum": ["release", "source", "unknown"] },
+      "sha": { "type": "string", "pattern": "^[a-f0-9]{40}$" }
+    },
+    "required": ["version", "origin", "sha"]
+  }
+}
