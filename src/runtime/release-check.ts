@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { isReleaseTag, newerRelease } from '../release/version.js';
 import { fullSourceSha } from './package-pins.js';
@@ -17,7 +17,9 @@ function activeIdentity(root: string): (RuntimeIdentity & { origin?: unknown }) 
     try {
       const { sha } = JSON.parse(readFileSync(join(current, '.verified-runtime.json'), 'utf8')) as { sha?: unknown };
       const { version } = JSON.parse(readFileSync(join(current, 'package.json'), 'utf8')) as { version?: unknown };
-      if (typeof version === 'string' && typeof sha === 'string' && fullSourceSha.test(sha)) return { version, sha };
+      if (typeof version === 'string' && typeof sha === 'string' && fullSourceSha.test(sha)) {
+        return { version, sha, origin: existsSync(join(current, '.git')) ? 'source' : 'unknown' };
+      }
     } catch { /* The check can still report available release metadata. */ }
     return null;
   }

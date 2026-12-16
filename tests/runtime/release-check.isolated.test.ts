@@ -76,8 +76,14 @@ it.each([
   } finally { vi.unstubAllEnvs(); }
 });
 
-it.each(['0.1.0', '0.2.0', '0.3.0'])('reports source build %s without an active tag lookup', async version => {
-  stagePackage(version, 'source');
+it.each([
+  ['0.1.0', 'package'],
+  ['0.2.0', 'package'],
+  ['0.3.0', 'package'],
+  ['0.1.0', 'checkout'],
+])('reports source build %s (%s) without an active tag lookup', async (version, kind) => {
+  if (kind === 'package') stagePackage(version, 'source');
+  else stageVerifiedRuntime(version, true);
   mockReleaseCheck(publishedVersion, nextSha);
   await runCli(['update', '--check', '--runtime', root, '--format', 'json'], output);
   expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({
@@ -109,12 +115,16 @@ it('reports unavailable release metadata and rejects mixed update modes', async 
   expect(readdirSync(root)).toEqual([]);
 });
 
-it('reports an incomparable source runtime and retains its locally pinned SHA', async () => {
+function stageVerifiedRuntime(version: string, checkout: boolean) {
   const source = join(root, 'source');
-  mkdirSync(source, { recursive: true });
-  writeFileSync(join(source, 'package.json'), JSON.stringify({ version: 'development' }));
+  mkdirSync(checkout ? join(source, '.git') : source, { recursive: true });
+  writeFileSync(join(source, 'package.json'), JSON.stringify({ version }));
   writeFileSync(join(source, '.verified-runtime.json'), JSON.stringify({ sha: firstSha }));
   symlinkSync(source, join(root, 'current'));
+}
+
+it('retains unknown provenance and the pinned SHA without a source checkout or package stamp', async () => {
+  stageVerifiedRuntime('development', false);
   mockReleaseCheck(publishedVersion, nextSha);
   await runCli(['update', '--check', '--runtime', root, '--format', 'json'], output);
   expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({
