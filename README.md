@@ -34,7 +34,7 @@ curl -fsSL https://github.com/maddevsio/i247/releases/latest/download/install-i2
 ### Install a specific version
 
 ```sh
-curl -fsSL https://github.com/maddevsio/i247/releases/download/v0.1.1/install-i247.sh | bash
+curl -fsSL https://github.com/maddevsio/i247/releases/download/v0.1.3/install-i247.sh | bash
 ```
 
 Add the reported launcher directory to your PATH, then run `i247 hello` in your project.
