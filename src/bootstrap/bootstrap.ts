@@ -1,3 +1,4 @@
+import type { Caller } from '../ade/caller.js';
 import { prettyJson } from '../output/json.js';
 import { resolvePolicies } from '../config/policy-resolve.js';
 import { decisionGuidance, policyGuidance, startupValidation, taskHandoffs, workflowGuidance } from './guidance.js';
@@ -24,8 +25,8 @@ type StartupBriefing = ReturnType<typeof startupFields> & {
 };
 
 /** Read-only startup guidance: selecting a role here never grants a runtime identity. */
-export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath?: string, alias?: string, observe = true): string {
-  const context = startupInputs(config, roleId, projectId, configPath);
+export function startupContext(config: FactoryConfig, roleId: string, projectId: string, configPath?: string, alias?: string, observe = true, caller?: Caller): string {
+  const context = startupInputs(config, roleId, projectId, configPath, caller);
   const { role, selected } = context;
   const { operatingRules, ...fields } = startupFields(context, observe, alias);
   const output = prettyJson(fields,
@@ -41,7 +42,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
       entrypoint: config.topology.entrypoint,
       actors: config.topology.actors, current: config.topology.actors[roleId],
     },
-    launch: launchProfiles(config, roleId),
+    launch: launchProfiles(config, roleId, caller),
   }) + '\n';
 }
 
@@ -64,12 +65,12 @@ export function readStartupBriefing(source: string): StartupBriefing {
 }
 
 /** Placement describes eligible host requests, never permission or task admission. */
-function launchProfiles(config: FactoryConfig, roleId: string) {
+function launchProfiles(config: FactoryConfig, roleId: string, caller?: Caller) {
   const graph = config.topology.actors;
   return Object.entries(config.roles).filter(([id]) => graph[id].placement === 'delegate'
     ? graph[id].parent === roleId : roleId === config.topology.entrypoint && id !== roleId)
     .map(([id, settings]) => ({ role: id, profile: settings.profile, ...config.profiles[settings.profile],
       placement: graph[id].placement, parent: graph[id].parent,
-      hostTool: graph[id].placement === 'delegate' ? 'delegate_task' : 't3_thread_launch',
+      ...(!caller || caller.backend === 't3' ? { hostTool: graph[id].placement === 'delegate' ? 'delegate_task' : 't3_thread_launch' } : {}),
     }));
 }

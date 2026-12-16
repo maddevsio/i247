@@ -1,3 +1,4 @@
+import { resolveCaller } from '../ade/caller.js';
 import { checkStartupReport, startupReportHint } from '../bootstrap/startup-report.js';
 import { prettyJson } from '../output/json.js';
 import { briefingMode } from '../bootstrap/briefing-mode.js';
@@ -95,7 +96,7 @@ function briefingContext(config: FactoryConfig, { values, explicitConfig }: CliC
   const task = values.issue && mode.live
     ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue)) : undefined;
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
-  const context = readStartupBriefing(startupContext(config, values.role!, values.project!, explicitConfig, assignment?.owner, mode.complete));
+  const context = readStartupBriefing(startupContext(config, values.role!, values.project!, explicitConfig, assignment?.owner, mode.complete, resolveCaller()));
   if (values.issue) {
     context.nextCommand = context.nextCommand.replace('<approved-GitHub-task>', values.issue);
     context.next = context.next.replaceAll('<approved-GitHub-task>', values.issue);

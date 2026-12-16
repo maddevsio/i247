@@ -3,20 +3,25 @@
 [![Line coverage unavailable](https://github.com/maddevsio/i247/blob/coverage-report/coverage.svg?raw=true)](https://github.com/maddevsio/i247/blob/coverage-report/README.md)
 [![Check on main](https://github.com/maddevsio/i247/actions/workflows/check.yml/badge.svg?branch=main&event=push)](https://github.com/maddevsio/i247/actions/workflows/check.yml?query=branch%3Amain+event%3Apush)
 
-**Изделие 247** (*Izdeliye 247*, “Product No. 247”) provides portable
-configuration, plugins, sensors and CLI tools that work with T3 Code to run a
-24/7 agent factory. Together they turn approved GitHub issues into pull requests
-with tests, independent review and product acceptance. People set direction
-while agents carry the work through a visible, repeatable process.
+**Изделие 247** (*Izdeliye 247*, “Product No. 247”) provides portable project configuration, dynamic rules, sensors, plugins and CLI tools for running a 24/7 agent factory. People set direction, and agents follow a shared workflow that turns approved GitHub issues into tested pull requests with independent review and product acceptance.
+
+Supported agent development environments (ADEs) run and coordinate the agents.
 
 ## Prerequisites
 
 - Node.js 22.13 or newer and npm.
 - Git 2.36 or newer and GNU Make 3.81 or newer (`gmake` on macOS if needed).
 - GitHub CLI (`gh`) 2.45.0 or newer, authenticated for the target repository.
-- T3 Code with access to the target checkout and the configured agent providers
-  installed and authenticated.
 - Required CI in the target repository. [Manual CI contract](docs/manual-ci.md)
+
+For T3 workflows, install T3 Code and its CLI, grant access to the target checkout,
+and install and authenticate the configured agent providers.
+
+For Orca native-chat guidance, use Orca 1.4.311 with its local runtime running.
+On Linux, register the Orca IDE CLI as `orca-ide` or set `ORCA_CLI_COMMAND` to
+its executable path. Run `i247 briefing --role <role>` from the native chat
+and use `i247 diagnostics` to inspect readiness. Managed placement, messaging
+and schedules use the existing T3 workflows.
 
 Linux and macOS are supported natively. Use WSL on Windows.
 

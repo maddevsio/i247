@@ -1,3 +1,4 @@
+import { resolveCaller, type Caller } from '../ade/caller.js';
 import { configCommandFlag } from '../config/source.js';
 import { existsSync } from 'node:fs';
 import { discoverConfig } from '../config/discovery.js';
@@ -19,8 +20,9 @@ export interface StartupStep {
 export const step = (name: string, checked: string, next: string): StartupStep => ({ step: name, checked, next });
 
 /** Stop at the first missing prerequisite; never perform the suggested action. */
-export async function inspectStartup(path?: string): Promise<StartupStep> {
-  const prerequisite = startupPrerequisite();
+export async function inspectStartup(path?: string, caller = resolveCaller()): Promise<StartupStep> {
+  if (caller.backend === null && caller.reason) return step('ade-caller', caller.reason, 'Verify the invoking ADE session and retry diagnostics.');
+  const prerequisite = startupPrerequisite(caller);
   if (prerequisite) return prerequisite;
   if (!path || !existsSync(path)) return step('config', 'No target i247.yaml exists. init detects repository facts and asks before writing.', 'i247 init');
   const inspection = inspectConfig(path);
@@ -34,6 +36,7 @@ export async function inspectStartup(path?: string): Promise<StartupStep> {
     const catalog = driver.catalog(project.githubReadiness.repository);
     for (const [, option] of Object.entries(driver.priorityOptions(project.priorities))) driver.option(catalog, option);
   } catch (error) { return step('task-fields', `Task fields or priority mappings are unavailable for tasks.driver: ${project.tasks.driver}. Use labels with configured mappings for personal repositories, or native where GitHub supports native fields. ${String(error)}`, `i247 config check ${selector}`); }
+  if (caller.backend === 'orca') return step('ade', 'Orca native chat and local runtime are verified. Existing registered sessions retain their T3 backend. Confirm the configured role placement and available host capability before requesting any launch.', `i247 state status ${selector}`);
   return startupFactory(config, selector);
 }
 
@@ -49,11 +52,11 @@ export function renderStartup(result: StartupStep, output: CliContext['output'])
   output(result, () => `checked: ${result.checked}\nstep: ${result.step}\nnext: ${result.next}\n${result.hostAction ? `host-action: ${JSON.stringify(result.hostAction)}\n` : ''}${result.prompt ? `prompt:\n${result.prompt}\n` : ''}`);
 }
 
-function startupPrerequisite(): StartupStep | undefined {
+function startupPrerequisite(caller: Caller): StartupStep | undefined {
   if (!probe('node', ['--version'])?.match(/^v(?:22\.(?:1[3-9]|[2-9]\d)|2[3-9]\.|[3-9]\d\.)/)) return step('node', 'Node.js >=22.13 is required by the installed runtime.', 'node --version');
   if (probe('gh', ['auth', 'status']) === undefined) return step('github', 'GitHub CLI authentication is unavailable.', 'gh auth login');
   const t3 = cliCommand(['t3']);
-  if (probe(t3[0], ['--version']) === undefined) return step('t3', 'T3 CLI is unavailable; install T3 Code and its CLI.', 't3 install');
+  if (caller.backend !== 'orca' && probe(t3[0], ['--version']) === undefined) return step('t3', 'T3 CLI is unavailable; install T3 Code and its CLI.', 't3 install');
   if (launcherSha(args => probe('i247', args)) === undefined) return step('launcher', 'Installed i247 launcher was not found on PATH. Run this from the i247 source checkout.', 'make install');
   return undefined;
 }

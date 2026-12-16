@@ -1,6 +1,6 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import '../fixtures/onboarding/startup-mocks.js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { probe } from '../../src/onboarding/process.js';
 import * as files from 'node:fs';
 import * as YAML from 'yaml';
@@ -8,7 +8,32 @@ import { inspectStartup, runStart } from '../../src/onboarding/start.js';
 import { cliInput } from '../../src/cli/input.js';
 import { nativeCatalog, nativeOption } from '../../src/native/catalog.js';
 import { startupProbe, startupFixture, withStartupFixture } from '../fixtures/onboarding/startup.js';
-afterEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.stubEnv('T3CODE_THREAD_ID', '');
+  vi.stubEnv('ORCA_AGENT_SESSION_ID', '');
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', '');
+});
+afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
+
+it('reports unresolved caller evidence without offering a T3 launch', async () => {
+  vi.stubEnv('T3CODE_THREAD_ID', 'stale');
+  vi.stubEnv('ORCA_AGENT_SESSION_ID', '');
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', '');
+  const output: string[] = [];
+  await runStart(cliInput(['diagnostics'], text => output.push(text), true));
+  expect(output.join('')).toContain('T3 did not confirm the advertised available thread');
+  expect(output.join('')).not.toContain('host-action');
+});
+
+it('checks Orca startup without a T3 prerequisite', async () => {
+  ready();
+  await withStartupFixture(async fixture => {
+    const result = await inspectStartup(fixture.path, { backend: 'orca', sessionId: 'chat', send: true });
+    expect(result.step).toBe('ade');
+    expect(result.hostAction).toBeUndefined();
+    expect(vi.mocked(probe).mock.calls.some(([cmd]) => cmd.endsWith('t3'))).toBe(false);
+  });
+});
 function ready() {
   vi.mocked(probe).mockImplementation(startupProbe('trunk'));
   vi.mocked(nativeCatalog).mockReturnValue({ field: { id: 'priority', options: [] }, types: [] });

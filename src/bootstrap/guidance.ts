@@ -1,3 +1,4 @@
+import { contactHint } from '../ade/guidance.js';
 import { stateContext } from '../config/state/context.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { acEvidenceGuidance, resultPublication, workflowSequence } from './workflow-guidance.js';
@@ -42,7 +43,7 @@ export function policyGuidance() {
   return [
       'Follow configured role permissions, GitHub ownership, permitted transitions and revision-bound evidence. Never impersonate another role.',
       'The coordinator observes and advances production; specialists perform the configured work and independent decisions. The user may communicate directly with specialists.',
-      'T3 owns execution, routing, schedules and dialogues. Use the supported host runtime operations; the CLI does not run an agent loop or an automatic T3 adapter.',
+      'The ADE owns sessions, placement, execution, messaging and wake-ups. i247 supplies project configuration, roles, workflows, dynamic rules, sensors and plugins.',
       'Use i247 for factory verbs and the project’s configured local and exact-SHA CI gates. Preserve the project’s quality thresholds and required checks.',
       'Persist production state before external side effects; use explicit retries and never claim exactly-once execution.',
       'Work on feature branches and publish pull requests; never push ordinary changes to main or commit credentials/local databases.',
@@ -135,12 +136,14 @@ function configuredScheduleControl({ project, roleId }: StartupInputs, control: 
   };
 }
 
-function executionInstructions({ config, roleId, selector }: StartupInputs) {
+function executionInstructions({ caller, config, roleId, selector }: StartupInputs) {
   const placement = config.topology.actors[roleId];
   const entry = roleId === config.topology.entrypoint
     ? `You are the preferred cold-start entrypoint. Run i247 diagnostics${selector} to reconcile required standalone sessions; preserve STOP and active work, reuse observed sessions, and record bindings only after actual host receipts. ` : '';
   return { entry,
-    threadTitles: `This role has ${placement.placement} placement${placement.parent ? ` owned by configured parent role ${placement.parent}` : ''}. Read i247 task-status --issue N --next-alias <role>; launch delegate_task with title/clientRequestId=alias (reuse it unchanged on retry). The parent registers the actual child/parent/task with state bind, then task-assigns the actual child. The assigned worker runs task-start after both are confirmed. ${entry}Standalone sessions use t3_thread_launch; delegate specialists from their configured parent only when work is assigned. A worker role ID is not a global session binding. If the required host capability or configured profile is unavailable, report it; never substitute a provider/model. Placement and coordinating responsibility grant no permissions, task ownership or independent decision authority.`,
+    threadTitles: caller && caller.backend !== 't3'
+      ? 'Confirm the configured placement and available host capability. Existing role placement and assignment checks still apply.'
+      : `This role has ${placement.placement} placement${placement.parent ? ` owned by configured parent role ${placement.parent}` : ''}. Read i247 task-status --issue N --next-alias <role>; launch delegate_task with title/clientRequestId=alias (reuse it unchanged on retry). The parent registers the actual child/parent/task with state bind, then task-assigns the actual child. The assigned worker runs task-start after both are confirmed. ${entry}Standalone sessions use t3_thread_launch; delegate specialists from their configured parent only when work is assigned. A worker role ID is not a global session binding. If the required host capability or configured profile is unavailable, report it; never substitute a provider/model. Placement and coordinating responsibility grant no permissions, task ownership or independent decision authority.`,
   };
 }
 
@@ -151,16 +154,31 @@ function readinessHandoff(context: StartupInputs) {
   return { protocol: productDocumentationUrl('docs/worker-protocol.md'), start: 'i247 task-status --issue N', completion: decision ? `i247 ${decisionVerb} --role ${roleId} --session <bound-session> --issue N --pr N --verdict ${decision.verdicts.positive}|${decision.verdicts.negative} --notes decision.txt` : workerCompletion, check: 'i247 pr-status --pr N --issue N', delivery: role.permissions.includes('delivery.execute') && role.permissions.includes('github.update') ? 'i247 deliver --role <role> --session <bound-session> --pr N --issue N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' };
 }
 
-function communicationGuidance({ roleId, role, config, project }: StartupInputs): string {
+function communicationGuidance({ caller, roleId, role, config, project }: StartupInputs): string {
   const human = resolveHumanContact(config, roleId);
   if (role.permissions.includes('supervision.read') && human !== 'none') return human === 'ask'
     ? 'Discuss product/technical questions directly with the human owner; relay owner decisions to the explicit workflow entry actors. Route routine work through the configured workflow.'
     : 'Inform the human owner without waiting for an answer; route questions and routine work through the explicit workflow entry actors.';
+  if (caller) {
+    const contact = callerContact(caller, role, project);
+    const owner = humanContactGuidance(human);
+    return `${contact} ${owner[0].toUpperCase()}${owner.slice(1)}.`;
+  }
   if (!role.permissions.includes('task.assign')) return `Questions go to your ${project.workflow?.entry?.roles.join(', ') || 'configured planning actor (workflow.entry.roles is missing)'} via t3_thread_send (thread named in your assignment); ${humanContactGuidance(human)}. Unassigned just after launch is normal: assignment may still be in flight; end your turn and recheck task-status on the assignment event; ask only if still unassigned after the launch window.`;
   const supervisor = resolveBinding(project, 'supervision');
   return supervisor.threadId
     ? `Send blocking questions to the supervisor role via t3_thread_send, threadId: ${supervisor.threadId}.`
     : supervisor.recovery!;
+}
+
+function callerContact(caller: NonNullable<StartupInputs['caller']>, role: StartupInputs['role'], project: StartupInputs['project']) {
+  if (role.permissions.includes('task.assign')) {
+    const supervisor = Object.keys(project.roles).find(id => project.roles[id].permissions.includes('supervision.read'));
+    return contactHint(caller, supervisor ?? 'supervising role', resolveBinding(project, 'supervision').threadId);
+  }
+  const targets = project.workflow?.entry?.roles ?? ['planning role'];
+  const contact = targets.map(target => contactHint(caller, target, resolveBinding(project, target).threadId)).join(' ');
+  return `${contact} Recheck task-status on the assignment event if assignment is still pending.`;
 }
 
 function humanContactGuidance(human: ReturnType<typeof resolveHumanContact>): string {
