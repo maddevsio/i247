@@ -57,7 +57,7 @@ test('packs from an isolated build and install, and pins README links without re
   }).mockImplementationOnce((root: string) => { bundle(root); return ''; })
     .mockImplementationOnce((root: string) => {
       expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe(pinned);
-      expect(readFileSync(join(root, 'dist/release.json'), 'utf8')).toBe(JSON.stringify({ sha }));
+      expect(readFileSync(join(root, 'dist/release.json'), 'utf8')).toBe(JSON.stringify({ sha, origin: 'release' }));
       return JSON.stringify([{ filename: 'i247-test.tgz' }]);
     });
   list([...sourceInventory(source), 'dist/main.js', 'dist/release.json', ...bundle(output)]);

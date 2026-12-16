@@ -25,6 +25,7 @@ const updateOutput = z.discriminatedUnion('status', [
 ]);
 
 const outputSchemas = new Map<string, z.ZodType>([
+  ['version', releaseIdentity.extend({ origin: z.enum(['release', 'source', 'unknown']) })],
   ['briefing', genericOutput.extend({ role: text })],
   ['command-help', genericOutput.extend({ command: text, schema: z.json(), next: text })],
   ['task-new', genericOutput.extend({ repository: text, label: text, next: text })],

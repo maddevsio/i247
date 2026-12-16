@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { commandPhase } from '../platform/command-progress.js';
+import { launcherSha } from './launcher-version.js';
 import { activateRuntime, runtimeCommand } from './verified-runtime.js';
 
 import { archiveDigest, fullSourceSha, packageDigest, packageIdentityReceipt } from './package-provenance.js';
@@ -36,8 +37,8 @@ function readArtifact(path: string): Buffer {
 }
 
 function verifyLauncher(launcher: string, cwd: string, sha: string): void {
-  let version: string;
-  try { version = runtimeCommand(launcher, ['--version'], cwd, process.env).trim(); }
+  let version: string | undefined;
+  try { version = launcherSha(args => runtimeCommand(launcher, args, cwd, process.env)); }
   catch (error) { throw new Error(`Package launcher could not execute at ${resolve(cwd, launcher)}`, { cause: error }); }
   if (version !== sha) throw new Error('Installed package source SHA does not match the pinned revision');
 }

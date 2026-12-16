@@ -32,7 +32,7 @@ export function verifyInstaller(execute, temp, assets, version, sha) {
     const runtime = join(temp, route.replace('/', '-'));
     const runtimeEnv = { ...env, I247_RUNTIME: runtime };
     execute('bash', ['-e', '-o', 'pipefail', '-c', 'curl -fsSL "$1" | bash', 'bootstrap', `${releases}/${route}/install-i247.sh`], temp, runtimeEnv);
-    if (execute(join(runtime, 'bin/i247'), ['--version'], temp, runtimeEnv).trim() !== sha) {
+    if (JSON.parse(execute(join(runtime, 'bin/i247'), ['version', '--format', 'json'], temp, runtimeEnv)).sha !== sha) {
       throw new Error(`Installer from ${route} activated the wrong source SHA`);
     }
   }
@@ -54,7 +54,7 @@ export function verifyPublishedUpdate(execute, binary, temp, assets, version, sh
   for (const selector of [version, sha]) {
     const runtime = join(temp, `update-${selector}`);
     execute(binary, ['update', '--runtime', runtime, '--config', config, '--release', selector], temp, env);
-    if (execute(join(runtime, 'bin/i247'), ['--version'], temp, env).trim() !== sha) {
+    if (JSON.parse(execute(join(runtime, 'bin/i247'), ['version', '--format', 'json'], temp, env)).sha !== sha) {
       throw new Error(`Release selector ${selector} activated the wrong source SHA`);
     }
   }

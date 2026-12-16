@@ -136,7 +136,8 @@ installation data.
    and pending external actions. Keep the original backup sealed.
 3. From the intended source checkout, run
    `make install-from-source RUNTIME="$runtime" CONFIG="$config" REF="$new_sha"`.
-   Check the selected launcher's `--version` against the full SHA. Check
+   Compare the selected launcher's `i247 version --format json` field `sha` with
+   the full SHA. For an older launcher, use `i247 --version`. Check
    `state check` and compare assignments, candidates, decisions and pending
    actions to the inventory before reopening admission.
 4. If any comparison fails, keep admission stopped. Observe writers again,

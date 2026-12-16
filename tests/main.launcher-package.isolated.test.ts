@@ -43,7 +43,7 @@ it('packages only an unchanged clean source revision', async () => {
       .mockReturnValueOnce({ status: 0, stdout: ' M README.md' } as ReturnType<typeof child.spawnSync>);
     await expect(pack()).rejects.toThrow('clean source checkout');
     await pack();
-    expect(savedStamp(join(temp.path, 'dist/release.json'))).toEqual({ sha: 'a'.repeat(40) });
+    expect(savedStamp(join(temp.path, 'dist/release.json'))).toEqual({ sha: 'a'.repeat(40), origin: 'source' });
     let revisions = 0;
     spawn.mockImplementation((...args) => args[1]?.[0] === 'rev-parse' && ++revisions === 3
       ? { status: 0, stdout: 'b'.repeat(40) } as ReturnType<typeof child.spawnSync> : original(...args));

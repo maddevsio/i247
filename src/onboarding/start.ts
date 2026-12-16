@@ -5,6 +5,7 @@ import { inspectConfig } from './config-inspection.js';
 import type { CliContext } from '../cli/input.js';
 import { cliCommand } from '../runtime/cli-command.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
+import { launcherSha } from '../runtime/launcher-version.js';
 import { probe } from './process.js';
 import { startupFactory } from './startup-factory.js';
 import { startupScheduleReport, targetedScheduleReport } from './startup-schedules.js';
@@ -53,6 +54,6 @@ function startupPrerequisite(): StartupStep | undefined {
   if (probe('gh', ['auth', 'status']) === undefined) return step('github', 'GitHub CLI authentication is unavailable.', 'gh auth login');
   const t3 = cliCommand(['t3']);
   if (probe(t3[0], ['--version']) === undefined) return step('t3', 'T3 CLI is unavailable; install T3 Code and its CLI.', 't3 install');
-  if (probe('i247', ['--version']) === undefined) return step('launcher', 'Installed i247 launcher was not found on PATH. Run this from the i247 source checkout.', 'make install');
+  if (launcherSha(args => probe('i247', args)) === undefined) return step('launcher', 'Installed i247 launcher was not found on PATH. Run this from the i247 source checkout.', 'make install');
   return undefined;
 }

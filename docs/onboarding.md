@@ -12,7 +12,7 @@ and your configured agent providers. Install the published CLI using the
 your PATH.
 
 ```sh
-i247 --version
+i247 version
 gh auth status
 ```
 

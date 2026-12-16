@@ -62,6 +62,8 @@ function fixturePackage(sha: string, version: string | null = '0.1.0', name = 'i
   const workspace = temporaryDirectory('archive-', temp.path);
   const content = join(workspace.path, 'package');
   mkdirSync(join(content, 'dist'), { recursive: true });
+  mkdirSync(join(content, 'dist/runtime'));
+  copyFileSync('src/runtime/version-info.mjs', join(content, 'dist/runtime/version-info.mjs'));
   cpSync('bin', join(content, 'bin'), { recursive: true, filter: path => !path.endsWith('/i247') });
   cpSync('scripts/build', join(content, 'scripts/build'), { recursive: true });
   chmodSync(join(content, 'bin/i247.mjs'), mode);

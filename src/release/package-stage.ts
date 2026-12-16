@@ -16,7 +16,7 @@ export function stagePackage(source: string, output: string, sha: string) {
     }
     run(source, 'make', ['dependencies']);
     run(source, process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.build.json', '--outDir', join(stage, 'dist')]);
-    writeFileSync(join(stage, 'dist/release.json'), JSON.stringify({ sha }));
+    writeFileSync(join(stage, 'dist/release.json'), JSON.stringify({ sha, origin: 'release' }));
     run(stage, 'npm', ['ci', '--ignore-scripts', '--omit=dev']);
     const readme = join(stage, 'README.md');
     const inventory = new Set([...paths, ...builtInventory(stage)]);

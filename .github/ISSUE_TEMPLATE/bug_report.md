@@ -5,7 +5,7 @@ about: Report a problem with i247
 
 ## Version and environment
 
-Include the output of `i247 --version`, your operating system, and the command you ran.
+Include the output of `i247 version`, your operating system, and the command you ran.
 
 ## Steps to reproduce
 

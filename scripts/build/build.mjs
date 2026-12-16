@@ -88,6 +88,6 @@ if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     if (run(root, 'git', ['status', '--porcelain']).trim()) throw new Error('Package requires a clean source checkout');
     build(root);
     if (!currentBuild(root, stamp) || JSON.stringify(sourceStamp(root)) !== JSON.stringify(stamp)) throw new Error('Source revision changed during packaging');
-    writeFileSync(join(root, 'dist/release.json'), JSON.stringify({ sha: stamp.sha }));
+    writeFileSync(join(root, 'dist/release.json'), JSON.stringify({ sha: stamp.sha, origin: 'source' }));
   } else build(root);
 }

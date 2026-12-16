@@ -41,8 +41,15 @@ Add the reported launcher directory to your PATH, then run `i247 hello` in your 
 git clone https://github.com/maddevsio/i247.git
 cd i247
 make install
-i247 --version
+i247 version
 ```
+
+`i247 version` reports the package version, build origin and full source SHA
+without contacting GitHub or setting up a build. Use `i247 version --format json`
+for the fields `version`, `origin` and `sha`. The origin is `release` for publication
+packages, `source` for checkouts and source-built packages, or `unknown` for
+packages without recognized provenance. The compatibility flag `i247 --version`
+continues to emit just the full SHA and a newline.
 
 By default, `make install` uses the first writable directory on `PATH`.
 To select a directory explicitly, run `make install BINDIR="$HOME/.local/bin"`

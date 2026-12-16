@@ -39,9 +39,11 @@
     "node": [
       {
         "args": [
-          "--version"
+          "version",
+          "--format",
+          "json"
         ],
-        "stdout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        "stdout": "{\"sha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
       },
       {
         "args": [

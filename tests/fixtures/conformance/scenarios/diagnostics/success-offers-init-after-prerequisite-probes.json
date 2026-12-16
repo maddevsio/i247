@@ -26,9 +26,11 @@
     "i247": [
       {
         "args": [
-          "--version"
+          "version",
+          "--format",
+          "json"
         ],
-        "stdout": "fixture-revision"
+        "stdout": "{\"sha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
       }
     ]
   },

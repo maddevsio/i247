@@ -15,8 +15,10 @@ function execute(command, args, cwd = root, env = {}) {
   return result.stdout;
 }
 try {
-  const source = execute(resolve('bin/i247'), ['--version']).trim();
-  const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
+  const launcher = resolve('bin/i247');
+  const { sha: source, version, origin } = JSON.parse(execute(launcher, ['version', '--format', 'json']));
+  if (origin !== 'source' || version !== JSON.parse(readFileSync('package.json', 'utf8')).version) throw new Error('Checkout version metadata differs');
+  if (execute(launcher, ['--version']) !== source + '\n') throw new Error('Checkout SHA-only output differs');
   const assets = join(temp, 'assets');
   execute(process.execPath, ['src/release/pack.ts', root, assets, source, version], root, { npm_config_offline: 'false' });
   const archive = join(assets, 'i247.tgz');
@@ -25,7 +27,10 @@ try {
   execute('npm', ['install', '--offline', '--ignore-scripts', '--omit=dev', '--prefix', prefix, archive], temp);
   const binary = join(prefix, 'node_modules/.bin/i247');
   if (!execute(binary, ['--help'], temp).includes('i247')) throw new Error('Package help missing');
-  if (execute(binary, ['--version'], temp).trim() !== source) throw new Error('Package source SHA differs from build checkout');
+  const installed = JSON.parse(execute(binary, ['version', '--format', 'json'], temp));
+  if (installed.sha !== source || installed.version !== version || installed.origin !== 'release') throw new Error('Release package version metadata differs');
+  if (execute(binary, ['version'], temp) !== `i247 ${version} (release, ${source})\n`) throw new Error('Release package version text differs');
+  if (execute(binary, ['--version'], temp) !== source + '\n') throw new Error('Package SHA-only output differs');
   if (!execute(binary, ['config', 'reference', '--format', 'text'], temp)) throw new Error('Package read returned no output');
   const target = join(temp, 'target');
   const fakeBin = join(temp, 'fake-bin');
@@ -49,7 +54,7 @@ esac
   const runtime = join(temp, 'runtime');
   const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
   execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', resolve('i247.bootstrap.yaml')], temp);
-  if (execute(join(runtime, 'bin/i247'), ['--version'], temp).trim() !== source) throw new Error('Activated launcher did not report the package SHA');
+  if (JSON.parse(execute(join(runtime, 'bin/i247'), ['version', '--format', 'json'], temp)).sha !== source) throw new Error('Activated launcher did not report the package SHA');
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime target config discovery failed');
   execute(binary, ['update', '--runtime', runtime, '--artifact', archive, '--sha', source, '--digest', digest, '--config', join(target, 'i247.yaml')], target);
   if (!execute(join(runtime, 'bin/i247'), ['config', 'check'], nested).includes(join(target, 'i247.yaml'))) throw new Error('Runtime repair did not preserve target config');
