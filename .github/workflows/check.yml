@@ -139,6 +139,9 @@ jobs:
           CI_MAIN_PUSH_SEARCH_TIMEOUT_MS: ${{ vars.CI_MAIN_PUSH_SEARCH_TIMEOUT_MS }}
         timeout-minutes: 1
         run: node --experimental-strip-types src/ci/ci-runner-main.ts main-push
+      - name: Package source policy
+        if: steps.delivered.outputs.shortpass != 'true'
+        run: make package-check
       - name: Plan required checks
         if: steps.delivered.outputs.shortpass != 'true'
         id: plan
