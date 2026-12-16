@@ -13,7 +13,10 @@ const dispatchSchema = z.object({ dispatch: z.object({
   id, task_id: id, creator_orca_session_id: id, assignee_orca_session_id: id,
 }) });
 const workerSchema = z.object({
-  worker: z.object({ dispatchId: id, worktreeId: id, agentTerminalHandle: id }),
+  worker: z.object({
+    dispatchId: id, worktreeId: id, agentTerminalHandle: id,
+    startOptions: z.object({ mode: z.object({ mode: z.enum(['structured', 'terminal']) }) }),
+  }),
   observation: z.object({ exactWorker: z.boolean(), addressable: z.boolean(), status: id.optional() }),
   projection: z.object({ resource: z.object({ releaseState: id.nullable().optional() }).optional() }).optional(),
 });
@@ -55,6 +58,8 @@ export function observeOrcaWorker(session: OrcaSession, parent: string) {
   requireExactWorker(readback);
   const { worker } = readback;
   if (worker.dispatchId !== launch.id) throw new VerbRefusal('Orca worker projection dispatch mismatch; reconcile the saved launch handoff');
+  const surface = worker.startOptions.mode.mode === 'structured' ? 'chat' : 'terminal';
+  if (surface !== session.surface) throw new VerbRefusal(`Orca worker surface mismatch: observed ${surface}; reconcile the binding with the existing dispatch`);
   const { worktree } = observed(worktreeSchema, ['worktree', 'show', '--worktree', `id:${worker.worktreeId}`],
     'Orca worktree unobserved or pending; inspect worktree show before binding');
   if (worktree.id !== worker.worktreeId) throw new VerbRefusal('Orca worktree ID mismatch; reconcile the saved launch handoff');

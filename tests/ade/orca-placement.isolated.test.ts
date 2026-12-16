@@ -8,7 +8,7 @@ vi.mock('../../src/onboarding/process.js', () => ({ probe: vi.fn() }));
 
 const read = vi.mocked(probe);
 const dispatch = { id: 'ctx_1', task_id: 'task_1', creator_orca_session_id: 'parent', assignee_orca_session_id: 'worker' };
-const worker = { dispatchId: 'ctx_1', worktreeId: 'repo::/worker', agentTerminalHandle: 'terminal' };
+const worker = { dispatchId: 'ctx_1', worktreeId: 'repo::/worker', agentTerminalHandle: 'terminal', startOptions: { mode: { mode: 'terminal' } } };
 const worktree = { id: worker.worktreeId, projectId: 'github:org/repo', path: '/worker', head: 'abc',
   branch: 'refs/heads/work', hostId: 'local', isMainWorktree: false, isBare: false };
 const session = { backend: 'orca', sessionId: 'worker', surface: 'terminal',
@@ -125,4 +125,16 @@ it('uses the native chat observation path for standalone placement', () => {
   read.mockReturnValueOnce(receipt({ kind: 'chat', orcaSessionId: 'parent', places: [{ kind: 'chat', agent: 'codex', hostId: 'local' }] }));
   expect(() => verifyOrcaPlacement({ kind: 'standalone', role: 'coordinator' },
     { backend: 'orca', sessionId: 'parent', surface: 'chat' })).not.toThrow();
+});
+
+
+it('binds a structured worker as chat even when Orca gives it a worker handle', () => {
+  const structuredWorker = { ...worker, agentTerminalHandle: 'structworker_native',
+    startOptions: { mode: { mode: 'structured' } } };
+  const current = receipt({ ...workerReceipt, worker: structuredWorker, terminal: null });
+  read.mockReturnValueOnce(receipt({ dispatch })).mockReturnValueOnce(current);
+  expect(() => observeOrcaWorker(session, 'parent')).toThrow('surface mismatch: observed chat');
+  expect(read).toHaveBeenCalledTimes(2);
+  read.mockReturnValueOnce(receipt({ dispatch })).mockReturnValueOnce(current).mockReturnValueOnce(receipt({ worktree }));
+  expect(observeOrcaWorker({ ...session, surface: 'chat' }, 'parent')).toMatchObject({ worktree });
 });

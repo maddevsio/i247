@@ -379,7 +379,8 @@ repository, role, issue, cycle and SHA in the launch handoff. Independent
 decision workers use `branch: null` and a separate checkout at the candidate head.
 
 An accepted launch remains pending until the dispatch has a native assignee ID
-and the exact worker and checkout can be read back. A terminal handle alone
+and the exact worker and checkout can be read back. Its reported launch mode
+must match the binding surface. A terminal handle alone
 cannot establish assignment. On mismatch, reconcile the named fact against the
 existing receipt. For a lost response, use `orchestration request-show --request
 <id>` or replay the same known request. Without a request ID, inspect the
