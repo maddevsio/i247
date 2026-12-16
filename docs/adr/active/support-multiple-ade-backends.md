@@ -23,8 +23,8 @@ superseded_by: null
 - ADE — The selected ADE supplies sessions, placement, execution, messaging and wake-ups.
 - i247 — Изделие 247 supplies project configuration, roles, workflows, dynamic rules, sensors and plugins.
 - Adapters — Put ADE operations and tool guidance behind selectable adapters.
-- Routing — Use verified caller context for guidance and recorded backend identity for destinations.
-- Authority — Offer neutral guidance for unknown callers or capabilities. Apply the same i247 role, assignment and evidence checks across backends.
+- Routing — Use verified caller context for guidance and recorded backend identity for existing destinations.
+- Authority — Offer neutral guidance when the caller or a capability is unknown. Apply the same i247 role, assignment and evidence checks for every backend.
 
 ## Why
 
