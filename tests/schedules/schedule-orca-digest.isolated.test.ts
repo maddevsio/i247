@@ -147,3 +147,17 @@ it.each([undefined, 'request'])('retains a lost response across an audience rena
   expect((await step(2)).messages).toHaveLength(1);
   expect(sends).toHaveLength(2);
 });
+
+it('uses the latest comparison for the same native chat across A→B→A', async () => {
+  const { config, step, sends } = await digestFixture();
+  const schedule = config.scheduling!.schedules.digest;
+  expect((await step(1)).messages).toHaveLength(1);
+  registerBinding(config, 'coordinator', 'chat', 'same verified destination', undefined,
+    { backend: 'orca', sessionId: 'chat', surface: 'chat' });
+  schedule.audience = ['coordinator'];
+  expect((await step(2)).messages).toHaveLength(1);
+  expect((await step(2)).messages).toEqual([]);
+  schedule.audience = ['supervisor'];
+  expect((await step(2)).messages).toEqual([]);
+  expect(sends).toHaveLength(2);
+});

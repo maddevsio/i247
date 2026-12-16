@@ -16,7 +16,7 @@ function cli() {
   return command;
 }
 
-type Target = { role: string; key: string; session: { backend: string; sessionId: string } };
+type Target = { role: string; session: { sessionId: string } };
 
 export function reconcileOrcaDigest(context: Context, id: string, targets: Target[]) {
   for (const [key, receipt] of Object.entries(context.state)) {
@@ -38,7 +38,7 @@ export function reconcileOrcaDigest(context: Context, id: string, targets: Targe
     }
     try {
       if (receipt.dispatchUnconfirmed) return false;
-      retainReconciledComparison(context.state, id, role, previous, targets, receipt);
+      verifyReconciledBinding(id, role, previous, targets);
     } finally {
       context.store.save(context.state);
     }
@@ -46,15 +46,24 @@ export function reconcileOrcaDigest(context: Context, id: string, targets: Targe
   return true;
 }
 
-function retainReconciledComparison(state: ScheduleState, id: string, role: string, sessionId: string, targets: Target[], receipt: Receipt) {
+function verifyReconciledBinding(id: string, role: string, sessionId: string, targets: Target[]) {
   const current = targets.find(target => target.role === role);
   if (current && current.session.sessionId !== sessionId) {
     throw new VerbRefusal(`Schedule ${id}/${role}: reconciled prior Orca session; verify the new binding before the next pass`);
   }
-  for (const target of targets) {
-    if (target.session.backend !== 'orca' || target.session.sessionId !== sessionId || state[target.key]) continue;
-    state[target.key] = { ...receipt, orca: undefined };
+}
+
+/** A current role can have an older receipt than another role that addressed the same chat. */
+export function latestOrcaComparison(state: ScheduleState, key: string, sessionId?: string) {
+  let latest = state[key];
+  if (!sessionId) return latest;
+  const [schedule, , , onceAt] = JSON.parse(key) as string[];
+  for (const [candidate, receipt] of Object.entries(state)) {
+    if ((receipt.orcaRecipient ?? receipt.orca?.sessionId) !== sessionId) continue;
+    const [candidateSchedule, , , candidateOnceAt] = JSON.parse(candidate) as string[];
+    if (schedule === candidateSchedule && onceAt === candidateOnceAt && (!latest || receipt.at > latest.at)) latest = receipt;
   }
+  return latest;
 }
 
 export function sendOrcaDigest(context: Context, receipt: Receipt, sessionId: string, text: string) {

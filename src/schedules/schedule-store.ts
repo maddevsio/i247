@@ -10,6 +10,7 @@ const adviceMemory = z.strictObject({ conditions: signature, response: signature
 const receipt = z.strictObject({ at: z.number(), data: z.string(), active: z.boolean(), failed: z.boolean(),
   // A matching authorization denial records false. An absent marker keeps the existing retry policy.
   dispatchUnconfirmed: z.boolean().optional(),
+  orcaRecipient: z.string().min(1).optional(),
   orca: z.strictObject({ firedAt: z.number(), sessionId: z.string().min(1), requestId: z.string().min(1).optional(),
     turn: z.enum(['pending', 'succeeded', 'failed', 'unknown']) }).optional(),
   stalled: z.string().optional(), known: z.record(z.string(), z.object({ at: z.number(), data: z.string() })).optional(), teamAdvice: adviceMemory.optional() });

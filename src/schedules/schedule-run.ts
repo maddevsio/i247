@@ -23,7 +23,7 @@ import { scheduledTeamAdvice } from '../sensors/team-advice.js';
 import { teamAdviceSettings } from '../config/sensor-config.js';
 import { schedulerOwnership } from './schedule-ownership.js';
 import { collectSchedule, observeSchedule, type ScheduleAcquisitions } from './schedule-acquisition.js';
-import { reconcileOrcaDigest, sendOrcaDigest, verifyOrcaDispatch } from './schedule-orca-digest.js';
+import { latestOrcaComparison, reconcileOrcaDigest, sendOrcaDigest, verifyOrcaDispatch } from './schedule-orca-digest.js';
 import { T3DispatchRefused } from '../t3/orchestration-rpc.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver; preview?: Preview }
@@ -70,7 +70,7 @@ function capacityBreach(sensor: Report['sensors'][number], project: string) {
   return sensor.id === 'capacity' && sensor.status === 'observed' && hasQuotaBreach(sensor.data as CapacitySnapshot, project);
 }
 
-function newDigestReceipt(context: AudienceContext, key: string, comparison: ReturnType<typeof scheduleComparison>, active: boolean,
+function newDigestReceipt(context: AudienceContext, key: string, comparison: ReturnType<typeof scheduleComparison> & { orcaRecipient?: string }, active: boolean,
   send: boolean, teamAdvice: ScheduleState[string]['teamAdvice']) {
   const previous = context.state[key];
   const dispatchUnconfirmed = send ? undefined : previous?.dispatchUnconfirmed;
@@ -98,8 +98,8 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const session = currentAudienceSession(config, id, role);
   const threadId = session.sessionId;
   const key = audienceKey(id, settings, role, threadId);
-  const previous = state[key];
-  const orca = session.backend === 'orca' && !driver;
+  const orcaRecipient = session.backend === 'orca' && !driver ? threadId : undefined;
+  const previous = latestOrcaComparison(state, key, orcaRecipient);
   const capacityDetail = config.roles[role]?.permissions.includes('supervision.read') === true;
   const evaluation = withCapacityPolicy(config, project, await sense(config, project, undefined, role, cycle));
   const scheduled = scheduledAdvice(config, evaluation, cycle, previous, role);
@@ -109,7 +109,7 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const comparison = scheduleComparison(evaluation, previous, now, config.policy.capacityFreshMs);
   const { active, urgent, send: scheduledSend } = digestIntent(report, previous, settings.contents.condition, comparison, scheduled.freshAdvice);
   // Dry-run intents stay local to this pass; every declaration retains its own comparison receipt.
-  if (!newDigestReceipt(context, key, comparison, active, scheduledSend, scheduled.memory)) {
+  if (!newDigestReceipt(context, key, { ...comparison, orcaRecipient }, active, scheduledSend, scheduled.memory)) {
     previewAudiences(context.preview, [role], quietReason(report, previous, settings.contents.condition, active));
     return;
   }
@@ -118,7 +118,7 @@ async function runAudience(config: FactoryConfig, project: string, id: string, s
   const route = { id, role, steer };
   if (dryRun) return previewMessage(config, route, message, context.driver, context.preview);
   const receipt = state[key];
-  if (orca) {
+  if (orcaRecipient) {
     verifyOrcaDispatch(config, id, role, threadId, now);
     sendOrcaDigest(context, receipt, threadId, message.message);
     return { ...message, status: 'sent' as const };
@@ -192,7 +192,8 @@ function dueAudiences(config: FactoryConfig, id: string, settings: Schedule, con
     return { role, session, key: audienceKey(id, settings, role, session.sessionId) };
   });
   if (!context.driver && !reconcileOrcaDigest(context, id, targets)) return [];
-  return targets.filter(({ key }) => scheduleDue(settings, context.state[key], context.now, context.force)).map(({ role }) => role);
+  return targets.filter(({ key, session }) => scheduleDue(settings,
+    latestOrcaComparison(context.state, key, session.backend === 'orca' && !context.driver ? session.sessionId : undefined), context.now, context.force)).map(({ role }) => role);
 }
 
 async function prepareDueSnapshots(config: FactoryConfig, project: string, selected: [string, Schedule][], context: AudienceContext) {
