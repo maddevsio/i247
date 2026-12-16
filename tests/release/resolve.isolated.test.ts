@@ -33,11 +33,11 @@ afterEach(() => {
   rmSync(directory, { recursive: true, force: true });
 });
 
-test('bumps patch in 0.x, compares numerically and bumps minor after 1.0', () => {
-  expect(releaseVersion('0.1.0', ['other', 'v0.2.9', 'v0.2.10', 'v0.2.10'], '')).toBe('0.2.11');
-  expect(releaseVersion('1.2.8', ['v1.2.7'])).toBe('1.3.0');
-  expect(releaseVersion('0.1.0', [], '0.2.0')).toBe('0.2.0');
-  expect(() => releaseVersion('0.1.0', [], '0.02.0')).toThrow('stable SemVer');
+test('validates pinned stable versions against numeric tags and an optional assertion', () => {
+  expect(releaseVersion('0.2.11', ['other', 'v0.2.9', 'v0.2.10'])).toBe('0.2.11');
+  expect(releaseVersion('1.2.8', ['v1.2.7'], '1.2.8')).toBe('1.2.8');
+  expect(() => releaseVersion('0.02.0', [])).toThrow('stable SemVer');
+  expect(() => releaseVersion(undefined, [])).toThrow('stable SemVer');
 });
 
 function trigger(overrides = {}) {

@@ -24,7 +24,7 @@ if (check.path.split('@')[0] === '.github/workflows/check.yml' && check.event ==
     }
     const version = (JSON.parse(git('show', `${sha}:package.json`)) as { version: unknown }).version;
     if (typeof version !== 'string' || !version) throw new Error('Missing approved package version');
-    releaseVersion(version, [], version);
+    releaseVersion(version, []);
     const notes = git('show', `${sha}:RELEASE.md`);
     if (!notes || notes.includes('replace this placeholder')) {
       throw new Error('Release notes must be present and free of the migration placeholder');

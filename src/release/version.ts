@@ -11,9 +11,6 @@ export function isReleaseTag(tag: string): boolean {
 }
 
 function parts(version: string) {
-  if (!semver.test(version)) {
-    throw new Error(`Expected a stable SemVer version x.y.z, received ${version}`);
-  }
   return version.split('.').map(BigInt);
 }
 
@@ -26,12 +23,17 @@ function newerParts(candidate: bigint[], baseline: bigint[]) {
   return difference >= 0 && candidate[difference] > baseline[difference];
 }
 
-export function releaseVersion(baseline: string, tags: string[], override?: string) {
-  if (override) {
-    parts(override);
-    return override;
+export function releaseVersion(version: unknown, tags: string[], assertion?: string) {
+  const guidance = 'Commit the selected unpublished stable version to package.json and package-lock.json on dev before release preparation';
+  if (typeof version !== 'string' || !semver.test(version)) {
+    throw new Error(`Expected a stable SemVer version x.y.z on dev. ${guidance}`);
   }
-  const candidates = tags.filter(isReleaseTag).map(tag => tag.slice(1));
-  const [major, minor, patch] = [baseline, ...candidates].map(parts).reduce((highest, candidate) => newerParts(candidate, highest) ? candidate : highest);
-  return major === 0n ? `${major}.${minor}.${patch + 1n}` : `${major}.${minor + 1n}.0`;
+  if (assertion && assertion !== version) {
+    throw new Error(`VERSION=${assertion} does not match pinned dev version ${version}. ${guidance}`);
+  }
+  if (tags.includes(`v${version}`)) throw new Error(`Release tag v${version} already exists. ${guidance}`);
+  if (tags.some(tag => isReleaseTag(tag) && newerRelease(tag.slice(1), version))) {
+    throw new Error(`Pinned dev version ${version} is below an existing stable tag. ${guidance}`);
+  }
+  return version;
 }

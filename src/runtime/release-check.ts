@@ -8,7 +8,7 @@ import { latestPublishedRelease, releaseTagSha } from './published-package.js';
 type RuntimeIdentity = { version: string; sha: string };
 type ReleaseIdentity = RuntimeIdentity & { releaseNotes: string };
 
-function activeIdentity(root: string): RuntimeIdentity | null {
+function activeIdentity(root: string): (RuntimeIdentity & { origin?: unknown }) | null {
   let current: string;
   try { current = realpathSync(join(root, 'current')); }
   catch { return null; }
@@ -24,10 +24,14 @@ function activeIdentity(root: string): RuntimeIdentity | null {
 }
 
 export function checkRelease(root: string) {
-  const active = activeIdentity(root);
+  const identity = activeIdentity(root);
+  const active = identity && { version: identity.version, sha: identity.sha };
   let latest: ReleaseIdentity | null = null;
   try {
     latest = latestPublishedRelease();
+    if (identity?.origin === 'source') {
+      return unknown(active, latest, 'Active installation is a source build and has no comparable published release identity');
+    }
     if (!active || !isReleaseTag(`v${active.version}`)) return unknown(active, latest, 'Active installation has no comparable release identity');
     const publishedSha = active.version === latest.version ? latest.sha : releaseTagSha(`v${active.version}`);
     if (active.sha !== publishedSha) return unknown(active, latest, 'Active source SHA does not match its published version');

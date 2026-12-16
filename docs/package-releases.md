@@ -1,8 +1,8 @@
 # Publish an i247 package
 
 Run `make release` from the i247 checkout with an authenticated GitHub CLI.
-It prepares a branch from `origin/dev`, adds the package version and release
-notes, and opens a PR into `main`. The command uses a temporary worktree.
+It pins one `origin/dev` commit, adds release notes to that commit on a
+release branch, and opens a PR into `main`. The command uses a temporary worktree.
 The local branch and working files stay intact.
 
 Release preparation renders `RELEASE.md` from
@@ -18,24 +18,27 @@ without creating a branch, PR or release. In preparation, both SHA links point
 to the integration commit. The publisher writes the checked package commit as the full SHA on the first
 line for existing installers and retains the Integration SHA link. GitHub builds its Contributors section from the @mentions.
 
-The suggested stable SemVer starts from the greater of the package version
-on `dev` and the highest remote stable `vX.Y.Z` tag. For `0.x` it increments
-the patch. From `1.0.0` it increments the minor and resets the patch to zero.
-Use `make release VERSION=0.2.0` to set the proposal explicitly. The version
-uses three decimal components without leading zeros, a `v` prefix, or a suffix.
-The release tag adds the `v` prefix.
+Before preparing the release, select a stable SemVer above the highest remote
+stable tag. On a branch from current `dev`, run
+`npm version 0.1.3 --no-git-tag-version --ignore-scripts` with your selected
+version. Check the diff for the manifest version and both lockfile version
+fields, including `packages[""].version`. Preserve dependency declarations and
+the resolved dependency inventory. Merge those version changes through the
+normal dev PR gate.
+
+`make release` uses the version committed on the pinned dev SHA. For example,
+when dev has approved `0.1.3`, it targets `release/0.1.3-<dev-sha-prefix>` and
+opens `Release i247 v0.1.3`. Use `make release VERSION=0.1.3` to assert the
+expected version. A mismatch, invalid version or version at or below an
+existing stable tag blocks preparation. The notes preview works before the
+version PR lands.
 
 Before approving the release PR:
 
 1. Review the prepared changelog from the most recently published stable release
    through the selected `dev` commit. The first release uses `main` as its base.
    Use a merge commit for release PRs so Git preserves the promoted history.
-2. If the proposed version needs adjustment, run
-   `npm version 0.1.4 --no-git-tag-version --ignore-scripts` on the release PR
-   branch and commit the resulting `package.json` and `package-lock.json`.
-   Update the PR title to match. The publisher reads the version from the
-   checked commit's `package.json`.
-3. Merge the reviewed PR into `main`. Wait for **Check** on the exact merge
+2. Merge the reviewed PR into `main`. Wait for **Check** on the exact merge
    SHA and then **Publish i247 release**. If the Check run was canceled, rerun
    Check on that original run. If publication was interrupted, rerun the
    publication workflow.

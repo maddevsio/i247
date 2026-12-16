@@ -25,11 +25,11 @@ beforeEach(() => {
 
 afterEach(() => { vi.clearAllMocks(); temp.remove(); });
 
-function stagePackage() {
+function stagePackage(version: string, origin?: string) {
   const release = join(root, 'release');
   mkdirSync(join(release, 'dist'), { recursive: true });
-  writeFileSync(join(release, 'package.json'), JSON.stringify({ name: 'i247', version: '0.1.0' }));
-  writeFileSync(join(release, 'dist/release.json'), JSON.stringify({ sha: firstSha }));
+  writeFileSync(join(release, 'package.json'), JSON.stringify({ name: 'i247', version }));
+  writeFileSync(join(release, 'dist/release.json'), JSON.stringify({ sha: firstSha, origin }));
   symlinkSync(release, join(root, 'current'));
 }
 
@@ -52,11 +52,12 @@ function mockReleaseCheck(version: string, sha: string, activeTagSha = firstSha)
 }
 
 it.each([
-  { version: '0.1.0', sha: firstSha, status: 'up-to-date' },
-  { version: publishedVersion, sha: nextSha, status: 'update-available' },
-  { version: '0.1.0', sha: nextSha, status: 'unknown' },
-])('reports $status without downloading an archive or changing pointers', async ({ version, sha, status }) => {
-  stagePackage();
+  { version: '0.1.0', sha: firstSha, origin: 'release', status: 'up-to-date' },
+  { version: publishedVersion, sha: nextSha, origin: 'release', status: 'update-available' },
+  { version: '0.1.0', sha: nextSha, origin: 'release', status: 'unknown' },
+  { version: publishedVersion, sha: nextSha, origin: undefined, status: 'update-available' },
+])('reports $status without downloading an archive or changing pointers', async ({ version, sha, origin, status }) => {
+  stagePackage('0.1.0', origin);
   const active = readlinkSync(join(root, 'current'));
   const paths = readdirSync(root);
   mockReleaseCheck(version, sha);
@@ -67,11 +68,27 @@ it.each([
       status, runtime: root, active: { version: '0.1.0', sha: firstSha },
       latest: { version, sha, releaseNotes: `https://github.com/maddevsio/i247/releases/tag/v${version}` },
     });
+    if (status === 'unknown') expect(output.mock.lastCall![0]).toContain('Active source SHA does not match its published version');
     await runCli(['update', '--check', '--runtime', root], output);
     expect(output.mock.lastCall![0]).toContain(`${status}\nActive: i247 0.1.0 (${firstSha})`);
     expect(readlinkSync(join(root, 'current'))).toBe(active);
     expect(readdirSync(root)).toEqual(paths);
   } finally { vi.unstubAllEnvs(); }
+});
+
+it.each(['0.1.0', '0.2.0', '0.3.0'])('reports source build %s without an active tag lookup', async version => {
+  stagePackage(version, 'source');
+  mockReleaseCheck(publishedVersion, nextSha);
+  await runCli(['update', '--check', '--runtime', root, '--format', 'json'], output);
+  expect(JSON.parse(output.mock.lastCall![0])).toMatchObject({
+    status: 'unknown',
+    reason: 'Active installation is a source build and has no comparable published release identity',
+    active: { version, sha: firstSha },
+    latest: { version: publishedVersion, sha: nextSha },
+  });
+  const tagRequests = vi.mocked(spawnSync).mock.calls
+    .map(([, args]) => args!.at(-1)).filter(url => url?.includes('/git/ref/tags/'));
+  expect(tagRequests).toEqual([expect.stringContaining(publishedTag)]);
 });
 
 it('reports unavailable release metadata and rejects mixed update modes', async () => {
