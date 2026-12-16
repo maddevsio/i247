@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { commandCatalog } from '../../src/cli/command-catalog.js';
@@ -8,11 +8,6 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import * as processes from '../../src/onboarding/process.js';
 import { startupFixture } from '../fixtures/onboarding/startup.js';
 
-beforeEach(() => {
-  vi.stubEnv('T3CODE_THREAD_ID', '');
-  vi.stubEnv('ORCA_AGENT_SESSION_ID', '');
-  vi.stubEnv('ORCA_TERMINAL_HANDLE', '');
-});
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 const helloPlan = z.object({ next: z.string(), steps: z.array(z.string()) });

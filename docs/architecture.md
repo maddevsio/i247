@@ -3,7 +3,7 @@
 ```mermaid
 flowchart LR
     Owner["People · product direction and authority"] --> ADE["Selected ADE · sessions, placement, execution, messaging and wake-ups"]
-    ADE -->|"Roles call CLI and read results"| I["i247 · project configuration, plugins, sensors dynamic rules, workflows and CLI"]
+    ADE -->|"Roles call CLI and read results"| I["i247 · project configuration, roles, workflows, dynamic rules, sensors, plugins and CLI"]
     I -->|"Observe and publish"| G["GitHub · issues, PRs, Actions and merges"]
     I -->|"Record local state"| S["Installation · assignments, evidence bindings, STOP and recovery"]
     I -->|"Observe sessions and request supported operations"| ADE

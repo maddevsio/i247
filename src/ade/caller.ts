@@ -1,6 +1,6 @@
 import { accessSync, constants, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, delimiter, join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { probe } from '../onboarding/process.js';
 import { cliCommand } from '../runtime/cli-command.js';
@@ -36,7 +36,7 @@ function orcaExecutable(env: NodeJS.ProcessEnv) {
   const onPath = (name: string) => (env.PATH ?? '').split(delimiter).filter(Boolean).map(dir => resolve(dir, name));
   const linux = process.platform === 'linux';
   const override = env.ORCA_CLI_COMMAND?.trim();
-  const explicit = override && !(linux && basename(override) === 'orca') ? explicitCandidates(override, onPath) : [];
+  const explicit = override && !(linux && override === 'orca') ? explicitCandidates(override, onPath) : [];
   const shim = join(env.XDG_CONFIG_HOME || join(env.HOME || homedir(), '.config'), 'orca', 'linux-orca-cli-shim', 'orca-ide');
   return [...explicit, ...onPath('orca-ide'), ...(linux ? [shim] : [])].find(executable);
 }

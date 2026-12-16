@@ -1,6 +1,6 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import '../fixtures/onboarding/startup-mocks.js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { probe } from '../../src/onboarding/process.js';
 import * as files from 'node:fs';
 import * as YAML from 'yaml';
@@ -8,17 +8,10 @@ import { inspectStartup, runStart } from '../../src/onboarding/start.js';
 import { cliInput } from '../../src/cli/input.js';
 import { nativeCatalog, nativeOption } from '../../src/native/catalog.js';
 import { startupProbe, startupFixture, withStartupFixture } from '../fixtures/onboarding/startup.js';
-beforeEach(() => {
-  vi.stubEnv('T3CODE_THREAD_ID', '');
-  vi.stubEnv('ORCA_AGENT_SESSION_ID', '');
-  vi.stubEnv('ORCA_TERMINAL_HANDLE', '');
-});
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
 
 it('reports unresolved caller evidence without offering a T3 launch', async () => {
   vi.stubEnv('T3CODE_THREAD_ID', 'stale');
-  vi.stubEnv('ORCA_AGENT_SESSION_ID', '');
-  vi.stubEnv('ORCA_TERMINAL_HANDLE', '');
   const output: string[] = [];
   await runStart(cliInput(['diagnostics'], text => output.push(text), true));
   expect(output.join('')).toContain('T3 did not confirm the advertised available thread');
