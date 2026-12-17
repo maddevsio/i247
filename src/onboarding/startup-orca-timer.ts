@@ -54,7 +54,7 @@ function savedTimerCorrection(host: Host, target: WorkspaceTimerTarget, timer: T
   if (timer.surface !== 'chat' || timer.reuseSession !== true) {
     return timer.enabled
       ? `Disable verified workspace automation ${timer.id} and rerun startup before reconciling Chat and Reuse session.`
-      : workspaceTimerPatch(target, timer.id, host.help(['automations', 'create']));
+      : workspaceTimerPatch(target, timer.id, host.help(['automations', 'edit']));
   }
   if (timer.rrule !== startupCron(plan.interval) || timer.timezone !== plan.timezone) {
     return `Reconcile the cadence and timezone of ${timer.id} with the plan before running it.`;

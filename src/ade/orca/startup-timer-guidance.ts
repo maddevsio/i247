@@ -38,9 +38,10 @@ export function workspaceTimerProfile(target: WorkspaceTimerTarget) {
   ].join('\n');
 }
 
-export function workspaceTimerPatch(target: WorkspaceTimerTarget, id: string, help?: string) {
-  if (hasWorkspaceCreate(help, target.profile.effort)) {
-    return `Inspect the public Orca automation edit options for ${id} and verify Chat and Reuse session on that exact disabled automation before proceeding. Rerun ${target.retry} after readback.`;
+export function workspaceTimerPatch(target: WorkspaceTimerTarget, id: string, editHelp?: string) {
+  if (hasWorkspaceEdit(editHelp)) {
+    const command = `${quote(target.cli)} automations edit ${quote(id)} --environment local --json --surface chat --reuse-session`;
+    return `Use ${command}. Read back the same disabled automation and verify Chat and Reuse session, then rerun:\n${target.retry}`;
   }
   return [
     ...roleDetails(target),
@@ -94,13 +95,23 @@ export function workspaceTimerCreate(target: WorkspaceTimerTarget, help?: string
   ].join('\n');
 }
 
+function hasWorkspaceEdit(help: string | undefined) {
+  if (!help || !/^Usage:.*\bautomations edit\s+<[^>]+>/m.test(help)) return false;
+  const workspaceFlag = workspaceFlags(help);
+  return /\bchat\b/i.test(workspaceFlag('--surface') ?? '') && Boolean(workspaceFlag('--reuse-session'));
+}
+
 function hasWorkspaceCreate(help: string | undefined, effort: string | undefined) {
   if (!help) return false;
   const flags = ['--disabled', '--workspace-mode'];
   const workspaceOptions = ['--reuse-session', '--model', ...(effort ? ['--effort'] : [])];
-  const lines = help.split('\n').map(line => line.trimStart());
-  const workspaceFlag = (flag: string) => lines.find(line => line.startsWith(flag + ' ')
-    && /\bworkspace\b/i.test(line) && !/\bbot\b/i.test(line));
+  const workspaceFlag = workspaceFlags(help);
   return flags.every(flag => help.includes(flag)) && /\bchat\b/i.test(workspaceFlag('--surface') ?? '')
     && workspaceOptions.every(flag => workspaceFlag(flag));
+}
+
+function workspaceFlags(help: string) {
+  const lines = help.split('\n').map(line => line.trimStart());
+  return (flag: string) => lines.find(line => line.startsWith(flag + ' ')
+    && /\bworkspace\b/i.test(line) && !/\bbot\b/i.test(line));
 }

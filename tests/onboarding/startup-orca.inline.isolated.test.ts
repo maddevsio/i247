@@ -112,7 +112,7 @@ it('refuses incomplete readback after the update', async () => {
   expect(h.log).not.toHaveBeenCalled();
 });
 
-orcaTest('requires a disabled workspace target and respects full CLI capability on a saved ID', async ({ host, save, expectNext, inspect }) => {
+orcaTest('requires a disabled workspace target and distinguishes create support from saved-record edit support', async ({ host, save, expectNext, inspect }) => {
   save({ mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction, automationId });
   host.inventory = [{ id: automationId, name: 'saved timer', workspaceId: workspace }];
   Object.assign(host.timer, { surface: 'terminal', enabled: true });
@@ -121,6 +121,21 @@ orcaTest('requires a disabled workspace target and respects full CLI capability 
   await expectNext('expected workspace target');
   Object.assign(host.timer, { bot: null });
   host.help = workspaceFlags + workspaceModel + workspaceEffort;
-  await expectNext('Inspect the public Orca automation edit options');
-  expect((await inspect()).next).not.toContain('<bundled-runtime-client.js>');
+  const partialEdit = 'Usage: orca automations edit <id> [flags]';
+  const workspaceSurface = '--surface <chat|terminal>   Workspace automation surface';
+  const workspaceReuse = '--reuse-session <boolean>   Reuse workspace automation session';
+  for (const editHelp of [
+    undefined, host.help, partialEdit,
+    `${partialEdit}\n${workspaceSurface}`,
+    `${partialEdit}\n--surface <chat|terminal>   Bot targets only\n${workspaceReuse}`,
+  ]) {
+    host.editHelp = editHelp;
+    const { next } = await inspect();
+    expect(next).toContain("'<bundled-runtime-client.js>' 'actual-timer' 'repo::/workspace'");
+    expect(next).not.toContain('automations create --environment');
+  }
+  host.editHelp = `${partialEdit}\n${workspaceSurface}\n${workspaceReuse}`;
+  const { next } = await inspect();
+  expect(next).toContain("automations edit 'actual-timer' --environment local --json --surface chat --reuse-session");
+  expect(next).not.toContain('<bundled-runtime-client.js>');
 });
