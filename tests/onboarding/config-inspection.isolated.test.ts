@@ -2,7 +2,7 @@ import { configWithGithubVariables, readConfigDocument } from '../fixtures/confi
 import { z } from 'zod';
 import '../fixtures/onboarding/startup-mocks.js';
 import { expect, it, vi } from 'vitest';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
@@ -35,7 +35,8 @@ it('distinguishes effective overlay failure from valid tracked config through bo
       expect(result.checked).toContain('Effective configuration');
       expect(result.checked).toContain(overlay);
       expect(result.checked).toContain('repair the YAML mapping');
-      expect(result.next).toBe(`i247 ${command === 'diagnostics' ? 'diagnostics' : 'setup'} --config '${fixture.path}'`);
+      const next = command === 'setup' ? `ls -ld -- '${overlay}'` : `i247 ${command === 'diagnostics' ? 'diagnostics' : 'setup'} --config '${fixture.path}'`;
+      expect(result.next).toBe(next);
     }
     writeFileSync(overlay, '{}');
     let repaired = '';
@@ -54,6 +55,9 @@ it('directs an unavailable non-file store to its configuration and permissions',
     await runCli(['hello', '--config', fixture.path, '--format', 'json'], text => { output += text; });
     expect(JSON.parse(output)).toHaveProperty('next', `i247 setup --config '${fixture.path}'`);
     expect(load).toHaveBeenCalledWith(fixture.path);
+    let setup = '';
+    await runCli(['setup', '--config', fixture.path, '--format', 'json'], text => { setup += text; });
+    expect(startupReport.parse(JSON.parse(setup)).next).toBe("gh api 'repos/team/target/actions/variables' --jq .total_count");
     vi.mocked(probe).mockImplementation(startupProbe('main'));
     let diagnostics = '';
     await runCli(['diagnostics', '--config', fixture.path, '--format', 'json'], text => { diagnostics += text; });
@@ -82,4 +86,23 @@ it('keeps copied bootstrap configurations independent of a sibling overlay', () 
       expect(loaded).not.toHaveProperty('operational');
     }
   } finally { parent.remove(); }
+});
+
+it.each(['bad overlay.yaml', '.state/bad overlay.yaml'])('diagnoses the operational location contract for %s', async file => {
+  const fixture = startupFixture();
+  const path = join(fixture.root, 'selected config.yaml');
+  const config = readConfigDocument(fixture.path);
+  config.operational = { driver: 'file', path: file };
+  try {
+    renameSync(fixture.path, path);
+    writeFileSync(path, stringify(config));
+    writeFileSync(join(fixture.root, '.gitignore'), '');
+    let report = '';
+    await runCli(['setup', '--config', path], text => { report += text; });
+    expect(report).toContain('must be outside the project or under ignored .state/');
+    expect(report).not.toContain('repair the YAML mapping');
+    expect(report).toContain(`then rerun i247 setup --config '${path}'`);
+    const command = file.startsWith('.state/') ? `git -C '${fixture.root}' check-ignore --verbose --no-index -- '${file}'` : 'i247 config reference';
+    expect(report).toContain(`next: ${command}`);
+  } finally { fixture.remove(); }
 });

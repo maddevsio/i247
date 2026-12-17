@@ -23,11 +23,16 @@ export const step = (name: string, checked: string, next: string): StartupStep =
 
 /** Stop at the first missing prerequisite; never perform the suggested action. */
 export async function inspectStartup(path?: string, caller = resolveCaller(), command = 'diagnostics'): Promise<StartupStep> {
-  if (caller.backend === null && caller.reason) return step('ade-caller', caller.reason, `Verify the invoking ADE session and retry i247 ${command}.`);
+  if (caller.backend === null && caller.reason) return callerRetry(caller.reason, path, command);
   const prerequisite = startupPrerequisite(caller, command);
   if (prerequisite) return prerequisite;
   const target = startupConfig(path, command);
   return 'step' in target ? target : planStartup(target.config, target.selector, caller, command);
+}
+
+function callerRetry(reason: string, path: string | undefined, command: string) {
+  if (command === 'diagnostics') return step('ade-caller', reason, 'Verify the invoking ADE session and retry i247 diagnostics.');
+  return step('ade-caller', `${reason} Verify the intended ADE from a live chat, then rerun the command below.`, `i247 startup${configCommandFlag(path)}`);
 }
 
 function startupConfig(path: string | undefined, command: string) {

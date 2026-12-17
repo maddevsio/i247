@@ -88,15 +88,19 @@ it('leaves the default route neutral for conflicting indicators and diagnostics 
   await withStartupFixture(async fixture => {
     advertiseOrca(fixture.root);
     vi.stubEnv('T3CODE_THREAD_ID', 'other');
-    const config = configFlag(fixture.path);
-    expect(await invoke('hello', ...config)).toContain(`next: i247 startup --config '${fixture.path}'`);
-    expect(await invoke('startup', ...config)).toContain('Conflicting T3 and Orca caller indicators');
+    const path = join(fixture.root, "selected 'config'.yaml");
+    renameSync(fixture.path, path);
+    const config = configFlag(path);
+    const retry = String.raw`i247 startup --config '${fixture.root}/selected '\''config'\''.yaml'`;
+    expect(await invoke('hello', ...config)).toContain(`next: ${retry}`);
+    const startup = JSON.parse(await invoke('startup', ...config, '--format', 'json')) as unknown;
+    expect(startup).toMatchObject({ step: 'ade-caller', next: retry });
     expect(read).not.toHaveBeenCalled();
     vi.stubEnv('T3CODE_THREAD_ID', undefined);
     read.mockReturnValue(ready);
     expect(await invoke('diagnostics', ...config)).toContain('Orca did not confirm the advertised live native chat');
     expect(read).toHaveBeenCalledTimes(1);
     advertiseOrca(fixture.root, 'orca_session_id:');
-    expect(await invoke('hello', ...config)).toContain(`next: i247 startup --config '${fixture.path}'`);
+    expect(await invoke('hello', ...config)).toContain(`next: ${retry}`);
   });
 });

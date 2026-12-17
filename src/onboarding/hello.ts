@@ -6,6 +6,7 @@ import { discoverConfig } from '../config/discovery.js';
 import type { FactoryConfig } from '../config/config.js';
 import { configCommandFlag } from '../config/source.js';
 import { inspectConfig } from './config-inspection.js';
+import { quote } from './process.js';
 import { inspectLocalState } from './local-state.js';
 
 interface OnboardingInspection {
@@ -15,6 +16,7 @@ interface OnboardingInspection {
   inspection?: ReturnType<typeof inspectConfig>;
   localState: ReturnType<typeof inspectLocalState>;
   issue?: string;
+  gitCheck?: string;
   route: 'setup' | 'startup';
 }
 
@@ -25,25 +27,29 @@ export function inspectOnboarding(selected?: string): OnboardingInspection {
   const inspection = exists ? inspectConfig(path) : undefined;
   const config = inspection?.config ?? inspection?.tracked;
   const localState = !inspection || config ? inspectLocalState(path, dirname(path), config) : [];
-  const issue = inspection?.problem ?? preparationIssue(exists, config, localState);
-  return { caller, path, exists, inspection, localState, issue, route: issue ? 'setup' : 'startup' };
+  const unavailable = localState.find(entry => entry.status === 'unavailable');
+  const gitCheck = unavailable && `git -C ${quote(unavailable.root)} rev-parse --show-toplevel`;
+  const issue = inspection?.problem ?? preparationIssue(exists, config, localState, gitCheck);
+  return { caller, path, exists, inspection, localState, issue, gitCheck, route: issue ? 'setup' : 'startup' };
 }
 
-function preparationIssue(exists: boolean, config: FactoryConfig | undefined, localState: OnboardingInspection['localState']) {
+function preparationIssue(exists: boolean, config: FactoryConfig | undefined, localState: OnboardingInspection['localState'], gitCheck?: string) {
   if (!exists) return 'The selected configuration is missing.';
   if (!config?.githubReadiness) return 'The repository and quality-gate contract is missing.';
+  if (gitCheck) return 'Git ignore evidence is unknown. Verify the Git checkout before proposing ignore changes.';
   if (localState.some(entry => ['missing', 'tracked'].includes(entry.status))) return 'Local state has missing ignore rules or tracked files.';
   return undefined;
 }
 
 /** Route preparation and startup independently of role bindings or timer receipts. */
 export function runHello({ values, output }: CliContext) {
-  const { caller, path, localState, issue, route } = inspectOnboarding(values.config);
+  const { caller, path, localState, issue, gitCheck, route } = inspectOnboarding(values.config);
   const explicitOrca = caller.backend === null && caller.orcaRuntimeReady;
   const next = `i247 ${route}${route === 'startup' && explicitOrca ? ' --ade orca' : ''}${configCommandFlag(path)}`;
   const checked = issue ?? 'Configuration is usable. Startup checks roles, schedules and any holds.';
   const ade = explicitOrca ? 'Local Orca runtime is ready. Caller identity is unverified.'
     : caller.backend ?? [caller.reason, 'Verify the intended ADE by rerunning from a live host chat.'].filter(Boolean).join(' ');
-  output({ route, config: path, ade: caller.backend, adeObservation: ade, checked, next, localState, steps: [checked] },
-    () => `config: ${path}\nade: ${ade}\nchecked: ${checked}\nnext: ${next}\n`);
+  const followUp = gitCheck ? [`Git ignore evidence is unknown. Run ${gitCheck} before proposing ignore changes.`] : [];
+  output({ route, config: path, ade: caller.backend, adeObservation: ade, checked, next, localState, steps: [checked, ...followUp] },
+    () => `config: ${path}\nade: ${ade}\nchecked: ${[checked, ...followUp].join('\n')}\nnext: ${next}\n`);
 }

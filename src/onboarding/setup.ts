@@ -13,7 +13,10 @@ export function runSetup({ values, output }: CliContext) {
   const selector = configCommandFlag(path);
   const next = setupNext(observed, selector);
   const checked = issue ?? 'The selected configuration is usable. Complete the project checks below before startup.';
+  const retry = `i247 setup${selector}`;
+  const prerequisite = observed.inspection?.diagnosis ?? observed.gitCheck;
   const steps = [
+    ...(prerequisite ? [`Run ${prerequisite} to diagnose the observation, then rerun ${retry} after resolving the reported issue.`] : []),
     ...(caller.backend === null ? ['Verify the intended ADE by rerunning i247 setup from a live chat in that host before following host-specific advice.'] : []),
     'From the target root, observe the GitHub default branch and read the available README, product context and existing build and test commands. Reuse the commands that enforce the project’s quality gate.',
     'Read existing AGENTS.md, CLAUDE.md and scoped agent instructions. Preserve them and resolve material policy conflicts with the OWNER before launch, including restrictions on assigned pushes, publication or guarded merges.',
@@ -26,7 +29,7 @@ export function runSetup({ values, output }: CliContext) {
     'From the binding report, propose creating missing labels and a missing named branch from the observed suggestedBase SHA. If branch creation requires a first commit and no approved source is available, report that decision while completing the other checks. Run the target’s real quality commands where available.',
     caller.backend === 't3' ? 'If thread context observation is needed, identify and verify the local T3 telemetry database, then configure sensors.thread-observation.threadObservation.contextSourcePath for that installation; do not copy another host path.' : 'If session context observation is needed, verify the selected ADE’s observation capability before configuring a source.',
     'Work through reversible setup in a scratch checkout. For a refusal, reproduce it and look for a supported equivalent or minimal adapter. Continue the unaffected work. Distinguish missing evidence or permissions from a confirmed incompatibility.',
-    "Review the local i247 state report before the first write. Preserve existing ignore rules that cover the reported directories and nested files. Include any missing root-anchored patterns in the proposed bootstrap diff and rerun setup. Inspect tracked files before proposing any cleanup.",
+    "Review the local i247 state report before the first write. Preserve existing ignore rules that cover the reported directories and nested files. After verifying the Git evidence, include any missing root-anchored patterns in the proposed bootstrap diff and rerun setup. Inspect tracked files before proposing any cleanup.",
     'For a material blocker, report what you checked, the actual refusal or missing contract, what still works and the smallest supported remedy. Ask the OWNER only for a material choice or policy conflict.',
     'If writes are needed, show the OWNER the complete draft, proposed diff or file-by-file preview, profile choices, caveats and pending writes. Ask once for approval of the combined plan and allow corrections. Only after confirmation apply the agreed config, create the approved branches at the agreed SHA and create the approved labels, and open the bootstrap PR if needed. If the existing setup passes verification as-is, report the result and skip the PR.',
     'The OWNER decides bootstrap PR merge, scope admission and agent launch; do not infer approval.',
@@ -36,9 +39,10 @@ export function runSetup({ values, output }: CliContext) {
     `config: ${path}\nade: ${caller.backend ?? caller.reason ?? 'unverified caller'}\nchecked: ${checked}\n${renderLocalState(localState)}${steps.map((line, index) => `${index + 1}. ${line}`).join('\n')}\nnext: ${next}\n`);
 }
 
-function setupNext({ exists, path, inspection, route }: ReturnType<typeof inspectOnboarding>, selector: string) {
+function setupNext({ exists, path, inspection, route, gitCheck }: ReturnType<typeof inspectOnboarding>, selector: string) {
   if (!exists) return `cd ${quote(dirname(path))} && i247 init --draft`;
-  if (inspection?.problem) return inspection.tracked ? `i247 setup${selector}` : inspection.next;
+  if (inspection?.problem) return inspection.diagnosis ?? inspection.next;
+  if (gitCheck) return gitCheck;
   if (route === 'setup') return `i247 config check${selector} --bindings`;
   return `i247 startup${selector}`;
 }

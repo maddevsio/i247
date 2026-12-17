@@ -26,6 +26,12 @@ export function operationalFilePath(configPath: string, file: string) {
   return resolve(dirname(configPath), file);
 }
 
+export class OperationalFileLocationRefusal extends VerbRefusal {
+  constructor(readonly local: string) {
+    super('Operational file must be outside the project or under ignored .state/');
+  }
+}
+
 export function readOperational(config: FactoryConfig, id: string, configPath: string, onFile?: (path: string) => void): Record<string, unknown> {
   const project = config;
   if (!project.operational) return {};
@@ -33,7 +39,7 @@ export function readOperational(config: FactoryConfig, id: string, configPath: s
     const path = operationalFilePath(configPath, project.operational.path);
     const local = localPath(project.root, path);
     if (local !== undefined && (!local.startsWith(`${runtimeStateDirectory}/`) || inspectIgnore(project.root, local, false).status !== 'ignored')) {
-      throw new VerbRefusal('Operational file must be outside the project or under ignored .state/');
+      throw new OperationalFileLocationRefusal(local);
     }
     onFile?.(path);
     return filesystem.existsSync(path) ? operationalRecordSchema.parse(parseOperationalValue(filesystem.readFileSync(path, 'utf8'))) : {};

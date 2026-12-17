@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { afterEach, expect, it, vi } from 'vitest';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { join } from 'node:path';
 import { commandCatalog } from '../../src/cli/command-catalog.js';
@@ -104,5 +104,27 @@ it.each(['orca', 'conflict'])('uses applicable setup guidance for %s indicators'
     expect(output).not.toContain('orchestrator_capabilities');
     if (mode === 'conflict') expect(probe).not.toHaveBeenCalled();
     else expect(probe.mock.calls.every(([command]) => command === orca)).toBe(true);
+  } finally { fixture.remove(); }
+});
+
+it('shows unavailable Git ignore evidence as unknown and routes to a read-only checkout check', async () => {
+  const fixture = startupFixture();
+  try {
+    rmSync(join(fixture.root, '.git'), { recursive: true });
+    const config = ['--config', fixture.path];
+    const check = `git -C '${fixture.root}' rev-parse --show-toplevel`;
+    let human = '';
+    await runCli(['hello', ...config], text => { human += text; });
+    expect(human).toContain('Git ignore evidence is unknown.');
+    expect(human).toContain(check);
+    let json = '';
+    await runCli(['hello', ...config, '--format', 'json'], text => { json += text; });
+    const plan = helloPlan.parse(JSON.parse(json));
+    expect(plan.next).toBe(`i247 setup --config '${fixture.path}'`);
+    expect(plan.steps.join(' ')).toContain(check);
+    let setup = '';
+    await runCli(['setup', ...config], text => { setup += text; });
+    expect(setup).toContain(`next: ${check}`);
+    expect(setup).not.toContain('suggested ignore pattern');
   } finally { fixture.remove(); }
 });

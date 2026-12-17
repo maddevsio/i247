@@ -1,13 +1,20 @@
 import { resumeOwnerStop } from '../../../src/state/resume.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { parseConfig } from '../../../src/config/config.js';
 import { temporaryDirectory } from '../temp-directory.js';
 
+export function prepareOnboardingGit(root: string) {
+  execFileSync('git', ['init', '--quiet', root]);
+  writeFileSync(join(root, '.gitignore'), '/.state/\n/.i247/\n/.i247.snapshot/\n/.i247.recovery-original/\n');
+}
+
 export function startupFixture(initialized = true) {
   const directory = temporaryDirectory('startup-');
+  prepareOnboardingGit(directory.path);
   const state = temporaryDirectory('startup-state-');
   const input = {
     version: 1, state: { directory: state.path },
