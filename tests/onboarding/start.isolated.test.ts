@@ -9,7 +9,7 @@ import { coreStore } from '../../src/config/state/core-store.js';
 import { runCli } from '../../src/cli/cli.js';
 import { cliInput } from '../../src/cli/input.js';
 import { nativeCatalog, nativeOption } from '../../src/native/catalog.js';
-import { startupProbe, startupFixture, withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { installOrcaFixture, startupProbe, startupFixture, withStartupFixture } from '../fixtures/onboarding/startup.js';
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
 
 it('reports unresolved caller evidence without offering a T3 launch', async () => {
@@ -23,10 +23,15 @@ it('reports unresolved caller evidence without offering a T3 launch', async () =
 it('checks Orca startup without a T3 prerequisite', async () => {
   ready();
   await withStartupFixture(async fixture => {
-    const result = await inspectStartup(fixture.path, { backend: 'orca', sessionId: 'chat', send: '/orca-ide' });
-    expect(result.step).toBe('ade');
-    const caller = { backend: 'orca', sessionId: 'chat', send: '/orca-ide' } as const;
-    expect(await inspectStartup(fixture.path, caller, 'startup')).toMatchObject({ step: 'ade', checked: asymmetric.stringContaining('Orca role launch guidance is unavailable') });
+    const command = installOrcaFixture(fixture.root);
+    vi.stubEnv('I247_INVOKED_LAUNCHER', fixture.path);
+    const fallback = vi.mocked(probe).getMockImplementation()!;
+    const caller = { backend: 'orca', sessionId: 'chat', send: command } as const;
+    expect((await inspectStartup(fixture.path, caller, 'startup')).step).toBe('ade-runtime');
+    vi.mocked(probe).mockImplementation((cli, ...args) => cli === command
+      ? JSON.stringify({ ok: true, result: { runtime: { state: 'ready', reachable: true } } }) : fallback(cli, ...args));
+    const result = await inspectStartup(fixture.path, caller, 'startup');
+    expect(result).toMatchObject({ step: 'orca-startup', checked: asymmetric.stringContaining('live readback') });
     stop(fixture);
     expect(await inspectStartup(fixture.path, caller, 'startup')).toMatchObject({ step: 'owner-resume' });
     expect(result.hostAction).toBeUndefined();
@@ -168,6 +173,14 @@ it('offers setup for missing or invalid configuration', async () => {
     expect(await inspectStartup(fixture.path, shell, 'startup')).toMatchObject({
       step: 'config-check', next: `i247 setup --config '${fixture.path}'`,
     });
+  });
+});
+
+it('honors a hold before resolving an unverified caller', async () => {
+  ready();
+  await withStartupFixture(async fixture => {
+    stop(fixture);
+    expect(await inspectStartup(fixture.path, { backend: null, sessionId: null }, 'startup')).toMatchObject({ step: 'owner-resume' });
   });
 });
 

@@ -1,6 +1,7 @@
 import { coreStore } from '../config/state/core-store.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import type { FactoryConfig } from '../config/config.js';
+import { verifyOrcaChat } from '../ade/orca/placement.js';
 import { observeT3ThreadLifecycle } from '../ade/t3/thread-projection.js';
 import { probe, quote } from './process.js';
 import { bootstrapFileMetadata } from './bootstrap-transport.js';
@@ -40,7 +41,7 @@ export async function startupFactory(config: FactoryConfig, selector: string): P
 export function startupAdmission(config: FactoryConfig, selector: string): string | StartupStep {
   const state = coreStore(config).read();
   if (state?.lifecycle !== 'initialized') return step('state', 'Managed installation state is missing/uninitialized; local-only handovers, STOP and obligations remain unknown. Restore/import or explicitly initialize before continuing.', `i247 state status ${selector}`);
-  if (state.recovery.hold || state.stop?.active) return step('owner-resume', 'Initialization/recovery or STOP remains on hold until an explicit OWNER instruction is recorded; no process/session restart is inferred.', `i247 state status ${selector}`);
+  if (state.recovery.hold || state.stop?.active || state.maintenance || state.relocation || state.restoration) return step('owner-resume', 'Initialization/recovery or STOP remains on hold until an explicit OWNER instruction is recorded; no process/session restart is inferred.', `i247 state status ${selector}`);
   return state.installation.id;
 }
 
@@ -53,6 +54,11 @@ async function graphStartup(config: FactoryConfig, selector: string, installatio
     const binding = resolveBinding(config, role);
     if (binding.mismatch || binding.registered?.status === 'stale') return step('binding-correction',
       `Binding for ${role} is stale or disagrees with its explicit pin; preserve active work and reconcile the observed session before continuing.`, `i247 state status ${selector}`);
+    if (binding.session?.backend === 'orca') {
+      try { verifyOrcaChat(binding.session); }
+      catch { return step('chat-observation', `Recorded Orca chat for ${role} is unverified; preserve the binding and inspect the actual chat.`, `i247 startup --ade orca ${selector}`); }
+      continue;
+    }
     if (!binding.threadId) return standaloneStep(config, role, selector, installation);
     const observed = await observeT3ThreadLifecycle(binding.threadId).catch(() => undefined);
     if (!observed || observed.deletedAt) return step('thread-observation', `Recorded standalone ${role} is unreadable or its host state is unknown; no replacement is requested.`, `i247 observe-orchestration --thread ${quote(binding.threadId)} --format json`);

@@ -44,12 +44,15 @@ function preparationIssue(exists: boolean, config: FactoryConfig | undefined, lo
 /** Route preparation and startup independently of role bindings or timer receipts. */
 export function runHello({ values, output }: CliContext) {
   const { caller, path, localState, issue, gitCheck, route } = inspectOnboarding(values.config);
-  const explicitOrca = caller.backend === null && caller.orcaRuntimeReady;
-  const next = `i247 ${route}${route === 'startup' && explicitOrca ? ' --ade orca' : ''}${configCommandFlag(path)}`;
+  const observedOrcaRuntime = caller.backend === null && caller.orcaRuntimeReady;
+  const selector = configCommandFlag(path);
+  const next = `i247 ${route}${selector}`;
+  const fallback = route === 'startup' && observedOrcaRuntime
+    ? { label: 'Optional Orca planning fallback', command: `i247 startup --ade orca${selector}` } : undefined;
   const checked = issue ?? 'Configuration is usable. Startup checks roles, schedules and any holds.';
-  const ade = explicitOrca ? 'Local Orca runtime is ready. Caller identity is unverified.'
+  const ade = observedOrcaRuntime ? 'Local Orca runtime is ready. Caller identity is unverified.'
     : caller.backend ?? [caller.reason, 'Verify the intended ADE by rerunning from a live host chat.'].filter(Boolean).join(' ');
   const followUp = gitCheck ? [`Git ignore evidence is unknown. Run ${gitCheck} before proposing ignore changes.`] : [];
-  output({ route, config: path, ade: caller.backend, adeObservation: ade, checked, next, localState, steps: [checked, ...followUp] },
-    () => `config: ${path}\nade: ${ade}\nchecked: ${[checked, ...followUp].join('\n')}\nnext: ${next}\n`);
+  output({ route, config: path, ade: caller.backend, adeObservation: ade, checked, next, ...fallback && { fallback }, localState, steps: [checked, ...followUp] },
+    () => `config: ${path}\nade: ${ade}\nchecked: ${[checked, ...followUp].join('\n')}\nnext: ${next}\n${fallback ? `${fallback.label}: ${fallback.command}\n` : ''}`);
 }

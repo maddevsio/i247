@@ -513,9 +513,10 @@ the unknown intent instead of automatically resending. Pause the digest via
 `enabled: false` or installation STOP, and restart the same configured loop to
 resume. Keep the existing schedule cache for delivery recovery.
 
-Workspace automation is a separate optional role setup. The Orca trial used
-`--workspace WORKSPACE --workspace-mode existing --reuse-session` and observed
-two natural runs in the same workspace and session. Restart continuity was
-untested. Verify and bind the actual session before permitting managed role
-writes. A replacement session requires a fresh verified binding. The managed
-native apply path above targets an exact existing bot chat.
+Workspace automations for ordinary chats are operator-managed. Follow
+[Orca startup](onboarding.md#start-standalone-roles-in-orca) for the existing
+workspace, exact profile, cadence and setup prompts. On Orca 1.4.311, use
+**Open in → Chat** and **Reuse session**, then read back both settings before
+the discovery run. The automation starts its own chat. After binding, verify
+two working-prompt turns in the same chat, including a natural run. The
+managed native apply path above continues to target an exact existing bot chat.

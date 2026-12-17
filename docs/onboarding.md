@@ -115,9 +115,11 @@ its prompts for the standalone role threads, including the supervisor and
 coordinator in the generated topology. Use the configured profiles and bind each
 actual T3 session as directed. Then run the [startup briefing](coordinator-entry.md)
 in each role. The coordinator launches and registers task-scoped delegates as
-work is admitted. For Orca, run `i247 startup --ade orca --config PATH` to
-inspect local runtime readiness and installation holds without establishing a
-caller identity. Orca role launch guidance is unavailable in this version.
+work is admitted. In either host, start with `i247 startup --config PATH` so
+the CLI can read the caller. From a plain shell, use `--ade t3` or
+`--ade orca` to select a local planning backend explicitly. Startup checks
+live host readiness, reports caller evidence separately, and applies
+installation holds before offering launch guidance.
 
 If startup reports uninitialized state or an admission hold, follow the
 [installation state and OWNER resume procedure](operational-config.md) before
@@ -267,6 +269,36 @@ ready, waiting and backlog labels retain their meaning. Use `task-new` and
 Dependencies and hierarchy live in the issue's managed metadata, with issue
 identities retained and dependency closure reobserved before admission. Preserve
 that managed block when editing requirements. No native types or fields are queried.
+
+## Start standalone roles in Orca
+
+Run `i247 startup --config PATH` through the installed launcher from a live
+Orca chat. Use `--ade orca` when explicitly planning from another caller.
+Copy the printed plan example into a local JSON file. Select the exact existing
+workspace for each configured standalone role. Use `mode: "chat"` for a role
+without a workspace timer. For an operator-approved periodic role use
+`mode: "periodic"` and supply `interval` (such as `5m`), `timezone` and
+`instruction`. Rerun with `--orca-plan FILE`. The CLI reads the plan and
+live records. The installer performs the host operations.
+
+In Orca 1.4.311 set **Open in → Chat** and **Reuse session** in Workspace
+Automations, and read both settings back before using **Run now**. Start
+with a disabled automation and the discovery prompt. Its first run creates
+its own chat. For a lost result, inspect the automation and run history.
+Record the existing automation ID and verified session ID in the plan to
+resume. A corrected disabled Chat + Reuse timer with only settled terminal
+attempts can use one discovery run on the same timer after readback.
+Record the exact profile read back from Orca as `observedProfile`.
+If the profile cannot be confirmed, resolve that before continuing.
+
+Read the chat's actual workspace, surface and session ID, then use the
+printed standalone `state bind` command. Give each verified chat its
+first-turn briefing command with the printed launcher, config, role and
+session. After both roles verify their bindings and counterpart in the
+selected installation, save each compact recurring prompt on its existing
+automation. Confirm two completed runs in each bound chat with that prompt,
+including one natural run per role. A manual run supplies session and prompt
+evidence. Re-run the planner to find the first missing check.
 
 ## Prepare a local Orca pilot
 

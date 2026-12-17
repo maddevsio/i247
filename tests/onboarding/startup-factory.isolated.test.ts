@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import * as YAML from 'yaml';
 import * as files from 'node:fs';
 import { join } from 'node:path';
-import { startupFixture, startupProbe, withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { installOrcaFixture, startupFixture, startupProbe, withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { probe } from '../../src/onboarding/process.js';
 import { bootstrapFileMetadata } from '../../src/onboarding/bootstrap-transport.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
@@ -278,4 +278,23 @@ it('does not report declared T3 wakeups as installed timers without actual obser
   }), async fixture => {
     expect(await startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'schedules', checked: asymmetric.stringContaining('not an installed timer') });
   });
+});
+
+
+it('preserves and reads a mixed topology’s already bound Orca chat from T3 startup', async () => {
+  observeGraph();
+  try {
+    await withStartupFixture(async fixture => {
+      const cli = installOrcaFixture(fixture.root);
+      const baseline = vi.mocked(probe).getMockImplementation()!;
+      vi.mocked(probe).mockImplementation((command, ...args) => command === cli ? undefined : baseline(command, ...args));
+      registerBinding(fixture.config, 'dispatcher', 'orca-chat', 'observed chat', undefined,
+        { backend: 'orca', surface: 'chat', sessionId: 'orca-chat' });
+      expect(await startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'chat-observation' });
+      const chat = { kind: 'chat', orcaSessionId: 'orca-chat', places: [{ kind: 'chat', agent: 'codex', hostId: 'local' }] };
+      vi.mocked(probe).mockImplementation((command, ...args) => command === cli
+        ? JSON.stringify({ ok: true, result: chat }) : baseline(command, ...args));
+      expect(await startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'scheduling' });
+    });
+  } finally { vi.unstubAllEnvs(); }
 });

@@ -3,6 +3,7 @@ import { coreStore } from '../../../src/config/state/core-store.js';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { vi } from 'vitest';
 import { stringify } from 'yaml';
 import { parseConfig } from '../../../src/config/config.js';
 import { temporaryDirectory } from '../temp-directory.js';
@@ -43,4 +44,11 @@ export function startupProbe(defaultBranch: string) {
     if (args.includes('defaultBranchRef')) return JSON.stringify({ defaultBranchRef: { name: defaultBranch } });
     return 'available';
   };
+}
+
+export function installOrcaFixture(root: string) {
+  const exe = join(root, 'orca-ide');
+  writeFileSync(exe, '', { mode: 0o700 });
+  vi.stubEnv('ORCA_CLI_COMMAND', exe);
+  return exe;
 }
