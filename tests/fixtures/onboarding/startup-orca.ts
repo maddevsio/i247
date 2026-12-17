@@ -36,11 +36,11 @@ function mockHost() {
     agentId: provider, rrule: '*/5 * * * *', timezone: 'UTC', prompt: '', enabled: false };
   const host = {
     inventory: [] as object[] | undefined, timer, runs: [] as object[] | undefined, reply: '', unreadable: '', help: '--reuse-session --disabled' as string | undefined,
-    chat: { orcaSessionId: session, kind: 'chat', places: [{ kind: 'chat', hostId: 'local', worktreeId: workspace, agent: provider }] },
+    editHelp: undefined as string | undefined, chat: { orcaSessionId: session, kind: 'chat', places: [{ kind: 'chat', hostId: 'local', worktreeId: workspace, agent: provider }] },
   };
   vi.mocked(probe).mockImplementation((_cli, args) => {
-    if (args.includes('--help')) return host.help;
     const [family, verb] = args;
+    if (args.includes('--help')) return verb === 'edit' ? host.editHelp : host.help;
     if (`${family} ${verb}` === host.unreadable) return;
     if (family === 'status') return envelope({ runtime: { state: 'ready', reachable: true } });
     if (family === 'automations' && verb === 'list') return envelope({ automations: host.inventory });

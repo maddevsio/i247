@@ -4,7 +4,7 @@ import { probe } from '../../onboarding/process.js';
 const text = z.string().min(1);
 const inventory = z.object({ automations: z.array(z.object({ id: text, name: text, workspaceId: text.nullish() })) });
 const timer = z.object({ automation: z.object({
-  id: text, surface: text.nullish(), reuseSession: z.boolean().nullish(), workspaceMode: text.nullish(),
+  id: text, bot: z.unknown().optional(), surface: text.nullish(), reuseSession: z.boolean().nullish(), workspaceMode: text.nullish(),
   workspaceId: text.nullish(), agentId: text.nullish(), rrule: text, timezone: text, prompt: z.string(), enabled: z.boolean(),
 }) });
 const runs = z.object({ runs: z.array(z.object({
