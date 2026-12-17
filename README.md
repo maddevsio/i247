@@ -20,7 +20,7 @@ and install and authenticate the configured agent providers.
 For Orca native-chat guidance, use Orca 1.4.311 with its local runtime running.
 On Linux, register the Orca IDE CLI as `orca-ide` or set `ORCA_CLI_COMMAND` to
 its executable path. Run `i247 briefing --role <role>` from the native chat
-and use `i247 diagnostics` to inspect readiness. Managed placement, messaging
+and use `i247 startup` to inspect launch readiness. Managed placement, messaging
 and schedules use the existing T3 workflows.
 
 Linux and macOS are supported natively. Use WSL on Windows.
@@ -71,7 +71,10 @@ repository you want i247 to manage. Run:
 i247 hello
 ```
 
-Follow the next action it prints. Use `i247 diagnostics` to check readiness.
+Follow the next action it prints. Use `i247 setup` to prepare and validate a
+project. Use `i247 startup` to inspect configured roles, schedules and holds.
+Pass `--config PATH` to select a specific installation. Both commands report
+guidance without applying changes or launching roles.
 The onboarding guide takes one approved issue through assignment,
 independent review, exact-candidate CI and verified delivery.
 [Quick start](docs/start.md) · [Operator onboarding](docs/onboarding.md)

@@ -5,6 +5,8 @@ import { probe } from '../../src/onboarding/process.js';
 import * as files from 'node:fs';
 import * as YAML from 'yaml';
 import { inspectStartup, runStart } from '../../src/onboarding/start.js';
+import { coreStore } from '../../src/config/state/core-store.js';
+import { runCli } from '../../src/cli/cli.js';
 import { cliInput } from '../../src/cli/input.js';
 import { nativeCatalog, nativeOption } from '../../src/native/catalog.js';
 import { startupProbe, startupFixture, withStartupFixture } from '../fixtures/onboarding/startup.js';
@@ -23,10 +25,21 @@ it('checks Orca startup without a T3 prerequisite', async () => {
   await withStartupFixture(async fixture => {
     const result = await inspectStartup(fixture.path, { backend: 'orca', sessionId: 'chat', send: '/orca-ide' });
     expect(result.step).toBe('ade');
+    const caller = { backend: 'orca', sessionId: 'chat', send: '/orca-ide' } as const;
+    expect(await inspectStartup(fixture.path, caller, 'startup')).toMatchObject({ step: 'ade', checked: asymmetric.stringContaining('Orca role launch guidance is unavailable') });
+    stop(fixture);
+    expect(await inspectStartup(fixture.path, caller, 'startup')).toMatchObject({ step: 'owner-resume' });
     expect(result.hostAction).toBeUndefined();
     expect(vi.mocked(probe).mock.calls.some(([cmd]) => cmd.endsWith('t3'))).toBe(false);
   });
 });
+function stop(fixture: ReturnType<typeof startupFixture>) {
+  coreStore(fixture.config).update((state, save) => {
+    state!.stop = { active: true, source: 'OWNER STOP' };
+    save(state!);
+  });
+}
+
 function ready() {
   vi.mocked(probe).mockImplementation(startupProbe('trunk'));
   vi.mocked(nativeCatalog).mockReturnValue({ field: { id: 'priority', options: [] }, types: [] });
@@ -119,4 +132,53 @@ it('exposes the canonical entrypoint host request and exact profile in text and 
       tool: 't3_thread_launch', role: 'dispatcher', profile: config.profiles.worker,
     } });
   } finally { fixture.remove(); }
+});
+
+it('hands a valid installation to startup and preserves STOP without applying the plan', async () => {
+  ready();
+  vi.stubEnv('T3CODE_THREAD_ID', 'verified-thread');
+  const original = vi.mocked(probe).getMockImplementation()!;
+  vi.mocked(probe).mockImplementation((cmd, args) => args[0] === 'thread'
+    ? JSON.stringify({ thread: { threadId: 'verified-thread', archived: false } }) : original(cmd, args));
+  await withStartupFixture(async fixture => {
+    const invoke = async (command: string) => {
+      let output = '';
+      await runCli([command, '--config', fixture.path, '--format', 'json'], text => { output += text; });
+      return JSON.parse(output) as unknown;
+    };
+    const before = files.readFileSync(fixture.path, 'utf8');
+    expect(await invoke('hello')).toMatchObject({ route: 'startup', next: `i247 startup --config '${fixture.path}'` });
+    expect(await invoke('startup')).toMatchObject({ step: 'standalone-launch' });
+    stop(fixture);
+    expect(await invoke('hello')).toHaveProperty('route', 'startup');
+    expect(await invoke('startup')).toMatchObject({ step: 'owner-resume' });
+    expect(coreStore(fixture.config).read()?.stop?.active).toBe(true);
+    expect(files.readFileSync(fixture.path, 'utf8')).toBe(before);
+  });
+});
+
+it('offers setup for missing or invalid configuration', async () => {
+  ready();
+  const shell = { backend: null, sessionId: null } as const;
+  expect(await inspectStartup('/missing path/i247.yaml', shell, 'startup')).toMatchObject({
+    step: 'config', next: "i247 setup --config '/missing path/i247.yaml'",
+  });
+  await withStartupFixture(async fixture => {
+    files.writeFileSync(fixture.path, 'invalid: yaml');
+    expect(await inspectStartup(fixture.path, shell, 'startup')).toMatchObject({
+      step: 'config-check', next: `i247 setup --config '${fixture.path}'`,
+    });
+  });
+});
+
+it('requires verified T3 placement for startup even when the T3 executable is installed', async () => {
+  ready();
+  await withStartupFixture(async fixture => {
+    const plain = { backend: null, sessionId: null } as const;
+    const result = await inspectStartup(fixture.path, plain, 'startup');
+    expect(result).toMatchObject({ step: 'ade-caller', next: `i247 startup --config '${fixture.path}'` });
+    expect(result.hostAction).toBeUndefined();
+    expect(vi.mocked(probe).mock.calls.some(([cmd]) => cmd.endsWith('t3'))).toBe(false);
+    expect(await inspectStartup(fixture.path, plain)).toHaveProperty('step', 'standalone-launch');
+  });
 });

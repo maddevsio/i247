@@ -136,7 +136,8 @@ it.each([
     ['release.json', 'i247.tgz.sha256', 'i247.tgz'].map(name => `${releases}/download/v${version}/${name}`),
   );
   run('git', 'init', '-q');
-  expect(run(launcher, 'hello')).toContain('next: i247 init --draft');
+  expect(run(launcher, 'hello')).toContain('next: i247 setup');
+  expect(run(launcher, 'setup')).toContain('i247 init --draft');
   expect(run(launcher, '--version').trim()).toBe(sha);
   const current = readlinkSync(join(root, 'current'));
   const { actor, initialize: args, file } = initialize(launcher);

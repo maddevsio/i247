@@ -28,14 +28,14 @@ it('distinguishes effective overlay failure from valid tracked config through bo
     let human = '';
     await runCli(['hello', '--config', fixture.path], text => { human += text; });
     expect(human).toContain('checked: Effective configuration');
-    for (const command of ['hello', 'diagnostics']) {
+    for (const command of ['hello', 'setup', 'diagnostics']) {
       let output = '';
       await runCli([command, '--config', fixture.path, '--format', 'json'], text => { output += text; });
       const result = startupReport.parse(JSON.parse(output));
       expect(result.checked).toContain('Effective configuration');
       expect(result.checked).toContain(overlay);
       expect(result.checked).toContain('repair the YAML mapping');
-      expect(result.next).toBe(`i247 diagnostics --config '${fixture.path}'`);
+      expect(result.next).toBe(`i247 ${command === 'diagnostics' ? 'diagnostics' : 'setup'} --config '${fixture.path}'`);
     }
     writeFileSync(overlay, '{}');
     let repaired = '';
@@ -52,8 +52,8 @@ it('directs an unavailable non-file store to its configuration and permissions',
   try {
     let output = '';
     await runCli(['hello', '--config', fixture.path, '--format', 'json'], text => { output += text; });
-    expect(JSON.parse(output)).toHaveProperty('next', `i247 diagnostics --config '${fixture.path}'`);
-    expect(load).not.toHaveBeenCalled();
+    expect(JSON.parse(output)).toHaveProperty('next', `i247 setup --config '${fixture.path}'`);
+    expect(load).toHaveBeenCalledWith(fixture.path);
     vi.mocked(probe).mockImplementation(startupProbe('main'));
     let diagnostics = '';
     await runCli(['diagnostics', '--config', fixture.path, '--format', 'json'], text => { diagnostics += text; });

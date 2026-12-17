@@ -118,7 +118,8 @@ it('replays command-help and onboarding commands against the selected Alpha conf
 
     writeFileSync(selected, 'invalid: config');
     const invalid = onboardingSchema.parse(JSON.parse(run(alpha, ['hello', ...explicit, '--format', 'json'])));
-    const checked = spawnSync(binary, [...replay(invalid.next), '--format', 'json'], {
+    const setup = onboardingSchema.parse(JSON.parse(run(beta, [...replay(invalid.next), '--format', 'json'])));
+    const checked = spawnSync(binary, [...replay(setup.next), '--format', 'json'], {
       cwd: beta, env: transport.env, encoding: 'utf8', timeout: 15000,
     });
     expect(checked.status).toBe(2);

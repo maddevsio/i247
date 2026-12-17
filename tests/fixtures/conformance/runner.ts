@@ -146,14 +146,16 @@ async function checkInvocation(scenario: Scenario, expected: Scenario['expected'
   }
 }
 
+const helpCatalog = z.object({ commands: z.array(z.object({ name: z.string() })) });
+
 export function binaryVerbs() {
   const { root, remove } = sandbox();
   try {
     prepare(root, { verb: 'help', name: 'catalog', kind: 'success', args: [], transport: [], expected: { exit: 0 } });
-    const result = spawnSync(binary, ['help'], processOptions(root));
+    const result = spawnSync(binary, ['help', '--format', 'json'], processOptions(root));
     expect(result.status, result.stderr).toBe(0);
     expect(readFileSync(join(root, 'requests.jsonl'), 'utf8')).toBe('');
-    return [...result.stdout.matchAll(/^ {2}i247 ([a-z-]+)/gm)].map(match => match[1]).sort();
+    return helpCatalog.parse(JSON.parse(result.stdout)).commands.map(command => command.name).sort();
   } finally { remove(); }
 }
 

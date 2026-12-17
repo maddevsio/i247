@@ -1,11 +1,17 @@
 {
   "verb": "hello",
   "kind": "success",
-  "name": "guides a fresh target to init without external requests",
-  "args": ["--format", "json"],
+  "name": "routes a fresh target to setup without external requests",
+  "args": [
+    "--format",
+    "json"
+  ],
   "transport": [],
   "expected": {
     "exit": 0,
-    "output": { "next": "i247 init --draft" }
+    "output": {
+      "route": "setup",
+      "next": "i247 setup --config '$ROOT/i247.yaml'"
+    }
   }
 }

@@ -5,26 +5,87 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
-      "steps": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
-      "next": { "type": "string" },
-      "checked": { "type": "string" },
+      "route": {
+        "enum": [
+          "setup",
+          "startup"
+        ]
+      },
+      "config": {
+        "type": "string"
+      },
+      "ade": {
+        "enum": [
+          "t3",
+          "orca",
+          null
+        ]
+      },
+      "adeObservation": {
+        "type": "string"
+      },
+      "steps": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1
+      },
+      "next": {
+        "type": "string"
+      },
+      "checked": {
+        "type": "string"
+      },
       "localState": {
         "type": "array",
         "items": {
           "type": "object",
           "properties": {
-            "root": { "type": "string" },
-            "path": { "type": "string" },
-            "status": { "enum": ["ignored", "missing", "tracked", "external", "unavailable"] },
-            "pattern": { "type": "string" },
-            "tracked": { "type": "array", "items": { "type": "string" } }
+            "root": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "ignored",
+                "missing",
+                "tracked",
+                "external",
+                "unavailable"
+              ]
+            },
+            "pattern": {
+              "type": "string"
+            },
+            "tracked": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           },
-          "required": ["root", "path", "status"],
+          "required": [
+            "root",
+            "path",
+            "status"
+          ],
           "additionalProperties": false
         }
       }
     },
-    "required": ["steps", "next", "localState"],
+    "required": [
+      "route",
+      "config",
+      "ade",
+      "adeObservation",
+      "steps",
+      "next",
+      "checked",
+      "localState"
+    ],
     "additionalProperties": false
   }
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { stringify } from 'yaml';
 import { join } from 'node:path';
 import { commandCatalog } from '../../src/cli/command-catalog.js';
 import { runCli } from '../../src/cli/cli.js';
@@ -22,26 +23,32 @@ it('guides setup for missing, invalid and valid configurations without writes', 
       process.chdir(fixture.root);
       let discovered = '';
       await runCli(['hello'], text => { discovered += text; });
-      expect(discovered).toContain('next: i247 diagnostics');
+      expect(discovered).toContain('next: i247 startup');
       const empty = join(fixture.root, 'empty'); mkdirSync(empty); process.chdir(empty);
       let missing = '';
       await runCli(['hello'], text => { missing += text; });
-      expect(missing).toContain(`next: i247 diagnostics --config '${fixture.path}'`);
+      expect(missing).toContain(`next: i247 startup --config '${fixture.path}'`);
     } finally { process.chdir(cwd); }
+    const absent = join(fixture.root, 'absent config.yaml');
     let selected = '';
-    await runCli(['hello', '--config', join(fixture.root, 'absent'), '--format', 'json'], text => { selected += text; });
-    expect(JSON.parse(selected) as unknown).toHaveProperty('next', "i247 init --draft");
+    await runCli(['hello', '--config', absent, '--format', 'json'], text => { selected += text; });
+    expect(JSON.parse(selected)).toMatchObject({ route: 'setup', config: absent, next: `i247 setup --config '${absent}'` });
     selected = '';
     await runCli(['hello', '--config', fixture.path, '--format', 'json'], text => { selected += text; });
-    expect(JSON.parse(selected) as unknown).toHaveProperty('next', `i247 diagnostics --config '${fixture.path}'`);
+    expect(JSON.parse(selected) as unknown).toHaveProperty('next', `i247 startup --config '${fixture.path}'`);
     let textOutput = '';
     await runCli(['hello', '--config', fixture.path], text => { textOutput += text; });
-    expect(textOutput).toContain('next: i247 diagnostics');
+    expect(textOutput).toContain('next: i247 startup');
+    const unprepared = join(fixture.root, 'unprepared.yaml');
+    writeFileSync(unprepared, stringify({ ...fixture.config, githubReadiness: undefined }));
+    let guidance = '';
+    await runCli(['setup', '--config', unprepared], text => { guidance += text; });
+    expect(guidance).toContain(`next: i247 config check --config '${unprepared}' --bindings`);
     const invalid = join(fixture.root, 'invalid.yaml');
     writeFileSync(invalid, 'invalid: true');
-    for (const [path, next] of [[join(fixture.root, 'missing.yaml'), 'i247 init --draft'], [invalid, 'i247 config check'], [fixture.path, 'i247 diagnostics']]) {
+    for (const [path, next] of [[join(fixture.root, 'missing.yaml'), 'i247 init --draft'], [invalid, 'i247 config check'], [fixture.path, 'i247 startup']]) {
       let result = '';
-      await runCli(['hello', '--config', path, '--format', 'json'], text => { result += text; });
+      await runCli(['setup', '--config', path, '--format', 'json'], text => { result += text; });
       const plan = helloPlan.parse(JSON.parse(result));
       expect(plan.next).toContain(next);
       expect(plan.steps.join(' ')).toMatch(/default branch.*build and test.*aggregate check.*exact-candidate dispatch.*requiredJobs.*profiles/s);
@@ -59,11 +66,11 @@ it('offers init when the current directory and its parents have no config', asyn
   try {
     process.chdir(directory.path);
     let output = '';
-    await runCli(['hello', '--format', 'json'], text => { output += text; });
-    expect(JSON.parse(output) as unknown).toHaveProperty('next', 'i247 init --draft');
+    await runCli(['setup', '--format', 'json'], text => { output += text; });
+    expect(JSON.parse(output) as unknown).toHaveProperty('next', `cd '${directory.path}' && i247 init --draft`);
     const { steps } = helloPlan.parse(JSON.parse(output));
     expect(steps.join(' ')).toMatch(/init --draft.*profile catalog.*confirmed alternative.*unknown quota.*no commits.*suggestedBase SHA/s);
-    expect(steps.find(step => step.includes("local i247 state report"))).toMatch(/nested files.*root-anchored patterns.*rerun hello/);
+    expect(steps.find(step => step.includes("local i247 state report"))).toMatch(/nested files.*root-anchored patterns.*rerun setup/);
     expect(steps.find(step => step.includes('material blocker'))).toMatch(/actual refusal or missing contract.*what still works.*smallest supported remedy.*material choice or policy conflict/);
   } finally { process.chdir(cwd); directory.remove(); }
 });
@@ -74,8 +81,28 @@ it('keeps T3 setup guidance for a verified T3 caller', async () => {
   const fixture = startupFixture();
   try {
     let output = '';
-    await runCli(['hello', '--config', fixture.path], text => { output += text; });
+    await runCli(['setup', '--config', fixture.path], text => { output += text; });
     expect(output).toContain('T3 orchestrator_capabilities');
     expect(output).toContain('contextSourcePath');
+  } finally { fixture.remove(); }
+});
+
+it.each(['orca', 'conflict'])('uses applicable setup guidance for %s indicators', async mode => {
+  const fixture = startupFixture();
+  try {
+    const orca = join(fixture.root, 'orca-ide');
+    writeFileSync(orca, '', { mode: 0o700 });
+    vi.stubEnv('ORCA_CLI_COMMAND', orca);
+    vi.stubEnv('ORCA_AGENT_SESSION_ID', 'native');
+    vi.stubEnv('T3CODE_THREAD_ID', mode === 'conflict' ? 't3-thread' : undefined);
+    const probe = vi.spyOn(processes, 'probe').mockReturnValue(JSON.stringify({
+      ok: true, result: { runtime: { state: 'ready', reachable: true }, caller: { live: true, orcaSessionId: 'native' } },
+    }));
+    let output = '';
+    await runCli(['setup', '--config', fixture.path], text => { output += text; });
+    expect(output).toContain(mode === 'orca' ? 'ade: orca' : 'Conflicting T3 and Orca caller indicators');
+    expect(output).not.toContain('orchestrator_capabilities');
+    if (mode === 'conflict') expect(probe).not.toHaveBeenCalled();
+    else expect(probe.mock.calls.every(([command]) => command === orca)).toBe(true);
   } finally { fixture.remove(); }
 });

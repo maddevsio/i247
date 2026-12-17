@@ -31,13 +31,13 @@ export async function startupFactory(config: FactoryConfig, selector: string): P
   const repo = project.githubReadiness!.repository;
   const bootstrap = mergedBootstrap(repo, project.root);
   if (bootstrap === 'unknown') return step('bootstrap-observation', 'GitHub could not confirm the bootstrap files on the default branch. Check authentication and connectivity, then retry diagnostics.', 'gh auth status');
-  if (bootstrap === 'missing') return step('bootstrap', 'Root config, Makefile and task template have not all been observed on the default branch. Prepare the CI identity contract, product context, quality gate and labels per docs/onboarding.md in a bootstrap PR. A human OWNER must merge it once; diagnostics never merges.', `gh pr list --repo ${quote(repo)} --state open`);
+  if (bootstrap === 'missing') return step('bootstrap', 'Root config, Makefile and task template have not all been observed on the default branch. Use i247 setup to prepare the CI identity contract, product context, quality gate and labels in a bootstrap PR. A human OWNER must merge it once; diagnostics never merges.', `gh pr list --repo ${quote(repo)} --state open`);
   const admission = startupAdmission(config, selector);
   if (typeof admission !== 'string') return admission;
   return graphStartup(config, selector, admission);
 }
 
-function startupAdmission(config: FactoryConfig, selector: string): string | StartupStep {
+export function startupAdmission(config: FactoryConfig, selector: string): string | StartupStep {
   const state = coreStore(config).read();
   if (state?.lifecycle !== 'initialized') return step('state', 'Managed installation state is missing/uninitialized; local-only handovers, STOP and obligations remain unknown. Restore/import or explicitly initialize before continuing.', `i247 state status ${selector}`);
   if (state.recovery.hold || state.stop?.active) return step('owner-resume', 'Initialization/recovery or STOP remains on hold until an explicit OWNER instruction is recorded; no process/session restart is inferred.', `i247 state status ${selector}`);

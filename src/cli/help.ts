@@ -16,6 +16,20 @@ const updateHelp = `  Installation modes require --runtime <path> and --config <
                              Use --package-version <version> to verify the local package version.
 `;
 
+export const onboardingHelp = {
+  next: 'i247 hello [--config PATH]',
+  setup: 'Prepare an installation and validate its configuration.',
+  startup: 'Inspect configured roles and schedules and show how to start them.',
+  assigned: 'i247 briefing --role ROLE',
+};
+
+const onboardingBlock = [
+  `Asked to set up or start i247? Run ${onboardingHelp.next}.`,
+  `  i247 setup    ${onboardingHelp.setup}`,
+  `  i247 startup  ${onboardingHelp.startup}`,
+  `Already assigned a role? Run ${onboardingHelp.assigned}.`,
+];
+
 /** Parameter names live with the verb catalog; execution retains owning validators. */
 export function helpCatalog(values: Record<string, string | boolean | undefined>) {
   if (!values.role || values.all) return commandCatalog;
@@ -23,7 +37,7 @@ export function helpCatalog(values: Record<string, string | boolean | undefined>
 }
 
 export function cliHelp(command: string | undefined, values: Record<string, string | boolean | undefined> = {}): string {
-  if (!command || command === 'help') return ['i247 <verb> --flag value', ...helpCatalog(values).map(entry => `  i247 ${entry.name} ${schemaFlags(entry.name)}  ${entry.description}`), 'Use --role ROLE for focused tools; --all for the full list. Start with briefing, then task-status for the current stage and next action. Use i247 <verb> --help for parameters. Repository checks: make setup | check'].join('\n') + '\n';
+  if (!command || command === 'help') return ['i247 <verb> --flag value', ...(values.role && !values.all ? [] : onboardingBlock), ...helpCatalog(values).map(entry => `  i247 ${entry.name} ${schemaFlags(entry.name)}  ${entry.description}`), 'Use --role ROLE for focused tools; --all for the full list. Start with briefing, then task-status for the current stage and next action. Use i247 <verb> --help for parameters. Repository checks: make setup | check'].join('\n') + '\n';
   const entry = commandCatalog.find(entry => entry.name === command);
   if (!entry) throw new VerbRefusal('Unknown command; use i247 --help');
   const markdown = markdownEncoding(command);

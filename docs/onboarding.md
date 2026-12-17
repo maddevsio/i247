@@ -33,6 +33,11 @@ gh workflow list
 i247 hello
 ```
 
+`i247 hello` selects the target config and prints the next command.
+`i247 setup` guides project preparation and validation.
+`i247 startup` inspects roles and schedules and shows the next launch step.
+All three accept `--config PATH` and report guidance without applying it.
+
 Read the target README, scoped agent instructions, existing quality commands,
 workflow inputs and repository rules. Preserve the target's labels, instructions
 and delivery convention. In a scratch checkout, prepare only the needed changes
@@ -48,7 +53,7 @@ check and the evidence that i247 reads. If exact-candidate support is missing,
 use the [factory workflow](../.github/workflows/check.yml) as a reference for a
 minimal adapter that preserves existing triggers, jobs and quality commands.
 
-Run `i247 hello --format json` before the first write. The `localState`
+Run `i247 setup --format json` before the first write. The `localState`
 report lists configured state paths and flags missing ignore rules and tracked
 files. External paths have no suggested ignore pattern. Directory-only patterns
 such as `/.i247/` apply before the directory exists. Keep valid rules and include any missing patterns in the proposed
@@ -105,16 +110,18 @@ before workers start.
 
 ## 4. Set up the T3 role threads
 
-Use a T3 project rooted at the target checkout. Run `i247 diagnostics` and use
+From a verified T3 chat rooted at the target checkout, run `i247 startup` and use
 its prompts for the standalone role threads, including the supervisor and
 coordinator in the generated topology. Use the configured profiles and bind each
 actual T3 session as directed. Then run the [startup briefing](coordinator-entry.md)
 in each role. The coordinator launches and registers task-scoped delegates as
-work is admitted.
+work is admitted. For Orca, run `i247 startup --ade orca --config PATH` to
+inspect local runtime readiness and installation holds without establishing a
+caller identity. Orca role launch guidance is unavailable in this version.
 
-If diagnostics reports uninitialized state or an admission hold, follow the
+If startup reports uninitialized state or an admission hold, follow the
 [installation state and OWNER resume procedure](operational-config.md) before
-launching roles. Repeat diagnostics to observe the bindings and schedules. Follow its apply hint
+launching roles. Repeat startup to observe the bindings and schedules. Follow its apply hint
 to reuse a matching T3 schedule, enable a paused match or create a missing task.
 Resolve drift by the existing schedule ID. Run `i247 schedule loop` in a dedicated
 terminal or service when the installation declares enabled i247 sensor schedules.
