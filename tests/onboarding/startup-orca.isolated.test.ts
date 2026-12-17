@@ -13,14 +13,14 @@ orcaTest('recovers a periodic workspace timer through readback, binding, briefin
   const settings = { mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction };
   save(settings);
   host.help = undefined;
-  await expectNext('Operator action required');
+  await expectNext('Continue in Orca Workspace Automations');
   host.help = '--disabled --workspace-mode --surface --reuse-session';
-  await expectNext('Operator action required');
+  await expectNext('Continue in Orca Workspace Automations');
   host.help = `${workspaceFlags}
 --model <model>   Bot targets only
 --effort <effort>   Bot targets only`;
   const next = (await inspect()).overall;
-  expect(next).toContain('Operator action required in Orca Workspace Automations');
+  expect(next).toMatch(/^Continue in Orca Workspace Automations[\s\S]*apply and verify these settings yourself.*ask the operator for that exact action and wait\./);
   expect(next).toContain('first verified run creates its own chat');
   expect(next).not.toMatch(/automations create|Run now/);
   expect(await render('text')).toContain(next);
@@ -58,7 +58,6 @@ orcaTest('recovers a periodic workspace timer through readback, binding, briefin
   expect(first.prompt).toContain(String.raw`tools'\'' bin/i247'`);
   expect(first.prompt).toContain("--role 'dispatcher' --section startup");
   expect(first.prompt).toContain("Standalone startup needs no GitHub issue.");
-  host.reply = receipts(first.prompt!);
 });
 
 orcaTest('distinguishes working prompt delivery from terminal, validation and manual runs', async ({ host, save, expectNext, inspect, render, bind, installation }) => {
@@ -142,12 +141,9 @@ orcaTest('reconciles workspace ownership and incomplete host observations before
   await expectNext('existing automation and run records');
   save({ ...settings, automationId });
   host.inventory = [{ id: automationId, name: 'recorded ID only' }];
-  host.timer.id = 'wrong-id';
-  await expectNext('saved automation ID');
-  host.timer.id = automationId;
-  host.timer.workspaceMode = 'new-per-run';
-  await expectNext('different workspace or provider');
-  host.timer.workspaceMode = 'existing';
+  host.unreadable = 'automations show';
+  await expectNext('Read back the saved automation ID');
+  host.unreadable = '';
   host.timer.timezone = 'Asia/Tokyo';
   await expectNext('cadence and timezone');
   host.timer.timezone = 'UTC';
@@ -173,18 +169,25 @@ orcaTest('resolves a counterpart only through the selected installation and pres
   save({ ...settings, mode: 'chat' });
   bind();
   const pending = await inspect();
+  expect(pending.briefing).toBe(false);
+  expect(pending.next).toMatch(/^Send the first-turn briefing/);
   expect(pending.prompt).toContain('peer: binding pending');
   expect(pending.prompt).not.toContain('wrong-installation-t3');
   expect(pending.overall).toContain('workspace and chat or periodic intent for peer');
   host.reply = receipts(pending.prompt!);
-  expect(await inspect()).toMatchObject({ briefing: true, counterparts: false });
+  const waiting = await inspect();
+  expect(waiting).toMatchObject({
+    briefing: true, counterparts: false, next: 'Verify the missing standalone bindings for peer before counterpart readback.',
+  });
+  expect(waiting.prompt).toBeUndefined();
   registerBinding(fixture.config, 'peer', 'same-installation-t3', 'actual peer');
   reply.thread = () => Response.json({ projection: { thread: projectedThread('same-installation-t3') } });
   const mixed = await inspect();
   expect(mixed.prompt).toContain('peer: t3 same-installation-t3');
-  expect(mixed.next).toContain('counterpart reply');
-  host.reply = receipts(mixed.prompt!);
-  expect((await inspect()).counterparts).toBe(true);
+  expect(mixed.next).toMatch(/^Send the counterpart verification prompt/);
+  expect(mixed.prompt).not.toMatch(/--section startup|i247 briefing [a-f0-9]{64}/);
+  host.reply += '\n' + receipts(mixed.prompt!);
+  expect(await inspect()).toMatchObject({ briefing: true, counterparts: true });
   reply.thread = () => new Response(null, { status: 404 });
   expect((await inspect()).overall).toContain('Preserve the existing T3 binding');
   registerBinding(loadConfig(fixture.path), 'peer', session, 'conflicting receipt', { kind: 'standalone', role: 'peer' },
@@ -254,7 +257,7 @@ orcaTest('renders the selected topology and independent Orca actions in installe
   expect(unplanned).toContain('Operator choice required');
   expect(unplanned).toContain('Reconcile the recorded orca session verified-chat');
   const result = JSON.parse(await render('json')) as { next: string; orcaPlan: OrcaStartupReport };
-  expect(result.next).toContain('Operator action required');
+  expect(result.next).toMatch(/^Continue in Orca Workspace Automations/);
   expect(result.orcaPlan).toMatchObject({
     entrypoint: 'clock',
     roles: [
@@ -266,6 +269,40 @@ orcaTest('renders the selected topology and independent Orca actions in installe
   });
   expect(result.orcaPlan.roles[1].prompt).toContain("--session 'verified-chat' --check-startup");
   expect(result.orcaPlan.roles[1].prompt).toContain('clock: binding pending');
-  const output = await render('text');
-  expect(output).toMatch(/entrypoint: clock.*monitor: standalone orca; action: launch.*specialist: delegate under monitor.*periodic role template:/s);
+  expect(await render('text')).toMatch(/entrypoint: clock.*monitor: standalone orca; action: launch.*specialist: delegate under monitor.*periodic role template:/s);
+});
+
+orcaTest('restricts startup to reconciliation when an explicit automation ID disagrees with readback', async ({ host, save, inspect, render }) => {
+  save({ mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction, automationId });
+  host.inventory = [{ id: automationId, name: 'recorded timer', workspaceId: workspace }];
+  Object.assign(host.timer, { enabled: true, surface: null });
+  const mismatch = [
+    { id: 'other-timer' }, { workspaceMode: 'new-per-run' }, { workspaceId: 'other-worktree' }, { agentId: 'claude' },
+  ];
+  const prohibited = /disabl|continue in orca workspace automations|reconfigure|open in|reuse session|run now|discovery prompt/i;
+  for (const observed of mismatch) {
+    const original = { ...host.timer };
+    Object.assign(host.timer, observed);
+    const report = await inspect();
+    expect(report.overall).toMatch(/^Reconcile the saved automation target.*Expected .*Observed /);
+    expect(report.overall).toContain(JSON.stringify(Object.values(observed)[0]));
+    expect(report.prompt).toBeUndefined();
+    expect(await render('text')).not.toMatch(prohibited);
+    Object.assign(host.timer, original);
+  }
+});
+
+orcaTest('requires profile confirmation on the exact saved automation before Run now', async ({ host, save, inspect, installation }) => {
+  const plan = { mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction, observedProfile: profile };
+  host.inventory = [{ id: automationId, name: `i247:${installation}:dispatcher`, workspaceId: workspace }];
+  save({ ...plan, automationId });
+  host.timer.prompt = (await inspect()).prompt!;
+  for (const confirmation of [{}, { automationId: 'superseded-timer' }]) {
+    save({ ...plan, ...confirmation });
+    const report = await inspect();
+    expect(report.next).toMatch(/record automationId and observedProfile together|after reconciling identity/);
+    expect(report.overall).not.toMatch(/Run now|install the discovery prompt/i);
+  }
+  save({ ...plan, automationId });
+  expect((await inspect()).overall).toContain('Run now once on disabled automation actual-timer');
 });

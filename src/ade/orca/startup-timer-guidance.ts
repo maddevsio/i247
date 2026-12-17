@@ -15,11 +15,12 @@ export function workspaceTimerHandoff(target: WorkspaceTimerTarget, id?: string)
     ? `Ensure automation ${id} is disabled and leave it disabled. Open that exact automation and retain automationId=${id} in the plan.`
     : `Create a disabled automation named ${name} and record its saved ID as automationId in the plan.`;
   return [
-    'Operator action required in Orca Workspace Automations.',
+    'Continue in Orca Workspace Automations.',
     `${action} Use existing local workspace ${plan.workspaceId} for ${role}.`,
     `Choose Open in → Chat, set Reuse session and select the exact configured profile ${JSON.stringify(profile)}.`,
     `Use cadence ${plan.interval} (${startupCron(plan.interval)}) in ${plan.timezone}. Use this discovery prompt for the first chat: ${discovery}`,
-    'Save and inspect the exact ID, workspace, profile, cadence, surface=chat and reuseSession=true. Where CLI readback omits profile details, record the exact profile observed in the UI as observedProfile. If UI access or confirmation is missing, hand this step to the operator and wait.',
+    'Save and verify the exact ID, workspace, profile, cadence, surface=chat and reuseSession=true. Observe the profile on that saved automation and record automationId and observedProfile together. Use the UI observation when CLI readback omits profile details.',
+    'If you can access the Orca UI for this workspace, apply and verify these settings yourself. If you cannot access the UI or confirm a required setting, ask the operator for that exact action and wait.',
     `Resume read-only startup on the same automation ID with ${retry}. The first verified run creates its own chat; an existing ordinary chat cannot be attached.`,
   ].join('\n');
 }

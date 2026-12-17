@@ -34,9 +34,14 @@ export function inspectWorkspaceTimer(host: Host, target: WorkspaceTimerTarget, 
 function inspectSavedTimer(host: Host, target: WorkspaceTimerTarget, id: string) {
   const { plan, profile } = target;
   const timer = host.timer(id);
-  if (timer?.id !== id) return { next: `Read back the saved automation ID ${id} before retrying any action.` };
-  const mismatch = timerCorrection(timer, plan, profile.provider);
-  if (mismatch || !isDeepStrictEqual(plan.observedProfile, profile)) {
+  if (!timer) return { next: `Read back the saved automation ID ${id} before retrying any action.` };
+  const expected = { id, workspaceMode: 'existing', workspaceId: plan.workspaceId, provider: profile.provider };
+  const observed = { id: timer.id, workspaceMode: timer.workspaceMode, workspaceId: timer.workspaceId, provider: timer.agentId };
+  if (!isDeepStrictEqual(expected, observed)) {
+    return { next: `Reconcile the saved automation target for ${target.role}. Expected ${JSON.stringify(expected)}. Observed ${JSON.stringify(observed)}. Confirm the intended automation and workspace in the plan, then rerun startup.` };
+  }
+  const mismatch = timerCorrection(timer, plan);
+  if (mismatch || plan.automationId !== timer.id || !isDeepStrictEqual(plan.observedProfile, profile)) {
     return { automationId: timer.id, next: [workspaceTimerHandoff(target, timer.id), mismatch].filter(Boolean).join('\n') };
   }
   const runs = host.runs(timer.id);
@@ -44,10 +49,7 @@ function inspectSavedTimer(host: Host, target: WorkspaceTimerTarget, id: string)
   return { timer, runs };
 }
 
-function timerCorrection(timer: Timer, plan: Periodic, provider: string) {
-  if (timer.workspaceMode !== 'existing' || timer.workspaceId !== plan.workspaceId || timer.agentId !== provider) {
-    return `Automation ${timer.id} has a different workspace or provider. Reconcile that record before running it.`;
-  }
+function timerCorrection(timer: Timer, plan: Periodic) {
   if (timer.surface !== 'chat' || timer.reuseSession !== true) {
     return `Saved automation ${timer.id} needs surface=chat and reuseSession=true before any verification run.`;
   }
@@ -60,7 +62,7 @@ export function timerSession(plan: Periodic, timer: Timer, runs: Run[], discover
   const last = runs[0];
   const terminalOnly = runs.every(run => ['completed', 'dispatch_failed'].includes(run.status) && run.sessionKind === 'terminal' && run.chatSessionId === null);
   if (!plan.sessionId && terminalOnly) return { prompt: discovery, next: timer.prompt === discovery && !timer.enabled
-    ? `Use Run now once on disabled automation ${timer.id} so the automation can create its own chat. Then inspect its run and live agent record.`
+    ? `Use Run now once on disabled automation ${timer.id} so that automation creates the role chat. Inspect its run and live agent record, then rerun startup to bind the resulting session.`
     : `Keep ${timer.id} disabled and install the discovery prompt before the first verification run.` };
   if (!last) return { next: `Inspect the run history for automation ${timer.id} and reconcile its recorded chat before any retry.` };
   if (last.status !== 'completed' || last.sessionKind !== 'chat' || last.workspaceId !== plan.workspaceId || !last.chatSessionId) {
@@ -70,13 +72,13 @@ export function timerSession(plan: Periodic, timer: Timer, runs: Run[], discover
 }
 
 export function tickDelivery(timer: Timer, runs: Run[], sessionId: string, prompt: string, receipt: string) {
-  if (timer.prompt !== prompt) return { next: `Replace the saved prompt of ${timer.id} with the generated recurring prompt and verify its readback.`, runs: [] };
+  if (timer.prompt !== prompt) return { next: `Replace the saved prompt of ${timer.id} with the generated recurring prompt and verify its readback on the same automation ID with Reuse session still set.`, runs: [] };
   const matches = runs.filter(run => run.status === 'completed' && run.sessionKind === 'chat' && run.chatSessionId === sessionId
     && run.workspaceId === timer.workspaceId && ['manual', 'scheduled'].includes(run.trigger)
     && hasReceipt(run.outputSnapshot?.content ?? '', receipt));
   const observed = [...new Map(matches.map(run => [run.id, run])).values()]
     .map(run => ({ id: run.id, origin: run.trigger, sessionId, turn: 'completed' }));
-  if (!timer.enabled) return { next: `Enable the verified automation ${timer.id} and observe a natural run.`, runs: observed };
+  if (!timer.enabled) return { next: `Enable the verified automation ${timer.id} with the working prompt and Reuse session still set. Observe a natural run.`, runs: observed };
   if (observed.length < requiredRuns || !observed.some(run => run.origin === 'scheduled')) {
     return { next: `Observe two completed runs of ${timer.id} with the working prompt in ${sessionId}, including a natural run. Manual runs establish session and prompt evidence only.`, runs: observed };
   }

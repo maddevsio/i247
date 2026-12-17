@@ -56,7 +56,7 @@ export async function startupOrca(config: FactoryConfig, selector: string, insta
       periodicTemplate: { mode: 'periodic', workspaceId: '<exact existing Orca worktree ID>',
         interval: '<approved duration, e.g. 5m>', timezone: '<approved timezone>', instruction: '<approved recurring role instruction>' },
       schedules: Object.entries(config.scheduling?.schedules ?? {}).map(([id, schedule]) => ({ id, backend: schedule.backend, owner: schedule.owner })),
-      settings: `Use ${context.cli} worktree list --environment local --json to locate the intended local workspace ID. Use mode chat for a role without a workspace timer. For mode periodic, supply interval (for example 5m), timezone and the approved instruction. The example duration is for illustration. Keep validation discovery and control ticks separate from the approved recurring role instruction. Record automationId and sessionId from readback to recover interrupted setup. After observing the exact provider, model, effort and any options on the profile used in Orca, record them under observedProfile.` },
+      settings: `Use ${context.cli} worktree list --environment local --json to locate the intended local workspace ID. Use mode chat for a role without a workspace timer. For mode periodic, supply interval (for example 5m), timezone and the approved instruction. The example duration is for illustration. Keep validation discovery and control ticks separate from the approved recurring role instruction. Record automationId and sessionId from readback to recover interrupted setup. After observing the exact provider, model, effort and any options on the profile used in Orca, record them under observedProfile. For a periodic role, observe the profile on the exact saved automation and record its automationId and observedProfile together.` },
   };
 }
 
@@ -103,7 +103,7 @@ function observePeriodic(ctx: Context, role: Role, row: Evidence, plan: Extract<
   const result = inspectWorkspaceTimer(ctx.host, {
     cli: ctx.cli, role: role.id, name, plan: scoped, profile: role.profile, discovery, retry: ctx.retry,
   }, reserved);
-  if (!result.timer) return { ...row, action: result.launch ? 'launch' as const : row.action, automationId: result.automationId, prompt: discovery, next: result.next };
+  if (!result.timer) return { ...row, action: result.launch ? 'launch' as const : row.action, automationId: result.automationId, next: result.next };
   const timer = { ...row, automationId: result.timer.id };
   ctx.timers.set(role.id, result);
   const latest = timerSession(scoped, result.timer, result.runs, discovery);
@@ -164,14 +164,22 @@ function finishRole(ctx: Context, role: Role, row: Evidence, all: Evidence[]): E
   const replies = history?.orcaSessionId === row.session.sessionId ? history.entries.filter(entry => entry.role === 'assistant') : [];
   const briefing = replies.some(entry => hasReceipt(entry.text ?? '', prompts.firstReceipt));
   const first = { ...row, prompt: prompts.first, briefing };
-  if (Object.values(peers).some(peer => !peer)) return { ...first, next: `Send the first-turn briefing to the verified ${role.id} chat. Confirm the remaining standalone bindings before completing counterpart readback.` };
+  const missing = Object.keys(peers).filter(id => !peers[id]);
+  if (missing.length) return missingCounterparts(first, missing);
   const counterparts = replies.some(entry => hasReceipt(entry.text ?? '', prompts.peerReceipt));
-  if (!briefing || !counterparts) return { ...first, counterparts, next: `Send the first-turn handoff to the verified ${role.id} chat and read back its completed briefing and counterpart reply.` };
+  if (!briefing) return { ...first, counterparts, next: `Send the first-turn handoff to the verified ${role.id} chat and read back its completed briefing and counterpart reply.` };
+  if (!counterparts) return { ...first, prompt: prompts.counterpart, next: `Send the counterpart verification prompt to the verified ${role.id} chat and read back its counterpart reply.` };
   const initialized = { ...first, counterparts, recurring: prompts.recurring };
   const observed = ctx.timers.get(role.id);
   return observed && prompts.recurring && prompts.tickReceipt ? {
     ...initialized, ...tickDelivery(observed.timer, observed.runs, row.session.sessionId, prompts.recurring, prompts.tickReceipt),
   } : initialized;
+}
+
+function missingCounterparts(row: Evidence, missing: string[]): Evidence {
+  const next = `Verify the missing standalone bindings for ${missing.join(', ')} before counterpart readback.`;
+  if (row.briefing) return { ...row, prompt: undefined, next };
+  return { ...row, next: `Send the first-turn briefing to the verified ${row.role} chat. ${next}` };
 }
 
 function managedRoute(ctx: Context, id: string) {
