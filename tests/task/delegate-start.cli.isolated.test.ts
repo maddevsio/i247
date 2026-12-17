@@ -1,4 +1,4 @@
-import * as orca from '../../src/ade/orca-placement.js';
+import * as orca from '../../src/ade/orca/placement.js';
 import type { Session } from '../../src/model/session.js';
 import type { BindingPlacement } from '../../src/config/state/schema.js';
 import { args, data, fixtureFile, verbState } from '../fixtures/task-verb-fixture.js';
@@ -9,7 +9,7 @@ import { sessionBindingKey } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import type { FactoryConfig } from '../../src/config/config.js';
-import * as host from '../../src/runtime/t3-thread.js';
+import * as host from '../../src/ade/t3/thread.js';
 import { checkpointState } from '../fixtures/github-fixture.js';
 import { runTaskVerb } from '../../src/task/verbs.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';

@@ -2,7 +2,7 @@ import { previewAudiences, type PreviewResult } from './schedule-preview-options
 import { resolveBinding } from '../config/state/bindings.js';
 import type { FactoryConfig } from '../config/config.js';
 import { type DigestMessage, type SendDriver } from './schedule-driver.js';
-import { deliverT3Digest, previewT3Digest } from '../runtime/t3-digest-delivery.js';
+import { deliverT3Digest, previewT3Digest } from '../ade/t3/digest-delivery.js';
 
 export function scheduleThread(project: FactoryConfig, role: string) {
   return resolveBinding(project, role).session?.sessionId;

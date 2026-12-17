@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { selectedConfigSource } from '../config/source.js';
 import { checkBindingPlacement, requireSessionPlacement, sessionBindingKey } from '../config/state/bindings.js';
-import { readT3Thread } from '../runtime/t3-thread.js';
+import { readT3Thread } from '../ade/t3/thread.js';
 import { quote } from '../onboarding/process.js';
 import type { BodyState } from '../publication/github-body.js';
 import type { projectTaskStatus } from './status.js';

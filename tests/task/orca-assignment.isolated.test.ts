@@ -3,9 +3,9 @@ import { expect, it, vi } from 'vitest';
 import { verifyOrcaAssignment, verifyOrcaWorkerWrite } from '../../src/task/orca-assignment.js';
 import { registerBinding, resolveBinding, sessionBindingKey } from '../../src/config/state/bindings.js';
 import { delegatedInstallation } from '../fixtures/configuration/state-installation.js';
-import { verifyOrcaPlacement } from '../../src/ade/orca-placement.js';
+import { verifyOrcaPlacement } from '../../src/ade/orca/placement.js';
 
-vi.mock('../../src/ade/orca-placement.js', () => ({ verifyOrcaPlacement: vi.fn() }));
+vi.mock('../../src/ade/orca/placement.js', () => ({ verifyOrcaPlacement: vi.fn() }));
 
 const parent = { role: 'coordinator', sessionId: 'parent' };
 const target = { role: 'implementer', sessionId: 'child' };

@@ -109,7 +109,8 @@ Publication observes the external effect to confirm the write.
 | --- | --- |
 | Project configuration and CLI registration | [`src/config/`](../src/config) · [`src/commands/`](../src/commands) |
 | Task and publication rules | [`src/task/`](../src/task) · [`src/publication/`](../src/publication) |
-| T3 transport and sensors | [`src/t3/`](../src/t3) · [`src/sensors/`](../src/sensors) |
+| T3 and Orca host adapters, including native timers | [`src/ade/t3/`](../src/ade/t3) · [`src/ade/orca/`](../src/ade/orca) |
+| Shared scheduling and sensors | [`src/schedules/`](../src/schedules) · [`src/sensors/`](../src/sensors) |
 | Runtime installation and verification | [`src/runtime/`](../src/runtime) · [Verification guide](verification.md) |
 
 See the [architecture decision catalog](adr/README.md) for the decisions behind

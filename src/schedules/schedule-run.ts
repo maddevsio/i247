@@ -1,4 +1,4 @@
-import { requireRetiredOwners } from './orca-schedule.js';
+import { requireRetiredOwners } from './schedule-retirement.js';
 import { loadedRuntime } from '../runtime/loaded-runtime.js';
 import { isAbsolute } from 'node:path';
 import { audienceDigest, quietReason } from './schedule-digest.js';
@@ -23,8 +23,8 @@ import { scheduledTeamAdvice } from '../sensors/team-advice.js';
 import { teamAdviceSettings } from '../config/sensor-config.js';
 import { schedulerOwnership } from './schedule-ownership.js';
 import { collectSchedule, observeSchedule, type ScheduleAcquisitions } from './schedule-acquisition.js';
-import { latestOrcaComparison, reconcileOrcaDigest, sendOrcaDigest, verifyOrcaDispatch } from './schedule-orca-digest.js';
-import { T3DispatchRefused } from '../t3/orchestration-rpc.js';
+import { latestOrcaComparison, reconcileOrcaDigest, sendOrcaDigest, verifyOrcaDispatch } from '../ade/orca/digest-delivery.js';
+import { T3DispatchRefused } from '../ade/t3/orchestration-rpc.js';
 
 interface Dependencies { now?: () => number; driver?: SendDriver; preview?: Preview }
 type Delivery = DigestMessage & { status: 'dry-run' | 'sent' };

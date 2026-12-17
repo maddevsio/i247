@@ -3,7 +3,7 @@ import { loadConfig } from '../config/file.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { renderScheduleHealth } from '../schedules/schedule-health.js';
 import { scheduleStatus } from '../schedules/schedule-observations.js';
-import { inspectT3Schedules, renderT3Schedule, selectT3Schedule } from '../schedules/t3-schedule-reconcile.js';
+import { inspectT3Schedules, renderT3Schedule, selectT3Schedule } from '../ade/t3/schedule-reconcile.js';
 import { renderStartup, step, type StartupStep } from './start.js';
 
 export async function targetedScheduleReport(path: string | undefined, id: string, output: CliContext['output']) {

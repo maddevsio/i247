@@ -39,13 +39,28 @@ it('reports every top-level domain file, orphan test and over-limit directory', 
 
 it('rejects a misplaced binary helper in the paths-only pass', () => {
   const root = fixture(['bin/i247.mjs', 'bin/build.mjs', 'src/state/work-migrations/bad.ts', 'src/runtime/nested/t3-new-transport.ts', 'src/domain/domain-owner.ts', 'src/t3/new-transport.ts', 'src/runtime/t3-read-session.ts']);
-  expect(checkPlacement(root).errors).toEqual([
+  expect(checkPlacement(root).errors.toSorted()).toEqual([
     'Invalid placement: bin/build.mjs; put build helpers in scripts/build/.',
     'Invalid migration placement: src/state/work-migrations/bad.ts; use src/state/work-migrations/0001-purpose.ts.',
     'Invalid placement: src/domain/domain-owner.ts repeats its directory name; use src/domain/owner.ts.',
-    'Invalid placement: src/runtime/t3-read-session.ts; use src/t3/read-session.ts.',
-    'Invalid placement: src/runtime/nested/t3-new-transport.ts; use src/t3/new-transport.ts.',
-  ]);
+    'Invalid placement: src/runtime/t3-read-session.ts; use src/ade/t3/read-session.ts.',
+    'Invalid placement: src/runtime/nested/t3-new-transport.ts; use src/ade/t3/new-transport.ts.',
+    'Invalid placement: src/t3/new-transport.ts; use src/ade/t3/new-transport.ts.',
+  ].toSorted());
+});
+
+it('accepts backend adapter and shared apply paths and rejects the legacy scheduler paths', () => {
+  const paths = {
+    'orca-schedule-host.ts': 'ade/orca/schedule-host.ts',
+    'orca-schedule.ts': 'ade/orca/schedule.ts',
+    'schedule-orca-digest.ts': 'ade/orca/digest-delivery.ts',
+    't3-schedule-cli.ts': 'schedules/schedule-apply.ts',
+    't3-schedule-plan.ts': 'ade/t3/schedule-plan.ts',
+    't3-schedule-reconcile.ts': 'ade/t3/schedule-reconcile.ts',
+  };
+  const root = fixture(Object.entries(paths).flatMap(([file, target]) => [`src/schedules/${file}`, `src/${target}`]));
+  const expected = Object.entries(paths).map(([file, target]) => `Invalid placement: src/schedules/${file}; use src/${target}.`);
+  expect(checkPlacement(root).errors.toSorted()).toEqual(expected.toSorted());
 });
 
 it('rejects executing the receipt schema after the transaction has written and committed', () => {

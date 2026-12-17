@@ -1,13 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import * as child from 'node:child_process';
-import { orcaExecutable } from '../../../src/ade/caller.js';
+import { orcaExecutable } from '../../../src/ade/orca/executable.js';
 import { applicationStore } from '../../../src/config/application-store.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { registerBinding } from '../../../src/config/state/bindings.js';
 import { applicationScenario } from '../../fixtures/configuration/config-application.js';
 
-vi.mock('../../../src/ade/caller.js', async importOriginal => ({
-  ...await importOriginal<typeof import('../../../src/ade/caller.js')>(),
+vi.mock('../../../src/ade/orca/executable.js', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../src/ade/orca/executable.js')>(),
   orcaExecutable: vi.fn(),
 }));
 vi.mock('node:child_process', { spy: true });

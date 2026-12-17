@@ -1,4 +1,4 @@
-import { verifyOrcaPlacement } from '../ade/orca-placement.js';
+import { verifyOrcaPlacement } from '../ade/orca/placement.js';
 import { normalizeSession } from '../model/session.js';
 import { threadObservationAreas } from '../sensors/thread-observation/retention.js';
 import { findingAreas } from '../findings/local-areas.js';

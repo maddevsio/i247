@@ -1,23 +1,22 @@
-import { requireT3ScheduleDrained } from '../runtime/t3-observe.js';
-import { millisecondsPerMinute } from '../model/time-units.js';
+import { requireRetiredOwners } from '../../schedules/schedule-retirement.js';
+import { millisecondsPerMinute } from '../../model/time-units.js';
 import { isAbsolute } from 'node:path';
-import { authorize } from '../config/authorization.js';
-import type { FactoryConfig } from '../config/config.js';
-import { orcaIntervalCron, type ScheduleDeclaration } from '../config/schedule-config.js';
-import { resolveBinding } from '../config/state/bindings.js';
-import { coreStore } from '../config/state/core-store.js';
-import type { CoreState } from '../config/state/schema.js';
-import { selectedConfigSource } from '../config/source.js';
-import { VerbRefusal } from '../model/verb-refusal.js';
-import { schedulerOwnership } from './schedule-ownership.js';
-import { saveObservation } from './schedule-observations.js';
-import { scheduleStore } from './schedule-store.js';
-import { effectiveScheduleRevision } from './schedule-revision.js';
-import { createOrcaAutomation, orcaAutomation, orcaAutomations, orcaRuns, orcaScheduleExecutable, orcaTarget, setOrcaEnabled,
-  type OrcaAutomation } from './orca-schedule-host.js';
+import { authorize } from '../../config/authorization.js';
+import type { FactoryConfig } from '../../config/config.js';
+import { orcaIntervalCron, type ScheduleDeclaration } from '../../config/schedule-config.js';
+import { resolveBinding } from '../../config/state/bindings.js';
+import { coreStore } from '../../config/state/core-store.js';
+import type { CoreState } from '../../config/state/schema.js';
+import { selectedConfigSource } from '../../config/source.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
+import { schedulerOwnership } from '../../schedules/schedule-ownership.js';
+import { saveObservation } from '../../schedules/schedule-observations.js';
+import { scheduleStore } from '../../schedules/schedule-store.js';
+import { effectiveScheduleRevision } from '../../schedules/schedule-revision.js';
+import { createOrcaAutomation, orcaAutomation, orcaAutomations, orcaRuns, orcaScheduleExecutable, orcaTarget, setOrcaEnabled, unresolvedOrcaRun,
+  type OrcaAutomation } from './schedule-host.js';
 
 type Settings = Extract<ScheduleDeclaration, { backend: 'orca' }>;
-const terminal = new Set(['completed', 'failed', 'cancelled', 'skipped_precheck', 'skipped']);
 
 function installation(config: FactoryConfig) {
   const state = coreStore(config).read();
@@ -73,22 +72,6 @@ function exactTimer(state: CoreState, id: string) {
   return timer;
 }
 
-export async function requireRetiredOwners(config: FactoryConfig, state: CoreState | undefined, id: string, backend: ScheduleDeclaration['backend']) {
-  const prior = Object.values(state?.schedules ?? {}).filter(receipt => receipt.scheduleId === id && receipt.backend !== backend);
-  if (prior.some(receipt => receipt.enabled !== false || receipt.availability !== 'observed')) {
-    throw new VerbRefusal(`Schedule ${id}: verify retirement of the prior backend before enabling its replacement`);
-  }
-  for (const receipt of prior.filter(receipt => receipt.backend === 't3')) {
-    await requireT3ScheduleDrained(receipt.schedulerId, [...new Set(Object.values(receipt.recipients))], config.t3?.environmentId);
-  }
-  for (const receipt of prior.filter(receipt => receipt.backend === 'orca')) {
-    const timer = orcaAutomation(receipt.schedulerId);
-    if (timer.enabled || orcaRuns(timer.id).some(run => !terminal.has(run.status))) {
-      throw new VerbRefusal(`Schedule ${id}: prior Orca automation ${timer.id} has enabled or unresolved work`);
-    }
-  }
-}
-
 function requireNoPendingDigest(config: FactoryConfig, id: string) {
   const state = scheduleStore(config.root).read();
   if (Object.entries(state).some(([key, receipt]) => receipt.dispatchUnconfirmed && (JSON.parse(key) as string[])[0] === id)) {
@@ -132,7 +115,7 @@ function lastFiring(timer: OrcaAutomation, runs: ReturnType<typeof orcaRuns>) {
 
 function observe(config: FactoryConfig, state: CoreState, id: string, settings: Settings, timer: OrcaAutomation, ownerSession: string, orcaCli?: string) {
   const runs = orcaRuns(timer.id);
-  if (!timer.enabled && runs.some(run => !terminal.has(run.status))) {
+  if (!timer.enabled && runs.some(unresolvedOrcaRun)) {
     throw new VerbRefusal('Orca timer disabled; wait for previously admitted runs before treating it as retired');
   }
   const sessionId = timer.bot?.chat.sessionId;
@@ -161,7 +144,7 @@ export async function applyOrcaSchedule(config: FactoryConfig, id: string, setti
     timer ??= create(plan, state, id);
     if (!matches(timer, plan)) throw new VerbRefusal('Existing Orca timer target, cadence or precheck differs; disable and reconcile the observed ID');
     if (timer.enabled) requireTimerOwner(state, id, timer.id, ownerSession, plan.cli);
-    if (!timer.enabled && orcaRuns(timer.id).some(run => !terminal.has(run.status))) {
+    if (!timer.enabled && orcaRuns(timer.id).some(unresolvedOrcaRun)) {
       throw new VerbRefusal('Prior Orca runs are unresolved; reconcile before enabling');
     }
     if (installation(config).stop?.active || !matches(timer, desired(config, id, state, settings))) {
@@ -203,7 +186,7 @@ function requireTimerOwner(state: CoreState, id: string, timerId: string, sessio
 
 function requireNoOverlappingRun(timerId: string) {
   const cutoff = Math.floor(Date.now() / millisecondsPerMinute) * millisecondsPerMinute;
-  const unresolved = orcaRuns(timerId).filter(run => !terminal.has(run.status));
+  const unresolved = orcaRuns(timerId).filter(unresolvedOrcaRun);
   if (unresolved.length > 1 || unresolved.some(run => run.trigger !== 'scheduled' ||
     run.scheduledFor !== cutoff || run.chatSessionId !== null)) {
     throw new VerbRefusal('Orca scheduled run skipped because an earlier run is unresolved');
@@ -227,4 +210,13 @@ export function inspectOrcaSchedule(config: FactoryConfig, id: string) {
   } catch (error) {
     return { id, status: 'unavailable' as const, reason: (error as Error).message };
   }
+}
+
+export function renderOrcaTimer(row: ReturnType<typeof inspectOrcaSchedule>) {
+  if (row.status !== 'observed') return `${row.id}: Orca ${row.status} ${'reason' in row ? row.reason : ''}\n`;
+  return `${row.id}: Orca ${row.timerId} · ${row.enabled ? 'enabled' : 'disabled'} · next ${row.nextRunAt ?? 'unknown'}\nTarget: ${row.target.role} · Orca ${row.target.sessionId ?? 'unknown'}\nLast firing: ${row.firing?.id ?? 'unknown'} · role turn: ${row.firing?.turn ?? 'unknown'}\n`;
+}
+
+export function renderOrcaApply(result: Awaited<ReturnType<typeof applyOrcaSchedule>>) {
+  return result ? `Orca ${result.receipt.schedulerId} · ${result.receipt.enabled ? 'enabled' : 'disabled'}\n` : 'No native Orca timer observed\n';
 }

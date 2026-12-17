@@ -1,6 +1,6 @@
 import type { BindingPlacement } from '../config/state/schema.js';
 import { normalizeSession, type Session } from '../model/session.js';
-import { verifyOrcaPlacement } from '../ade/orca-placement.js';
+import { verifyOrcaPlacement } from '../ade/orca/placement.js';
 import type { BodyState } from '../publication/github-body.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { Actor } from '../config/authorization.js';

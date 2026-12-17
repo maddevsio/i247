@@ -6,7 +6,7 @@ import { selectPreview, type SensorSchedule } from '../../src/schedules/schedule
 import { digestProjection, digestTransport } from '../fixtures/runtime/t3-digest-transport.js';
 import { testSchedule } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
-import { deliverT3Digest, previewT3Digest } from '../../src/runtime/t3-digest-delivery.js';
+import { deliverT3Digest, previewT3Digest } from '../../src/ade/t3/digest-delivery.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 
 const active = { id: 'active-run', status: 'running', ordinal: 1, providerThreadId: 'provider-thread' };

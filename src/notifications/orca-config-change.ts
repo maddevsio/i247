@@ -1,5 +1,5 @@
-import { orcaExecutable } from '../ade/caller.js';
-import { observeOrcaChat, sendOrcaChat } from '../ade/orca-messaging.js';
+import { orcaExecutable } from '../ade/orca/executable.js';
+import { observeOrcaChat, sendOrcaChat } from '../ade/orca/messaging.js';
 import { applicationReport, renderApplication } from '../config/application.js';
 import type { applicationStore } from '../config/application-store.js';
 import type { ApplicationState, OrcaNotice } from '../config/state/application-schema.js';

@@ -1,6 +1,6 @@
-import { orcaScheduleFixture } from '../fixtures/runtime/orca-schedule-fixture.js';
-import { runCli } from '../../src/cli/cli.js';
-import { registerBinding } from '../../src/config/state/bindings.js';
+import { orcaScheduleFixture } from '../../fixtures/runtime/orca-schedule-fixture.js';
+import { runCli } from '../../../src/cli/cli.js';
+import { registerBinding } from '../../../src/config/state/bindings.js';
 import { chmodSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 

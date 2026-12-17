@@ -6,6 +6,7 @@ type Rules = {
   sourceEntryPoints: string[];
   binaryEntryPoints: string[];
   retainedSourcePaths: string[];
+  relocatedSourcePaths: Record<string, string>;
   migrations: Record<string, { pattern: string; example: string }>;
 };
 
@@ -61,8 +62,16 @@ function sourcePlacementErrors(path: string, rules: Rules) {
   if (file.startsWith(prefix) && !rules.retainedSourcePaths.includes(path)) {
     errors.push(`Invalid placement: src/${path} repeats its directory name; use src/${directory}/${file.slice(prefix.length)}.`);
   }
-  if (directory !== 't3' && /^t3-(?:.+-)?(?:rpc|transport|projection|read-session)\.ts$/.test(file)) {
-    errors.push(`Invalid placement: src/${path}; use src/t3/${file.replace(/^t3-/, '')}.`);
-  }
+  const destination = relocatedSourcePath(path, rules);
+  if (destination) errors.push(`Invalid placement: src/${path}; use src/${destination}.`);
   return errors;
+}
+
+function relocatedSourcePath(path: string, rules: Rules) {
+  if (Object.hasOwn(rules.relocatedSourcePaths, path)) return rules.relocatedSourcePaths[path];
+  if (path.startsWith('t3/')) return `ade/${path}`;
+  const file = basename(path);
+  if (/^t3-(?:.+-)?(?:rpc|transport|projection|read-session)\.ts$/.test(file)) {
+    return `ade/t3/${file.slice('t3-'.length)}`;
+  }
 }

@@ -4,7 +4,7 @@ import { request as requestHttps } from 'node:https';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { VerbRefusal } from '../model/verb-refusal.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
 
 export const t3ReadTimeoutMs = 5000;
 export const t3Protocol = 2;

@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { observeOrcaWorker, verifyOrcaChat, verifyOrcaPlacement } from '../../src/ade/orca-placement.js';
-import { orcaExecutable } from '../../src/ade/caller.js';
-import { probe } from '../../src/onboarding/process.js';
+import { observeOrcaWorker, verifyOrcaChat, verifyOrcaPlacement } from '../../../src/ade/orca/placement.js';
+import { orcaExecutable } from '../../../src/ade/orca/executable.js';
+import { probe } from '../../../src/onboarding/process.js';
 
-vi.mock('../../src/ade/caller.js', () => ({ orcaExecutable: vi.fn() }));
-vi.mock('../../src/onboarding/process.js', () => ({ probe: vi.fn() }));
+vi.mock('../../../src/ade/orca/executable.js', () => ({ orcaExecutable: vi.fn() }));
+vi.mock('../../../src/onboarding/process.js', () => ({ probe: vi.fn() }));
 
 const read = vi.mocked(probe);
 const dispatch = { id: 'ctx_1', task_id: 'task_1', creator_orca_session_id: 'parent', assignee_orca_session_id: 'worker' };

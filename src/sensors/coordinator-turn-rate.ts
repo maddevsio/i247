@@ -1,5 +1,5 @@
 import { millisecondsPerHour } from '../model/time-units.js';
-import { readT3Thread } from '../runtime/t3-thread.js';
+import { readT3Thread } from '../ade/t3/thread.js';
 import { z } from 'zod';
 
 const activitySchema = z.object({ thread: z.object({ threadId: z.string(), runCount: z.int().nonnegative(), createdAt: z.iso.datetime().optional() }),

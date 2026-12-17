@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { VerbRefusal } from '../model/verb-refusal.js';
-import { millisecondsPerSecond } from '../model/time-units.js';
-import type { observeT3ScheduleDestination } from '../runtime/t3-observe.js';
-import type { scheduleStatus } from './schedule-observations.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
+import { millisecondsPerSecond } from '../../model/time-units.js';
+import type { observeT3ScheduleDestination } from './observe.js';
+import type { scheduleStatus } from '../../schedules/schedule-observations.js';
 
 type Row = ReturnType<typeof scheduleStatus>['schedules'][number];
 type Observation = Awaited<ReturnType<typeof observeT3ScheduleDestination>>;

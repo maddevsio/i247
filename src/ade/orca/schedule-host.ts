@@ -1,9 +1,10 @@
 import { isAbsolute } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { z } from 'zod';
-import { orcaExecutable } from '../ade/caller.js';
-import { VerbRefusal } from '../model/verb-refusal.js';
+import { orcaExecutable } from './executable.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
 
+const terminal = new Set(['completed', 'failed', 'cancelled', 'skipped_precheck', 'skipped']);
 const commandTimeoutMs = 10_000;
 const text = z.string().min(1);
 const instant = z.int().nonnegative();
@@ -89,4 +90,15 @@ export function createOrcaAutomation(args: string[]) {
 
 export function setOrcaEnabled(id: string, enabled: boolean) {
   return host(['automations', 'edit', id, enabled ? '--enabled' : '--disabled'], editSchema);
+}
+
+export function unresolvedOrcaRun(entry: z.infer<typeof run>) {
+  return !terminal.has(entry.status);
+}
+
+export function requireOrcaScheduleDrained(scheduleId: string, timerId: string) {
+  const timer = orcaAutomation(timerId);
+  if (timer.enabled || orcaRuns(timer.id).some(unresolvedOrcaRun)) {
+    throw new VerbRefusal(`Schedule ${scheduleId}: prior Orca automation ${timer.id} has enabled or unresolved work`);
+  }
 }

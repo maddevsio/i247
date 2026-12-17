@@ -1,14 +1,14 @@
 import { chmodSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { runCli } from '../../src/cli/cli.js';
-import { verifyOrcaDispatch } from '../../src/schedules/schedule-orca-digest.js';
-import { registerBinding } from '../../src/config/state/bindings.js';
-import { schedulingSchema } from '../../src/config/schedule-config.js';
-import { sensorConfigSchema } from '../../src/config/sensor-config.js';
-import { runSchedules } from '../../src/schedules/schedule-run.js';
-import { scheduleStore } from '../../src/schedules/schedule-store.js';
-import { mockSharedSensorWorker, scheduleInstallation } from '../fixtures/schedule-fixture.js';
+import { runCli } from '../../../src/cli/cli.js';
+import { verifyOrcaDispatch } from '../../../src/ade/orca/digest-delivery.js';
+import { registerBinding } from '../../../src/config/state/bindings.js';
+import { schedulingSchema } from '../../../src/config/schedule-config.js';
+import { sensorConfigSchema } from '../../../src/config/sensor-config.js';
+import { runSchedules } from '../../../src/schedules/schedule-run.js';
+import { scheduleStore } from '../../../src/schedules/schedule-store.js';
+import { mockSharedSensorWorker, scheduleInstallation } from '../../fixtures/schedule-fixture.js';
 
 vi.mock('node:child_process', { spy: true });
 

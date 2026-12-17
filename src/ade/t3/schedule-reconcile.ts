@@ -1,9 +1,9 @@
-import { VerbRefusal } from '../model/verb-refusal.js';
-import { invocationConfigFlag } from '../config/source.js';
-import type { FactoryConfig } from '../config/config.js';
-import { observeT3ScheduleDestination, writeT3Schedule } from '../runtime/t3-observe.js';
-import { scheduleDestination, t3SchedulePlan } from './t3-schedule-plan.js';
-import { scheduleStatus } from './schedule-observations.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
+import { invocationConfigFlag } from '../../config/source.js';
+import type { FactoryConfig } from '../../config/config.js';
+import { observeT3ScheduleDestination, writeT3Schedule } from './observe.js';
+import { scheduleDestination, t3SchedulePlan } from './schedule-plan.js';
+import { scheduleStatus } from '../../schedules/schedule-observations.js';
 
 type Status = ReturnType<typeof scheduleStatus>;
 type Row = Status['schedules'][number];

@@ -1,6 +1,6 @@
-import type { CliContext } from '../cli/input.js';
-import { VerbRefusal } from '../model/verb-refusal.js';
-import { observeT3 } from './t3-observe.js';
+import type { CliContext } from '../../cli/input.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
+import { observeT3 } from '../../ade/t3/observe.js';
 
 export async function runT3Observe(context: CliContext) {
   if (context.positionals.length !== 1) throw new VerbRefusal('Usage: i247 observe-orchestration [--thread id]');

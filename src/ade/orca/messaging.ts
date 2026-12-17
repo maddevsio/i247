@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { z } from 'zod';
-import type { OrcaNotice } from '../config/state/application-schema.js';
+import type { OrcaNotice } from '../../config/state/application-schema.js';
 
 const sendDeadlineMs = 5_000;
 const waitDeadlineMs = 12_000;

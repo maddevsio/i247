@@ -1,11 +1,11 @@
-import type { FactoryConfig } from '../config/config.js';
-import { resolveBinding } from '../config/state/bindings.js';
-import { coreStore } from '../config/state/core-store.js';
-import { pendingScheduleObligation } from './schedule-observations.js';
-import { orcaExecutable } from '../ade/caller.js';
-import { observeOrcaChat, sendOrcaChat } from '../ade/orca-messaging.js';
-import { VerbRefusal } from '../model/verb-refusal.js';
-import { scheduleStore, type ScheduleState } from './schedule-store.js';
+import type { FactoryConfig } from '../../config/config.js';
+import { resolveBinding } from '../../config/state/bindings.js';
+import { coreStore } from '../../config/state/core-store.js';
+import { pendingScheduleObligation } from '../../schedules/schedule-observations.js';
+import { orcaExecutable } from './executable.js';
+import { observeOrcaChat, sendOrcaChat } from './messaging.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
+import { scheduleStore, type ScheduleState } from '../../schedules/schedule-store.js';
 
 type Context = { state: ScheduleState; dryRun: boolean; store: { save(state: ScheduleState): void } };
 type Receipt = ScheduleState[string];

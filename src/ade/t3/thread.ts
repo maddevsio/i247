@@ -1,4 +1,4 @@
-import { cliCommand, nodeEnvironment } from './cli-command.js';
+import { cliCommand, nodeEnvironment } from '../../runtime/cli-command.js';
 import { execFileSync } from 'node:child_process';
 
 const messageReadLimit = 100;

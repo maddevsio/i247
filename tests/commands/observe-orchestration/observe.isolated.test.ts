@@ -1,7 +1,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { chunk, cli, close, createSocket, descriptor, emptyQueue, emptySchedule, frame, http, native, origin, output, path, reply, requestedAt, root, runtime, send, session, sessionResult, setRuntimePath, Socket, threadId, threadPath, ticket } from '../fixtures/runtime/t3-transport.js';
+import { chunk, cli, close, createSocket, descriptor, emptyQueue, emptySchedule, frame, http, native, origin, output, path, reply, requestedAt, root, runtime, send, session, sessionResult, setRuntimePath, Socket, threadId, threadPath, ticket } from '../../fixtures/runtime/t3-transport.js';
 
 describe('schedule observation', () => {
   it('reads the first matching snapshot over a fresh ticket and revokes its scoped session', async () => {

@@ -1,10 +1,10 @@
-import type { BindingPlacement } from '../config/state/schema.js';
+import type { BindingPlacement } from '../../config/state/schema.js';
 import { z } from 'zod';
 import { isAbsolute } from 'node:path';
-import { VerbRefusal } from '../model/verb-refusal.js';
-import { probe } from '../onboarding/process.js';
-import { orcaExecutable } from './caller.js';
-import type { Session } from '../model/session.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
+import { probe } from '../../onboarding/process.js';
+import { orcaExecutable } from './executable.js';
+import type { Session } from '../../model/session.js';
 
 const deadlineMs = 3000;
 const responseSchema = z.object({ ok: z.literal(true), result: z.unknown() });

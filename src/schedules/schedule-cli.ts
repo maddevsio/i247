@@ -1,5 +1,5 @@
-import { observedOrcaDigests } from './schedule-orca-digest.js';
-import { admitOrcaSchedule, inspectOrcaSchedule } from './orca-schedule.js';
+import { observedOrcaDigests } from '../ade/orca/digest-delivery.js';
+import { admitOrcaSchedule, inspectOrcaSchedule, renderOrcaTimer } from '../ade/orca/schedule.js';
 import { renderSensorDiagnostics } from '../sensors/sensor-diagnostics.js';
 import { loadConfig } from '../config/file.js';
 import type { CliContext } from '../cli/input.js';
@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { bindScheduleObservation, scheduleStatus } from './schedule-observations.js';
 import { renderScheduleHealth, renderSchedulerBlock } from './schedule-health.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
-import { applyT3ScheduleCli } from './t3-schedule-cli.js';
+import { applyScheduleCli } from './schedule-apply.js';
 import type { FactoryConfig } from '../config/config.js';
 
 const schedulePositionals = 2;
@@ -90,11 +90,6 @@ function reportStatus(config: FactoryConfig, output: CliContext['output']) {
     orcaDigests.map(row => `${row.schedule}: ${row.role} · Orca ${row.sessionId} · firing ${row.at} · request ${row.requestId ?? 'unknown'} · role turn: ${row.turn}\n`).join(''));
 }
 
-function renderOrcaTimer(row: ReturnType<typeof inspectOrcaSchedule>) {
-  if (row.status !== 'observed') return `${row.id}: Orca ${row.status} ${'reason' in row ? row.reason : ''}\n`;
-  return `${row.id}: Orca ${row.timerId} · ${row.enabled ? 'enabled' : 'disabled'} · next ${row.nextRunAt ?? 'unknown'}\nTarget: ${row.target.role} · Orca ${row.target.sessionId ?? 'unknown'}\nLast firing: ${row.firing?.id ?? 'unknown'} · role turn: ${row.firing?.turn ?? 'unknown'}\n`;
-}
-
 function admitFromCli(config: FactoryConfig, values: CliContext['values']) {
   if (!values.id || values['input-file'] || values['dry-run'] || values['tick-seconds'] || values.project !== config.id) {
     throw new VerbRefusal('schedule admit requires the selected installation and schedule ID');
@@ -109,7 +104,7 @@ export async function runScheduleCli({ values, positionals, output }: CliContext
   if (positionals[1] === 'admit') {
     return admitFromCli(config, values);
   }
-  if (positionals[1] === 'apply') return applyT3ScheduleCli(config, values, output);
+  if (positionals[1] === 'apply') return applyScheduleCli(config, values, output);
   if (positionals[1] === 'bind') {
     const result = bindFromFile(config, values);
     output(result, () => `schedule receipt ${result.changed ? 'recorded' : 'unchanged'}; no timer was created, enabled or restarted\n`);

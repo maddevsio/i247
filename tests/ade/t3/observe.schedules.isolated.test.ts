@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { chunk, descriptor, emptyQueue, emptySchedule, frame, native, reply, requestedAt, send, session, threadId } from '../fixtures/runtime/t3-transport.js';
-import { observeT3ScheduleDestination, requireT3ScheduleDrained, writeT3Schedule } from '../../src/runtime/t3-observe.js';
+import { chunk, descriptor, emptyQueue, emptySchedule, frame, native, reply, requestedAt, send, session, threadId } from '../../fixtures/runtime/t3-transport.js';
+import { observeT3ScheduleDestination, requireT3ScheduleDrained, writeT3Schedule } from '../../../src/ade/t3/observe.js';
 
 const thread = {
   id: threadId, projectId: 'observed-host-project', archivedAt: null, deletedAt: null,

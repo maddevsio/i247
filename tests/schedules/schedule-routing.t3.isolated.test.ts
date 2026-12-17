@@ -7,7 +7,7 @@ import { loopSchedules } from '../../src/schedules/schedule-loop.js';
 import { schedulerLockState } from '../../src/schedules/schedule-ownership.js';
 import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
-import { deliverT3Digest } from '../../src/runtime/t3-digest-delivery.js';
+import { deliverT3Digest } from '../../src/ade/t3/digest-delivery.js';
 
 afterEach(() => vi.restoreAllMocks());
 

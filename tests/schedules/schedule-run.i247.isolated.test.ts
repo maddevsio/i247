@@ -1,5 +1,5 @@
 import { boardDigestData } from '../fixtures/digest-fixture.js';
-import * as host from '../../src/runtime/t3-observe.js';
+import * as host from '../../src/ade/t3/observe.js';
 import * as operational from '../../src/config/operational-values.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { afterEach, expect, it, vi } from 'vitest';

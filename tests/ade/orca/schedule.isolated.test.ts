@@ -1,14 +1,14 @@
-import { native, orcaScheduleFixture } from '../fixtures/runtime/orca-schedule-fixture.js';
+import { native, orcaScheduleFixture } from '../../fixtures/runtime/orca-schedule-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { parseConfig } from '../../src/config/config.js';
-import { registerBinding } from '../../src/config/state/bindings.js';
-import { runCli } from '../../src/cli/cli.js';
-import * as t3 from '../../src/runtime/t3-observe.js';
-import { saveObservation } from '../../src/schedules/schedule-observations.js';
-import { requireRetiredOwners } from '../../src/schedules/orca-schedule.js';
-import { scheduleStore } from '../../src/schedules/schedule-store.js';
-import { configuration } from '../fixtures/config-fixture.js';
+import { parseConfig } from '../../../src/config/config.js';
+import { registerBinding } from '../../../src/config/state/bindings.js';
+import { runCli } from '../../../src/cli/cli.js';
+import * as t3 from '../../../src/ade/t3/observe.js';
+import { saveObservation } from '../../../src/schedules/schedule-observations.js';
+import { requireRetiredOwners } from '../../../src/schedules/schedule-retirement.js';
+import { scheduleStore } from '../../../src/schedules/schedule-store.js';
+import { configuration } from '../../fixtures/config-fixture.js';
 
 it('normalizes durations and refuses unsupported timer work before dispatch', () => {
   const input = (timing: unknown, contents: unknown = native.contents, backend = native.backend) => ({
