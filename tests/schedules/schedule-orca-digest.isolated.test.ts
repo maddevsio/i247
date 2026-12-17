@@ -37,7 +37,9 @@ async function digestFixture() {
     send: { ok: true, result: { status: 'accepted', receipt: { requestId: 'request', orcaSessionId: 'chat' } } } as unknown,
     wait: { ok: true, result: { status: 'done', requestId: 'request', orcaSessionId: 'chat', turn: 'own', outcome: 'success' } } as unknown,
   };
+  const lockPath = process.env.PATH;
   vi.mocked(spawnSync).mockImplementation((command, args, options) => {
+    if (command === 'flock') return real(command, args, { ...options, env: { ...process.env, PATH: lockPath } });
     if (command !== cli) return real(command, args, options);
     const [, mode, id, text] = args as string[];
     if (mode === 'send') {
@@ -111,9 +113,13 @@ it('retries a confirmed refusal when due and can recover an unavailable local CL
   const fixture = await digestFixture();
   const { config, step, receipt, replies } = fixture;
   const cli = process.env.ORCA_CLI_COMMAND;
+  const { PATH, XDG_CONFIG_HOME } = process.env;
   vi.stubEnv('ORCA_CLI_COMMAND', config.root + '/missing');
   vi.stubEnv('XDG_CONFIG_HOME', config.root);
+  vi.stubEnv('PATH', config.root);
   await expect(step(1)).rejects.toThrow('Orca CLI unavailable');
+  vi.stubEnv('PATH', PATH);
+  vi.stubEnv('XDG_CONFIG_HOME', XDG_CONFIG_HOME);
   vi.stubEnv('ORCA_CLI_COMMAND', cli);
   const accepted = replies.send;
   replies.send = { ok: false, error: { code: 'send_refused' } };
