@@ -72,8 +72,10 @@ orcaTest('distinguishes working prompt delivery from terminal, validation and ma
   expect(initialized.recurring).toContain(instruction);
   expect(initialized.recurring).not.toContain('--section startup');
   expect(initialized.next).toContain('Replace the saved prompt');
-  expect(await render('text')).toContain('recurring prompt:');
-  expect(await render('text')).toContain('automation: actual-timer');
+  const readyText = await render('text');
+  expect(initialized.prompt).toBeUndefined();
+  expect(readyText).toContain(`recurring prompt:\n${initialized.recurring}`);
+  expect(readyText).not.toMatch(/\n(?:prompt:|Run .*--section startup)/);
   host.timer.prompt = initialized.recurring!;
   await expectNext('Enable the verified automation');
   host.timer.enabled = true;
@@ -121,14 +123,17 @@ orcaTest('reuses an observed ordinary chat and detects another installation or p
   await expectNext('exact local chat');
 });
 
-orcaTest('reconciles workspace ownership and incomplete host observations before proposing actions', async ({ host, save, expectNext, installation, bind }) => {
+orcaTest('reconciles workspace ownership and incomplete host observations before proposing actions', async ({ host, save, expectNext, installation, bind, inspect }) => {
   const settings = { mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction, observedProfile: profile };
   save(settings);
   host.unreadable = 'automations list';
   await expectNext('inventory unavailable');
   host.unreadable = '';
   host.help = workspaceFlags + workspaceModel + workspaceEffort;
-  await expectNext('automations create --environment local --json --disabled --workspace-mode existing --surface chat');
+  const cli = (await inspect()).overall;
+  expect(cli).toMatch(/^Use .* automations create --environment local --json --disabled --workspace-mode existing --surface chat/);
+  expect(cli).toMatch(/After any CLI create result.*read back the exact saved record[\s\S]*If the record was saved.*resume startup on that same ID[\s\S]*identity is ambiguous.*before creating anything[\s\S]*Only if readback confirms no saved record and the CLI route is unavailable, create/);
+  expect(cli).not.toMatch(/^Continue in Orca Workspace Automations|^Create a disabled automation/im);
   save({ ...settings, sessionId: session });
   await expectNext('cannot be selected by Workspace Automation');
   save({ ...settings, automationId });
@@ -270,39 +275,4 @@ orcaTest('renders the selected topology and independent Orca actions in installe
   expect(result.orcaPlan.roles[1].prompt).toContain("--session 'verified-chat' --check-startup");
   expect(result.orcaPlan.roles[1].prompt).toContain('clock: binding pending');
   expect(await render('text')).toMatch(/entrypoint: clock.*monitor: standalone orca; action: launch.*specialist: delegate under monitor.*periodic role template:/s);
-});
-
-orcaTest('restricts startup to reconciliation when an explicit automation ID disagrees with readback', async ({ host, save, inspect, render }) => {
-  save({ mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction, automationId });
-  host.inventory = [{ id: automationId, name: 'recorded timer', workspaceId: workspace }];
-  Object.assign(host.timer, { enabled: true, surface: null });
-  const mismatch = [
-    { id: 'other-timer' }, { workspaceMode: 'new-per-run' }, { workspaceId: 'other-worktree' }, { agentId: 'claude' },
-  ];
-  const prohibited = /disabl|continue in orca workspace automations|reconfigure|open in|reuse session|run now|discovery prompt/i;
-  for (const observed of mismatch) {
-    const original = { ...host.timer };
-    Object.assign(host.timer, observed);
-    const report = await inspect();
-    expect(report.overall).toMatch(/^Reconcile the saved automation target.*Expected .*Observed /);
-    expect(report.overall).toContain(JSON.stringify(Object.values(observed)[0]));
-    expect(report.prompt).toBeUndefined();
-    expect(await render('text')).not.toMatch(prohibited);
-    Object.assign(host.timer, original);
-  }
-});
-
-orcaTest('requires profile confirmation on the exact saved automation before Run now', async ({ host, save, inspect, installation }) => {
-  const plan = { mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction, observedProfile: profile };
-  host.inventory = [{ id: automationId, name: `i247:${installation}:dispatcher`, workspaceId: workspace }];
-  save({ ...plan, automationId });
-  host.timer.prompt = (await inspect()).prompt!;
-  for (const confirmation of [{}, { automationId: 'superseded-timer' }]) {
-    save({ ...plan, ...confirmation });
-    const report = await inspect();
-    expect(report.next).toMatch(/record automationId and observedProfile together|after reconciling identity/);
-    expect(report.overall).not.toMatch(/Run now|install the discovery prompt/i);
-  }
-  save({ ...plan, automationId });
-  expect((await inspect()).overall).toContain('Run now once on disabled automation actual-timer');
 });

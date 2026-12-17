@@ -169,7 +169,7 @@ function finishRole(ctx: Context, role: Role, row: Evidence, all: Evidence[]): E
   const counterparts = replies.some(entry => hasReceipt(entry.text ?? '', prompts.peerReceipt));
   if (!briefing) return { ...first, counterparts, next: `Send the first-turn handoff to the verified ${role.id} chat and read back its completed briefing and counterpart reply.` };
   if (!counterparts) return { ...first, prompt: prompts.counterpart, next: `Send the counterpart verification prompt to the verified ${role.id} chat and read back its counterpart reply.` };
-  const initialized = { ...first, counterparts, recurring: prompts.recurring };
+  const initialized = { ...first, prompt: undefined, counterparts, recurring: prompts.recurring };
   const observed = ctx.timers.get(role.id);
   return observed && prompts.recurring && prompts.tickReceipt ? {
     ...initialized, ...tickDelivery(observed.timer, observed.runs, row.session.sessionId, prompts.recurring, prompts.tickReceipt),

@@ -27,12 +27,17 @@ export function workspaceTimerHandoff(target: WorkspaceTimerTarget, id?: string)
 
 export function workspaceTimerCreate(target: WorkspaceTimerTarget, help?: string) {
   const { cli, plan, name, profile, discovery } = target;
-  const handoff = workspaceTimerHandoff(target);
-  if (profile.options || !hasWorkspaceCreate(help, profile.effort)) return handoff;
+  if (profile.options || !hasWorkspaceCreate(help, profile.effort)) return workspaceTimerHandoff(target);
   const args = ['--model', profile.model, ...(profile.effort ? ['--effort', profile.effort] : []),
     '--workspace', `id:${plan.workspaceId}`, '--name', name, '--trigger', startupCron(plan.interval),
     '--timezone', plan.timezone, '--provider', profile.provider, '--prompt', discovery];
-  return `Use ${cli} automations create --environment local --json --disabled --workspace-mode existing --surface chat --reuse-session ${args.map(quote).join(' ')}. Inspect automation list/show and run history before any retry. Save its ID and use startup for readback before testing. If an option is rejected, check for a saved record and reconcile its ID before taking the UI route.\n${handoff}`;
+  return [
+    `Use ${cli} automations create --environment local --json --disabled --workspace-mode existing --surface chat --reuse-session ${args.map(quote).join(' ')}.`,
+    `After any CLI create result, inspect ${cli} automations list --environment local --json and read back the exact saved record before retrying or opening any UI fallback.`,
+    `If the record was saved, record its ID as automationId and resume startup on that same ID with ${target.retry}.`,
+    'If readback is unavailable or the identity is ambiguous, reconcile the inventory and saved record before creating anything.',
+    `Only if readback confirms no saved record and the CLI route is unavailable, create the disabled automation ${name} in Orca Workspace Automations. Use existing workspace ${plan.workspaceId}, Open in → Chat, Reuse session, profile ${JSON.stringify(profile)}, cadence ${plan.interval} in ${plan.timezone}, and the same discovery prompt. Record the saved ID and rerun startup for verification.`,
+  ].join('\n');
 }
 
 function hasWorkspaceCreate(help: string | undefined, effort: string | undefined) {
