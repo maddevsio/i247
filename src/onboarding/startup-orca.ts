@@ -14,15 +14,17 @@ import { hasReceipt, rolePrompts } from './startup-prompts.js';
 
 type Host = ReturnType<typeof inspectOrcaStartup>;
 type TimerReadback = Extract<ReturnType<typeof inspectWorkspaceTimer>, { next?: never }>;
-type Context = { workspaceNames: string[]; timers: Map<string, TimerReadback>; config: FactoryConfig; selector: string; installation: string; launcher: string; cli: string; host: Host };
+type Context = { workspaceNames: string[]; timers: Map<string, TimerReadback>; config: FactoryConfig; selector: string; installation: string; launcher: string; cli: string; host: Host; retry: string };
 type Role = { id: string; plan?: OrcaRolePlan; binding: ReturnType<typeof resolveBinding>; profile: FactoryConfig['profiles'][string] };
 type Evidence = { role: string; backend: 'orca' | 't3'; profile: Role['profile']; scheduleOwner: string;
-  session?: Session; workspaceId?: string; automationId?: string; binding: boolean; briefing: boolean; counterparts: boolean;
+  action: 'launch' | 'reuse' | 'reconcile' | 'bind'; recordedSession?: Session; session?: Session; workspaceId?: string; automationId?: string; binding: boolean; briefing: boolean; counterparts: boolean;
   runs: { id: string; origin: string; sessionId: string; turn: string }[]; next?: string; prompt?: string; recurring?: string };
 
 export type OrcaStartupReport = {
   installation: string; launcher: string; caller: Caller; entrypoint: string; roles: Evidence[];
-  retry: string; schedules: { id: string; backend: string; owner: string }[]; example: { installation: string; roles: Record<string, { mode: string; workspaceId: string }> };
+  retry: string; schedules: { id: string; backend: string; owner: string }[];
+  delegates: { role: string; parent: string; profile: Role['profile']; next: string }[];
+  example: { installation: string; roles: Record<string, OrcaRolePlan> }; periodicTemplate: OrcaRolePlan;
   settings: string;
 };
 
@@ -32,7 +34,8 @@ export async function startupOrca(config: FactoryConfig, selector: string, insta
   const entry = config.topology.entrypoint;
   const ids = [entry, ...Object.keys(config.topology.actors).filter(id => id !== entry && config.topology.actors[id].placement === 'standalone')];
   const plans = path ? readOrcaPlan(path, installation, ids) : {};
-  const context = { config, selector, installation, launcher: quote(launcher), cli: quote(cli), host: inspectOrcaStartup(cli),
+  const retry = `${quote(launcher)} startup --ade orca ${selector} --orca-plan ${path ? quote(resolve(path)) : '<plan.json>'}`;
+  const context = { retry, config, selector, installation, launcher: quote(launcher), cli: quote(cli), host: inspectOrcaStartup(cli),
     timers: new Map<string, TimerReadback>(), workspaceNames: ids.map(id => timerName(installation, id)) };
   const roles = ids.map(id => ({ id, plan: Object.hasOwn(plans, id) ? plans[id] : undefined,
     profile: config.profiles[config.roles[id].profile], binding: resolveBinding(config, id) }));
@@ -40,18 +43,20 @@ export async function startupOrca(config: FactoryConfig, selector: string, insta
   const bindings = observations.map(row => distinctPlacement(row, observations));
   const evidence = bindings.map((row, index) => finishRole(context, roles[index], row, bindings));
   const next = (evidence.find(row => !row.binding && row.next) ?? evidence.find(row => row.next))?.next;
-  const plan = {
+  const plan: OrcaStartupReport['example'] = {
     installation, roles: Object.fromEntries(roles.filter(role => role.binding.session?.backend !== 't3').map(({ id }) =>
       [id, { mode: 'chat', workspaceId: '<exact existing Orca worktree ID>' }])),
   };
-  const retry = `${context.launcher} startup --ade orca ${selector} --orca-plan ${path ? quote(resolve(path)) : '<plan.json>'}`;
   return {
     ...step(next ? 'orca-startup' : 'orca-ready',
       'Orca startup uses operator host actions and live readback. Delegates are placed only for assigned work.',
       next ?? `Inspect declared schedule owners with ${scheduleCommand(context)}.`),
     orcaPlan: { installation, launcher, caller, entrypoint: entry, roles: evidence, retry, example: plan,
+      delegates: delegateGuidance(config),
+      periodicTemplate: { mode: 'periodic', workspaceId: '<exact existing Orca worktree ID>',
+        interval: '<approved duration, e.g. 5m>', timezone: '<approved timezone>', instruction: '<approved recurring role instruction>' },
       schedules: Object.entries(config.scheduling?.schedules ?? {}).map(([id, schedule]) => ({ id, backend: schedule.backend, owner: schedule.owner })),
-      settings: `Use ${context.cli} worktree list --environment local --json to locate the intended local workspace ID. Use mode chat for a role without a workspace timer. For mode periodic, supply interval (for example 5m), timezone and the approved instruction. Record automationId and sessionId from readback to recover interrupted setup. After observing the exact provider, model, effort and any options on the profile used in Orca, record them under observedProfile.` },
+      settings: `Use ${context.cli} worktree list --environment local --json to locate the intended local workspace ID. Use mode chat for a role without a workspace timer. For mode periodic, supply interval (for example 5m), timezone and the approved instruction. The example duration is for illustration. Keep validation discovery and control ticks separate from the approved recurring role instruction. Record automationId and sessionId from readback to recover interrupted setup. After observing the exact provider, model, effort and any options on the profile used in Orca, record them under observedProfile.` },
   };
 }
 
@@ -66,18 +71,20 @@ async function observeRole(ctx: Context, role: Role): Promise<Evidence> {
   if (session?.backend === 't3') {
     return observeT3Role(row, session, plan);
   }
-  if (!plan) return { ...row, next: `Choose an existing Orca workspace and chat or periodic intent for ${id} in --orca-plan. Preserve any existing binding; ${row.scheduleOwner}.` };
-  if (managed && plan.mode === 'periodic') return { ...row, next: `Resolve the declared prompt owner for ${id} (${managed}) before configuring an operator-managed timer. Use ${scheduleCommand(ctx)}.` };
+  if (!plan) return { ...row, next: session
+    ? `Reconcile the recorded ${session.backend} session ${session.sessionId} for ${id}. Confirm its workspace, profile and chat or periodic intent in --orca-plan before proposing a host action. ${row.scheduleOwner}.`
+    : `Operator choice required. Choose an existing Orca workspace and chat or periodic intent for ${id} in --orca-plan. ${row.scheduleOwner}.` };
+  if (managed.native && plan.mode === 'periodic') return { ...row, next: `Resolve the declared prompt owner for ${id} (${managed.native}) before configuring an operator-managed timer. Use ${scheduleCommand(ctx)}.` };
   if (role.profile.provider !== 'codex') return { ...row, next: `The existing standalone Orca binding supports native Codex chat. Confirm a supported configured profile for ${id} before launch.` };
   const discovery = `Report your actual live Orca chat session ID and workspace/worktree ${plan.workspaceId} for ${id} in installation ${ctx.installation}. Wait for verified binding before taking role actions.`;
   return plan.mode === 'periodic' ? observePeriodic(ctx, role, row, plan, discovery) : observeChat(ctx, role, row, plan, discovery);
 }
 
-function initialEvidence(role: Role, managed: string): Evidence {
+function initialEvidence(role: Role, managed: ReturnType<typeof managedRoute>): Evidence {
   const { id, profile, binding, plan } = role;
   const owner = plan?.mode === 'periodic' ? 'operator-managed Orca Workspace Automation' : 'no workspace timer selected';
-  return { role: id, backend: binding.session?.backend ?? 'orca', profile, scheduleOwner: managed || owner,
-    binding: false, briefing: false, counterparts: false, runs: [] };
+  return { role: id, backend: binding.session?.backend ?? 'orca', profile, scheduleOwner: [managed.all, plan?.mode === 'periodic' && !managed.native ? owner : ''].filter(Boolean).join('; ') || owner,
+    action: 'reconcile', recordedSession: binding.session, workspaceId: plan?.workspaceId, binding: false, briefing: false, counterparts: false, runs: [] };
 }
 
 async function observeT3Role(row: Evidence, session: Session, plan?: OrcaRolePlan): Promise<Evidence> {
@@ -85,7 +92,7 @@ async function observeT3Role(row: Evidence, session: Session, plan?: OrcaRolePla
   if (!observed || observed.deletedAt || observed.archivedAt || plan) {
     return { ...row, next: `Preserve the existing T3 binding for ${row.role}. Inspect its actual thread and reconcile any different target before proceeding.` };
   }
-  return { ...row, session, binding: true };
+  return { ...row, session, binding: true, action: 'reuse' };
 }
 
 function observePeriodic(ctx: Context, role: Role, row: Evidence, plan: Extract<OrcaRolePlan, { mode: 'periodic' }>, discovery: string) {
@@ -93,10 +100,11 @@ function observePeriodic(ctx: Context, role: Role, row: Evidence, plan: Extract<
   const scoped = recorded ? { ...plan, sessionId: recorded } : plan;
   const name = timerName(ctx.installation, role.id);
   const reserved = ctx.workspaceNames.filter(other => other !== name);
-  const result = inspectWorkspaceTimer(ctx.host, ctx.cli, scoped, name, role.profile, discovery, reserved);
-  if (!result.timer) return { ...row, prompt: discovery, next: result.next };
+  const result = inspectWorkspaceTimer(ctx.host, {
+    cli: ctx.cli, role: role.id, name, plan: scoped, profile: role.profile, discovery, retry: ctx.retry,
+  }, reserved);
+  if (!result.timer) return { ...row, action: result.launch ? 'launch' as const : row.action, automationId: result.automationId, prompt: discovery, next: result.next };
   const timer = { ...row, automationId: result.timer.id };
-  if (!profileMatches(plan, role)) return { ...timer, next: profileCheck(role) };
   ctx.timers.set(role.id, result);
   const latest = timerSession(scoped, result.timer, result.runs, discovery);
   if (!latest.sessionId) return { ...timer, prompt: latest.prompt, next: latest.next };
@@ -113,7 +121,7 @@ function observeChat(ctx: Context, role: Role, row: Evidence, plan: OrcaRolePlan
   const launch = help?.includes('--surface') && !role.profile.options
     ? `Use ${ctx.cli} agent launch --environment local --json --surface chat ${args.map(quote).join(' ')}.`
     : 'Open a native Chat in the intended workspace with the exact configured profile. If Orca cannot select that profile, report the blocker.';
-  return { ...row, prompt: discovery, next: `Inspect existing chats in ${plan.workspaceId} with ${ctx.cli} agent list --environment local --json before launching. ${launch} If a launch result is lost, inspect existing chats or use the original operation ID with --retry-launch. Record the verified sessionId in the plan.` };
+  return { ...row, action: 'launch' as const, prompt: discovery, next: `Inspect existing chats in ${plan.workspaceId} with ${ctx.cli} agent list --environment local --json before launching. ${launch} If a launch result is lost, inspect existing chats or use the original operation ID with --retry-launch. Record the verified sessionId in the plan.` };
 }
 
 function verifyChat(ctx: Context, role: Role, row: Evidence, plan: OrcaRolePlan, id: string): Evidence {
@@ -128,9 +136,9 @@ function verifyChat(ctx: Context, role: Role, row: Evidence, plan: OrcaRolePlan,
     return { ...observed, next: changedSession(ctx, role.id) };
   }
   if (!profileMatches(plan, role)) return { ...observed, next: profileCheck(role) };
-  if (recorded) return { ...observed, binding: true };
+  if (recorded) return { ...observed, binding: true, action: 'reuse' };
   const placement = JSON.stringify({ kind: 'standalone', role: role.id, session });
-  return { ...observed, next: `After verifying the host receipt, run ${ctx.launcher} state bind ${ctx.selector} --key ${quote(role.id)} --value ${quote(id)} --placement ${quote(placement)} --text ${quote(`Orca agent show ${id} in ${plan.workspaceId}`)}.` };
+  return { ...observed, action: 'bind', next: `After verifying the host receipt, run ${ctx.launcher} state bind ${ctx.selector} --key ${quote(role.id)} --value ${quote(id)} --placement ${quote(placement)} --text ${quote(`Orca agent show ${id} in ${plan.workspaceId}`)}.` };
 }
 
 function timerName(installation: string, role: string) {
@@ -142,7 +150,7 @@ function distinctPlacement(row: Evidence, observations: Evidence[]): Evidence {
     (row.session?.backend === 'orca' && peer.session?.backend === 'orca' && peer.session.sessionId === row.session.sessionId)
     || (row.automationId && peer.automationId === row.automationId)));
   if (!other) return row;
-  return { ...row, binding: false, prompt: undefined,
+  return { ...row, action: 'reconcile', binding: false, prompt: undefined,
     next: `Roles ${row.role} and ${other.role} resolve to the same session or automation. Reconcile the intended ownership and host records before binding or sending prompts.` };
 }
 
@@ -156,7 +164,7 @@ function finishRole(ctx: Context, role: Role, row: Evidence, all: Evidence[]): E
   const replies = history?.orcaSessionId === row.session.sessionId ? history.entries.filter(entry => entry.role === 'assistant') : [];
   const briefing = replies.some(entry => hasReceipt(entry.text ?? '', prompts.firstReceipt));
   const first = { ...row, prompt: prompts.first, briefing };
-  if (Object.values(peers).some(peer => !peer)) return { ...first, next: `Verify the remaining standalone bindings before completing ${role.id}'s counterpart readback.` };
+  if (Object.values(peers).some(peer => !peer)) return { ...first, next: `Send the first-turn briefing to the verified ${role.id} chat. Confirm the remaining standalone bindings before completing counterpart readback.` };
   const counterparts = replies.some(entry => hasReceipt(entry.text ?? '', prompts.peerReceipt));
   if (!briefing || !counterparts) return { ...first, counterparts, next: `Send the first-turn handoff to the verified ${role.id} chat and read back its completed briefing and counterpart reply.` };
   const initialized = { ...first, counterparts, recurring: prompts.recurring };
@@ -167,9 +175,20 @@ function finishRole(ctx: Context, role: Role, row: Evidence, all: Evidence[]): E
 }
 
 function managedRoute(ctx: Context, id: string) {
-  const routes = Object.entries(ctx.config.scheduling?.schedules ?? {}).filter(([, schedule]) => schedule.audience.includes(id));
-  return routes.filter(([, schedule]) => schedule.backend !== 'i247').map(([key, schedule]) =>
-    `${key}: ${schedule.backend} owner ${schedule.owner}${schedule.backend === 'orca' ? ' (exact bound bot chat, schedule apply)' : ' (T3 schedule status)'}`).join('; ');
+  const routes = Object.entries(ctx.config.scheduling?.schedules ?? {}).filter(([, schedule]) =>
+    schedule.owner === id || schedule.audience.includes(id));
+  function describe([key, schedule]: typeof routes[number]) {
+    const path = { orca: 'exact bound bot chat, schedule apply', t3: 'T3 schedule status', i247: 'i247 digest schedule status' };
+    return `${key}: ${schedule.backend} owner ${schedule.owner} (${path[schedule.backend]})`;
+  }
+  return { all: routes.map(describe).join('; '), native: routes.filter(([, schedule]) => schedule.backend !== 'i247').map(describe).join('; ') };
+}
+
+function delegateGuidance(config: FactoryConfig) {
+  return Object.entries(config.topology.actors).flatMap(([role, actor]) => actor.placement === 'delegate' ? [{
+    role, parent: actor.parent!, profile: config.profiles[config.roles[role].profile],
+    next: `Wait for a task assignment under ${actor.parent} using the configured profile.`,
+  }] : []);
 }
 
 function profileMatches(plan: OrcaRolePlan, role: Role) {

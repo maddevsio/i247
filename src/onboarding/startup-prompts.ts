@@ -11,14 +11,18 @@ export function rolePrompts(config: FactoryConfig, installation: string, launche
   const check = `Use ${state} to verify your own binding (${own}) in installation ${installation}. Resolve ${Object.keys(peers).join(', ') || 'the configured standalone roles'} using the same config. Report their observed backends and session IDs. Report missing or different bindings before taking managed actions.`;
   const firstReceipt = receipt('briefing', [installation, briefing, own]);
   const peerReceipt = receipt('counterparts', [firstReceipt, peers]);
+  const report = config.startupReport
+    ? `For optional startup report validation after reading the sections, run ${briefing} --session ${quote(session.sessionId)} --check-startup <report.json>.`
+    : '';
   const first = [
     `You are ${role} for this i247 installation.`,
-    `Run ${briefing} --session ${quote(session.sessionId)} --section startup. Read all required sections.`,
+    `Run ${briefing} --section startup. Read all required sections. Standalone startup needs no GitHub issue.`,
     check,
+    report,
     `Follow the briefing and already authorized startup scope. After reading all required sections and checking your own binding, report ${firstReceipt} on its own line.`,
     `After confirming all expected counterparts below, report ${peerReceipt} on its own line. If any counterpart is pending, report the missing binding.`,
     ...Object.entries(peers).map(([id, peer]) => `${id}: ${peer ? `${peer.backend} ${peer.sessionId}` : 'binding pending'}`),
-  ].join('\n');
+  ].filter(Boolean).join('\n');
   const work = instruction === undefined ? undefined : [
     `Run ${briefing} to refresh your role guidance. ${check}`,
     `Follow that guidance and the approved periodic instruction within these configured permissions: ${config.roles[role].permissions.join(', ')}.`,
