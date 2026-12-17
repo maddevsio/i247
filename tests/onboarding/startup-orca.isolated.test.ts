@@ -132,7 +132,8 @@ orcaTest('reconciles workspace ownership and incomplete host observations before
   host.help = workspaceFlags + workspaceModel + workspaceEffort;
   const cli = (await inspect()).overall;
   expect(cli).toMatch(/^Use .* automations create --environment local --json --disabled --workspace-mode existing --surface chat/);
-  expect(cli).toMatch(/After any CLI create result.*read back the exact saved record[\s\S]*If the record was saved.*resume startup on that same ID[\s\S]*identity is ambiguous.*before creating anything[\s\S]*Only if readback confirms no saved record and the CLI route is unavailable, create/);
+  expect(cli).toMatch(/After any CLI create result.*read back the exact saved record[\s\S]*If the record was saved.*resume startup on that same ID[\s\S]*identity is ambiguous.*before creating anything[\s\S]*Only if readback confirms no saved record and the CLI route is unavailable, follow this UI handoff:\n {2}Continue in Orca Workspace Automations/);
+  expect(cli).toMatch(/record automationId and observedProfile together[\s\S]*ask the operator for that exact action and wait[\s\S]*Resume read-only startup on the same automation ID/);
   expect(cli).not.toMatch(/^Continue in Orca Workspace Automations|^Create a disabled automation/im);
   save({ ...settings, sessionId: session });
   await expectNext('cannot be selected by Workspace Automation');

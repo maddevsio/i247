@@ -36,7 +36,7 @@ export function workspaceTimerCreate(target: WorkspaceTimerTarget, help?: string
     `After any CLI create result, inspect ${cli} automations list --environment local --json and read back the exact saved record before retrying or opening any UI fallback.`,
     `If the record was saved, record its ID as automationId and resume startup on that same ID with ${target.retry}.`,
     'If readback is unavailable or the identity is ambiguous, reconcile the inventory and saved record before creating anything.',
-    `Only if readback confirms no saved record and the CLI route is unavailable, create the disabled automation ${name} in Orca Workspace Automations. Use existing workspace ${plan.workspaceId}, Open in → Chat, Reuse session, profile ${JSON.stringify(profile)}, cadence ${plan.interval} in ${plan.timezone}, and the same discovery prompt. Record the saved ID and rerun startup for verification.`,
+    `Only if readback confirms no saved record and the CLI route is unavailable, follow this UI handoff:\n  ${workspaceTimerHandoff(target).replaceAll('\n', '\n  ')}`,
   ].join('\n');
 }
 
