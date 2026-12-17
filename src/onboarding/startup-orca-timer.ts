@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import { workspaceTimerCreate, workspaceTimerHandoff, type WorkspaceTimerTarget } from '../ade/orca/startup-timer-guidance.js';
+import { workspaceTimerCreate, workspaceTimerPatch, workspaceTimerProfile, type WorkspaceTimerTarget } from '../ade/orca/startup-timer-guidance.js';
+import { quote } from './process.js';
 import type { inspectOrcaStartup } from '../ade/orca/startup-observation.js';
 import type { OrcaRolePlan } from './startup-orca-input.js';
 import { startupCron } from './startup-orca-input.js';
@@ -16,7 +17,7 @@ type TimerInspection = { next: string; launch?: true; automationId?: string; tim
 export function inspectWorkspaceTimer(host: Host, target: WorkspaceTimerTarget, reserved: string[]): TimerInspection {
   const { cli, plan, name } = target;
   const inventory = host.inventory();
-  const inspect = `${cli} automations list --environment local --json`;
+  const inspect = `${quote(cli)} automations list --environment local --json`;
   if (!inventory) return { next: `Automation inventory unavailable. Inspect ${inspect} and the Orca UI before creating anything.` };
   const candidates = inventory.filter(row => !reserved.includes(row.name)
     && (row.name === name || row.workspaceId === plan.workspaceId || row.id === plan.automationId));
@@ -40,21 +41,26 @@ function inspectSavedTimer(host: Host, target: WorkspaceTimerTarget, id: string)
   if (!isDeepStrictEqual(expected, observed)) {
     return { next: `Reconcile the saved automation target for ${target.role}. Expected ${JSON.stringify(expected)}. Observed ${JSON.stringify(observed)}. Confirm the intended automation and workspace in the plan, then rerun startup.` };
   }
-  const mismatch = timerCorrection(timer, plan);
-  if (mismatch || plan.automationId !== timer.id || !isDeepStrictEqual(plan.observedProfile, profile)) {
-    return { automationId: timer.id, next: [workspaceTimerHandoff(target, timer.id), mismatch].filter(Boolean).join('\n') };
-  }
+  if (timer.bot) return { next: `Reconcile automation ${id} with the expected workspace target before proceeding.` };
+  const correction = savedTimerCorrection(host, target, timer);
+  if (correction) return { automationId: timer.id, next: correction };
   const runs = host.runs(timer.id);
   if (!runs || runs.some(run => run.automationId !== timer.id)) return { automationId: timer.id, next: `Inspect run records for ${timer.id}; reconcile the exact ID before retrying a run.` };
   return { timer, runs };
 }
 
-function timerCorrection(timer: Timer, plan: Periodic) {
+function savedTimerCorrection(host: Host, target: WorkspaceTimerTarget, timer: Timer) {
+  const { plan, profile } = target;
   if (timer.surface !== 'chat' || timer.reuseSession !== true) {
-    return `Saved automation ${timer.id} needs surface=chat and reuseSession=true before any verification run.`;
+    return timer.enabled
+      ? `Disable verified workspace automation ${timer.id} and rerun startup before reconciling Chat and Reuse session.`
+      : workspaceTimerPatch(target, timer.id, host.help(['automations', 'create']));
   }
   if (timer.rrule !== startupCron(plan.interval) || timer.timezone !== plan.timezone) {
     return `Reconcile the cadence and timezone of ${timer.id} with the plan before running it.`;
+  }
+  if (plan.automationId !== timer.id || !isDeepStrictEqual(plan.observedProfile, profile)) {
+    return workspaceTimerProfile(target);
   }
 }
 

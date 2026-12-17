@@ -14,7 +14,7 @@ import { hasReceipt, rolePrompts } from './startup-prompts.js';
 
 type Host = ReturnType<typeof inspectOrcaStartup>;
 type TimerReadback = Extract<ReturnType<typeof inspectWorkspaceTimer>, { next?: never }>;
-type Context = { workspaceNames: string[]; timers: Map<string, TimerReadback>; config: FactoryConfig; selector: string; installation: string; launcher: string; cli: string; host: Host; retry: string };
+type Context = { workspaceNames: string[]; timers: Map<string, TimerReadback>; config: FactoryConfig; selector: string; cliPath: string; installation: string; launcher: string; cli: string; host: Host; retry: string };
 type Role = { id: string; plan?: OrcaRolePlan; binding: ReturnType<typeof resolveBinding>; profile: FactoryConfig['profiles'][string] };
 type Evidence = { role: string; backend: 'orca' | 't3'; profile: Role['profile']; scheduleOwner: string;
   action: 'launch' | 'reuse' | 'reconcile' | 'bind'; recordedSession?: Session; session?: Session; workspaceId?: string; automationId?: string; binding: boolean; briefing: boolean; counterparts: boolean;
@@ -35,7 +35,7 @@ export async function startupOrca(config: FactoryConfig, selector: string, insta
   const ids = [entry, ...Object.keys(config.topology.actors).filter(id => id !== entry && config.topology.actors[id].placement === 'standalone')];
   const plans = path ? readOrcaPlan(path, installation, ids) : {};
   const retry = `${quote(launcher)} startup --ade orca ${selector} --orca-plan ${path ? quote(resolve(path)) : '<plan.json>'}`;
-  const context = { retry, config, selector, installation, launcher: quote(launcher), cli: quote(cli), host: inspectOrcaStartup(cli),
+  const context = { retry, config, selector, installation, launcher: quote(launcher), cli: quote(cli), cliPath: cli, host: inspectOrcaStartup(cli),
     timers: new Map<string, TimerReadback>(), workspaceNames: ids.map(id => timerName(installation, id)) };
   const roles = ids.map(id => ({ id, plan: Object.hasOwn(plans, id) ? plans[id] : undefined,
     profile: config.profiles[config.roles[id].profile], binding: resolveBinding(config, id) }));
@@ -101,7 +101,7 @@ function observePeriodic(ctx: Context, role: Role, row: Evidence, plan: Extract<
   const name = timerName(ctx.installation, role.id);
   const reserved = ctx.workspaceNames.filter(other => other !== name);
   const result = inspectWorkspaceTimer(ctx.host, {
-    cli: ctx.cli, role: role.id, name, plan: scoped, profile: role.profile, discovery, retry: ctx.retry,
+    cli: ctx.cliPath, role: role.id, name, plan: scoped, profile: role.profile, discovery, retry: ctx.retry,
   }, reserved);
   if (!result.timer) return { ...row, action: result.launch ? 'launch' as const : row.action, automationId: result.automationId, next: result.next };
   const timer = { ...row, automationId: result.timer.id };

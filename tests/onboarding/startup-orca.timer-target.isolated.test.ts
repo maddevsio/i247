@@ -29,7 +29,7 @@ orcaTest('requires profile confirmation on the exact saved automation before Run
   for (const confirmation of [{}, { automationId: 'superseded-timer' }]) {
     save({ ...plan, ...confirmation });
     const report = await inspect();
-    expect(report.next).toMatch(/record automationId and observedProfile together|after reconciling identity/);
+    expect(report.next).toMatch(/observedProfile beside automationId|after reconciling identity/);
     expect(report.overall).not.toMatch(/Run now|install the discovery prompt/i);
   }
   save({ ...plan, automationId });
