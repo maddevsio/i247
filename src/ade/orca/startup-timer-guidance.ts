@@ -16,12 +16,15 @@ export function workspaceTimerHandoff(target: WorkspaceTimerTarget, id?: string)
     : `Create a disabled automation named ${name} and record its saved ID as automationId in the plan.`;
   return [
     'Continue in Orca Workspace Automations.',
+    'The public Orca CLI can reject --surface chat for workspace automations even when Orca supports Chat with Reuse session. If it rejects the option, continue in Workspace Automations. Keep the automation disabled and verify Open in → Chat and Reuse session. An ordinary chat started separately cannot be attached to this timer.',
     `${action} Use existing local workspace ${plan.workspaceId} for ${role}.`,
-    `Choose Open in → Chat, set Reuse session and select the exact configured profile ${JSON.stringify(profile)}.`,
+    `The exact configured profile is ${JSON.stringify(profile)}.`,
+    "Orca can reject pinning the model and reasoning effort on an automation when Reuse session is enabled. Use the automation's default launch profile only after verifying that it matches the configured profile. After the automation creates its chat, use that chat's model and reasoning settings to select and verify the configured profile.",
     `Use cadence ${plan.interval} (${startupCron(plan.interval)}) in ${plan.timezone}. Use this discovery prompt for the first chat: ${discovery}`,
     'Save and verify the exact ID, workspace, profile, cadence, surface=chat and reuseSession=true. Observe the profile on that saved automation and record automationId and observedProfile together. Use the UI observation when CLI readback omits profile details.',
     'If you can access the Orca UI for this workspace, apply and verify these settings yourself. If you cannot access the UI or confirm a required setting, ask the operator for that exact action and wait.',
-    `Resume read-only startup on the same automation ID with ${retry}. The first verified run creates its own chat; an existing ordinary chat cannot be attached.`,
+    `Resume read-only startup on the same automation ID with ${retry}.`,
+    'After startup verifies the saved automation, run that disabled automation once so it creates its own chat. Bind that chat and complete its startup briefing. Then edit the same automation to set the working prompt and enable the schedule. Verify that a scheduled run returns to the bound chat.',
   ].join('\n');
 }
 

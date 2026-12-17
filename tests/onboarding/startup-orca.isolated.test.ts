@@ -9,6 +9,13 @@ import type { OrcaStartupReport } from '../../src/onboarding/startup-orca.js';
 import { withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { automationId, firing, instruction, interval, orcaTest, profile, receipts, session, workspace, workspaceEffort, workspaceFlags, workspaceModel } from '../fixtures/onboarding/startup-orca.js';
 
+const workspaceHandoffWording = [
+  'Continue in Orca Workspace Automations.',
+  'The public Orca CLI can reject --surface chat for workspace automations even when Orca supports Chat with Reuse session. If it rejects the option, continue in Workspace Automations. Keep the automation disabled and verify Open in → Chat and Reuse session. An ordinary chat started separately cannot be attached to this timer.',
+  "Orca can reject pinning the model and reasoning effort on an automation when Reuse session is enabled. Use the automation's default launch profile only after verifying that it matches the configured profile. After the automation creates its chat, use that chat's model and reasoning settings to select and verify the configured profile.",
+  'After startup verifies the saved automation, run that disabled automation once so it creates its own chat. Bind that chat and complete its startup briefing. Then edit the same automation to set the working prompt and enable the schedule. Verify that a scheduled run returns to the bound chat.',
+];
+
 orcaTest('recovers a periodic workspace timer through readback, binding, briefing and natural tick evidence', async ({ host, save, expectNext, inspect, render, bind, installation }) => {
   const settings = { mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction };
   save(settings);
@@ -21,8 +28,8 @@ orcaTest('recovers a periodic workspace timer through readback, binding, briefin
 --effort <effort>   Bot targets only`;
   const next = (await inspect()).overall;
   expect(next).toMatch(/^Continue in Orca Workspace Automations[\s\S]*apply and verify these settings yourself.*ask the operator for that exact action and wait\./);
-  expect(next).toContain('first verified run creates its own chat');
-  expect(next).not.toMatch(/automations create|Run now/);
+  expect(next.split('\n')).toEqual(expect.arrayContaining(workspaceHandoffWording));
+  expect(next).not.toMatch(/Use .* automations create|Run now/);
   expect(await render('text')).toContain(next);
   host.inventory = [{ id: automationId, name: `i247:${installation}:dispatcher`, workspaceId: workspace }];
   Object.assign(host.timer, { surface: null });
@@ -134,6 +141,7 @@ orcaTest('reconciles workspace ownership and incomplete host observations before
   expect(cli).toMatch(/^Use .* automations create --environment local --json --disabled --workspace-mode existing --surface chat/);
   expect(cli).toMatch(/After any CLI create result.*read back the exact saved record[\s\S]*If the record was saved.*resume startup on that same ID[\s\S]*identity is ambiguous.*before creating anything[\s\S]*Only if readback confirms no saved record and the CLI route is unavailable, follow this UI handoff:\n {2}Continue in Orca Workspace Automations/);
   expect(cli).toMatch(/record automationId and observedProfile together[\s\S]*ask the operator for that exact action and wait[\s\S]*Resume read-only startup on the same automation ID/);
+  expect(cli.split('\n')).toEqual(expect.arrayContaining(workspaceHandoffWording.map(line => `  ${line}`)));
   expect(cli).not.toMatch(/^Continue in Orca Workspace Automations|^Create a disabled automation/im);
   save({ ...settings, sessionId: session });
   await expectNext('cannot be selected by Workspace Automation');
@@ -264,6 +272,7 @@ orcaTest('renders the selected topology and independent Orca actions in installe
   expect(unplanned).toContain('Reconcile the recorded orca session verified-chat');
   const result = JSON.parse(await render('json')) as { next: string; orcaPlan: OrcaStartupReport };
   expect(result.next).toMatch(/^Continue in Orca Workspace Automations/);
+  expect(result.next.split('\n')).toEqual(expect.arrayContaining(workspaceHandoffWording));
   expect(result.orcaPlan).toMatchObject({
     entrypoint: 'clock',
     roles: [
