@@ -83,3 +83,10 @@ it.each([
   writeFileSync(join(root, path), source);
   expect(() => runOrganisationCheck(root)).toThrow('ADE guidance ownership: src/onboarding/setup.ts');
 });
+
+it('accepts a generic onboarding consumer that requests selected guidance', () => {
+  const path = 'src/onboarding/setup.ts';
+  const root = fixture([path]);
+  writeFileSync(join(root, path), "import { hostGuidance } from '../ade/guidance.js';\nconst guidance = hostGuidance(caller.backend);\n");
+  expect(() => runOrganisationCheck(root)).not.toThrow();
+});
