@@ -113,15 +113,37 @@ function verifyLocalTarget(runtimeId) {
     'The exact Workspace Automation must still be disabled with Chat + Reuse.');
 }
 
-function verifyOptions(catalog, stored) {
+function missingChoice(models) {
+  const choice = Array.isArray(models) && models.find(item => item?.id === model);
+  if (!choice) return 'model ' + model;
+  if (effort && !(Array.isArray(choice.efforts) && choice.efforts.some(item => item?.value === effort))) {
+    return 'effort ' + effort;
+  }
+  if (Object.hasOwn(options, 'serviceTier') && !(Array.isArray(choice.serviceTiers)
+    && choice.serviceTiers.some(item => item?.value === options.serviceTier))) {
+    return 'Speed ' + options.serviceTier;
+  }
+}
+
+function workspaceCatalog(runtimeId) {
+  let response;
+  try {
+    response = local(['agent', 'models', '--agent', provider, '--worktree', 'id:' + workspace]);
+  } catch (error) {
+    throw new Error('The Orca workspace catalog is unavailable: ' + error.message + '.' + fallback);
+  }
+  check(response._meta?.runtimeId === runtimeId, 'The Orca workspace catalog did not confirm the verified runtime.' + fallback);
+  check(response.result?.agent === provider, 'The Orca workspace catalog did not confirm provider ' + provider + '.' + fallback);
+  return response.result.models;
+}
+
+function verifyOptions(catalog, stored, runtimeId) {
   check(Object.keys(options).every(key => key === 'serviceTier')
     && Object.keys(stored).every(key => Object.hasOwn(desired, key)),
     'The configured or stored profile has options this repair cannot reconcile.' + fallback);
-  const choice = catalog?.models?.find(item => item.id === model);
-  check(choice && catalog.listedModelIds?.includes(model), 'Orca did not confirm support for model ' + model + '.' + fallback);
-  check(!effort || choice.efforts?.some(item => item.value === effort), 'Orca did not confirm support for effort ' + effort + '.' + fallback);
-  check(!Object.hasOwn(options, 'serviceTier') || choice.serviceTiers?.some(item => item.value === options.serviceTier),
-    'Orca did not confirm support for Speed ' + options.serviceTier + '.' + fallback);
+  if (Array.isArray(catalog?.listedModelIds) && catalog.listedModelIds.includes(model) && !missingChoice(catalog.models)) return;
+  const missing = missingChoice(workspaceCatalog(runtimeId));
+  check(!missing, 'The Orca workspace catalog did not confirm support for ' + missing + '.' + fallback);
 }
 
 async function main() {
@@ -148,7 +170,7 @@ async function main() {
     return response.result;
   }
 
-  verifyOptions(await call('agentSession.options', { sessionId: session }), persisted().options ?? {});
+  verifyOptions(await call('agentSession.options', { sessionId: session }), persisted().options ?? {}, desktop.runtimeId);
   for (const [key, value] of Object.entries(desired)) {
     const current = persisted();
     if (current.options?.[key] === value) continue;

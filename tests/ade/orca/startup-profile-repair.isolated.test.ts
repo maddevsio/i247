@@ -34,9 +34,14 @@ const envelope = (result: unknown) => ({ ok: true, _meta: { runtimeId: 'local-ru
 
 function mockCli(plan: Awaited<ReturnType<typeof startup>>, runtime: object) {
   const chat = { ...host.chatRead!, places: [{ kind: 'chat', hostId: 'local', agent: 'codex', worktreeId: workspace, state: 'done' }] };
+  const publicCatalog = envelope({ agent: catalog.agent, models: catalog.models });
   const execFileSync = vi.fn((file: string, args: string[]) => {
     if (file === 'bash') return JSON.stringify(plan);
     expect(args.slice(-3)).toEqual(cliArgs);
+    if (args[0] === 'agent' && args[1] === 'models') {
+      expect(args).toEqual(['agent', 'models', '--agent', 'codex', '--worktree', 'id:' + workspace, ...cliArgs]);
+      return JSON.stringify(publicCatalog);
+    }
     const byCommand: Record<string, unknown> = {
       status: { app: { running: true, pid: 42 }, runtime },
       agent: chat,
@@ -44,7 +49,7 @@ function mockCli(plan: Awaited<ReturnType<typeof startup>>, runtime: object) {
     };
     return JSON.stringify(envelope(byCommand[args[0]]));
   });
-  return { chat, execFileSync };
+  return { chat, execFileSync, publicCatalog };
 }
 
 function controlled(plan: Awaited<ReturnType<typeof startup>>, options = prior) {
@@ -53,9 +58,9 @@ function controlled(plan: Awaited<ReturnType<typeof startup>>, options = prior) 
     runtime: { reachable: true, appVersion: '1.4.312', runtimeId: 'local-runtime' },
     record: { provider: 'codex', sessionId: session, location: { workspaceId: workspace, executionHostId: 'local' },
       lease: { runtimeKind: 'native', runtimeFence: 14 }, options: { ...options } },
-    missingClient: false, missingOptions: false, rpcRuntimeId: 'local-runtime', refusal: '', skipPersistence: '', options: catalog,
+    missingClient: false, missingOptions: false, rpcRuntimeId: 'local-runtime', refusal: '', skipPersistence: '', options: catalog as object,
   };
-  const { chat, execFileSync } = mockCli(plan, state.runtime);
+  const { chat, execFileSync, publicCatalog } = mockCli(plan, state.runtime);
   const update = vi.fn(({ key, value }: { key: keyof typeof desired; value: string }) => {
     if (key === state.refusal) return { ok: false };
     if (key !== state.skipPersistence) state.record.options[key] = value;
@@ -99,7 +104,7 @@ function controlled(plan: Awaited<ReturnType<typeof startup>>, options = prior) 
   const execute = () => runInNewContext(script, {
     process: proc, console: { log, error }, require: load,
   }) as Promise<void>;
-  return { state, chat, call, update, log, error, proc, execute };
+  return { state, chat, call, update, log, error, proc, execute, execFileSync, publicCatalog };
 }
 
 it('launches an ordinary native chat with catalog model and effort even when YAML requests Speed', async () => {
@@ -113,8 +118,10 @@ it('launches an ordinary native chat with catalog model and effort even when YAM
   const standard = { ...desired, serviceTier: 'standard' };
   chatProfile(standard);
   const h = controlled(await startup(...flags), standard);
+  h.state.options = { models: [{ id: desired.model }], current: standard };
   await h.execute();
   expect(h.update.mock.calls.map(([params]) => params.key)).toEqual(['serviceTier']);
+  expect(h.log).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ sessionId: session, provider: 'codex', ...desired }));
   expect(h.error).not.toHaveBeenCalled();
   host.orcaAgents = { truncated: false, agents: [] };
   host.models = { ...catalog, models: [{ ...catalog.models[0], efforts: [] }] };
@@ -129,7 +136,7 @@ it('launches an ordinary native chat with catalog model and effort even when YAM
   expect((await startup(...flags)).next).toContain('model and effort is unavailable');
 });
 
-it('repairs the disabled timer chat in order and uses stored values instead of per-turn options', async () => {
+it.each([false, true])('repairs the disabled timer chat from stored values (sparse catalog: %s)', async sparse => {
   timed();
   host.runs = [{ ...completeRun('manual'), options: desired }];
   const plan = await startup(...flags);
@@ -138,6 +145,7 @@ it('repairs the disabled timer chat in order and uses stored values instead of p
   expect(commands(plan.next).retry).toBe(plan.orcaPlan!.retry);
   expect((await invoke(['startup', ...flags], 'text')).match(/node - /g)).toHaveLength(1);
   const h = controlled(plan);
+  if (sparse) h.state.options = { ...catalog, models: [{ id: desired.model }] };
   await h.execute();
   expect(h.update.mock.calls).toEqual(Object.entries(desired).map(([key, value]) => [{
     key, value, envelope: {
@@ -146,6 +154,7 @@ it('repairs the disabled timer chat in order and uses stored values instead of p
     },
   }]));
   expect(h.log).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ sessionId: session, provider: 'codex', ...desired }));
+  expect(h.execFileSync.mock.calls.filter(([, args]) => args[1] === 'models')).toHaveLength(Number(sparse));
   expect(host.readback.enabled).toBe(false);
   expect((await startup(...flags)).next).toContain('Persist the configured profile');
   chatProfile(h.state.record.options);
@@ -155,13 +164,36 @@ it('repairs the disabled timer chat in order and uses stored values instead of p
 it.each([
   ['changed RPC runtime', h => { h.state.rpcRuntimeId = 'other-runtime'; }, 'changed before the native request', false],
   ['wrong target', h => { h.chat.places[0].worktreeId = 'other'; }, 'exact local Orca chat', false],
-  ['enabled timer', () => { host.readback.enabled = true; }, 'must still be disabled', false],
+  ['enabled timer', h => {
+    h.state.options = { models: [{ id: desired.model }] };
+    host.readback.enabled = true;
+  }, 'must still be disabled', false],
   ['unsupported runtime', h => { h.state.runtime.appVersion = '1.4.999'; }, 'requires local Orca', true],
   ['missing bundled client', h => { h.state.missingClient = true; }, 'bundled Orca profile repair client is unavailable', true],
   ['missing native option RPC', h => { h.state.missingOptions = true; }, 'agentSession.options is unavailable', true],
-  ['unavailable model catalog', h => { h.state.options = { ...catalog, listedModelIds: [] }; }, 'support for model', true],
+  ['unavailable workspace catalog', h => {
+    h.state.options = {};
+    h.publicCatalog.ok = false;
+  }, 'workspace catalog is unavailable', true],
+  ['wrong workspace catalog runtime', h => {
+    h.state.options = {};
+    h.publicCatalog._meta.runtimeId = 'other-runtime';
+  }, 'workspace catalog did not confirm the verified runtime', true],
+  ['wrong workspace catalog provider', h => {
+    h.state.options = {};
+    h.publicCatalog.result = { agent: 'claude', models: catalog.models };
+  }, 'workspace catalog did not confirm provider codex', true],
+  ['missing workspace model', h => {
+    h.state.options = { ...catalog, listedModelIds: [] };
+    h.publicCatalog.result = { agent: 'codex', models: [] };
+  }, 'support for model', true],
+  ['missing effort capability', h => {
+    h.state.options = { ...catalog, models: [{ ...catalog.models[0], efforts: [] }] };
+    h.publicCatalog.result = { agent: 'codex', models: [{ id: desired.model }] };
+  }, 'support for effort', true],
   ['missing Speed capability', h => {
     h.state.options = { ...catalog, models: [{ ...catalog.models[0], serviceTiers: [] }] };
+    h.publicCatalog.result = { agent: 'codex', models: [{ ...catalog.models[0], serviceTiers: [] }] };
   }, 'support for Speed', true],
 ] satisfies [string, (h: ReturnType<typeof controlled>) => void, string, boolean][])('refuses %s before a write', async (_name, change, reason, fallback) => {
   timed();
