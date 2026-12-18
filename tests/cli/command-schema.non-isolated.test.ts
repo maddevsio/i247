@@ -27,7 +27,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', async
     const selectors: Record<string, string | boolean> = entry.name === 'update' ? { ...selectorSamples, check: false } : selectorSamples;
     const sample = Object.fromEntries(Object.entries(commandFields(entry.name)).map(([key, schema]) => {
       let value: boolean | string = selectors[key] ?? 'example';
-      if (key === 'rollback' || key === 'draft') value = false;
+      if (['rollback', 'draft', 'override-config-ade'].includes(key)) value = false;
       else if (key === 'command') value = subcommand;
       else if (['id', 'replacement-id'].includes(key)) value = '0007';
       else if (key === 'config') value = fixtureFile.path;

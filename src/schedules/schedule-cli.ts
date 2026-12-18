@@ -1,3 +1,4 @@
+import { admitPortableOrca } from '../ade/orca/portable-schedule.js';
 import { observedOrcaDigests } from '../ade/orca/digest-delivery.js';
 import { admitOrcaSchedule, inspectOrcaSchedule, renderOrcaTimer } from '../ade/orca/schedule.js';
 import { renderSensorDiagnostics } from '../sensors/sensor-diagnostics.js';
@@ -97,7 +98,7 @@ function admitFromCli(config: FactoryConfig, values: CliContext['values']) {
   if (!values.id || values['input-file'] || values['dry-run'] || values['tick-seconds'] || values.project !== config.id) {
     throw new VerbRefusal('schedule admit requires the selected installation and schedule ID');
   }
-  return admitOrcaSchedule(config, values.id);
+  if (!admitPortableOrca(config, values.id)) return admitOrcaSchedule(config, values.id);
 }
 
 export async function runScheduleCli({ values, positionals, output }: CliContext) {

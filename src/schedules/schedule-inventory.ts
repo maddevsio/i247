@@ -17,7 +17,7 @@ export type ScheduleInventoryContext = Readonly<{
   availability: 'observed' | 'unavailable';
   planningBackend?: 't3' | 'orca';
 }>;
-type Config = Pick<FactoryConfig, 'id' | 'roles' | 'topology' | 'context' | 'scheduling' | 'sensors' | 'capacity' | 'policy' | 'language'>;
+type Config = Pick<FactoryConfig, 'id' | 'roles' | 'topology' | 'context' | 'scheduling' | 'sensors' | 'capacity' | 'policy' | 'language' | 'profiles'>;
 
 /** Accept the existing topology, binding resolver results and core observations without reading or writing them. */
 export function scheduleInventory(config: Config, declarations: unknown, context: ScheduleInventoryContext) {
@@ -27,7 +27,7 @@ export function scheduleInventory(config: Config, declarations: unknown, context
     audience: [...new Set(Object.values(desired).flatMap(entry => [entry.owner, ...entry.audience]))],
     revision: core?.configuration.desired ?? null,
     schedules: Object.entries(desired).map(([id, declared]) => {
-      const entry = effectiveDeclaration(config, id, declared, context);
+      const entry = effectiveDeclaration(id, declared, context);
       const backend = entry.backend === 'ade'
         ? context.planningBackend ?? context.bindings[entry.audience[0]]?.session?.backend
         : entry.backend;
@@ -46,15 +46,14 @@ export function scheduleInventory(config: Config, declarations: unknown, context
     }) };
 }
 
-function effectiveDeclaration(config: Config, id: string, declared: ScheduleDeclaration, context: ScheduleInventoryContext) {
+function effectiveDeclaration(id: string, declared: ScheduleDeclaration, context: ScheduleInventoryContext) {
   if (declared.backend === 'ade' || declared.backend === 'i247') return declared;
   const backend = context.bindings[declared.audience[0]]?.session?.backend;
   if (!backend || backend === declared.backend) return declared;
   const candidate = transferSchedule(declared);
   if (!candidate) return declared;
-  const revision = effectiveScheduleRevision(config, candidate);
   return context.observations.some(row => row.installationId === context.core?.installation.id && row.scheduleId === id && row.backend === backend
-    && row.configAdeOverride && row.acceptedRevision === revision) ? candidate : declared;
+    && row.configAdeOverride) ? candidate : declared;
 }
 
 function expectedScheduleState(core: ScheduleInventoryContext['core'], enabled: boolean, completed: boolean, mandatory: boolean): 'unknown' | 'completed' | 'disabled' | 'stopped' | 'enabled' {

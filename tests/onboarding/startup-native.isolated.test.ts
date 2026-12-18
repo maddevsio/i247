@@ -4,14 +4,22 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { parse, stringify } from 'yaml';
+import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
 import { coreStore } from '../../src/config/state/core-store.js';
+import { loadConfig } from '../../src/config/file.js';
+import { schedulePrecheck } from '../../src/ade/orca/schedule-precheck.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
 import { probe } from '../../src/onboarding/process.js';
 import type { StartupStep } from '../../src/onboarding/start.js';
 import { installOrcaFixture, startupFixture, startupProbe } from '../fixtures/onboarding/startup.js';
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
+import type { scheduleStatus } from '../../src/schedules/schedule-observations.js';
+import { observeT3ScheduleDestination, writeT3Schedule } from '../../src/ade/t3/observe.js';
+import { setOwnerStop } from '../../src/state/resume.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
+
+vi.mock('../../src/ade/t3/observe.js', () => ({ observeT3ScheduleDestination: vi.fn(), writeT3Schedule: vi.fn() }));
 
 const role = 'dispatcher';
 const session = 'role-chat';
@@ -114,7 +122,7 @@ it.each([['t3', 'orca'], ['orca', 't3']] as const)('refuses a %s pin in %s and d
     id: 'tick', declaredBackend: declared, selectedADE: backend, audience: [role],
   } });
   expect(await invoke(['startup'], 'text')).toContain('--override-config-ade');
-  expect(probe).not.toHaveBeenCalledWith(orca, expect.arrayContaining(['automations']), expect.anything(), expect.anything());
+  expect(probe).not.toHaveBeenCalledWith(orca, asymmetric.arrayContaining(['automations']), expect.anything(), expect.anything());
   configure(declared, false);
   const result = await startup();
   expect(result.disabledSchedules).toEqual([{ id: 'tick', backend: declared, audience: [role] }]);
@@ -132,7 +140,7 @@ it('keeps the verified caller authoritative and allows explicit target fallback'
   expect(await startup('--ade', 't3')).toMatchObject({ planningHost: { backend: 't3', caller: { backend: null } },
     hostAction: { profile } });
   expect(await startup('--ade', 'orca')).toMatchObject({ planningHost: { backend: 'orca', caller: { backend: null } },
-    orcaPlan: { retry: expect.stringContaining('--ade orca'), roles: [{ next: expect.stringContaining('automations create') }] } });
+    orcaPlan: { retry: asymmetric.stringContaining('--ade orca'), roles: [{ next: asymmetric.stringContaining('automations create') }] } });
 });
 
 it.each([['t3', 'orca'], ['orca', 't3']] as const)('projects a %s declaration to %s for one invocation', async (declared, backend) => {
@@ -140,7 +148,7 @@ it.each([['t3', 'orca'], ['orca', 't3']] as const)('projects a %s declaration to
   const original = readFileSync(fixture.path, 'utf8');
   expect(await startup('--ade', backend)).toMatchObject({ step: 'ade-schedule-mismatch' });
   const result = await startup('--ade', backend, '--override-config-ade');
-  expect(result).toMatchObject({ forcedADE: backend, retry: expect.stringContaining(`--ade ${backend} --override-config-ade`) });
+  expect(result).toMatchObject({ forcedADE: backend, retry: asymmetric.stringContaining(`--ade ${backend} --override-config-ade`) });
   if (backend === 'orca') expect(result.orcaPlan?.roles[0].next).toContain('--ade orca --override-config-ade');
   else expect(result.hostAction).toMatchObject({ role, profile });
   expect(readFileSync(fixture.path, 'utf8')).toBe(original);
@@ -150,11 +158,11 @@ it.each([['t3', 'orca'], ['orca', 't3']] as const)('projects a %s declaration to
 it('refuses non-transferable work or a foreign binding before suggesting native actions', async () => {
   configure('t3', true, { timing: { kind: 'interval', intervalSeconds: 90 } });
   expect(await startup('--ade', 'orca', '--override-config-ade')).toMatchObject({ step: 'ade-override-conflict',
-    checked: expect.stringContaining('tick: cannot transfer') });
+    checked: asymmetric.stringContaining('tick: cannot transfer') });
   configure('t3');
   registerBinding(fixture.config, role, 'retained-t3-thread', 'fixture receipt');
   expect(await startup('--ade', 'orca', '--override-config-ade')).toMatchObject({ step: 'ade-binding-conflict',
-    checked: expect.stringContaining('bound to t3') });
+    checked: asymmetric.stringContaining('bound to t3') });
 });
 
 function completeRun(trigger: string) {
@@ -183,22 +191,54 @@ it('recovers the same Orca workspace timer, verifies chat speed, and retains a b
   const pending = (await startup()).orcaPlan?.roles[0];
   briefing = [...pending!.prompt!.matchAll(/i247 (?:briefing|counterparts) [a-f0-9]{64}/g)].map(item => item[0]).join('\n');
   expect((await startup()).next).toContain('install the YAML prompt');
-  Object.assign(readback, { enabled: true, prompt, nextRunAt: Date.now() + 300_000 });
+  Object.assign(readback, { prompt, precheck: { command: schedulePrecheck(loadConfig(fixture.path), 'tick', orca) } });
+  await invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session]);
+  Object.assign(readback, { enabled: true, nextRunAt: Date.now() + 300_000 });
   runs = [completeRun('scheduled'), ...runs];
   expect((await startup()).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, runs: [{ origin: 'scheduled', sessionId: session }] });
   await invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session]);
   caller();
-  const status = JSON.parse(await invoke(['schedule', 'status']));
-  expect(status.schedules).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'tick', effectiveBackend: 'orca', status: 'active',
-    observations: [expect.objectContaining({ schedulerId: timerId, contents: { kind: 'prompt', prompt } })] })]));
+  const status = JSON.parse(await invoke(['schedule', 'status'])) as ReturnType<typeof scheduleStatus>;
+  expect(status.schedules).toEqual(asymmetric.arrayContaining([asymmetric.objectContaining({ id: 'tick', effectiveBackend: 'orca', status: 'active',
+    observations: [asymmetric.objectContaining({ schedulerId: timerId, contents: { kind: 'prompt', prompt } })] })]));
   expect((await startup('--ade', 'orca')).orcaPlan?.roles[0]?.automationId).toBe(timerId);
+  await invoke(['schedule', 'admit', '--id', 'tick']);
+  setOwnerStop(loadConfig(fixture.path), 'owner-stop:target', 'fixture owner STOP');
+  await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('skipped by current configuration or STOP');
+  expect(await startup('--ade', 'orca')).toMatchObject({ step: 'owner-resume' });
 });
 
 it('tracks the root portable timer and the existing sensor schedules', () => {
-  const root = parse(readFileSync('i247.yaml', 'utf8'));
-  expect(root.scheduling.schedules).toMatchObject({
+  const root = loadConfig('i247.yaml');
+  expect(root.scheduling?.schedules).toMatchObject({
     'crd-tick': { backend: 'ade', owner: 'coordinator', enabled: true, audience: ['coordinator'],
-      timing: { kind: 'interval', intervalSeconds: 300 }, contents: { kind: 'prompt', prompt: expect.stringContaining('Check i247 board') } },
+      timing: { kind: 'interval', intervalSeconds: 300 }, contents: { kind: 'prompt', prompt: asymmetric.stringContaining('Check i247 board') } },
     'crd-feed': { backend: 'i247' }, 'sup-feed': { backend: 'i247' },
   });
+});
+
+it.each(['ade', 'orca'] as const)('reuses the exact T3 continuation and keeps a background receipt for %s', async backend => {
+  configure(backend);
+  caller('t3');
+  const threadId = 'target-thread';
+  registerBinding(fixture.config, role, threadId, 'fixture T3 receipt');
+  const options = [{ id: 'reasoningEffort', value: profile.effort }, { id: 'serviceTier', value: 'priority' }];
+  const timer = { id: 'actual-t3-timer', title: 'i247:target:tick', prompt, enabled: true, projectId: 't3-project', threadId,
+    threadMode: 'continue' as const, schedule: { type: 'interval' as const, everyMs: 300_000 },
+    nextRunAt: new Date(Date.now() + 300_000).toISOString() };
+  vi.mocked(observeT3ScheduleDestination).mockImplementation(async () => ({ environmentId: 'local-t3', timeZone: 'UTC',
+    kind: 't3-schedules', tasks: [timer], thread: { ...projectedThread(threadId), projectId: timer.projectId,
+      modelSelection: { instanceId: 'codex', model: profile.model, options }, runtimeMode: 'auto', interactionMode: 'default' } }));
+  const override = backend === 'orca' ? ['--override-config-ade'] : [];
+  const planned = await startup('--ade', 't3', ...override);
+  expect(planned.next).toContain('schedule apply');
+  if (override.length) expect(planned.next).toContain('--override-config-ade');
+  await invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', threadId, ...override]);
+  expect(writeT3Schedule).not.toHaveBeenCalled();
+  caller();
+  const result = JSON.parse(await invoke(['schedule', 'status'])) as ReturnType<typeof scheduleStatus>;
+  expect(result.schedules.find(row => row.id === 'tick')).toMatchObject({ effectiveBackend: 't3', status: 'active',
+    observations: [{ schedulerId: timer.id, nextRunAt: timer.nextRunAt }] });
+  options[1].value = 'default';
+  expect((await startup('--ade', 't3', ...override)).next).toContain('T3 profile mismatch');
 });

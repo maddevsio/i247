@@ -7,6 +7,8 @@ import { observeT3ScheduleDestination, writeT3Schedule } from './observe.js';
 import { scheduleDestination, t3SchedulePlan } from './schedule-plan.js';
 import { scheduleStatus } from '../../schedules/schedule-observations.js';
 
+const modelOptions = z.array(z.object({ id: z.string(), value: z.unknown() }));
+
 type Status = ReturnType<typeof scheduleStatus>;
 type Row = Status['schedules'][number];
 type Plan = ReturnType<typeof t3SchedulePlan>;
@@ -56,7 +58,7 @@ function portableTargetMismatch(config: FactoryConfig, row: Row, observed: Await
   const profile = config.profiles[config.roles[actor].profile];
   const { instanceId, model, options } = observed.thread.modelSelection;
   const requested = { ...profile.options, ...(profile.effort && { reasoningEffort: profile.effort }) };
-  const parsed = z.array(z.object({ id: z.string(), value: z.unknown() })).safeParse(options);
+  const parsed = modelOptions.safeParse(options);
   const actual = Object.fromEntries((parsed.data ?? []).map(option => [option.id, option.value]));
   const matching = Object.entries(requested).every(([id, value]) => isDeepStrictEqual(actual[id], value));
   if (instanceId !== profile.provider || model !== profile.model || !matching) {

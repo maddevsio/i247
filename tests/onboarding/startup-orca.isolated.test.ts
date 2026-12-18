@@ -170,7 +170,7 @@ orcaTest('resolves a counterpart only through the selected installation and pres
   const topology = { entrypoint: 'dispatcher', actors: { dispatcher: { placement: 'standalone' }, peer: { placement: 'standalone' } } };
   const native = { owner: 'dispatcher', audience: ['dispatcher'], timing: { kind: 'interval', interval: '5m' }, contents: { kind: 'prompt', prompt: instruction } };
   const config = { ...fixture.config, roles: { dispatcher: fixture.config.roles.dispatcher, peer: fixture.config.roles.dispatcher },
-    topology, scheduling: { command: ['t3'], schedules: { bot: { ...native, backend: 'orca' }, t3: { ...native, backend: 't3', audience: ['peer'] } } } };
+    topology, scheduling: { command: ['t3'], schedules: { bot: { ...native, backend: 'orca' }, t3: { ...native, backend: 't3', audience: ['peer'], enabled: false } } } };
   writeFileSync(fixture.path, stringify(config));
   await withStartupFixture(async other => { registerBinding(other.config, 'peer', 'wrong-installation-t3', 'other installation'); });
   const settings = { workspaceId: workspace, observedProfile: profile, sessionId: session };

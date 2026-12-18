@@ -1,6 +1,6 @@
 import { requireRetiredOwners } from '../../schedules/schedule-retirement.js';
 import { millisecondsPerMinute } from '../../model/time-units.js';
-import { isAbsolute } from 'node:path';
+import { schedulePrecheck } from './schedule-precheck.js';
 import { authorize } from '../../config/authorization.js';
 import type { FactoryConfig } from '../../config/config.js';
 import { orcaIntervalCron, type ScheduleDeclaration } from '../../config/schedule-config.js';
@@ -32,25 +32,13 @@ function scheduleName(state: CoreState, id: string) {
   return `i247:${state.installation.id}:${id}`;
 }
 
-function shellArgument(value: string) {
-  return "'" + value.replaceAll("'", "'\\''") + "'";
-}
-
-function precheck(config: FactoryConfig, id: string, cli: string) {
-  const launcher = process.env.I247_INVOKED_LAUNCHER;
-  const source = selectedConfigSource(config);
-  if (!launcher || !isAbsolute(launcher) || !source) throw new VerbRefusal('Use the installed i247 launcher to configure an Orca precheck');
-  const command = [launcher, 'schedule', 'admit', '--config', source, '--id', id].map(shellArgument).join(' ');
-  return `ORCA_CLI_COMMAND=${shellArgument(cli)} ${command}`;
-}
-
 function desired(config: FactoryConfig, id: string, state: CoreState, settings: Settings) {
   const binding = resolveBinding(config, settings.audience[0]);
   if (binding.session?.backend !== 'orca' || binding.session.surface !== 'chat' || binding.mismatch) throw new VerbRefusal('Verify the current Orca role binding before enabling this timer');
   const cron = orcaIntervalCron(settings.timing.intervalSeconds);
   const sessionId = binding.session.sessionId;
   const cli = orcaScheduleExecutable();
-  return { name: scheduleName(state, id), cron, sessionId, bot: orcaTarget(sessionId), cli, precheck: precheck(config, id, cli), prompt: settings.contents.prompt };
+  return { name: scheduleName(state, id), cron, sessionId, bot: orcaTarget(sessionId), cli, precheck: schedulePrecheck(config, id, cli), prompt: settings.contents.prompt };
 }
 
 function matches(timer: OrcaAutomation, plan: ReturnType<typeof desired>) {
