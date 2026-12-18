@@ -4,7 +4,7 @@ import type { Session } from '../model/session.js';
 import { quote } from './process.js';
 
 export function rolePrompts(config: FactoryConfig, installation: string, launcher: string, selector: string,
-  role: string, session: Session, peers: Record<string, Session | undefined>, instruction?: string) {
+  role: string, session: Session, peers: Record<string, Session | undefined>) {
   const briefing = `${launcher} briefing ${selector} --role ${quote(role)}`;
   const state = `${launcher} state status ${selector} --format json`;
   const own = `${role} ${session.backend} ${session.sessionId}`;
@@ -26,14 +26,7 @@ export function rolePrompts(config: FactoryConfig, installation: string, launche
     `Follow the briefing and already authorized startup scope. After reading all required sections and checking your own binding, report ${firstReceipt} on its own line.`,
     ...expectedPeers,
   ].filter(Boolean).join('\n');
-  const work = instruction === undefined ? undefined : [
-    `Run ${briefing} to refresh your role guidance. ${check}`,
-    `Follow that guidance and the approved periodic instruction within these configured permissions: ${config.roles[role].permissions.join(', ')}.`,
-    instruction,
-  ].join('\n');
-  const tickReceipt = work === undefined ? undefined : receipt('tick', [peerReceipt, work]);
-  const recurring = work === undefined ? undefined : `${work}\nAfter completing this tick and confirming those bindings, end your response with this exact line: ${tickReceipt}`;
-  return { first, firstReceipt, counterpart: [check, ...expectedPeers].join('\n'), peerReceipt, recurring, tickReceipt };
+  return { first, firstReceipt, counterpart: [check, ...expectedPeers].join('\n'), peerReceipt };
 }
 
 function receipt(kind: string, input: unknown) {

@@ -11,7 +11,7 @@ it('holds a portable timer on missing or contradictory host readback', async () 
   configure('ade');
   caller('orca');
   host.worktrees = { truncated: true, worktrees: [] };
-  expect((await startup()).next).toContain('exact project root');
+  expect((await startup()).next).toContain('complete local Orca worktree readback');
   host.worktrees = { truncated: false, worktrees: [] };
   expect((await startup()).next).toContain('exact project root');
   host.worktrees = { truncated: false, worktrees: [{ id: workspace, path: fixture.root, hostId: 'local', isArchived: false, isBare: false }] };
@@ -56,8 +56,12 @@ it('finds a regular role chat by its exact discovery prompt without provisioning
   expect((await startup()).next).toContain('Verify the profile in Orca chat');
   host.orcaAgents = { truncated: false, agents: [session, 'different-chat'].map(orcaSessionId =>
     ({ kind: 'chat', agent: 'codex', orcaSessionId, worktreeId: workspace })) };
+  host.transcripts.set('different-chat', { ...host.chatReply, orcaSessionId: 'different-chat' });
   expect((await startup()).next).toContain('Multiple chats');
   host.orcaAgents = { truncated: false, agents: [{ kind: 'chat', agent: 'codex', orcaSessionId: session, worktreeId: workspace }] };
+  host.otherChats.set(session, { ...host.chatRead, orcaSessionId: 'wrong-chat' });
+  expect((await startup()).next).toContain('The exact local chat, workspace and provider must match');
+  host.otherChats.delete(session);
   chatProfile({ model: profile.model, effort: profile.effort, serviceTier: profile.options.serviceTier });
   expect((await startup()).orcaPlan?.roles[0]).toMatchObject({ action: 'bind' });
   registerBinding(fixture.config, role, session, 'verified fixture', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
@@ -150,9 +154,4 @@ it.each(invalidConfigurations)('reports $step for unsupported native configurati
   configure('ade');
   updateStartupConfig(test.update);
   expect(await startup('--ade', test.backend)).toMatchObject({ step: test.step, checked: asymmetric.stringContaining(test.message) });
-});
-
-it('preserves legacy plan parsing before any portable schedule has been configured', async () => {
-  caller('t3');
-  await expect(startup('--orca-plan', '/unused.json')).rejects.toThrow('Cannot read Orca startup plan');
 });

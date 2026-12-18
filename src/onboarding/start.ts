@@ -1,4 +1,4 @@
-import { incompatibleOrcaPlan, orcaDiagnostics, orcaLegacyPlanConflict, orcaRuntimeReady, orcaStartupRetry, renderOrcaReport } from '../ade/orca/startup-guidance.js';
+import { orcaDiagnostics, orcaRuntimeReady, orcaStartupRetry, renderOrcaReport } from '../ade/orca/startup-guidance.js';
 import { callerGuidance } from '../ade/guidance.js';
 import { observeLocalOrca, resolveCaller, type Caller } from '../ade/caller.js';
 import { observeLocalT3, t3StartupPrerequisite, t3TargetMismatch, type T3StandaloneLaunch } from '../ade/t3/startup-guidance.js';
@@ -101,23 +101,23 @@ function plannedSchedules(config: FactoryConfig, original: FactoryConfig, backen
   }));
 }
 
-async function inspectOrca(config: FactoryConfig, selector: string, caller: Caller, plan?: string) {
+async function inspectOrca(config: FactoryConfig, selector: string, caller: Caller) {
   const admission = startupAdmission(config, selector);
   if (typeof admission !== 'string') return admission;
   const host = observeLocalOrca();
-  return host.command ? startupOrca(config, selector, admission, host.command, caller, plan)
+  return host.command ? startupOrca(config, selector, admission, host.command, caller)
     : orcaStartupRetry(host.reason!, selector);
 }
 
-async function explicitStartup(path: string, backend: Backend, caller: Caller, options: { plan?: string; override: boolean; legacy: boolean }): Promise<StartupStep> {
+async function explicitStartup(path: string, backend: Backend, caller: Caller, override: boolean): Promise<StartupStep> {
   const host = backend === 'orca' ? observeExplicitOrca() : await observeLocalT3();
   const planningHost: PlanningHost = { backend, runtime: host.ready ? 'ready' : 'unknown',
     caller, config: path, observation: host.reason ?? orcaRuntimeReady,
     ...'environmentId' in host && { environmentId: host.environmentId } };
-  const legacy = backend === 'orca' ? { orca: { runtime: planningHost.runtime, caller: caller.backend ?? 'unverified' as const,
+  const orcaEvidence = backend === 'orca' ? { orca: { runtime: planningHost.runtime, caller: caller.backend ?? 'unverified' as const,
     config: path, observation: planningHost.observation } } : {};
-  return { ...await planExplicitTarget(path, planningHost, 'command' in host ? host.command : undefined, options),
-    ...legacy, planningHost, ...(options.override && { forcedADE: backend,
+  return { ...await planExplicitTarget(path, planningHost, 'command' in host ? host.command : undefined, override),
+    ...orcaEvidence, planningHost, ...(override && { forcedADE: backend,
       retry: `i247 startup${configCommandFlag(path)} --ade ${backend} --override-config-ade` }) };
 }
 
@@ -127,29 +127,26 @@ function observeExplicitOrca() {
 }
 
 async function planExplicitTarget(path: string, host: PlanningHost, orca: string | undefined,
-  options: { plan?: string; override: boolean; legacy: boolean }) {
+  override: boolean) {
   const target = startupConfig(path, 'startup');
   if ('step' in target) return target;
   const admission = startupAdmission(target.config, target.selector);
   if (typeof admission !== 'string') return admission;
   host.installation = admission;
-  if (host.runtime !== 'ready') return step('ade-runtime', host.observation, `i247 startup --ade ${host.backend} ${target.selector}`);
-  if (options.legacy && host.caller.backend === 't3' && Object.values(target.config.scheduling?.schedules ?? {}).some(row => row.backend === 'ade')) {
-    return orcaLegacyPlanConflict(target.selector);
-  }
+  if (host.runtime !== 'ready') return step('ade-runtime', host.observation, `i247 startup --ade ${host.backend} ${target.selector}${override ? ' --override-config-ade' : ''}`);
   const original = target.config;
-  if (options.override) {
+  if (override) {
     try { target.config = projectConfigADE(target.config, host.backend); }
     catch (error) { return step('ade-override-conflict', String(error), `Inspect the selected config with i247 config check ${target.selector}.`); }
   }
-  return planNative(target.config, target.selector, host.backend, () => planReadyHost(target, host, admission, orca, options), original, options.override);
+  return planNative(target.config, target.selector, host.backend, () => planReadyHost(target, host, admission, orca, override), original, override);
 }
 
 function planReadyHost(
   target: { config: FactoryConfig; selector: string }, host: PlanningHost, admission: string, orca: string | undefined,
-  options: { plan?: string; override: boolean },
+  override: boolean,
 ) {
-  if (orca) return startupOrca(target.config, target.selector, admission, orca, host.caller, options.plan, options.override, true);
+  if (orca) return startupOrca(target.config, target.selector, admission, orca, host.caller, { override, explicit: true });
   const expected = target.config.t3?.environmentId;
   if (expected && expected !== host.environmentId) {
     return t3TargetMismatch(expected, host.environmentId, target.selector);
@@ -160,14 +157,11 @@ function planReadyHost(
 export async function runStart({ command, values, output }: CliContext) {
   const path = values.config ?? discoverConfig();
   if (values.id) return targetedScheduleReport(path, values.id, output);
-  const plan = values['orca-plan'] as string | undefined;
-  if (values.ade === 't3' && plan) throw new VerbRefusal(incompatibleOrcaPlan);
   const requested = values.ade as Backend | undefined;
   const override = values['override-config-ade'] === true;
   if (override && !requested) throw new VerbRefusal('--override-config-ade requires explicit --ade t3 or --ade orca.');
-  const backend = requested ?? (plan ? 'orca' : undefined);
   const caller = resolveCaller();
-  const result = backend ? await explicitStartup(resolve(path ?? 'i247.yaml'), backend, caller, { plan, override, legacy: !requested })
+  const result = requested ? await explicitStartup(resolve(path ?? 'i247.yaml'), requested, caller, override)
     : await inspectStartup(path, caller, command);
   if (path && ['schedules', 'done'].includes(result.step)) return startupScheduleReport(path, result, output);
   renderStartup(result, output);

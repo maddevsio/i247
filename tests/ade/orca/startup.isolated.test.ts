@@ -1,284 +1,127 @@
-import { projectedThread, reply } from '../../fixtures/runtime/t3-transport.js';
-import { expect, vi } from 'vitest';
-import { writeFileSync } from 'node:fs';
-import { stringify } from 'yaml';
+import '../../fixtures/onboarding/startup-mocks.js';
+import { expect, it, vi } from 'vitest';
 import { loadConfig } from '../../../src/config/file.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { registerBinding } from '../../../src/config/state/bindings.js';
-import type { OrcaStartupReport } from '../../../src/ade/orca/startup.js';
-import { withStartupFixture } from '../../fixtures/onboarding/startup.js';
-import { automationId, firing, instruction, interval, orcaTest, profile, receipts, session, workspace, workspaceEffort, workspaceFlags, workspaceModel } from '../../fixtures/onboarding/startup-orca.js';
+import { probe } from '../../../src/onboarding/process.js';
+import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
+import { projectedThread, reply } from '../../fixtures/runtime/t3-transport.js';
+import { caller, chatProfile, configure, fixture, host, invoke, orca, profile, role, session, startup, updateStartupConfig, workspace } from '../../fixtures/onboarding/startup-native.js';
 
-orcaTest('recovers a periodic workspace timer through readback, binding, briefing and natural tick evidence', async ({ host, save, expectNext, inspect, render, bind, installation }) => {
-  const settings = { mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction };
-  save(settings);
-  host.help = undefined;
-  await expectNext('Create the disabled workspace automation with Reuse session');
-  host.help = '--disabled --workspace-mode --surface --reuse-session';
-  await expectNext('The next startup step provides the script');
-  host.help = `${workspaceFlags}
---model <model>   Bot targets only
---effort <effort>   Bot targets only`;
-  const next = (await inspect()).overall;
-  expect(next).toMatch(/^Role: dispatcher\nWorkspace: .*\nAutomation: .*\nSchedule: 5m \(\*\/5 \* \* \* \*\) in UTC\nProfile: codex\/configured\/high/);
-  expect(next).toContain(`automations create --environment local --json --name 'i247:${installation}:dispatcher' --workspace 'id:${workspace}' --workspace-mode existing --provider 'codex' --trigger '*/5 * * * *' --timezone 'UTC' --prompt '`);
-  expect(next).toContain('--disabled --reuse-session');
-  expect(next).toContain('If the create result is ambiguous, reconcile the inventory before trying again.');
-  expect(next).not.toMatch(/--surface|node -|Run now/);
-  expect(await render('text')).toContain(next);
-  host.inventory = [{ id: automationId, name: `i247:${installation}:dispatcher`, workspaceId: workspace }];
-  Object.assign(host.timer, { surface: null });
-  const blocked = await inspect();
-  expect(blocked).toMatchObject({ automationId, action: 'reconcile', binding: false });
-  expect(blocked.overall).toContain('Automation: actual-timer (disabled)');
-  expect(blocked.overall).toContain("'<bundled-runtime-client.js>' 'actual-timer' 'repo::/workspace' <<'NODE'");
-  expect(blocked.overall).toContain('Profile: codex/configured/high');
-  expect(blocked.overall).not.toContain('Run now');
-  Object.assign(host.timer, { surface: 'chat' });
-  const profileNext = (await inspect()).next;
-  expect(profileNext).toContain("agent models --environment local --json --agent 'codex' --worktree 'id:repo::/workspace'");
-  expect(profileNext).toContain('observedProfile beside automationId in that role');
-  expect(profileNext).not.toContain('Use the inline script');
-  save({ ...settings, automationId, observedProfile: profile });
-  await expectNext('install the discovery prompt');
-  host.timer.prompt = `Report your actual live Orca chat session ID and workspace/worktree ${workspace} for dispatcher in installation ${installation}. Wait for verified binding before taking role actions.`;
-  await expectNext('Run now once');
-  const terminal = { ...firing('old-terminal', 'manual', ''), sessionKind: 'terminal', status: 'dispatch_failed', chatSessionId: null };
-  host.runs = [terminal, { ...terminal, id: 'prior-completed-terminal', status: 'completed' }];
-  await expectNext('Run now once on disabled automation actual-timer');
-  expect(await inspect()).toMatchObject({ automationId, prompt: host.timer.prompt, binding: false });
-  host.runs.unshift({ ...terminal, id: 'in-flight', status: 'running' });
-  await expectNext('Inspect the existing run and chat');
-  host.runs = [terminal];
-  save({ ...settings, automationId, observedProfile: profile, sessionId: session });
-  await expectNext('Inspect the existing run and chat');
-  host.runs = [];
-  await expectNext('reconcile its recorded chat');
-  save({ ...settings, automationId, observedProfile: profile });
-  host.runs = [firing('discovery', 'manual', 'identified'), terminal];
-  await expectNext('state bind');
-  bind();
-  const first = await inspect();
-  expect(first).toMatchObject({ binding: true, briefing: false, counterparts: false });
-  expect(first.prompt).toContain(String.raw`tools'\'' bin/i247'`);
-  expect(first.prompt).toContain("--role 'dispatcher' --section startup");
-  expect(first.prompt).toContain("Standalone startup needs no GitHub issue.");
-});
+const peer = 'supervisor';
 
-orcaTest('distinguishes working prompt delivery from terminal, validation and manual runs', async ({ host, save, expectNext, inspect, render, bind, installation }) => {
-  const settings = { mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction };
-  save({ ...settings, automationId, observedProfile: profile });
-  host.inventory = [{ id: automationId, name: `i247:${installation}:dispatcher`, workspaceId: workspace }];
-  host.runs = [firing('discovery', 'manual', 'identified')];
-  bind();
-  host.reply = receipts((await inspect()).prompt!);
-  const initialized = await inspect();
-  expect(initialized).toMatchObject({ briefing: true, counterparts: true });
-  expect(initialized.recurring).toContain(instruction);
-  expect(initialized.recurring).not.toContain('--section startup');
-  expect(initialized.next).toContain('Replace the saved prompt');
-  const readyText = await render('text');
-  expect(initialized.prompt).toBeUndefined();
-  expect(readyText).toContain(`recurring prompt:\n${initialized.recurring}`);
-  expect(readyText).not.toMatch(/\n(?:prompt:|Run .*--section startup)/);
-  host.timer.prompt = initialized.recurring!;
-  await expectNext('Enable the verified automation');
-  host.timer.enabled = true;
-  const tick = receipts(initialized.recurring!);
-  host.runs = [firing('manual-2', 'manual', tick), firing('manual-1', 'manual', tick)];
-  await expectNext('including a natural run');
-  host.runs.unshift({ ...firing('natural-discovery', 'scheduled', 'validation-only prompt'), outputSnapshot: null });
-  expect((await inspect()).runs).toHaveLength(2);
-  host.runs.unshift(firing('natural', 'scheduled', tick));
-  expect((await inspect()).next).toBeUndefined();
-  expect(await inspect()).toMatchObject({ runs: [
-    { id: 'natural', origin: 'scheduled', sessionId: session, turn: 'completed' },
-    { id: 'manual-2' }, { id: 'manual-1' },
-  ] });
-  host.runs.unshift(firing('replacement', 'scheduled', tick, 'different-chat'));
-  save({ ...settings, automationId, observedProfile: profile, sessionId: session });
-  await expectNext('actual chat for dispatcher has changed');
-});
+function addPeer() {
+  updateStartupConfig(config => ({
+    ...config, startupReport: true,
+    roles: { ...config.roles, [peer]: config.roles[role], reviewer: config.roles[role] },
+    topology: { ...config.topology, actors: { ...config.topology.actors,
+      [peer]: { placement: 'standalone' }, reviewer: { placement: 'delegate', parent: role } } },
+  }));
+}
 
-orcaTest('reuses an observed ordinary chat and detects another installation or profile', async ({ fixture, host, save, expectNext, inspect, bind }) => {
-  const settings = { mode: 'chat', workspaceId: workspace };
-  save(settings, '30658670-75eb-47a7-8fd1-36d9d9916999');
-  await expect(inspect()).rejects.toThrow('another installation');
-  save(settings);
-  await expectNext('native Chat');
-  host.help = '--surface';
-  await expectNext('agent launch --environment local --json --surface chat');
-  save({ ...settings, sessionId: session, observedProfile: { ...profile, model: 'other' } });
-  await expectNext('Read back the exact configured profile');
-  save({ ...settings, sessionId: session, observedProfile: profile });
-  bind();
-  const first = await inspect();
-  host.unreadable = 'agent read';
-  expect((await inspect()).briefing).toBe(false);
-  host.unreadable = '';
-  host.reply = receipts(first.prompt!);
-  expect((await inspect()).next).toBeUndefined();
-  expect(await inspect()).toMatchObject({ briefing: true, runs: [] });
-  delete fixture.config.profiles.worker.effort;
-  writeFileSync(fixture.path, stringify(fixture.config));
-  save(settings);
-  await expectNext('observedProfile');
-  host.chat.places[0].agent = 'different';
-  save({ ...settings, sessionId: session, observedProfile: profile });
-  await expectNext('exact local chat');
-});
-
-orcaTest('reconciles workspace ownership and incomplete host observations before proposing actions', async ({ host, save, expectNext, installation, bind, inspect }) => {
-  const settings = { mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction, observedProfile: profile };
-  save(settings);
-  host.unreadable = 'automations list';
-  await expectNext('inventory unavailable');
-  host.unreadable = '';
-  host.help = workspaceFlags + workspaceModel + workspaceEffort;
-  const cli = (await inspect()).overall;
-  expect(cli).toMatch(/^Use .* automations create --environment local --json --disabled --workspace-mode existing --surface chat/);
-  expect(cli).toMatch(/After any CLI create result.*read back the exact saved record[\s\S]*If the record was saved.*resume startup on that same ID[\s\S]*identity is ambiguous.*before creating anything[\s\S]*Only if readback confirms no saved record and the CLI route is unavailable/);
-  expect(cli).not.toContain('<bundled-runtime-client.js>');
-  save({ ...settings, sessionId: session });
-  await expectNext('cannot be selected by Workspace Automation');
-  save({ ...settings, automationId });
-  await expectNext('recorded ID missing');
-  const name = `i247:${installation}:dispatcher`;
-  host.inventory = [{ id: automationId, name, workspaceId: workspace }, { id: 'duplicate', name, workspaceId: workspace }];
-  await expectNext('duplicate owner');
-  host.inventory = [{ id: automationId, name: 'older adopted timer', workspaceId: workspace }, { id: 'other', name: 'another timer', workspaceId: workspace }];
-  save(settings);
-  await expectNext('existing automation and run records');
-  save({ ...settings, automationId });
-  host.inventory = [{ id: automationId, name: 'recorded ID only' }];
-  host.unreadable = 'automations show';
-  await expectNext('Read back the saved automation ID');
-  host.unreadable = '';
-  host.timer.timezone = 'Asia/Tokyo';
-  await expectNext('cadence and timezone');
-  host.timer.timezone = 'UTC';
-  host.runs = [{ ...firing('wrong-owner', 'manual', ''), automationId: 'other' }];
-  await expectNext('run records for actual-timer');
-  host.runs = [{ ...firing('terminal', 'manual', ''), sessionKind: 'terminal' }];
-  await expectNext('does not confirm a completed chat');
-  host.runs = [firing('discovery', 'manual', '')];
-  bind('previous-chat');
-  await expectNext('has changed');
-});
-
-orcaTest('resolves a counterpart only through the selected installation and preserves declared owners', async ({ fixture, host, save, expectNext, inspect, bind, file, installation }) => {
-  const topology = { entrypoint: 'dispatcher', actors: { dispatcher: { placement: 'standalone' }, peer: { placement: 'standalone' } } };
-  const native = { owner: 'dispatcher', audience: ['dispatcher'], timing: { kind: 'interval', interval: '5m' }, contents: { kind: 'prompt', prompt: instruction } };
-  const config = { ...fixture.config, roles: { dispatcher: fixture.config.roles.dispatcher, peer: fixture.config.roles.dispatcher },
-    topology, scheduling: { command: ['t3'], schedules: { bot: { ...native, backend: 'orca' }, t3: { ...native, backend: 't3', audience: ['peer'], enabled: false } } } };
-  writeFileSync(fixture.path, stringify(config));
-  await withStartupFixture(async other => { registerBinding(other.config, 'peer', 'wrong-installation-t3', 'other installation'); });
-  const settings = { workspaceId: workspace, observedProfile: profile, sessionId: session };
-  save({ ...settings, mode: 'periodic', interval, timezone: 'UTC', instruction });
-  await expectNext('exact bound bot chat, schedule apply');
-  save({ ...settings, mode: 'chat' });
-  bind();
-  const pending = await inspect();
-  expect(pending.briefing).toBe(false);
-  expect(pending.next).toMatch(/^Send the first-turn briefing/);
-  expect(pending.prompt).toContain('peer: binding pending');
-  expect(pending.prompt).not.toContain('wrong-installation-t3');
-  expect(pending.overall).toContain('workspace and chat or periodic intent for peer');
-  host.reply = receipts(pending.prompt!);
-  const waiting = await inspect();
-  expect(waiting).toMatchObject({
-    briefing: true, counterparts: false, next: 'Verify the missing standalone bindings for peer before counterpart readback.',
-  });
-  expect(waiting.prompt).toBeUndefined();
-  registerBinding(fixture.config, 'peer', 'same-installation-t3', 'actual peer');
-  reply.thread = () => Response.json({ projection: { thread: projectedThread('same-installation-t3') } });
-  const mixed = await inspect();
-  expect(mixed.prompt).toContain('peer: t3 same-installation-t3');
-  expect(mixed.next).toMatch(/^Send the counterpart verification prompt/);
-  expect(mixed.prompt).not.toMatch(/--section startup|i247 briefing [a-f0-9]{64}/);
-  host.reply += '\n' + receipts(mixed.prompt!);
-  expect(await inspect()).toMatchObject({ briefing: true, counterparts: true });
-  reply.thread = () => new Response(null, { status: 404 });
-  expect((await inspect()).overall).toContain('Preserve the existing T3 binding');
-  registerBinding(loadConfig(fixture.path), 'peer', session, 'conflicting receipt', { kind: 'standalone', role: 'peer' },
+function bindRole() {
+  registerBinding(loadConfig(fixture.path), role, session, 'verified host fixture', undefined,
     { backend: 'orca', surface: 'chat', sessionId: session });
-  writeFileSync(file, JSON.stringify({ installation, roles: {
-    dispatcher: { ...settings, mode: 'chat' }, peer: { ...settings, mode: 'chat' },
-  } }));
-  expect((await inspect()).overall).toContain('same session or automation');
-  writeFileSync(fixture.path, stringify({ ...config, scheduling: undefined }));
-  const periodic = { ...settings, mode: 'periodic', interval, timezone: 'UTC', instruction };
-  host.inventory = [{ id: automationId, name: `i247:${installation}:peer`, workspaceId: workspace }];
-  save(periodic);
-  await expectNext('An existing ordinary chat cannot be selected');
-  host.inventory = [{ id: automationId, name: 'unclaimed timer', workspaceId: workspace }];
-  const selected = { ...periodic, automationId };
-  writeFileSync(file, JSON.stringify({ installation, roles: { dispatcher: selected, peer: selected } }));
-  expect((await inspect()).overall).toContain('same session or automation');
+  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: profile.options.serviceTier });
+}
+
+function receipts(prompt: string) {
+  return prompt.match(/i247 (?:briefing|counterparts) [a-f0-9]{64}/g)?.join('\n') ?? '';
+}
+
+it('guides ordinary and timed standalones in one YAML without writing to the host', async () => {
+  configure('ade');
+  addPeer();
+  caller('orca');
+  const result = await startup();
+  expect(result).toMatchObject({
+    selectedADE: 'orca', selectedConfig: fixture.path,
+    nativeSchedules: [{ id: 'tick', effectiveBackend: 'orca' }, { id: 'digest', effectiveBackend: 'i247' }],
+    orcaPlan: { caller: { backend: 'orca' }, roles: [
+      { role, workspaceId: workspace, action: 'launch', next: asymmetric.stringContaining('automations create') },
+      { role: peer, workspaceId: workspace, action: 'launch', prompt: asymmetric.stringContaining(`You are ${peer}`) },
+    ], delegates: [{ role: 'reviewer', parent: role }] },
+  });
+  expect(result.orcaPlan?.roles[1].next).not.toContain('automations create');
+  const hostCalls = vi.mocked(probe).mock.calls.filter(([command]) => command === orca).map(([, args]) => args);
+  expect(hostCalls).toEqual([
+    ['status', '--environment', 'local', '--json'], ['agent', 'send', '--environment', 'local', '--help'],
+    ['status', '--environment', 'local', '--json'], ['worktree', 'list', '--environment', 'local', '--json'],
+    ['automations', 'list', '--environment', 'local', '--json'], ['worktree', 'list', '--environment', 'local', '--json'],
+    ['agent', 'list', '--worktree', `id:${workspace}`, '--environment', 'local', '--json'],
+    ['agent', 'launch', '--environment', 'local', '--help'],
+  ]);
 });
 
-orcaTest('uses the configured model when effort is unspecified and the host supports the full command', async ({ fixture, host, save, expectNext }) => {
-  delete fixture.config.profiles.worker.effort;
-  writeFileSync(fixture.path, stringify(fixture.config));
-  const base = { workspaceId: workspace };
-  host.help = workspaceFlags + workspaceModel;
-  save({ ...base, mode: 'chat' });
-  await expectNext("--model' 'configured' '--prompt'");
-  save({ ...base, mode: 'periodic', interval, timezone: 'UTC', instruction });
-  await expectNext("'--model' 'configured' '--workspace'");
-  fixture.config.profiles.worker.provider = 'claude';
-  writeFileSync(fixture.path, stringify(fixture.config));
-  await expectNext('native Codex chat');
+it('guides ordinary startup with no schedules and refuses missing or ambiguous workspace observations', async () => {
+  host.launchHelp = '--surface';
+  updateStartupConfig(config => { delete config.profiles.worker.effort; });
+  const result = await startup('--ade', 'orca');
+  expect(result).toMatchObject({ planningHost: { caller: { backend: null } }, nativeSchedules: [],
+    orcaPlan: { retry: asymmetric.stringContaining('--ade orca'), roles: [{ action: 'launch' }] } });
+  expect(result.next).toContain("'--model' 'configured' '--prompt'");
+  const local = { id: workspace, path: fixture.root, hostId: 'local', isArchived: false, isBare: false };
+  host.worktrees = { truncated: false, worktrees: [local, { ...local, id: 'second' }] };
+  expect((await startup('--ade', 'orca')).next).toContain('Multiple local Orca workspaces');
+  host.worktrees = undefined;
+  expect((await startup('--ade', 'orca')).next).toContain('complete local Orca worktree readback');
 });
 
-orcaTest('refuses a malformed plan, foreign role and stale binding without suggesting a launch', async ({ fixture, file, save, expectNext, inspect, installation, bind }) => {
-  writeFileSync(file, 'malformed');
-  await expect(inspect()).rejects.toThrow('Cannot read Orca startup plan');
-  const settings = { mode: 'chat', workspaceId: workspace, observedProfile: profile };
-  writeFileSync(file, JSON.stringify({ installation, roles: { foreign: settings } }));
-  await expect(inspect()).rejects.toThrow('configured standalone roles');
-  save(settings);
-  bind();
+it('keeps explicit bot timer routing and verifies counterparts from the selected installation', async () => {
+  configure('orca');
+  addPeer();
+  bindRole();
+  const inspect = async () => (await startup('--ade', 'orca')).orcaPlan!.roles[0];
+  const pending = await inspect();
+  expect(pending.scheduleOwner).toContain('exact bound bot chat, schedule apply');
+  expect(pending.prompt).toContain(`${peer}: binding pending`);
+  expect(pending.prompt).toContain('--check-startup');
+  expect(pending.next).toContain('first-turn briefing');
+  host.briefing = receipts(pending.prompt!);
+  expect((await inspect()).next).toContain('Verify the missing standalone bindings');
+  registerBinding(loadConfig(fixture.path), peer, 'verified-t3-peer', 'fixture T3 receipt');
+  reply.thread = id => Response.json({ projection: { thread: projectedThread(id) } });
+  host.chatReply = { kind: 'chat', orcaSessionId: session, entries: [{ role: 'assistant' }, { role: 'assistant', text: host.briefing }] };
+  const counterpart = await inspect();
+  expect(counterpart.prompt).toContain(`${peer}: t3 verified-t3-peer`);
+  expect(counterpart.next).toContain('Send the counterpart verification prompt');
+  host.chatReply = undefined;
+  host.briefing += '\n' + receipts(counterpart.prompt!);
+  expect(await inspect()).toMatchObject({ briefing: true, counterparts: true, action: 'reuse' });
+  expect(await invoke(['startup', '--ade', 'orca'], 'text')).toContain('exact bound bot chat, schedule apply');
+  reply.thread = () => new Response(null, { status: 404 });
+  expect((await startup('--ade', 'orca')).next).toContain('Preserve the existing T3 binding');
+  registerBinding(loadConfig(fixture.path), peer, session, 'conflicting receipt', undefined,
+    { backend: 'orca', surface: 'chat', sessionId: session });
+  expect((await startup('--ade', 'orca')).next).toContain('same session or automation');
+});
+
+it('preserves a stale binding and requires an identified installed launcher', async () => {
+  bindRole();
   coreStore(fixture.config).update((state, persist) => {
-    state!.bindings.dispatcher.status = 'stale';
+    state!.bindings[role].status = 'stale';
     persist(state!);
   });
-  await expectNext('stale or conflicting');
+  expect((await startup('--ade', 'orca')).next).toContain('stale or conflicting');
   vi.stubEnv('I247_INVOKED_LAUNCHER', undefined);
-  expect((await inspect()).overall).toContain('through the installed i247 launcher');
+  expect((await startup('--ade', 'orca')).next).toContain('through the installed i247 launcher');
 });
 
-orcaTest('renders the selected topology and independent Orca actions in installed startup output', async ({ fixture, host, bind, file, installation, render }) => {
-  const role = fixture.config.roles.dispatcher;
-  writeFileSync(fixture.path, stringify({ ...fixture.config, startupReport: true,
-    roles: { dispatcher: role, clock: role, monitor: role, specialist: role },
-    topology: { entrypoint: 'clock', actors: { clock: { placement: 'standalone' }, dispatcher: { placement: 'standalone' },
-      monitor: { placement: 'standalone' }, specialist: { placement: 'delegate', parent: 'monitor' } } },
-  }));
-  bind();
-  const clock = { mode: 'periodic', workspaceId: 'clock-worktree', interval, timezone: 'UTC', instruction };
-  writeFileSync(file, JSON.stringify({ installation, roles: {
-    clock, dispatcher: { mode: 'chat', workspaceId: workspace, observedProfile: profile },
-    monitor: { mode: 'chat', workspaceId: 'monitor-worktree' },
-  } }));
-  host.inventory = [{ id: automationId, name: `i247:${installation}:clock`, workspaceId: clock.workspaceId }];
-  Object.assign(host.timer, { workspaceId: clock.workspaceId, surface: null });
-  const unplanned = await render('text', false);
-  expect(unplanned).toContain('Operator choice required');
-  expect(unplanned).toContain('Reconcile the recorded orca session verified-chat');
-  const result = JSON.parse(await render('json')) as { next: string; orcaPlan: OrcaStartupReport };
-  expect(result.next).toMatch(/^Role: clock\nWorkspace: clock-worktree\nAutomation: actual-timer \(disabled\)/);
-  expect(result.next).toContain('Use the inline script');
-  expect(result.orcaPlan).toMatchObject({
-    entrypoint: 'clock',
-    roles: [
-      { role: 'clock', action: 'reconcile', automationId, binding: false },
-      { role: 'dispatcher', action: 'reuse', session: { sessionId: session }, binding: true },
-      { role: 'monitor', action: 'launch', binding: false },
-    ],
-    delegates: [{ role: 'specialist', parent: 'monitor', profile }],
-  });
-  expect(result.orcaPlan.roles[1].prompt).toContain("--session 'verified-chat' --check-startup");
-  expect(result.orcaPlan.roles[1].prompt).toContain('clock: binding pending');
-  expect(await render('text')).toMatch(/entrypoint: clock.*monitor: standalone orca; action: launch.*specialist: task-scoped role under monitor.*periodic role template:/s);
+it('preserves a terminal binding and explicit selectors when runtime readback is unavailable', async () => {
+  const config = loadConfig(fixture.path);
+  registerBinding(config, role, 'recorded-terminal', 'verified terminal', undefined,
+    { backend: 'orca', surface: 'terminal', sessionId: 'recorded-terminal' });
+  expect((await startup('--ade', 'orca')).next).toContain('recorded-terminal');
+  const read = vi.mocked(probe);
+  const fallback = read.getMockImplementation()!;
+  read.mockImplementation((command, ...args) => command === orca ? undefined : fallback(command, ...args));
+  const offline = await startup('--ade', 'orca', '--override-config-ade');
+  expect(offline).toMatchObject({ step: 'ade-runtime', next: asymmetric.stringContaining('--override-config-ade') });
+  expect(offline.next).toContain(fixture.path);
+});
+
+it('rejects the removed option before probing the host', async () => {
+  caller('orca');
+  await expect(startup('--orca-plan', '/unused.json')).rejects.toThrow("Unknown option '--orca-plan'");
+  expect(probe).not.toHaveBeenCalled();
 });

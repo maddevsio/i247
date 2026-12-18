@@ -72,7 +72,6 @@ it('preserves an actual Orca caller and blocks unavailable or held T3 planning',
     expect(offline).not.toHaveProperty('hostAction');
     setOwnerStop(fixture.config, 'owner-stop:target', 'OWNER STOP');
     expect(await status()).toMatchObject({ step: 'owner-resume' });
-    await expect(invoke([...args, '--orca-plan', 'plan.json'])).rejects.toThrow('--orca-plan requires Orca planning');
   });
 });
 
