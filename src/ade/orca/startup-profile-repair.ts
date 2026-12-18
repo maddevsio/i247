@@ -55,10 +55,17 @@ function status() {
 }
 
 function bundled(pid) {
-  const out = join(dirname(realpathSync('/proc/' + pid + '/exe')), 'resources/app.asar.unpacked/out');
-  const client = require(join(out, 'cli/runtime/client.js'));
-  const mutation = require(join(out, 'shared/agent-session/lifecycle/operations/structured-agent-session-mutation.js'));
-  return { ...client, ...mutation };
+  try {
+    const out = join(dirname(realpathSync('/proc/' + pid + '/exe')), 'resources/app.asar.unpacked/out');
+    const client = require(join(out, 'cli/runtime/client.js'));
+    const mutation = require(join(out, 'shared/agent-session/lifecycle/operations/structured-agent-session-mutation.js'));
+    check(typeof client.RuntimeClient === 'function'
+      && typeof mutation.createStructuredAgentSessionOperationId === 'function'
+      && typeof mutation.structuredAgentSessionPayloadFingerprint === 'function', 'required native exports are missing');
+    return { ...client, ...mutation };
+  } catch (error) {
+    throw new Error('The bundled Orca profile repair client is unavailable: ' + error.message + '.' + fallback);
+  }
 }
 
 function persisted() {
@@ -81,7 +88,9 @@ function persisted() {
 function verifyPlan() {
   const plan = JSON.parse(execFileSync('bash', ['-c', retry + ' --format json'],
     { encoding: 'utf8', timeout: 45000 })).orcaPlan;
-  const owners = plan?.roles.filter(row => row.session?.sessionId === session || (timer && row.automationId === timer));
+  const owners = plan?.roles.filter(row => row.session?.sessionId === session
+    || (row.recordedSession?.backend === 'orca' && row.recordedSession.sessionId === session)
+    || (timer && row.automationId === timer));
   const row = owners?.[0];
   check(owners?.length === 1 && row.role === role && row.session?.sessionId === session
     && row.session.backend === 'orca' && row.workspaceId === workspace && row.automationId === timer
@@ -107,31 +116,38 @@ function verifyLocalTarget(runtimeId) {
 function verifyOptions(catalog, stored) {
   check(Object.keys(options).every(key => key === 'serviceTier')
     && Object.keys(stored).every(key => Object.hasOwn(desired, key)),
-    'The configured or stored profile has options this repair cannot reconcile.');
-  const choice = catalog.models?.find(item => item.id === model);
-  check(choice && catalog.listedModelIds?.includes(model), 'Orca did not confirm support for model ' + model + '.');
-  check(!effort || choice.efforts?.some(item => item.value === effort), 'Orca did not confirm support for effort ' + effort + '.');
+    'The configured or stored profile has options this repair cannot reconcile.' + fallback);
+  const choice = catalog?.models?.find(item => item.id === model);
+  check(choice && catalog.listedModelIds?.includes(model), 'Orca did not confirm support for model ' + model + '.' + fallback);
+  check(!effort || choice.efforts?.some(item => item.value === effort), 'Orca did not confirm support for effort ' + effort + '.' + fallback);
   check(!Object.hasOwn(options, 'serviceTier') || choice.serviceTiers?.some(item => item.value === options.serviceTier),
-    'Orca did not confirm support for Speed ' + options.serviceTier + '.');
+    'Orca did not confirm support for Speed ' + options.serviceTier + '.' + fallback);
 }
 
 async function main() {
   const desktop = status();
+  verifyPlan();
+  verifyLocalTarget(desktop.runtimeId);
   const { RuntimeClient, createStructuredAgentSessionOperationId, structuredAgentSessionPayloadFingerprint } = bundled(desktop.pid);
   const client = new RuntimeClient(undefined, 15000, null, null);
   async function call(method, params) {
-    const response = await client.call(method, params, { requestSelection: {
-      paramsForStatus: current => {
-        check(current.runtimeId === desktop.runtimeId, 'Orca changed before the native request.');
-        return params;
-      },
-    } });
+    let response;
+    try {
+      response = await client.call(method, params, { requestSelection: {
+        paramsForStatus: current => {
+          check(current.runtimeId === desktop.runtimeId, 'Orca changed before the native request.');
+          return params;
+        },
+      } });
+    } catch (error) {
+      const unavailable = ['method_not_found', 'capability_unsupported', 'structured_agent_session_unsupported'];
+      if (!unavailable.includes(error.code)) throw error;
+      throw new Error('Orca capability ' + method + ' is unavailable: ' + error.message + '.' + fallback);
+    }
     check(response.ok && response._meta?.runtimeId === desktop.runtimeId, 'The client did not reach the verified Orca runtime.');
     return response.result;
   }
 
-  verifyPlan();
-  verifyLocalTarget(desktop.runtimeId);
   verifyOptions(await call('agentSession.options', { sessionId: session }), persisted().options ?? {});
   for (const [key, value] of Object.entries(desired)) {
     const current = persisted();

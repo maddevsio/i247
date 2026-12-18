@@ -30,26 +30,32 @@ function commands(next: string) {
   return { target: command[1].replaceAll("'\\''", "'"), retry: command[2], script: lines.slice(start + 1, end).join('\n') };
 }
 
+const envelope = (result: unknown) => ({ ok: true, _meta: { runtimeId: 'local-runtime' }, result });
+
+function mockCli(plan: Awaited<ReturnType<typeof startup>>, runtime: object) {
+  const chat = { ...host.chatRead!, places: [{ kind: 'chat', hostId: 'local', agent: 'codex', worktreeId: workspace, state: 'done' }] };
+  const execFileSync = vi.fn((file: string, args: string[]) => {
+    if (file === 'bash') return JSON.stringify(plan);
+    expect(args.slice(-3)).toEqual(cliArgs);
+    const byCommand: Record<string, unknown> = {
+      status: { app: { running: true, pid: 42 }, runtime },
+      agent: chat,
+      automations: { automation: host.readback },
+    };
+    return JSON.stringify(envelope(byCommand[args[0]]));
+  });
+  return { chat, execFileSync };
+}
+
 function controlled(plan: Awaited<ReturnType<typeof startup>>, options = prior) {
   const { target, script } = commands(plan.next);
   const state = {
     runtime: { reachable: true, appVersion: '1.4.312', runtimeId: 'local-runtime' },
     record: { provider: 'codex', sessionId: session, location: { workspaceId: workspace, executionHostId: 'local' },
       lease: { runtimeKind: 'native', runtimeFence: 14 }, options: { ...options } },
-    rpcRuntimeId: 'local-runtime', refusal: '', skipPersistence: '', options: catalog,
+    missingClient: false, missingOptions: false, rpcRuntimeId: 'local-runtime', refusal: '', skipPersistence: '', options: catalog,
   };
-  const chat = { ...host.chatRead!, places: [{ kind: 'chat', hostId: 'local', agent: 'codex', worktreeId: workspace, state: 'done' }] };
-  const envelope = (result: unknown) => ({ ok: true, _meta: { runtimeId: 'local-runtime' }, result });
-  const execFileSync = vi.fn((file: string, args: string[]) => {
-    if (file === 'bash') return JSON.stringify(plan);
-    expect(args.slice(-3)).toEqual(cliArgs);
-    const byCommand: Record<string, unknown> = {
-      status: { app: { running: true, pid: 42 }, runtime: state.runtime },
-      agent: chat,
-      automations: { automation: host.readback },
-    };
-    return JSON.stringify(envelope(byCommand[args[0]]));
-  });
+  const { chat, execFileSync } = mockCli(plan, state.runtime);
   const update = vi.fn(({ key, value }: { key: keyof typeof desired; value: string }) => {
     if (key === state.refusal) return { ok: false };
     if (key !== state.skipPersistence) state.record.options[key] = value;
@@ -61,6 +67,9 @@ function controlled(plan: Awaited<ReturnType<typeof startup>>, options = prior) 
     expect(options.requestSelection.paramsForStatus({ runtimeId: state.rpcRuntimeId })).toBe(params);
     if (method === 'agentSession.setOption') return envelope(update(params as Parameters<typeof update>[0]));
     expect(params).toEqual({ sessionId: session });
+    if (method === 'agentSession.options' && state.missingOptions) {
+      throw Object.assign(new Error('method missing'), { code: 'method_not_found' });
+    }
     return envelope(method === 'agentSession.options' ? state.options : { owner: 'native', phase: 'idle' });
   });
   const modules = {
@@ -83,8 +92,12 @@ function controlled(plan: Awaited<ReturnType<typeof startup>>, options = prior) 
   const log = vi.fn();
   const error = vi.fn();
   const proc = { argv: ['node', '-', target], platform: 'linux', env: {}, exitCode: 0 };
+  function load(name: keyof typeof modules) {
+    if (state.missingClient && name.endsWith('/client.js')) throw new Error('module missing');
+    return modules[name];
+  }
   const execute = () => runInNewContext(script, {
-    process: proc, console: { log, error }, require: (name: keyof typeof modules) => modules[name],
+    process: proc, console: { log, error }, require: load,
   }) as Promise<void>;
   return { state, chat, call, update, log, error, proc, execute };
 }
@@ -140,22 +153,40 @@ it('repairs the disabled timer chat in order and uses stored values instead of p
 });
 
 it.each([
-  ['unsupported runtime', (h: ReturnType<typeof controlled>) => { h.state.runtime.appVersion = '1.4.999'; }, 'requires local Orca'],
-  ['changed RPC runtime', h => { h.state.rpcRuntimeId = 'other-runtime'; }, 'changed before the native request'],
-  ['wrong target', (h: ReturnType<typeof controlled>) => { h.chat.places[0].worktreeId = 'other'; }, 'exact local Orca chat'],
-  ['unavailable model catalog', (h: ReturnType<typeof controlled>) => { h.state.options = { ...catalog, listedModelIds: [] }; }, 'support for model'],
-  ['enabled timer', () => { host.readback.enabled = true; }, 'must still be disabled'],
-])('refuses %s before a write', async (_name, change, message) => {
+  ['changed RPC runtime', h => { h.state.rpcRuntimeId = 'other-runtime'; }, 'changed before the native request', false],
+  ['wrong target', h => { h.chat.places[0].worktreeId = 'other'; }, 'exact local Orca chat', false],
+  ['enabled timer', () => { host.readback.enabled = true; }, 'must still be disabled', false],
+  ['unsupported runtime', h => { h.state.runtime.appVersion = '1.4.999'; }, 'requires local Orca', true],
+  ['missing bundled client', h => { h.state.missingClient = true; }, 'bundled Orca profile repair client is unavailable', true],
+  ['missing native option RPC', h => { h.state.missingOptions = true; }, 'agentSession.options is unavailable', true],
+  ['unavailable model catalog', h => { h.state.options = { ...catalog, listedModelIds: [] }; }, 'support for model', true],
+  ['missing Speed capability', h => {
+    h.state.options = { ...catalog, models: [{ ...catalog.models[0], serviceTiers: [] }] };
+  }, 'support for Speed', true],
+] satisfies [string, (h: ReturnType<typeof controlled>) => void, string, boolean][])('refuses %s before a write', async (_name, change, reason, fallback) => {
   timed();
   const h = controlled(await startup(...flags));
   change(h);
   await h.execute();
-  expect(h.error).toHaveBeenCalledWith(expect.stringContaining(message));
+  expect(h.error).toHaveBeenCalledWith(expect.stringContaining(reason));
+  expect(String(h.error.mock.lastCall?.[0]).includes('native settings on this exact existing chat')).toBe(fallback);
+  if (fallback) {
+    expect(h.error).toHaveBeenCalledWith(expect.stringMatching(/Preserve the YAML.*Keep the timer disabled/));
+  }
   expect(h.update).not.toHaveBeenCalled();
   expect(h.proc.exitCode).toBe(1);
-  if (_name === 'unsupported runtime') {
-    expect(h.error).toHaveBeenCalledWith(expect.stringMatching(/native settings on this exact existing chat.*Preserve the YAML.*Keep the timer disabled/));
-  }
+});
+
+it('refuses a stale displayed plan when a peer holds the chat only as a recorded session', async () => {
+  timed();
+  const plan = await startup(...flags);
+  const rows = plan.orcaPlan!.roles;
+  const h = controlled(plan);
+  rows.push({ ...rows[0], role: 'peer', session: undefined, automationId: undefined, recordedSession: rows[0].session });
+  await h.execute();
+  expect(h.error).toHaveBeenCalledWith(expect.stringContaining('exclusive ownership'));
+  expect(h.call).not.toHaveBeenCalled();
+  expect(h.proc.exitCode).toBe(1);
 });
 
 it('stops on refusal and missing stored readback and resumes from persisted differences', async () => {
