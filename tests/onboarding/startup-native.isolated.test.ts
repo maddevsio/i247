@@ -1,4 +1,4 @@
-import { caller, chatProfile, completeRun, configure, discover, fixture, host, invoke, orca, profile, prompt, role, session, startup, timerId } from '../fixtures/onboarding/startup-native.js';
+import { caller, chatProfile, completeRun, configure, discover, fixture, host, invoke, orca, profile, prompt, role, session, startup, timerId, verifyChatChangeRefusal } from '../fixtures/onboarding/startup-native.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
@@ -130,10 +130,7 @@ async function verifyPortableAdmission(override: string[]) {
   await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('skipped by STOP');
   host.beforeTimerRead = undefined;
   resumeOwnerStop(config, 'owner-resume:target', 'fixture OWNER resume');
-  registerBinding(config, role, 'new-orca-chat', 'chat changed after timer verification', undefined,
-    { backend: 'orca', sessionId: 'new-orca-chat', surface: 'chat' });
-  await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('requires the verified schedule owner');
-  registerBinding(config, role, session, 'verified original chat', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
+  await verifyChatChangeRefusal(config, 'requires the verified schedule owner');
   host.readback.precheck = { command: 'changed outside i247' };
   await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session, ...override])).rejects.toThrow('readback is incomplete');
   await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('desired inputs changed');

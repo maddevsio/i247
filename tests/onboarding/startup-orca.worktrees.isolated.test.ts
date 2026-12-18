@@ -7,7 +7,7 @@ import { schedulePrecheck } from '../../src/ade/orca/schedule-precheck.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import {
   caller, chatProfile, completeRun, configure, fixture, host, invoke, orca, profile, prompt,
-  role, session, startup, timerId, updateStartupConfig, workspace,
+  role, session, startup, timerId, updateStartupConfig, verifyChatChangeRefusal, workspace,
 } from '../fixtures/onboarding/startup-native.js';
 
 it('retains two exact Orca role worktrees and the same timer when the config root has no workspace', async () => {
@@ -53,9 +53,10 @@ it('retains two exact Orca role worktrees and the same timer when the config roo
   const apply = ['schedule', 'apply', '--id', 'tick', '--role', peer, '--session', peerChat, '--override-config-ade'];
   await invoke(apply);
   expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, workspaceId: workspace });
-  registerBinding(config, role, 'other-chat', 'fixture replacement chat', undefined, { backend: 'orca', sessionId: 'other-chat', surface: 'chat' });
-  await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('requires the verified reuse chat');
-  registerBinding(config, role, session, 'fixture original chat', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
+  await verifyChatChangeRefusal(config, 'requires the verified reuse chat');
+  host.otherChats.set(session, host.otherChats.get(peerChat));
+  expect((await startup(...flags)).orcaPlan?.roles[0].action).toBe('reconcile');
+  host.otherChats.delete(session);
   host.gitProjects.set(rolePath, '/another-project/.git');
   expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ action: 'reconcile',
     next: asymmetric.stringContaining(`bound Orca chat ${session} and its Git project`) });

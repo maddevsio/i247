@@ -1,12 +1,13 @@
 import './startup-mocks.js';
 import { projectedThread, reply } from '../runtime/t3-transport.js';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { stringify } from 'yaml';
 import type { FactoryConfig } from '../../../src/config/config.js';
 import { loadConfig } from '../../../src/config/file.js';
+import { registerBinding } from '../../../src/config/state/bindings.js';
 import { runCli } from '../../../src/cli/cli.js';
 import { probe } from '../../../src/onboarding/process.js';
 import type { StartupStep } from '../../../src/onboarding/start.js';
@@ -127,4 +128,12 @@ afterEach(() => fixture.remove());
 export function completeRun(trigger: string) {
   return { id: `${trigger}-run`, automationId: timerId, status: 'completed', trigger, chatSessionId: session,
     sessionKind: 'chat', workspaceId: workspace };
+}
+
+export async function verifyChatChangeRefusal(config: FactoryConfig, message: string) {
+  const bind = (id: string) => registerBinding(config, role, id, 'controlled Orca binding change', undefined,
+    { backend: 'orca', sessionId: id, surface: 'chat' });
+  bind('replacement-chat');
+  try { await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow(message); }
+  finally { bind(session); }
 }
