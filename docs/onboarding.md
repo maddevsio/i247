@@ -274,31 +274,25 @@ that managed block when editing requirements. No native types or fields are quer
 
 Run `i247 startup --config PATH` through the installed launcher from a live
 Orca chat. Use `--ade orca` when explicitly planning from another caller.
-Copy the printed plan example into a local JSON file. Select the exact existing
-workspace for each configured standalone role. Use `mode: "chat"` for a role
-without a workspace timer. For an operator-approved periodic role use
-`mode: "periodic"` and supply `interval` (such as `5m`), `timezone` and
-`instruction`. Rerun with `--orca-plan FILE`. The CLI reads the plan and
-live records. The installer performs the host operations.
+The selected YAML supplies role topology, profiles and schedules. Startup
+reads local workspaces, chats and installation bindings. Follow its guidance
+to open or verify an ordinary Chat for each role without an enabled portable
+work prompt. Keep the same config and explicit ADE when retrying.
 
-In Orca 1.4.311 set **Open in → Chat** and **Reuse session** in Workspace
-Automations, and read both settings back before using **Run now**. Start
-with a disabled automation and the discovery prompt. Its first run creates
-its own chat. For a lost result, inspect the automation and run history.
-Record the existing automation ID and verified session ID in the plan to
-resume. A corrected disabled Chat + Reuse timer with only settled terminal
-attempts can use one discovery run on the same timer after readback.
-Record the exact profile read back from Orca as `observedProfile`.
-If the profile cannot be confirmed, resolve that before continuing.
+An enabled `backend: ade` prompt uses a Workspace Automation in Orca.
+Start with a disabled automation and the discovery prompt. Verify **Open in
+→ Chat** and **Reuse session** on the saved automation before using **Run
+now**. Inspect the same automation and run history if the result is lost.
+Startup verifies the exact reuse chat and its profile before offering the
+standalone `state bind` command. Follow the printed first-turn and counterpart
+handoffs before installing the YAML prompt and enabling the verified timer.
 
-Read the chat's actual workspace, surface and session ID, then use the
-printed standalone `state bind` command. Give each verified chat its
-first-turn briefing command with the printed launcher, config, role and
-session. After both roles verify their bindings and counterpart in the
-selected installation, save each compact recurring prompt on its existing
-automation. Confirm two completed runs in each bound chat with that prompt,
-including one natural run per role. A manual run supplies session and prompt
-evidence. Re-run the planner to find the first missing check.
+Configured i247 digests keep their i247 route. Explicit Orca bot timers use
+`schedule apply` with the verified bot chat binding. Use
+`i247 startup --config PATH --ade orca --override-config-ade` only when
+explicitly choosing to transfer supported hard backend bindings for this
+invocation. Startup planning reads host state and prints actions for the
+authorized operator.
 
 ## Prepare a local Orca pilot
 

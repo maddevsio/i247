@@ -2,7 +2,8 @@ import { posix } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { expect, it, vi } from 'vitest';
 import { workspaceChatReuseBlock } from '../../../src/ade/orca/startup-chat-reuse.js';
-import { automationId, instruction, interval, orcaTest, workspace, workspaceEffort, workspaceFlags, workspaceModel } from '../../fixtures/onboarding/startup-orca.js';
+import { configure, fixture, host, role, startup, timerId as automationId, workspace } from '../../fixtures/onboarding/startup-native.js';
+import { coreStore } from '../../../src/config/state/core-store.js';
 
 const automation = { id: automationId, workspaceId: workspace, workspaceMode: 'existing', enabled: false,
   surface: 'terminal', reuseSession: false };
@@ -112,30 +113,23 @@ it('refuses incomplete readback after the update', async () => {
   expect(h.log).not.toHaveBeenCalled();
 });
 
-orcaTest('requires a disabled workspace target and distinguishes create support from saved-record edit support', async ({ host, save, expectNext, inspect }) => {
-  save({ mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction, automationId });
-  host.inventory = [{ id: automationId, name: 'saved timer', workspaceId: workspace }];
-  Object.assign(host.timer, { surface: 'terminal', enabled: true });
-  await expectNext('Disable verified workspace automation');
-  Object.assign(host.timer, { enabled: false, bot: { id: 'bot' } });
-  await expectNext('expected workspace target');
-  Object.assign(host.timer, { bot: null });
-  host.help = workspaceFlags + workspaceModel + workspaceEffort;
+it('requires a disabled workspace target and distinguishes saved-record edit support', async () => {
+  configure('ade');
+  const installation = coreStore(fixture.config).read()!.installation.id;
+  host.timers = [{ id: automationId, name: `i247:${installation}:${role}` }];
+  Object.assign(host.readback, { surface: 'terminal', enabled: true });
+  expect((await startup('--ade', 'orca')).next).toContain('Disable automation');
+  Object.assign(host.readback, { enabled: false, bot: { id: 'bot' } });
+  expect((await startup('--ade', 'orca')).next).toContain('did not confirm the configured local workspace');
+  Object.assign(host.readback, { bot: null });
   const partialEdit = 'Usage: orca automations edit <id> [flags]';
-  const workspaceSurface = '--surface <chat|terminal>   Workspace automation surface';
-  const workspaceReuse = '--reuse-session <boolean>   Reuse workspace automation session';
-  for (const editHelp of [
-    undefined, host.help, partialEdit,
-    `${partialEdit}\n${workspaceSurface}`,
-    `${partialEdit}\n--surface <chat|terminal>   Bot targets only\n${workspaceReuse}`,
-  ]) {
+  const surface = '--surface <chat|terminal>   Workspace automation surface';
+  const reuse = '--reuse-session <boolean>   Reuse workspace automation session';
+  for (const editHelp of [undefined, partialEdit, `${partialEdit}\n${surface}`,
+    `${partialEdit}\n--surface <chat|terminal>   Bot targets only\n${reuse}`]) {
     host.editHelp = editHelp;
-    const { next } = await inspect();
-    expect(next).toContain("'<bundled-runtime-client.js>' 'actual-timer' 'repo::/workspace'");
-    expect(next).not.toContain('automations create --environment');
+    expect((await startup('--ade', 'orca')).next).toContain("'<bundled-runtime-client.js>' 'saved-timer' 'local-workspace'");
   }
-  host.editHelp = `${partialEdit}\n${workspaceSurface}\n${workspaceReuse}`;
-  const { next } = await inspect();
-  expect(next).toContain("automations edit 'actual-timer' --environment local --json --surface chat --reuse-session");
-  expect(next).not.toContain('<bundled-runtime-client.js>');
+  host.editHelp = `${partialEdit}\n${surface}\n${reuse}`;
+  expect((await startup('--ade', 'orca')).next).toContain("automations edit 'saved-timer' --environment local --json --surface chat --reuse-session");
 });

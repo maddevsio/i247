@@ -34,10 +34,6 @@ it('keeps the verified caller authoritative and allows explicit target fallback'
   caller('t3');
   expect(await startup()).toMatchObject({ selectedADE: 't3', selectedConfig: fixture.path, hostAction: { tool: 't3_thread_launch', role },
     nativeSchedules: [{ id: 'tick', declaredBackend: 'ade', effectiveBackend: 't3' }, { id: 'digest', effectiveBackend: 'i247' }] });
-  expect(await startup('--orca-plan', '/unused.json')).toMatchObject({ step: 'ade-plan-conflict' });
-  configure('orca');
-  await expect(startup('--orca-plan', '/unused.json')).rejects.toThrow('Cannot read Orca startup plan');
-  configure('ade');
   caller();
   expect(await startup()).toMatchObject({ step: 'ade-caller' });
   expect(await startup('--ade', 't3')).toMatchObject({ planningHost: { backend: 't3', caller: { backend: null } },
@@ -102,6 +98,9 @@ it.each(['ade', 't3'] as const)('recovers the same Orca timer for %s and retains
   Object.assign(host.readback, { enabled: true, nextRunAt: Date.now() + 300_000 });
   host.runs = [completeRun('scheduled'), ...host.runs];
   expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, runs: [{ origin: 'scheduled', sessionId: session }] });
+  const text = await invoke(['startup', ...flags], 'text');
+  expect(text).toContain(`automation: ${timerId}; tick delivery:`);
+  expect(text).toContain(`recurring prompt:\n${prompt}`);
   await invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session, ...override]);
   caller();
   expect(await invoke(['schedule', 'status'], 'text')).toContain(`orca timer ${timerId}`);

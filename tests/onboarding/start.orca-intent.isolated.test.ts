@@ -55,11 +55,15 @@ it('offers explicit Orca planning without trusting the chat marker or probing an
     expect(result).toMatchObject({
       step: 'orca-startup', checked: asymmetric.stringContaining('live readback'),
       orca: { caller: 'unverified', runtime: 'ready', config: path },
-      next: asymmetric.stringContaining('Choose an existing Orca workspace'),
+      next: asymmetric.stringContaining('complete local Orca worktree readback'),
     });
     expect(result).not.toHaveProperty('hostAction');
     expect(read.mock.calls.map(([command, args]) => [command, args])).toEqual(
-      Array.from({ length: 7 }, () => [exe, ['status', '--environment', 'local', '--json']]),
+      [...Array.from({ length: 5 }, () => [exe, ['status', '--environment', 'local', '--json']]),
+        [exe, ['worktree', 'list', '--environment', 'local', '--json']],
+        [exe, ['status', '--environment', 'local', '--json']],
+        [exe, ['status', '--environment', 'local', '--json']],
+        [exe, ['worktree', 'list', '--environment', 'local', '--json']]],
     );
     expect(readFileSync(path, 'utf8')).toBe(before);
     const cwd = process.cwd();

@@ -27,9 +27,9 @@ export let fixture: ReturnType<typeof startupFixture>;
 export let orca: string;
 export const host = {
   timers: [] as { id: string; name: string }[], readback: {} as Record<string, unknown>, runs: [] as object[],
-  briefing: '', worktrees: undefined as unknown, orcaAgents: undefined as unknown,
+  briefing: '', editHelp: undefined as string | undefined, launchHelp: undefined as string | undefined, worktrees: undefined as unknown, orcaAgents: undefined as unknown,
   automationIndexAvailable: true, chatRead: undefined as Record<string, unknown> | undefined,
-  otherChats: new Map<string, unknown>(), gitProjects: new Map<string, string>(),
+  transcripts: new Map<string, unknown>(), otherChats: new Map<string, unknown>(), gitProjects: new Map<string, string>(),
   chatReply: undefined as Record<string, unknown> | undefined, beforeTimerRead: undefined as (() => void) | undefined,
 };
 let selected: 't3' | 'orca' | undefined;
@@ -78,8 +78,12 @@ function orcaProbe(args: string[]) {
     case 'automations runs': return envelope({ runs: host.runs });
     case 'agent list': return envelope(host.orcaAgents);
     case 'agent show': return envelope(host.otherChats.get(args[2]) ?? host.chatRead);
-    case 'agent read': return envelope(host.chatReply ?? { kind: 'chat', orcaSessionId: session, entries: [{ role: 'assistant', text: host.briefing }] });
+    case 'agent read': return envelope(host.transcripts.get(args[2]) ?? host.chatReply ?? { kind: 'chat', orcaSessionId: session, entries: [{ role: 'assistant', text: host.briefing }] });
   }
+}
+
+function orcaHelp(operation: string) {
+  return operation === 'edit' ? host.editHelp : host.launchHelp;
 }
 
 export function chatProfile(options: object, id = session, workspaceId = workspace) {
@@ -104,6 +108,9 @@ beforeEach(() => {
   host.orcaAgents = { truncated: false, agents: [] };
   host.chatRead = { kind: 'chat', orcaSessionId: session, places: [{ kind: 'chat', hostId: 'local', agent: 'codex', worktreeId: workspace }] };
   host.otherChats.clear();
+  host.transcripts.clear();
+  host.editHelp = undefined;
+  host.launchHelp = undefined;
   host.gitProjects.clear();
   host.chatReply = undefined;
   host.beforeTimerRead = undefined;
@@ -116,7 +123,7 @@ beforeEach(() => {
   const ready = startupProbe('main');
   vi.mocked(probe).mockImplementation((command, args, directory) => {
     if (command === 'git' && args.includes('--git-common-dir')) return host.gitProjects.get(directory!);
-    if (command === orca) return orcaProbe(args);
+    if (command === orca) return args.includes('--help') ? orcaHelp(args[1]) : orcaProbe(args);
     if (args[0] === 'thread' && args[1] === 'show') return JSON.stringify({ thread: { threadId: args[2], archived: false } });
     return ready(command, args);
   });
