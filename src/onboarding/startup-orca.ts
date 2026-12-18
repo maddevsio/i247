@@ -20,7 +20,7 @@ import { hasReceipt, rolePrompts } from './startup-prompts.js';
 
 type Host = ReturnType<typeof inspectOrcaStartup>;
 type TimerReadback = Extract<ReturnType<typeof inspectWorkspaceTimer>, { next?: never }>;
-type Context = { override?: boolean; portable?: { workspace?: string; timers: Map<string, ScheduleObservation> }; workspaceNames: string[]; timers: Map<string, TimerReadback>; config: FactoryConfig; selector: string; cliPath: string; installation: string; launcher: string; cli: string; host: Host; retry: string };
+type Context = { override?: boolean; portable?: { timers: Map<string, ScheduleObservation> }; workspaceNames: string[]; timers: Map<string, TimerReadback>; config: FactoryConfig; selector: string; cliPath: string; installation: string; launcher: string; cli: string; host: Host; retry: string };
 type Role = { id: string; plan?: OrcaRolePlan; binding: ReturnType<typeof resolveBinding>; profile: FactoryConfig['profiles'][string] };
 type Evidence = { role: string; backend: 'orca' | 't3'; profile: Role['profile']; scheduleOwner: string;
   action: 'launch' | 'reuse' | 'reconcile' | 'bind'; recordedSession?: Session; session?: Session; workspaceId?: string; automationId?: string; binding: boolean; briefing: boolean; counterparts: boolean;
@@ -105,12 +105,15 @@ async function observeRole(ctx: Context, role: Role): Promise<Evidence> {
 function portableContext(ctx: Context) {
   const entries = Object.values(coreStore(ctx.config).read()?.schedules ?? {})
     .filter(row => row.backend === 'orca').map(row => [row.scheduleId, row] as const);
-  return { workspace: orcaStartupWorkspace(ctx.host, ctx.config.root), timers: new Map(entries) };
+  return { timers: new Map(entries) };
 }
 
 function observePortableRole(ctx: Context, role: Role, row: Evidence): Evidence {
-  const workspaceId = ctx.portable?.workspace;
-  if (!workspaceId) return { ...row, next: `Open the exact project root ${ctx.config.root} as one local Orca workspace and rerun startup.` };
+  const sessionId = role.binding.session?.sessionId;
+  const workspaceId = orcaStartupWorkspace(ctx.host, ctx.config.root, sessionId);
+  if (!workspaceId) return { ...row, next: sessionId
+    ? `Verify the exact workspace for bound Orca chat ${sessionId} and its Git project before retrying ${ctx.retry}.`
+    : `Open the exact project root ${ctx.config.root} as one local Orca workspace and rerun ${ctx.retry}.` };
   if (role.profile.provider !== 'codex') return { ...row, next: `Orca standalone binding requires native Codex chat; ${role.id} uses ${role.profile.provider}.` };
   const plan = { mode: 'chat' as const, workspaceId };
   const entry = portableSchedule(ctx.config, role.id);

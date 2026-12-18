@@ -13,7 +13,7 @@ import type { CoreState, ScheduleObservation } from '../../config/state/schema.j
 import { secondsPerMinute } from '../../model/time-units.js';
 import { invocationConfigFlag } from '../../config/source.js';
 import { effectiveScheduleRevision } from '../../schedules/schedule-revision.js';
-import { quote } from '../../onboarding/process.js';
+import { probe, quote } from '../../onboarding/process.js';
 import { inspectOrcaStartup } from './startup-observation.js';
 import { workspaceTimerPatch, type WorkspaceTimerTarget } from './startup-timer-guidance.js';
 
@@ -26,11 +26,28 @@ export function portableSchedule(config: FactoryConfig, role: string) {
     (pair): pair is [string, PortableDeclaration] => pair[1].backend === 'ade' && pair[1].audience[0] === role);
 }
 
-export function orcaStartupWorkspace(host: Host, root: string) {
+/** Existing role chats retain their workspace. Only a new chat starts at the configured root. */
+export function orcaStartupWorkspace(host: Host, root: string, session?: string) {
   const inventory = host.worktrees();
   if (!inventory || inventory.truncated) return;
-  const matches = inventory.worktrees.filter(row => row.hostId === 'local' && row.path === root && !row.isArchived && !row.isBare);
-  if (matches.length === 1) return matches[0].id;
+  const local = inventory.worktrees.filter(row => row.hostId === 'local' && !row.isArchived && !row.isBare);
+  if (!session) {
+    const matches = local.filter(row => row.path === root);
+    if (matches.length === 1) return matches[0].id;
+    return;
+  }
+  const chat = host.chat(session);
+  if (chat?.orcaSessionId !== session) return;
+  const matches = local.filter(row => row.id === chat.places[0].worktreeId);
+  const [workspace] = matches;
+  if (matches.length === 1 && sameProject(root, workspace.path)) return workspace.id;
+}
+
+function sameProject(root: string, workspace: string) {
+  if (root === workspace) return true;
+  const args = ['rev-parse', '--path-format=absolute', '--git-common-dir'];
+  const project = probe('git', args, root);
+  return Boolean(project && probe('git', args, workspace) === project);
 }
 
 type Context = { config: FactoryConfig; installation: string; cli: string; host: Host; launcher?: string; retry?: string };
@@ -135,7 +152,7 @@ function workingTimer(target: Target, evidence: { timer: Timer; session: string 
 export function portableOrcaReceipt(config: FactoryConfig, state: CoreState, id: string, schedule: PortableDeclaration,
   owner: string, session: string, cli: string): ScheduleObservation | undefined {
   const host = inspectOrcaStartup(cli);
-  const workspace = orcaStartupWorkspace(host, config.root);
+  const workspace = orcaStartupWorkspace(host, config.root, session);
   if (!workspace) return;
   const previous = Object.values(state.schedules ?? {}).find(row => row.scheduleId === id && row.backend === 'orca');
   const result = inspectPortableTimer({ config, installation: state.installation.id, cli, host },
@@ -185,16 +202,18 @@ function verifyPortableAdmission(config: FactoryConfig, id: string, schedule: Po
     throw new VerbRefusal('Orca scheduled run requires the verified schedule owner.');
   }
   authorize(config, { role: schedule.owner, sessionId: owner.session.sessionId }, 'config.operational');
-  const workspace = orcaStartupWorkspace(host, config.root);
+  const recipient = resolveBinding(config, role);
+  if (recipient.session?.backend !== 'orca' || recipient.mismatch || recipient.session.sessionId !== receipt.recipients[role]) {
+    throw new VerbRefusal('Orca scheduled run requires the verified reuse chat for the scheduled role.');
+  }
+  const chat = recipient.session.sessionId;
+  const workspace = orcaStartupWorkspace(host, config.root, chat);
   const timer = host.timer(receipt.schedulerId);
   const profile = config.profiles[config.roles[role].profile];
   if (!workspace || !matchingWorkingTimer(config, id, schedule, receipt, cli, timer, workspace, profile.provider)) {
     throw new VerbRefusal('Orca scheduled run skipped because the verified workspace timer or desired inputs changed.');
   }
-  const recipient = resolveBinding(config, role);
-  const chat = recipient.session?.sessionId;
-  if (!chat || recipient.session?.backend !== 'orca' || recipient.mismatch || chat !== receipt.recipients[role]
-    || !isDeepStrictEqual(orcaChatProfile(chat, workspace), profile)) {
+  if (!isDeepStrictEqual(orcaChatProfile(chat, workspace), profile)) {
     throw new VerbRefusal('Orca scheduled run skipped because the verified reuse chat or role profile changed.');
   }
 }
