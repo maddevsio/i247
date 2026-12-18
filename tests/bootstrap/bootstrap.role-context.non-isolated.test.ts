@@ -102,7 +102,7 @@ it.each(['observer', 'planner'])('guides the renamed %s entrypoint independently
       expect(renderBriefing(startupContext(config, role, config.id))).toContain('reconcile required standalone sessions');
     } else expect(context.next).not.toContain('preferred cold-start entrypoint');
     if (role === 'builder') {
-      expect(context.threadTitles).toContain('owned by configured parent role observer');
+      expect(context.threadTitles).toContain('task-scoped role under observer');
       expect(context.threadTitles).toContain('not a global session binding');
       expect(context.coordinationPolicy).toBeNull();
       expect(context.launch).toEqual([]);

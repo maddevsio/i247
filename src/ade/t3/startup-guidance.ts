@@ -1,5 +1,8 @@
+import { cliCommand } from '../../runtime/cli-command.js';
+import type { Caller } from '../caller.js';
+import { discoverT3Reader } from './read-transport.js';
 import type { FactoryConfig } from '../../config/config.js';
-import { quote } from '../../onboarding/process.js';
+import { probe, quote } from '../../onboarding/process.js';
 import type { StartupStep } from '../../onboarding/start.js';
 
 export const legacySchedulerGuidance = 'A declaration is not an installed timer. For T3 role ticks, follow the host steps in i247 schedule status and bind actual receipts. For sensor schedules, reconcile existing owners without creating a second loop or inferring perpetual liveness. This plan invokes no recovery and establishes no automatic T3 reconnect hook; ambiguous liveness requires status inspection.';
@@ -13,4 +16,25 @@ export function standaloneStep(config: FactoryConfig, role: string, selector: st
     hostAction: { tool: 't3_thread_launch', role, profile: { ...profile }, clientRequestId: `startup:${installation}:${role}`, bindingKey: role, root: config.root },
     prompt: `Act as ${role}. Run i247 briefing ${selector} --role ${quote(role)} --section startup before acting. Read every required section and follow the configured context. Use your actual T3 thread identity. Work only on explicit owner-approved scope. The configured cold-start entrypoint is ${config.topology.entrypoint}. Reconcile required standalone roles through i247 diagnostics ${selector}. Parent placement grants no authority; preserve configured permissions and independent review. Launch task-scoped roles as T3 delegates only for assigned work using their configured parents/profiles. Never start all workers at boot. Register an observed actual thread only after a host receipt with i247 state bind ${selector} --key ${quote(role)} --value <actual-thread-id> --text <host-receipt-source>. T3 owns execution; do not infer a launch from this plan.`,
   };
+}
+
+export async function observeLocalT3() {
+  try {
+    const { descriptor } = await discoverT3Reader();
+    return { ready: true, environmentId: descriptor.environmentId, reason: `Local T3 runtime ${descriptor.environmentId} is reachable.` };
+  } catch (error) {
+    return { ready: false, reason: `${String(error)}. Open T3 Code and verify the local Orchestrator V2 runtime.` };
+  }
+}
+
+export function t3StartupPrerequisite(caller: Caller, command: string): StartupStep | undefined {
+  const required = command === 'startup' ? caller.backend === 't3' : caller.backend !== 'orca';
+  if (required && probe(cliCommand(['t3'])[0], ['--version']) === undefined) {
+    return { step: 't3', checked: 'T3 CLI is unavailable; install T3 Code and its CLI.', next: 't3 install' };
+  }
+}
+
+export function t3TargetMismatch(expected: string, actual: string | undefined, selector: string): StartupStep {
+  return { step: 'ade-target', checked: `The selected config expects T3 environment ${expected}; the local host reports ${actual}.`,
+    next: `Verify the intended T3 environment and rerun i247 startup --ade t3 ${selector}.` };
 }

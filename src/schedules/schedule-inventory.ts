@@ -29,9 +29,8 @@ export function scheduleInventory(config: Config, declarations: unknown, context
     revision: core?.configuration.desired ?? null,
     schedules: Object.entries(desired).map(([id, declared]) => {
       const entry = effectiveDeclaration(id, declared, context);
-      const backend = entry.backend === 'ade'
-        ? context.planningBackend ?? context.bindings[entry.audience[0]]?.session?.backend
-        : entry.backend;
+      const portableBackend = context.planningBackend ?? context.bindings[entry.audience[0]]?.session?.backend;
+      const backend = entry.backend === 'ade' ? portableBackend : entry.backend;
       const observations = core ? context.observations.filter(value => value.installationId === core.installation.id
         && value.scheduleId === id && value.backend === backend) : [];
       const completed = entry.timing.kind === 'once' && observations.some(value => isDeepStrictEqual(value.timing, entry.timing) && completedOnce(value, core!));
@@ -42,7 +41,7 @@ export function scheduleInventory(config: Config, declarations: unknown, context
         ...(entry !== declared && { declaredBackend: declared.backend }), expected, mandatory, expectedRevision: effectiveScheduleRevision(config, entry),
         owner: bindingFor(entry.owner, context.bindings, backend),
         recipients: entry.audience.map(role => bindingFor(role, context.bindings, backend)),
-        observations: observations.map(value => publicObservation(value, entry.audience)), procedure: procedure(entry, config, backend),
+        observations: observations.map(value => publicObservation(value, entry.audience)), procedure: procedure(entry, config, portableBackend),
       };
     }) };
 }
@@ -102,12 +101,12 @@ export function completedOnce(observation: ScheduleObservation, core: NonNullabl
     && Number.isFinite(Date.parse(observation.completedAt)) && observation.lastAttempt?.result === 'success';
 }
 
-function procedure(entry: ScheduleDeclaration, config: Config, backend: ScheduleObservation['backend'] | undefined) {
+function procedure(entry: ScheduleDeclaration, config: Config, portableBackend: ScheduleInventoryContext['planningBackend']) {
   if (entry.backend === 'i247') return { modelInput: null,
     steps: ['Use the existing i247 schedule run/loop after reconciliation; do not start a second loop.'] };
   const modelInput = entry.contents.kind === 'prompt' ? entry.contents.prompt
     : `Use configured context ${entry.contents.reference}: ${config.context[entry.contents.reference]}`;
-  return { modelInput, steps: nativeScheduleSteps(entry.backend === 'ade' ? backend : entry.backend) };
+  return { modelInput, steps: nativeScheduleSteps(entry.backend === 'ade' ? portableBackend : entry.backend, entry.backend === 'ade') };
 }
 
 export type ScheduleInventory = ReturnType<typeof scheduleInventory>;

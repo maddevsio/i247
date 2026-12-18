@@ -1,5 +1,5 @@
 import type { FactoryConfig } from '../../config/config.js';
-import { startupCron, type OrcaRolePlan } from '../../onboarding/startup-orca-input.js';
+import { startupCron, type OrcaRolePlan } from './startup-input.js';
 import { quote } from '../../onboarding/process.js';
 import { workspaceChatReuseBlock } from './startup-chat-reuse.js';
 

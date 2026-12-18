@@ -1,11 +1,11 @@
-import type { CliContext } from '../cli/input.js';
-import { loadConfig } from '../config/file.js';
-import { VerbRefusal } from '../model/verb-refusal.js';
-import { renderScheduleHealth } from '../schedules/schedule-health.js';
-import { scheduleStatus } from '../schedules/schedule-observations.js';
-import { inspectT3Schedules, renderT3Schedule, selectT3Schedule } from '../ade/t3/schedule-reconcile.js';
-import { projectConfigADE } from './startup-native.js';
-import { renderScheduleRoutes, renderStartupRetry, renderPlanningHost, renderStartup, step, type StartupStep } from './start.js';
+import type { CliContext } from '../../cli/input.js';
+import { loadConfig } from '../../config/file.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
+import { renderScheduleHealth } from '../../schedules/schedule-health.js';
+import { scheduleStatus } from '../../schedules/schedule-observations.js';
+import { inspectT3Schedules, renderT3Schedule, selectT3Schedule } from './schedule-reconcile.js';
+import { projectConfigADE } from '../../onboarding/startup-native.js';
+import { renderScheduleRoutes, renderStartupRetry, renderPlanningHost, renderStartup, step, type StartupStep } from '../../onboarding/start.js';
 
 export async function targetedScheduleReport(path: string | undefined, id: string, output: CliContext['output']) {
   if (!path) throw new VerbRefusal('diagnostics --id requires a configured installation.');

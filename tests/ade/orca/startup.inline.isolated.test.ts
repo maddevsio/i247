@@ -1,8 +1,8 @@
 import { posix } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { expect, it, vi } from 'vitest';
-import { workspaceChatReuseBlock } from '../../src/ade/orca/startup-chat-reuse.js';
-import { automationId, instruction, interval, orcaTest, workspace, workspaceEffort, workspaceFlags, workspaceModel } from '../fixtures/onboarding/startup-orca.js';
+import { workspaceChatReuseBlock } from '../../../src/ade/orca/startup-chat-reuse.js';
+import { automationId, instruction, interval, orcaTest, workspace, workspaceEffort, workspaceFlags, workspaceModel } from '../../fixtures/onboarding/startup-orca.js';
 
 const automation = { id: automationId, workspaceId: workspace, workspaceMode: 'existing', enabled: false,
   surface: 'terminal', reuseSession: false };

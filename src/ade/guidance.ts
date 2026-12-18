@@ -8,7 +8,7 @@ export interface HostGuidance {
   profileCatalog: string;
   observation: string;
   standingWorkspace?: string;
-  placement?: string;
+  placement?: () => string;
   workerPlacement?: string;
   placementTool?: (taskScoped: boolean) => string;
   messageRoute?: string;
@@ -46,6 +46,7 @@ export function callerGuidance(caller: Caller, selector: string) {
     observation: caller.backend ?? runtime?.runtimeUnverified ?? [reason, verify].filter(Boolean).join(' '),
     setup: caller.backend === null ? [`${reason ? reason + ' ' : ''}${verify} Then rerun i247 setup${selector}.`] : [],
     fallback: runtime?.planningFallback(selector),
+    planning: { step: 'ade-caller', checked: `The intended ADE is unverified. ${verify} For explicit local planning, add --ade t3 or --ade orca to the command below.`, next: `i247 startup${selector}` },
     retry: (command: string) => ({
       step: 'ade-caller',
       checked: command === 'diagnostics' ? reason! : [reason, runtime?.planningReady ?? verify].filter(Boolean).join(' '),
@@ -55,8 +56,9 @@ export function callerGuidance(caller: Caller, selector: string) {
   };
 }
 
-export function nativeScheduleSteps(backend: 't3' | 'orca' | 'i247' | undefined) {
-  return backend && backend !== 'i247' ? providers[backend].scheduleSteps
+export function nativeScheduleSteps(backend: 't3' | 'orca' | undefined, portable: boolean) {
+  if (portable && backend === 'orca') return providers.orca.portableScheduleSteps;
+  return backend ? providers[backend].scheduleSteps
     : ['Use startup from the selected ADE to verify the native timer and bind the role chat.'];
 }
 

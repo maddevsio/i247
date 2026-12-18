@@ -143,9 +143,9 @@ function executionInstructions({ ade, config, role, roleId, selector }: StartupI
   const route = placement.placement === 'delegate' ? `Run ${roleId} as a task-scoped role under ${placement.parent} after assignment.`
     : `Run ${roleId} as a standalone role.`;
   const assignment = `The parent registers the actual child, parent and task with state bind, then task-assigns the actual child. The assigned worker runs task-start after both are confirmed.`;
-  const native = role.permissions.includes('task.assign') ? ade.placement : ade.workerPlacement;
+  const native = role.permissions.includes('task.assign') ? ade.placement?.() : ade.workerPlacement;
   const threadTitles = [route, 'Read i247 task-status --issue N --next-alias <role>.', native, assignment, entry,
-    'A worker role ID is not a global session binding. If the required host capability or configured profile is unavailable, report it; never substitute a provider/model. Placement grants no permissions, task ownership or independent decision authority.'].filter(Boolean).join(' ');
+    'Launch task-scoped roles only when work is assigned. A worker role ID is not a global session binding. If the required host capability or configured profile is unavailable, report it; never substitute a provider/model. Placement and coordinating responsibility grant no permissions, task ownership or independent decision authority.'].filter(Boolean).join(' ');
   return { entry, threadTitles };
 }
 

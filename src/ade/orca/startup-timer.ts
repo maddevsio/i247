@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
-import { workspaceTimerCreate, workspaceTimerPatch, workspaceTimerProfile, type WorkspaceTimerTarget } from '../ade/orca/startup-timer-guidance.js';
-import { quote } from './process.js';
-import type { inspectOrcaStartup } from '../ade/orca/startup-observation.js';
-import type { OrcaRolePlan } from './startup-orca-input.js';
-import { startupCron } from './startup-orca-input.js';
-import { hasReceipt } from './startup-prompts.js';
+import { workspaceTimerCreate, workspaceTimerPatch, workspaceTimerProfile, type WorkspaceTimerTarget } from './startup-timer-guidance.js';
+import { quote } from '../../onboarding/process.js';
+import type { inspectOrcaStartup } from './startup-observation.js';
+import type { OrcaRolePlan } from './startup-input.js';
+import { startupCron } from './startup-input.js';
+import { hasReceipt } from '../../onboarding/startup-prompts.js';
 
 type Host = ReturnType<typeof inspectOrcaStartup>;
 type Periodic = Extract<OrcaRolePlan, { mode: 'periodic' }>;

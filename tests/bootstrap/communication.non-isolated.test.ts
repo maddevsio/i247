@@ -16,10 +16,11 @@ it('renders common and only applicable role rules in JSON and every text format'
     const source = bootstrap.startupContext(config, role, 'example');
     const status = bootstrap.readStartupBriefing(source);
     const kind = role === 'dispatcher' ? 'coordinator' : role;
-    const expected = catalog.filter(rule => rule.appliesTo === 'all' || rule.appliesTo === kind);
+    const renderedRules = catalog.map(rule => ({ ...rule, text: rule.text.replace('<message-route>', 'through t3_thread_send') }));
+    const expected = renderedRules.filter(rule => rule.appliesTo === 'all' || rule.appliesTo === kind);
     expect(status.communicationRules).toEqual(expected);
     const text = rendered(source);
-    for (const rule of catalog) expect(text.split(rule.text).length - 1).toBe(expected.includes(rule) ? 1 : 0);
+    for (const rule of renderedRules) expect(text.split(rule.text).length - 1).toBe(expected.includes(rule) ? 1 : 0);
     for (const output of [source, text]) expect(output.split('docs/coordinator-entry.md#tool-cancellation')).toHaveLength(2);
     expect(text).toContain(`Communication languages: replies ${role === 'supervisor' ? 'ru' : 'en'}; agents en; artifacts en.`);
   }

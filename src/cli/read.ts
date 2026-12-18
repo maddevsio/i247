@@ -1,4 +1,4 @@
-import { resolveCaller } from '../ade/caller.js';
+import { resolveCaller, type Caller } from '../ade/caller.js';
 import { checkStartupReport, startupReportHint } from '../bootstrap/startup-report.js';
 import { prettyJson } from '../output/json.js';
 import { briefingMode } from '../bootstrap/briefing-mode.js';
@@ -68,13 +68,14 @@ export function showBriefing(invocation: CliContext) {
   validateBriefingPlan(values);
   const mode = briefingMode(values);
   const config = mode.live ? loadConfig(values.config) : readTrackedConfig(values.config);
-  if (values['check-plan']) return checkBriefingPlan(invocation, config);
-  const { context, task } = briefingContext(config, invocation, mode);
+  const caller = resolveCaller();
+  if (values['check-plan']) return checkBriefingPlan(invocation, config, caller);
+  const { context, task } = briefingContext(config, invocation, mode, caller);
   const render = (alerts: sensors.BriefingAlert[]) => {
     context.sensorAlerts = alerts;
     const source = prettyJson(context) + '\n';
     const rules = briefingRules(config, values.role!, values.project!, explicitConfig);
-    if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules);
+    if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules, caller);
     if (mode.section) return write(renderBriefingSection(source, mode.section, rules, startupReportHint(config, values.config!, values.role!, values.issue)));
     if (values.format !== 'json' && context.configuration) write(context.configuration.text);
     write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules));
@@ -92,11 +93,11 @@ function briefingCheckout(identity: Parameters<typeof taskCheckout>[0]): string 
   return 'Run from your worktree; never edit the primary checkout.';
 }
 
-function briefingContext(config: FactoryConfig, { values, explicitConfig }: CliContext, mode: ReturnType<typeof briefingMode>) {
+function briefingContext(config: FactoryConfig, { values, explicitConfig }: CliContext, mode: ReturnType<typeof briefingMode>, caller: Caller) {
   const task = values.issue && mode.live
     ? taskStatus.projectTaskStatus(githubContext.githubCommandContext(values as Record<string, string | undefined>, false).settings, Number(values.issue)) : undefined;
   const assignment = task && [task.assignment, ...task.decisionAssignments].find(item => item?.active && item.role === values.role);
-  const context = readStartupBriefing(startupContext(config, values.role!, values.project!, explicitConfig, assignment?.owner, mode.complete, resolveCaller()));
+  const context = readStartupBriefing(startupContext(config, values.role!, values.project!, explicitConfig, assignment?.owner, mode.complete, caller));
   if (values.issue) {
     context.nextCommand = context.nextCommand.replace('<approved-GitHub-task>', values.issue);
     context.next = context.next.replaceAll('<approved-GitHub-task>', values.issue);

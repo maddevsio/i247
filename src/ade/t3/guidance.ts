@@ -7,7 +7,7 @@ export const t3Guidance = {
   profileCatalog: 'the current host catalog (T3 orchestrator_capabilities)',
   observation: 'If thread context observation is needed, identify and verify the local T3 telemetry database, then configure sensors.thread-observation.threadObservation.contextSourcePath for that installation; do not copy another host path.',
   placementTool: (taskScoped: boolean) => taskScoped ? 'delegate_task' : 't3_thread_launch',
-  placement: 'Launch the assigned worker as a T3 delegate under its configured parent. Use delegate_task with title/clientRequestId=alias (reuse it unchanged on retry). Standalone sessions use t3_thread_launch.',
+  placement: () => 'Launch the assigned worker as a T3 delegate under its configured parent. Use delegate_task with title/clientRequestId=alias (reuse it unchanged on retry). Standalone sessions use t3_thread_launch.',
   workerPlacement: 'The assigned specialist uses the delegate placement under the configured parent.',
   assignedContact: 'via t3_thread_send (thread named in your assignment)',
   supervisorContact: (session: string) => `Send blocking questions to the supervisor role via t3_thread_send, threadId: ${session}.`,

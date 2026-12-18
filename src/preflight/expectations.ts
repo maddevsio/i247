@@ -1,3 +1,4 @@
+import type { Caller } from '../ade/caller.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { roleCommands, commandHelp } from '../cli/command-catalog.js';
@@ -7,8 +8,8 @@ import { startupContext } from '../bootstrap/bootstrap.js';
 const contactSchema = z.object({ humanContact: z.enum(['none', 'inform', 'ask']) });
 
 /** Resolve intent from the same graph, permissions and context as startup. */
-export function preflightExpectations(config: FactoryConfig, role: string, project: string, configPath: string) {
-  const context = contactSchema.parse(JSON.parse(startupContext(config, role, project, configPath)));
+export function preflightExpectations(config: FactoryConfig, role: string, project: string, configPath: string, caller?: Caller) {
+  const context = contactSchema.parse(JSON.parse(startupContext(config, role, project, configPath, undefined, true, caller)));
   const model = readWorkflow(config, config);
   const stages = model ? workflowStages(model).filter(stage => stage.roles.includes(role)) : [];
   const allowed = roleCommands(config, role).map(row => row.command.slice('i247 '.length));
@@ -27,7 +28,7 @@ export function preflightExpectations(config: FactoryConfig, role: string, proje
     human: context.humanContact,
     contact: questionRoute(config, role),
     stages,
-    help: expected.map(verb => commandHelp(config, role, verb, project, configPath)),
+    help: expected.map(verb => commandHelp(config, role, verb, project, configPath, caller?.backend)),
   };
 }
 

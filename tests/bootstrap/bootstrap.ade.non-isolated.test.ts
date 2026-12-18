@@ -1,4 +1,9 @@
-import { expect, it } from 'vitest';
+import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { resolveCaller } from '../../src/ade/caller.js';
+import * as processes from '../../src/onboarding/process.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import { expect, it, vi } from 'vitest';
 import { configuration } from '../fixtures/fixture.js';
 import { deliveryWorkflowFixture } from '../fixtures/config-fixture.js';
 import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
@@ -78,8 +83,38 @@ it('keeps the configured task scope and names the actual supervised worker launc
   expect(neutral.executionTopology.current.placement).toBe('delegate');
   const t3 = brief('coordinator', { backend: 't3', sessionId: 'thread' });
   expect(t3.threadTitles).toContain('as a T3 delegate');
-  const orca = brief('coordinator', { backend: 'orca', sessionId: 'chat', send: false });
-  expect(orca.threadTitles).toContain('orca-ide orchestration worker-start --task <orca-task-id> --agent <agent> --worktree new-child --base-branch <approved-base>');
-  expect(orca.threadTitles).toContain('id:<task-worktree-id>');
-  expect(orca.threadTitles).not.toMatch(/subagent|--worktree current/);
+});
+
+it('uses the verified Orca shim for a supervised worker in an isolated checkout', () => {
+  const directory = temporaryDirectory('orca briefing ');
+  const shim = join(directory.path, 'orca', 'linux-orca-cli-shim', 'orca-ide');
+  mkdirSync(dirname(shim), { recursive: true });
+  writeFileSync(shim, '', { mode: 0o700 });
+  vi.stubEnv('XDG_CONFIG_HOME', directory.path);
+  vi.stubEnv('PATH', '');
+  vi.stubEnv('ORCA_CLI_COMMAND', undefined);
+  vi.stubEnv('ORCA_AGENT_SESSION_ID', 'chat');
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', undefined);
+  vi.stubEnv('T3CODE_THREAD_ID', undefined);
+  const probe = vi.spyOn(processes, 'probe').mockReturnValueOnce(JSON.stringify({
+    ok: true, result: { runtime: { state: 'ready', reachable: true }, caller: { live: true, orcaSessionId: 'chat' } },
+  })).mockReturnValueOnce(undefined);
+  try {
+    const config = configuration();
+    const caller = resolveCaller();
+    expect(caller).toEqual({ backend: 'orca', sessionId: 'chat', send: false });
+    expect(probe.mock.calls.every(([executable]) => executable === shim)).toBe(true);
+    const render = () => readStartupBriefing(startupContext(config, 'coordinator', config.id, '/work/project files/i247.yaml', undefined, false, caller)).threadTitles;
+    const guidance = render();
+    expect(guidance).toContain(`'${shim}' orchestration worker-start --task <orca-task-id> --agent <agent> --worktree new-child --base-branch <approved-base>`);
+    expect(guidance).toContain("i247 task-status --config '/work/project files/i247.yaml'");
+    expect(guidance).toContain('id:<task-worktree-id>');
+    expect(guidance).not.toMatch(/subagent|--worktree current/);
+    unlinkSync(shim);
+    expect(render()).toContain('Report the limitation if it is unavailable.');
+  } finally {
+    probe.mockRestore();
+    vi.unstubAllEnvs();
+    directory.remove();
+  }
 });

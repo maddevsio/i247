@@ -75,7 +75,7 @@ it('rejects executing the receipt schema after the transaction has written and c
 });
 
 it.each([
-  'Use orca-ide orchestration worker-start',
+  "const native = 'Use orca-ide orchestration worker-start';",
   "const catalog = caller.backend === 't3' ? primary : secondary;",
 ])('rejects locally owned host guidance in a generic onboarding consumer', source => {
   const path = 'src/onboarding/setup.ts';

@@ -66,13 +66,13 @@ it('starts a supervisor from rendered guidance without worker validation', () =>
   for (const phrase of [
     'Read i247 briefing --role supervisor --section startup on first start, then i247 handover read',
     'i247 handover record', 'Successor reads briefing, then i247 handover read',
-    'On each T3 supervision tick', 'CI/review/acceptance blockers',
+    'On each supervision tick', 'CI/review/acceptance blockers',
     'open → fixing → verifying → closed', 'i247 finding',
     'On owner stop', 'safe points', 'Disable ordinary configured schedules',
     'On owner resume', 'never blindly re-enable ticks or revive stopped workers',
     'main checkout is read-only', 'i247 adr list/show/new/check',
     'Whoever trips a gate fixes it', 'backlog are supervisor decisions',
-    ..."Configured i247 sensor schedules deliver periodic load digests|configured T3 schedules own model wake-ups|i247 schedule run|coordinator turn rate since the previous load check|conflict hotspots and top files|git show --remerge-diff --name-only|last day's merges|CI step times from the latest green main run|slowest test files|Record the result through i247 handover record|append saturation facts to the current project finding|send the owner one reminder line".split('|'),
+    ..."Configured i247 sensor schedules deliver periodic load digests|configured native schedules own model wake-ups|i247 schedule run|coordinator turn rate since the previous load check|conflict hotspots and top files|git show --remerge-diff --name-only|last day's merges|CI step times from the latest green main run|slowest test files|Record the result through i247 handover record|append saturation facts to the current project finding|send the owner one reminder line".split('|'),
     ...'When owner decisions or the process change|Configuration owns prompt, interval and enabled intent|i247 schedule status|i247 schedule bind|not a second timer inventory|pending mandatory one-shot obligations|not an installed timer'.split('|'),
   ]) expect(text).toContain(phrase);
   for (const instruction of [...Object.values(supervision.loadCheck), ...Object.values(supervision.control)]) {

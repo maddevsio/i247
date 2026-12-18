@@ -1,4 +1,4 @@
-import type { OrcaStartupReport } from '../../onboarding/startup-orca.js';
+import type { OrcaStartupReport } from './startup.js';
 
 export function renderOrcaReport(report: OrcaStartupReport) {
   const delegates = report.delegates.map(row =>
@@ -14,3 +14,10 @@ export function renderOrcaReport(report: OrcaStartupReport) {
   const example = report.example ? `plan example: ${JSON.stringify(report.example)}\nperiodic role template: ${JSON.stringify(report.periodicTemplate)}\n` : '';
   return `installation: ${report.installation}\nlauncher: ${report.launcher}\ncaller observation: ${JSON.stringify(report.caller)}\nentrypoint: ${report.entrypoint}\ndeclared schedule owners: ${JSON.stringify(report.schedules)}\n${roles}\n${delegates}${report.settings}\n${example}recheck: ${report.retry}\n`;
 }
+
+export function orcaDiagnostics(selector: string) {
+  return { step: 'ade', checked: 'Orca native chat and local runtime are verified. Inspect the current installation before requesting a launch.',
+    next: `i247 state status ${selector}` };
+}
+
+export const orcaRuntimeReady = 'Local Orca runtime is ready.';

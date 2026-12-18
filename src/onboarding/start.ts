@@ -1,7 +1,7 @@
-import { renderOrcaReport } from '../ade/orca/startup-guidance.js';
+import { orcaDiagnostics, orcaRuntimeReady, renderOrcaReport } from '../ade/orca/startup-guidance.js';
 import { callerGuidance } from '../ade/guidance.js';
 import { observeLocalOrca, resolveCaller, type Caller } from '../ade/caller.js';
-import { discoverT3Reader } from '../ade/t3/read-transport.js';
+import { observeLocalT3, t3StartupPrerequisite, t3TargetMismatch } from '../ade/t3/startup-guidance.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { configCommandFlag, selectedConfigSource } from '../config/source.js';
 import { resolve } from 'node:path';
@@ -9,13 +9,12 @@ import { existsSync } from 'node:fs';
 import { discoverConfig } from '../config/discovery.js';
 import { inspectConfig } from './config-inspection.js';
 import type { CliContext } from '../cli/input.js';
-import { cliCommand } from '../runtime/cli-command.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
 import { launcherSha } from '../runtime/launcher-version.js';
 import { probe } from './process.js';
 import { startupAdmission, startupFactory } from './startup-factory.js';
-import { startupScheduleReport, targetedScheduleReport } from './startup-schedules.js';
-import { startupOrca, type OrcaStartupReport } from './startup-orca.js';
+import { startupScheduleReport, targetedScheduleReport } from '../ade/t3/startup-schedules.js';
+import { startupOrca, type OrcaStartupReport } from '../ade/orca/startup.js';
 import { nativeStartup, projectConfigADE } from './startup-native.js';
 import type { FactoryConfig } from '../config/config.js';
 
@@ -77,16 +76,16 @@ async function planStartup(config: FactoryConfig, selector: string, caller: Call
   const contract = startupContract(config, selector);
   if (contract) return contract;
   if (caller.backend === 'orca') {
-    return step('ade', 'Orca native chat and local runtime are verified. Inspect the current installation before requesting a launch.', `i247 state status ${selector}`);
+    return orcaDiagnostics(selector);
   }
-  if (command === 'startup' && caller.backend !== 't3') return inspectUnlaunchedStartup(config, selector);
+  if (command === 'startup' && caller.backend !== 't3') return inspectUnlaunchedStartup(config, selector, caller);
   return startupFactory(config, selector);
 }
 
-function inspectUnlaunchedStartup(config: FactoryConfig, selector: string) {
+function inspectUnlaunchedStartup(config: FactoryConfig, selector: string, caller: Caller) {
   const admission = startupAdmission(config, selector);
   if (typeof admission !== 'string') return admission;
-  return step('ade-caller', 'The intended ADE is unverified. Rerun from a live host chat to verify the caller. For explicit local planning, add --ade t3 or --ade orca to the command below.', `i247 startup ${selector}`);
+  return callerGuidance(caller, selector ? ` ${selector}` : '').planning;
 }
 
 async function planNative(config: FactoryConfig, selector: string, backend: Backend, plan: () => StartupStep | Promise<StartupStep>,
@@ -114,7 +113,7 @@ async function inspectOrca(config: FactoryConfig, selector: string, caller: Call
 async function explicitStartup(path: string, backend: Backend, caller: Caller, options: { plan?: string; override: boolean; legacy: boolean }): Promise<StartupStep> {
   const host = backend === 'orca' ? observeExplicitOrca() : await observeLocalT3();
   const planningHost: PlanningHost = { backend, runtime: host.ready ? 'ready' : 'unknown',
-    caller, config: path, observation: host.reason ?? 'Local Orca runtime is ready.',
+    caller, config: path, observation: host.reason ?? orcaRuntimeReady,
     ...'environmentId' in host && { environmentId: host.environmentId } };
   const legacy = backend === 'orca' ? { orca: { runtime: planningHost.runtime, caller: caller.backend ?? 'unverified' as const,
     config: path, observation: planningHost.observation } } : {};
@@ -126,15 +125,6 @@ async function explicitStartup(path: string, backend: Backend, caller: Caller, o
 function observeExplicitOrca() {
   const host = observeLocalOrca();
   return { ...host, ready: Boolean(host.command) };
-}
-
-async function observeLocalT3() {
-  try {
-    const { descriptor } = await discoverT3Reader();
-    return { ready: true, environmentId: descriptor.environmentId, reason: `Local T3 runtime ${descriptor.environmentId} is reachable.` };
-  } catch (error) {
-    return { ready: false, reason: `${String(error)}. Open T3 Code and verify the local Orchestrator V2 runtime.` };
-  }
 }
 
 async function planExplicitTarget(path: string, host: PlanningHost, orca: string | undefined,
@@ -164,8 +154,7 @@ function planReadyHost(
   if (orca) return startupOrca(target.config, target.selector, admission, orca, host.caller, options.plan, options.override, true);
   const expected = target.config.t3?.environmentId;
   if (expected && expected !== host.environmentId) {
-    return step('ade-target', `The selected config expects T3 environment ${expected}; the local host reports ${host.environmentId}.`,
-      `Verify the intended T3 environment and rerun i247 startup --ade t3 ${target.selector}.`);
+    return t3TargetMismatch(expected, host.environmentId, target.selector);
   }
   return startupContract(target.config, target.selector) ?? startupFactory(target.config, target.selector);
 }
@@ -211,14 +200,9 @@ export function renderScheduleRoutes(result: StartupStep) {
 function startupPrerequisite(caller: Caller, command: string): StartupStep | undefined {
   if (!probe('node', ['--version'])?.match(/^v(?:22\.(?:1[3-9]|[2-9]\d)|2[3-9]\.|[3-9]\d\.)/)) return step('node', 'Node.js >=22.13 is required by the installed runtime.', 'node --version');
   if (probe('gh', ['auth', 'status']) === undefined) return step('github', 'GitHub CLI authentication is unavailable.', 'gh auth login');
-  if (needsT3(caller, command) && probe(cliCommand(['t3'])[0], ['--version']) === undefined) {
-    return step('t3', 'T3 CLI is unavailable; install T3 Code and its CLI.', 't3 install');
-  }
+  const legacyPrerequisite = t3StartupPrerequisite(caller, command);
+  if (legacyPrerequisite) return legacyPrerequisite;
   if (command === 'startup') return undefined;
   if (launcherSha(args => probe('i247', args)) === undefined) return step('launcher', 'Installed i247 launcher was not found on PATH. Run this from the i247 source checkout.', 'make install');
   return undefined;
-}
-
-function needsT3(caller: Caller, command: string) {
-  return command === 'startup' ? caller.backend === 't3' : caller.backend !== 'orca';
 }
