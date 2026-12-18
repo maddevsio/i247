@@ -96,7 +96,8 @@ it.each(['ade', 't3'] as const)('recovers the same Orca timer for %s and retains
   host.briefing = [...pending!.prompt!.matchAll(/i247 (?:briefing|counterparts) [a-f0-9]{64}/g)].map(item => item[0]).join('\n');
   expect((await startup(...flags)).next).toContain('install the YAML prompt');
   Object.assign(host.readback, { prompt, precheck: { command: schedulePrecheck(loadConfig(fixture.path), 'tick', orca) } });
-  await invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session, ...override]);
+  const receipt = await invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session, ...override], 'text');
+  expect(receipt).toContain(`verified Orca workspace timer ${timerId}`);
   expect((await startup(...flags)).next).toContain('enable the verified timer');
   Object.assign(host.readback, { enabled: true, nextRunAt: Date.now() + 300_000 });
   host.runs = [completeRun('scheduled'), ...host.runs];

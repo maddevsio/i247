@@ -5,6 +5,8 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { stringify } from 'yaml';
+import type { FactoryConfig } from '../../../src/config/config.js';
+import { loadConfig } from '../../../src/config/file.js';
 import { runCli } from '../../../src/cli/cli.js';
 import { probe } from '../../../src/onboarding/process.js';
 import type { StartupStep } from '../../../src/onboarding/start.js';
@@ -41,6 +43,11 @@ export function configure(backend: 'ade' | 't3' | 'orca', enabled = true, change
         contents: { kind: 'sensors', sensors: ['flow'], condition: 'changed' } },
     } },
   }));
+}
+
+export function updateStartupConfig(update: (config: FactoryConfig) => FactoryConfig | void) {
+  const config = loadConfig(fixture.path);
+  writeFileSync(fixture.path, stringify(update(config) ?? config));
 }
 
 export async function invoke(command: string[], format = 'json') {

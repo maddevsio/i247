@@ -1,7 +1,5 @@
-import { caller, chatProfile, completeRun, configure, invoke, fixture, host, profile, role, session, startup, timerId, workspace } from '../fixtures/onboarding/startup-native.js';
+import { caller, chatProfile, completeRun, configure, invoke, fixture, host, profile, role, session, startup, timerId, updateStartupConfig, workspace } from '../fixtures/onboarding/startup-native.js';
 import { expect, it } from 'vitest';
-import { writeFileSync } from 'node:fs';
-import { stringify } from 'yaml';
 import { loadConfig } from '../../src/config/file.js';
 import { saveObservation } from '../../src/schedules/schedule-observations.js';
 import { coreStore } from '../../src/config/state/core-store.js';
@@ -98,9 +96,7 @@ it('refuses an Orca apply without exact chat readback and rejects admission with
 
 it('surfaces unsupported role providers before offering a timer creation step', async () => {
   configure('ade');
-  const config = loadConfig(fixture.path);
-  config.profiles.worker.provider = 'opencode';
-  writeFileSync(fixture.path, stringify(config));
+  updateStartupConfig(config => { config.profiles.worker.provider = 'opencode'; });
   caller('orca');
   expect((await startup()).next).toContain('dispatcher uses opencode');
 });
@@ -117,8 +113,7 @@ it('discloses a disabled foreign declaration while completing T3 startup for the
   const config = loadConfig(fixture.path);
   registerBinding(config, role, 'actual-t3-thread', 'fixture T3 receipt');
   expect(await startup()).toMatchObject({ step: 'schedules', disabledSchedules: [{ id: 'tick', backend: 'orca' }] });
-  config.scheduling!.schedules.digest.enabled = false;
-  writeFileSync(fixture.path, stringify(config));
+  updateStartupConfig(current => { current.scheduling!.schedules.digest.enabled = false; });
   expect(await startup()).toMatchObject({ step: 'done', disabledSchedules: [{ id: 'tick', backend: 'orca' }] });
   configure('ade', false);
   expect(await invoke(['schedule', 'status'], 'text')).toContain('Intentionally disabled');
@@ -127,12 +122,12 @@ it('discloses a disabled foreign declaration while completing T3 startup for the
 
 it('identifies a foreign owner pin without taking a delegate binding as a standalone role', async () => {
   configure('ade');
-  const config = loadConfig(fixture.path);
-  config.roles.worker = { ...config.roles.dispatcher };
-  const topology = { ...config.topology, actors: { ...config.topology.actors, worker: { placement: 'delegate', parent: role } } };
-  config.scheduling!.schedules.tick.owner = 'worker';
-  config.scheduling!.threads.worker = 'pinned-t3-owner';
-  writeFileSync(fixture.path, stringify({ ...config, topology }));
+  updateStartupConfig(config => {
+    config.roles.worker = { ...config.roles.dispatcher };
+    config.scheduling!.schedules.tick.owner = 'worker';
+    config.scheduling!.threads.worker = 'pinned-t3-owner';
+    return { ...config, topology: { ...config.topology, actors: { ...config.topology.actors, worker: { placement: 'delegate', parent: role } } } };
+  });
   expect(await startup('--ade', 'orca')).toMatchObject({ step: 'ade-binding-conflict', checked: asymmetric.stringContaining('tick: worker is bound to t3') });
 });
 
@@ -145,9 +140,7 @@ it('does not infer the backend of a disabled portable schedule before a role is 
 
 it('reports two portable timers for one standalone role as unsupported at the public entry point', async () => {
   configure('ade');
-  const config = loadConfig(fixture.path);
-  config.scheduling!.schedules.second = { ...config.scheduling!.schedules.tick };
-  writeFileSync(fixture.path, stringify(config));
+  updateStartupConfig(config => { config.scheduling!.schedules.second = { ...config.scheduling!.schedules.tick }; });
   expect(await startup('--ade', 't3')).toMatchObject({ step: 'config-check',
     checked: asymmetric.stringContaining('one recurring prompt per standalone audience role') });
 });
