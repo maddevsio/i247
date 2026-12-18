@@ -1,4 +1,4 @@
-import { briefingHost } from '../ade/guidance.js';
+import { hostGuidance } from '../ade/guidance.js';
 import type { Caller } from '../ade/caller.js';
 import { prettyJson } from '../output/json.js';
 import { resolvePolicies } from '../config/policy-resolve.js';
@@ -69,7 +69,7 @@ export function readStartupBriefing(source: string): StartupBriefing {
 /** Placement describes eligible host requests, never permission or task admission. */
 function launchProfiles(config: FactoryConfig, roleId: string, caller?: Caller) {
   const graph = config.topology.actors;
-  const tool = briefingHost(caller).placementTool;
+  const tool = hostGuidance(caller?.backend).placementTool;
   return Object.entries(config.roles).filter(([id]) => graph[id].placement === 'delegate'
     ? graph[id].parent === roleId : roleId === config.topology.entrypoint && id !== roleId)
     .map(([id, settings]) => ({ role: id, profile: settings.profile, ...config.profiles[settings.profile],

@@ -1,3 +1,5 @@
+import type { FactoryConfig } from '../config/config.js';
+import { t3PlacementReadback } from './t3/placement-guidance.js';
 import type { Caller } from './caller.js';
 import type { Session } from '../model/session.js';
 import { orcaGuidance } from './orca/guidance.js';
@@ -12,8 +14,6 @@ export interface HostGuidance {
   workerPlacement?: string;
   placementTool?: (taskScoped: boolean) => string;
   messageRoute?: string;
-  assignedContact?: string;
-  supervisorContact?: (session: string) => string;
   recovery?: string;
 }
 
@@ -26,10 +26,6 @@ const neutral: HostGuidance = {
 
 export function hostGuidance(backend: Caller['backend'] | undefined): HostGuidance {
   return backend ? providers[backend] : neutral;
-}
-
-export function briefingHost(caller?: Caller): HostGuidance {
-  return caller ? hostGuidance(caller.backend) : t3Guidance;
 }
 
 export function contactHint(caller: Caller, role: string, recipient?: Session): string {
@@ -65,4 +61,9 @@ export function nativeScheduleSteps(backend: 't3' | 'orca' | undefined, portable
 export function taskDestinationLink(recorded: string, environmentId?: string, threadId?: string) {
   if (providers.orca.recordedLink(recorded)) return recorded;
   return environmentId && threadId ? providers.t3.statusLink(environmentId, threadId) : undefined;
+}
+
+export function placementReadback(config: FactoryConfig, session: Session | undefined, parentRole: string, task: string, sessionId: string) {
+  return session?.backend === 'orca' ? providers.orca.placementReadback(parentRole, task)
+    : t3PlacementReadback(config, parentRole, task, sessionId);
 }

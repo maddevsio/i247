@@ -4,7 +4,7 @@ import { join } from 'node:path';
 const genericConsumers = new Set([
   'onboarding/hello.ts', 'onboarding/setup.ts', 'bootstrap/bootstrap.ts',
   'bootstrap/guidance.ts', 'bootstrap/communication.ts', 'bootstrap/render-briefing-compact.ts',
-  'cli/command-catalog.ts', 'task/render-task-status.ts', 'schedules/schedule-inventory.ts',
+  'cli/command-catalog.ts', 'task/render-task-status.ts', 'task/delegate-start.ts', 'schedules/schedule-inventory.ts',
   'schedules/schedule-cli.ts',
 ]);
 

@@ -13,7 +13,7 @@ it('renders common and only applicable role rules in JSON and every text format'
   const config = configuration();
   renameRoles(config, { coordinator: 'dispatcher' });
   for (const role of Object.keys(config.roles)) {
-    const source = bootstrap.startupContext(config, role, 'example');
+    const source = bootstrap.startupContext(config, role, 'example', undefined, undefined, false, { backend: 't3', sessionId: 'test-caller' });
     const status = bootstrap.readStartupBriefing(source);
     const kind = role === 'dispatcher' ? 'coordinator' : role;
     const renderedRules = catalog.map(rule => ({ ...rule, text: rule.text.replace('<message-route>', 'through t3_thread_send') }));
@@ -34,7 +34,7 @@ it('resolves project defaults, role replies and agent-channel overrides independ
   config.roles.implementer.agentLanguage = 'pt-BR';
   config.roles.reviewer.language = 'ru';
   for (const [role, replies, agents] of [['implementer', 'de', 'pt-BR'], ['reviewer', 'ru', 'ru'], ['acceptor', 'fr', 'fr']]) {
-    const source = bootstrap.startupContext(validatedConfig(config), role, 'example');
+    const source = bootstrap.startupContext(validatedConfig(config), role, 'example', undefined, undefined, false);
     expect(JSON.parse(source) as unknown).toHaveProperty('communicationLanguages', { replies, agents, artifacts: 'fr' });
     expect(rendered(source)).toContain(`Communication languages: replies ${replies}; agents ${agents}; artifacts fr.`);
   }
@@ -44,8 +44,8 @@ it('resolves project defaults, role replies and agent-channel overrides independ
   expect(factory.supervisor?.threadId).toBe(supervisor);
   expect(factory.deliveryAuthority?.threadId).toBe(supervisor);
   for (const role of Object.keys(factory.roles)) {
-    const source = bootstrap.startupContext(factory, role, 'i247');
-    if (role === 'coordinator') expect(rendered(source)).toContain(`threadId: ${supervisor}`);
+    const source = bootstrap.startupContext(factory, role, 'i247', undefined, undefined, false);
+    if (role === 'coordinator') expect(rendered(source)).toContain(`registered supervisor session ${supervisor}`);
     expect(JSON.parse(source) as unknown).toHaveProperty('communicationLanguages', {
       replies: role === 'supervisor' ? 'ru' : 'en', agents: 'en', artifacts: 'en',
     });
@@ -86,7 +86,7 @@ it('keeps canonical rule text out of other documents, scripts and prompt templat
 it('installs bounded silent send recovery in every role briefing and format', () => {
   const config = configuration();
   for (const role of Object.keys(config.roles)) {
-    const source = bootstrap.startupContext(config, role, 'example');
+    const source = bootstrap.startupContext(config, role, 'example', undefined, undefined, false, { backend: 't3', sessionId: 'test-caller' });
     const hook = bootstrap.readStartupBriefing(source).communicationWorkaround;
     for (const phrase of ['stable clientRequestId on every initial t3_thread_send',
       'If the original send had no clientRequestId, never retry it; report delivery unknown',
@@ -104,7 +104,7 @@ it('derives urgent task message guidance from priority flags for every role and 
   config.priorities = ['critical', { name: 'ordinary', urgentMessages: false },
     { name: 'expedite', urgentMessages: true, rank: 50 }, { name: 'incident', urgentMessages: true, rank: 100 }];
   for (const role of Object.keys(config.roles)) {
-    const source = bootstrap.startupContext(validatedConfig(config), role, 'example');
+    const source = bootstrap.startupContext(validatedConfig(config), role, 'example', undefined, undefined, false);
     const queue = bootstrap.readStartupBriefing(source).policies.find(line => line.startsWith('steer-only-urgent:'))!;
     expect(queue).toContain('steer only for act on urgent tasks (incident, expedite)');
     expect(rendered(source).split(queue)).toHaveLength(2);

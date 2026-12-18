@@ -112,7 +112,7 @@ it.each(['observer', 'planner'])('guides the renamed %s entrypoint independently
 
 it('describes only graph-owned launch requests and preserves exact configured profiles', () => {
   const config = executionConfig();
-  const read = (role: string) => readStartupBriefing(startupContext(config, role, config.id));
+  const read = (role: string) => readStartupBriefing(startupContext(config, role, config.id, undefined, undefined, false, { backend: 't3', sessionId: 'test-caller' }));
   expect(read('observer').launch.map((row: { role: string }) => row.role)).toEqual(['planner', 'builder']);
   expect(read('planner').launch.map((row: { role: string }) => row.role)).toEqual(['inspector', 'approver']);
   expect(read('observer').launch).toContainEqual({ role: 'planner', profile: config.roles.planner.profile,

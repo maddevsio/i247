@@ -19,7 +19,7 @@ it('routes coordinator blocking questions to the configured supervisor in JSON a
   expect(parsed.supervisor).toEqual({ threadId: 'supervisor-role-thread' });
   const source = startupContext(parsed, 'dispatcher', 'example');
   const context = readStartupBriefing(source);
-  expect(context.communication).toBe('Send blocking questions to the supervisor role via t3_thread_send, threadId: supervisor-role-thread.');
+  expect(context.communication).toBe('Send blocking questions to the registered supervisor session supervisor-role-thread.');
   expect(context.coordinationPolicy).not.toHaveProperty('toolCancellation');
   expect(context.validation).not.toHaveProperty('toolCancellation');
   expect(context.coordinationPolicy?.intervention).toContain('Honor direct user intervention, including pause/stop.');

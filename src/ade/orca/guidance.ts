@@ -25,6 +25,10 @@ export const orcaGuidance = {
   planningFallback: (selector: string) => ({ label: 'Optional Orca planning fallback', command: `i247 startup --ade orca${selector}` }),
   runtimeUnverified: 'Local Orca runtime is ready. Caller identity is unverified.',
   planningReady: 'The local Orca runtime is ready for explicit read-only planning.',
+  placementReadback: (parentRole: string, task: string) => ({
+    next: `${parentRole}: reconcile the existing Orca task and dispatch readback for #${task}, then explicitly bind the verified worker.`,
+    nextCommand: null,
+  }),
   recordedLink: (link: string) => link.startsWith('orca-session://'),
   portableScheduleSteps: ['Use startup to verify the Orca Workspace Automation with Chat + Reuse and bind the standing role chat.'],
   scheduleSteps: ['Apply the native Orca timer against the verified bot chat binding.'],

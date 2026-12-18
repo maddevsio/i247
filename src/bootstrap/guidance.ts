@@ -156,7 +156,7 @@ function readinessHandoff(context: StartupInputs) {
   return { protocol: productDocumentationUrl('docs/worker-protocol.md'), start: 'i247 task-status --issue N', completion: decision ? `i247 ${decisionVerb} --role ${roleId} --session <bound-session> --issue N --pr N --verdict ${decision.verdicts.positive}|${decision.verdicts.negative} --notes decision.txt` : workerCompletion, check: 'i247 pr-status --pr N --issue N', delivery: role.permissions.includes('delivery.execute') && role.permissions.includes('github.update') ? 'i247 deliver --role <role> --session <bound-session> --pr N --issue N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' };
 }
 
-function communicationGuidance({ ade, caller, roleId, role, config, project }: StartupInputs): string {
+function communicationGuidance({ caller, roleId, role, config, project }: StartupInputs): string {
   const human = resolveHumanContact(config, roleId);
   if (role.permissions.includes('supervision.read') && human !== 'none') return human === 'ask'
     ? 'Discuss product/technical questions directly with the human owner; relay owner decisions to the explicit workflow entry actors. Route routine work through the configured workflow.'
@@ -166,9 +166,9 @@ function communicationGuidance({ ade, caller, roleId, role, config, project }: S
     const owner = humanContactGuidance(human);
     return `${contact} ${owner[0].toUpperCase()}${owner.slice(1)}.`;
   }
-  if (!role.permissions.includes('task.assign')) return `Questions go to your ${project.workflow?.entry?.roles.join(', ') || 'configured planning actor (workflow.entry.roles is missing)'} ${ade.assignedContact ?? 'using the session named in your assignment'}; ${humanContactGuidance(human)}. Unassigned just after launch is normal: assignment may still be in flight; end your turn and recheck task-status on the assignment event; ask only if still unassigned after the launch window.`;
+  if (!role.permissions.includes('task.assign')) return `Questions go to your ${project.workflow?.entry?.roles.join(', ') || 'configured planning actor (workflow.entry.roles is missing)'} using the session named in your assignment; ${humanContactGuidance(human)}. Unassigned just after launch is normal: assignment may still be in flight; end your turn and recheck task-status on the assignment event; ask only if still unassigned after the launch window.`;
   const supervisor = resolveBinding(project, 'supervision');
-  return supervisor.threadId ? (ade.supervisorContact?.(supervisor.threadId) ?? `Send blocking questions to the registered supervisor session ${supervisor.threadId}.`) : supervisor.recovery!;
+  return supervisor.threadId ? `Send blocking questions to the registered supervisor session ${supervisor.threadId}.` : supervisor.recovery!;
 }
 
 function callerContact(caller: NonNullable<StartupInputs['caller']>, role: StartupInputs['role'], project: StartupInputs['project']) {
