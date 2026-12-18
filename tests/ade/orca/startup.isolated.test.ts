@@ -1,13 +1,13 @@
-import { projectedThread, reply } from '../fixtures/runtime/t3-transport.js';
+import { projectedThread, reply } from '../../fixtures/runtime/t3-transport.js';
 import { expect, vi } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
-import { loadConfig } from '../../src/config/file.js';
-import { coreStore } from '../../src/config/state/core-store.js';
-import { registerBinding } from '../../src/config/state/bindings.js';
-import type { OrcaStartupReport } from '../../src/onboarding/startup-orca.js';
-import { withStartupFixture } from '../fixtures/onboarding/startup.js';
-import { automationId, firing, instruction, interval, orcaTest, profile, receipts, session, workspace, workspaceEffort, workspaceFlags, workspaceModel } from '../fixtures/onboarding/startup-orca.js';
+import { loadConfig } from '../../../src/config/file.js';
+import { coreStore } from '../../../src/config/state/core-store.js';
+import { registerBinding } from '../../../src/config/state/bindings.js';
+import type { OrcaStartupReport } from '../../../src/ade/orca/startup.js';
+import { withStartupFixture } from '../../fixtures/onboarding/startup.js';
+import { automationId, firing, instruction, interval, orcaTest, profile, receipts, session, workspace, workspaceEffort, workspaceFlags, workspaceModel } from '../../fixtures/onboarding/startup-orca.js';
 
 orcaTest('recovers a periodic workspace timer through readback, binding, briefing and natural tick evidence', async ({ host, save, expectNext, inspect, render, bind, installation }) => {
   const settings = { mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction };
@@ -280,5 +280,5 @@ orcaTest('renders the selected topology and independent Orca actions in installe
   });
   expect(result.orcaPlan.roles[1].prompt).toContain("--session 'verified-chat' --check-startup");
   expect(result.orcaPlan.roles[1].prompt).toContain('clock: binding pending');
-  expect(await render('text')).toMatch(/entrypoint: clock.*monitor: standalone orca; action: launch.*specialist: delegate under monitor.*periodic role template:/s);
+  expect(await render('text')).toMatch(/entrypoint: clock.*monitor: standalone orca; action: launch.*specialist: task-scoped role under monitor.*periodic role template:/s);
 });

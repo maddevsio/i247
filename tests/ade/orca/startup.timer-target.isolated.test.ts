@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { automationId, instruction, interval, orcaTest, profile, workspace } from '../fixtures/onboarding/startup-orca.js';
+import { automationId, instruction, interval, orcaTest, profile, workspace } from '../../fixtures/onboarding/startup-orca.js';
 
 orcaTest('restricts startup to reconciliation when an explicit automation ID disagrees with readback', async ({ host, save, inspect, render }) => {
   save({ mode: 'periodic', workspaceId: workspace, interval, timezone: 'UTC', instruction, automationId });

@@ -23,17 +23,29 @@ function shell() {
   vi.mocked(bootstrapFileMetadata).mockReturnValue({ status: 0, pid: 1, output: [], stdout: '', stderr: '', signal: null });
 }
 
-it('plans from a plain shell using the live descriptor, preserving installation and launch profile', async () => {
+it.each([false, true])('scopes the explicit T3 launch prompt from a plain shell (parent: %s)', async managesChildren => {
   shell();
   await withStartupFixture(async fixture => {
     const args = ['startup', '--ade', 't3', '--config', fixture.path];
+    if (managesChildren) {
+      fixture.config.roles.dispatcher.permissions.push('task.assign');
+      fixture.config.roles.builder = { ...fixture.config.roles.dispatcher, permissions: ['work.submit'] };
+      fixture.config.topology = { ...fixture.config.topology, actors: {
+        ...fixture.config.topology.actors, builder: { placement: 'delegate', parent: 'dispatcher' },
+      } };
+      writeFileSync(fixture.path, stringify(fixture.config));
+    }
     const before = readFileSync(fixture.path, 'utf8');
     const installation = coreStore(fixture.config).read()!.installation.id;
     const result = JSON.parse(await invoke([...args, '--format', 'json'])) as unknown;
     expect(result).toMatchObject({ step: 'standalone-launch',
       planningHost: { backend: 't3', runtime: 'ready', caller: { backend: null, sessionId: null }, config: fixture.path, installation },
       hostAction: { profile: fixture.config.profiles.worker, clientRequestId: `startup:${installation}:dispatcher` } });
-    expect(await invoke(args)).toContain('caller: unverified');
+    const plain = await invoke(args);
+    expect(plain).toContain('caller: unverified');
+    const delegateLaunch = 'Launch task-scoped roles as T3 delegates';
+    if (managesChildren) expect(plain).toContain(delegateLaunch);
+    else expect(plain).not.toContain(delegateLaunch);
     expect(readFileSync(fixture.path, 'utf8')).toBe(before);
     expect(coreStore(fixture.config).read()?.bindings).toEqual({});
     expect(http.mock.calls.every(([, options]) => options.method === 'GET')).toBe(true);

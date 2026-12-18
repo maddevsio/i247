@@ -264,3 +264,15 @@ it('renders the independent GraphQL quota beside core', () => {
     observed_at: null, githubGraphql: { remaining: 4000, limit: 5000, resets_at: '2026-11-12T19:00:00Z' } } as const;
   expect(capacityOutput.renderCapacity({ ...snapshot, products: [] })).toContain('github unknown\ngithub graphql 4000/5000 left · resets 19:00 UTC');
 });
+
+it('displays a recorded native session link without synthesizing a T3 link', async () => {
+  const f = githubFixture();
+  const state = f.state();
+  const session = { backend: 'orca', sessionId: 'orca-session-id', surface: 'chat' } as const;
+  const link = 'orca-session://session/orca-session-id';
+  state.binding = { session, link, reference: state.issue };
+  f.setState(state);
+  const { status, renderTask } = await taskView(f);
+  expect(renderTask(status, { project: 'example', config: 'fixture', environmentId: 'legacy' })).toContain(`thread: ${link}`);
+  expect(status.thread).toBe(link);
+});

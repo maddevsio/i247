@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { durationMilliseconds } from '../config/durations.js';
-import { millisecondsPerMinute, millisecondsPerSecond, secondsPerMinute } from '../model/time-units.js';
-import { orcaIntervalCron } from '../config/schedule-config.js';
-import { VerbRefusal } from '../model/verb-refusal.js';
+import { durationMilliseconds } from '../../config/durations.js';
+import { millisecondsPerMinute, millisecondsPerSecond, secondsPerMinute } from '../../model/time-units.js';
+import { orcaIntervalCron } from '../../config/schedule-config.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
 
 const text = z.string().trim().min(1);
 const profile = z.strictObject({ provider: text, model: text, effort: text.optional(), options: z.record(z.string(), z.unknown()).optional() });

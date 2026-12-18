@@ -1,14 +1,14 @@
 import { expect, it } from 'vitest';
 import { join } from 'node:path';
-import { coreStore } from '../../src/config/state/core-store.js';
-import { loadConfig } from '../../src/config/file.js';
-import { registerBinding } from '../../src/config/state/bindings.js';
-import { schedulePrecheck } from '../../src/ade/orca/schedule-precheck.js';
-import { asymmetric } from '../fixtures/assertions/asymmetric.js';
+import { coreStore } from '../../../src/config/state/core-store.js';
+import { loadConfig } from '../../../src/config/file.js';
+import { registerBinding } from '../../../src/config/state/bindings.js';
+import { schedulePrecheck } from '../../../src/ade/orca/schedule-precheck.js';
+import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import {
   caller, chatProfile, completeRun, configure, fixture, host, invoke, orca, profile, prompt,
   role, session, startup, timerId, updateStartupConfig, verifyChatChangeRefusal, workspace,
-} from '../fixtures/onboarding/startup-native.js';
+} from '../../fixtures/onboarding/startup-native.js';
 
 it('retains two exact Orca role worktrees and the same timer when the config root has no workspace', async () => {
   configure('t3');

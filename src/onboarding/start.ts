@@ -1,5 +1,7 @@
+import { incompatibleOrcaPlan, orcaDiagnostics, orcaLegacyPlanConflict, orcaRuntimeReady, orcaStartupRetry, renderOrcaReport } from '../ade/orca/startup-guidance.js';
+import { callerGuidance } from '../ade/guidance.js';
 import { observeLocalOrca, resolveCaller, type Caller } from '../ade/caller.js';
-import { discoverT3Reader } from '../ade/t3/read-transport.js';
+import { observeLocalT3, t3StartupPrerequisite, t3TargetMismatch, type T3StandaloneLaunch } from '../ade/t3/startup-guidance.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { configCommandFlag, selectedConfigSource } from '../config/source.js';
 import { resolve } from 'node:path';
@@ -7,13 +9,12 @@ import { existsSync } from 'node:fs';
 import { discoverConfig } from '../config/discovery.js';
 import { inspectConfig } from './config-inspection.js';
 import type { CliContext } from '../cli/input.js';
-import { cliCommand } from '../runtime/cli-command.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
 import { launcherSha } from '../runtime/launcher-version.js';
 import { probe } from './process.js';
 import { startupAdmission, startupFactory } from './startup-factory.js';
-import { startupScheduleReport, targetedScheduleReport } from './startup-schedules.js';
-import { startupOrca, type OrcaStartupReport } from './startup-orca.js';
+import { startupScheduleReport, targetedScheduleReport } from '../ade/t3/startup-schedules.js';
+import { startupOrca, type OrcaStartupReport } from '../ade/orca/startup.js';
 import { nativeStartup, projectConfigADE } from './startup-native.js';
 import type { FactoryConfig } from '../config/config.js';
 
@@ -32,25 +33,17 @@ export interface StartupStep {
   retry?: string;
   mismatch?: { id: string; declaredBackend: Backend; selectedADE: Backend; audience: string[] };
   disabledSchedules?: { id: string; backend: Backend; audience: string[] }[];
-  hostAction?: { tool: 't3_thread_launch'; role: string; profile: FactoryConfig['profiles'][string];
-    clientRequestId: string; bindingKey: string; root: string };
+  hostAction?: T3StandaloneLaunch;
 }
 export const step = (name: string, checked: string, next: string): StartupStep => ({ step: name, checked, next });
 
 /** Stop at the first missing prerequisite; never perform the suggested action. */
 export async function inspectStartup(path?: string, caller = resolveCaller(), command = 'diagnostics'): Promise<StartupStep> {
-  if (caller.backend === null && caller.reason) return callerRetry(caller.reason, path, command, caller.orcaRuntimeReady);
+  if (caller.backend === null && caller.reason) return callerGuidance(caller, configCommandFlag(path)).retry(command);
   const prerequisite = startupPrerequisite(caller, command);
   if (prerequisite) return prerequisite;
   const target = startupConfig(path, command);
   return 'step' in target ? target : planStartup(target.config, target.selector, caller, command);
-}
-
-function callerRetry(reason: string, path: string | undefined, command: string, orcaRuntimeReady?: true) {
-  if (command === 'diagnostics') return step('ade-caller', reason, 'Verify the invoking ADE session and retry i247 diagnostics.');
-  if (orcaRuntimeReady) return step('ade-caller', `${reason} The local Orca runtime is ready for explicit read-only planning.`,
-    `i247 startup --ade orca${configCommandFlag(path)}`);
-  return step('ade-caller', `${reason} Verify the intended ADE from a live chat, then rerun the command below.`, `i247 startup${configCommandFlag(path)}`);
 }
 
 function startupConfig(path: string | undefined, command: string) {
@@ -82,16 +75,16 @@ async function planStartup(config: FactoryConfig, selector: string, caller: Call
   const contract = startupContract(config, selector);
   if (contract) return contract;
   if (caller.backend === 'orca') {
-    return step('ade', 'Orca native chat and local runtime are verified. Inspect the current installation before requesting a launch.', `i247 state status ${selector}`);
+    return orcaDiagnostics(selector);
   }
-  if (command === 'startup' && caller.backend !== 't3') return inspectUnlaunchedStartup(config, selector);
+  if (command === 'startup' && caller.backend !== 't3') return inspectUnlaunchedStartup(config, selector, caller);
   return startupFactory(config, selector);
 }
 
-function inspectUnlaunchedStartup(config: FactoryConfig, selector: string) {
+function inspectUnlaunchedStartup(config: FactoryConfig, selector: string, caller: Caller) {
   const admission = startupAdmission(config, selector);
   if (typeof admission !== 'string') return admission;
-  return step('ade-caller', 'The intended ADE is unverified. Rerun from a live host chat to verify the caller. For explicit local planning, add --ade t3 or --ade orca to the command below.', `i247 startup ${selector}`);
+  return callerGuidance(caller, ` ${selector}`).planning;
 }
 
 async function planNative(config: FactoryConfig, selector: string, backend: Backend, plan: () => StartupStep | Promise<StartupStep>,
@@ -113,13 +106,13 @@ async function inspectOrca(config: FactoryConfig, selector: string, caller: Call
   if (typeof admission !== 'string') return admission;
   const host = observeLocalOrca();
   return host.command ? startupOrca(config, selector, admission, host.command, caller, plan)
-    : step('ade-runtime', host.reason!, `i247 startup --ade orca ${selector}`);
+    : orcaStartupRetry(host.reason!, selector);
 }
 
 async function explicitStartup(path: string, backend: Backend, caller: Caller, options: { plan?: string; override: boolean; legacy: boolean }): Promise<StartupStep> {
   const host = backend === 'orca' ? observeExplicitOrca() : await observeLocalT3();
   const planningHost: PlanningHost = { backend, runtime: host.ready ? 'ready' : 'unknown',
-    caller, config: path, observation: host.reason ?? 'Local Orca runtime is ready.',
+    caller, config: path, observation: host.reason ?? orcaRuntimeReady,
     ...'environmentId' in host && { environmentId: host.environmentId } };
   const legacy = backend === 'orca' ? { orca: { runtime: planningHost.runtime, caller: caller.backend ?? 'unverified' as const,
     config: path, observation: planningHost.observation } } : {};
@@ -133,15 +126,6 @@ function observeExplicitOrca() {
   return { ...host, ready: Boolean(host.command) };
 }
 
-async function observeLocalT3() {
-  try {
-    const { descriptor } = await discoverT3Reader();
-    return { ready: true, environmentId: descriptor.environmentId, reason: `Local T3 runtime ${descriptor.environmentId} is reachable.` };
-  } catch (error) {
-    return { ready: false, reason: `${String(error)}. Open T3 Code and verify the local Orchestrator V2 runtime.` };
-  }
-}
-
 async function planExplicitTarget(path: string, host: PlanningHost, orca: string | undefined,
   options: { plan?: string; override: boolean; legacy: boolean }) {
   const target = startupConfig(path, 'startup');
@@ -151,8 +135,7 @@ async function planExplicitTarget(path: string, host: PlanningHost, orca: string
   host.installation = admission;
   if (host.runtime !== 'ready') return step('ade-runtime', host.observation, `i247 startup --ade ${host.backend} ${target.selector}`);
   if (options.legacy && host.caller.backend === 't3' && Object.values(target.config.scheduling?.schedules ?? {}).some(row => row.backend === 'ade')) {
-    return step('ade-plan-conflict', 'The verified T3 caller cannot use an Orca plan for automatic portable startup.',
-      `Run i247 startup ${target.selector} from the selected ADE without --orca-plan.`);
+    return orcaLegacyPlanConflict(target.selector);
   }
   const original = target.config;
   if (options.override) {
@@ -169,8 +152,7 @@ function planReadyHost(
   if (orca) return startupOrca(target.config, target.selector, admission, orca, host.caller, options.plan, options.override, true);
   const expected = target.config.t3?.environmentId;
   if (expected && expected !== host.environmentId) {
-    return step('ade-target', `The selected config expects T3 environment ${expected}; the local host reports ${host.environmentId}.`,
-      `Verify the intended T3 environment and rerun i247 startup --ade t3 ${target.selector}.`);
+    return t3TargetMismatch(expected, host.environmentId, target.selector);
   }
   return startupContract(target.config, target.selector) ?? startupFactory(target.config, target.selector);
 }
@@ -179,7 +161,7 @@ export async function runStart({ command, values, output }: CliContext) {
   const path = values.config ?? discoverConfig();
   if (values.id) return targetedScheduleReport(path, values.id, output);
   const plan = values['orca-plan'] as string | undefined;
-  if (values.ade === 't3' && plan) throw new VerbRefusal('--orca-plan requires Orca planning; remove it when using --ade t3');
+  if (values.ade === 't3' && plan) throw new VerbRefusal(incompatibleOrcaPlan);
   const requested = values.ade as Backend | undefined;
   const override = values['override-config-ade'] === true;
   if (override && !requested) throw new VerbRefusal('--override-config-ade requires explicit --ade t3 or --ade orca.');
@@ -213,32 +195,12 @@ export function renderScheduleRoutes(result: StartupStep) {
   return [...disabled, ...routes].join('');
 }
 
-function renderOrcaReport(report: OrcaStartupReport) {
-  const delegates = report.delegates.map(row =>
-    `${row.role}: delegate under ${row.parent}; profile ${JSON.stringify(row.profile)}. ${row.next}
-`).join('');
-  const roles = report.roles.map(row => [
-    `${row.role}: standalone ${row.backend}; action: ${row.action}; profile ${JSON.stringify(row.profile)}; schedule owner ${row.scheduleOwner}`,
-    `chat: ${row.session?.sessionId ?? 'unobserved'}; workspace: ${row.workspaceId ?? 'unobserved'}; binding: ${row.binding}; briefing: ${row.briefing}; counterparts: ${row.counterparts}`,
-    row.recordedSession && `recorded session: ${row.recordedSession.backend} ${row.recordedSession.sessionId}`,
-    row.automationId && `automation: ${row.automationId}; tick delivery: ${JSON.stringify(row.runs)}`,
-    row.next, row.prompt && `prompt:\n${row.prompt}`, row.recurring && `recurring prompt:\n${row.recurring}`,
-  ].filter(Boolean).join('\n')).join('\n');
-  const example = report.example ? `plan example: ${JSON.stringify(report.example)}\nperiodic role template: ${JSON.stringify(report.periodicTemplate)}\n` : '';
-  return `installation: ${report.installation}\nlauncher: ${report.launcher}\ncaller observation: ${JSON.stringify(report.caller)}\nentrypoint: ${report.entrypoint}\ndeclared schedule owners: ${JSON.stringify(report.schedules)}\n${roles}\n${delegates}${report.settings}\n${example}recheck: ${report.retry}\n`;
-}
-
 function startupPrerequisite(caller: Caller, command: string): StartupStep | undefined {
   if (!probe('node', ['--version'])?.match(/^v(?:22\.(?:1[3-9]|[2-9]\d)|2[3-9]\.|[3-9]\d\.)/)) return step('node', 'Node.js >=22.13 is required by the installed runtime.', 'node --version');
   if (probe('gh', ['auth', 'status']) === undefined) return step('github', 'GitHub CLI authentication is unavailable.', 'gh auth login');
-  if (needsT3(caller, command) && probe(cliCommand(['t3'])[0], ['--version']) === undefined) {
-    return step('t3', 'T3 CLI is unavailable; install T3 Code and its CLI.', 't3 install');
-  }
+  const legacyPrerequisite = t3StartupPrerequisite(caller, command);
+  if (legacyPrerequisite) return legacyPrerequisite;
   if (command === 'startup') return undefined;
   if (launcherSha(args => probe('i247', args)) === undefined) return step('launcher', 'Installed i247 launcher was not found on PATH. Run this from the i247 source checkout.', 'make install');
   return undefined;
-}
-
-function needsT3(caller: Caller, command: string) {
-  return command === 'startup' ? caller.backend === 't3' : caller.backend !== 'orca';
 }

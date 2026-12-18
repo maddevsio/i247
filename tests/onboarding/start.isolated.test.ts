@@ -119,17 +119,25 @@ it('renders text and JSON, discovers root config and ignores the installed runti
   } finally { process.chdir(cwd); fixture.remove(); }
 });
 
-it('exposes the canonical entrypoint host request and exact profile in text and JSON', async () => {
+it.each([false, true])('scopes the legacy diagnostics launch prompt and preserves the host request (parent: %s)', async managesChildren => {
   ready();
   const fixture = startupFixture();
   try {
     const config = { ...fixture.config, topology: { entrypoint: 'dispatcher', actors: {
       dispatcher: { placement: 'standalone' },
     } } };
+    if (managesChildren) {
+      config.roles.dispatcher.permissions.push('task.assign');
+      config.roles.builder = { ...config.roles.dispatcher, permissions: ['work.submit'] };
+      Object.assign(config.topology.actors, { builder: { placement: 'delegate', parent: 'dispatcher' } });
+    }
     files.writeFileSync(fixture.path, YAML.stringify(config));
     const output: string[] = [];
     await runStart(cliInput(['diagnostics', '--config', fixture.path], text => output.push(text), true));
     expect(output.join('')).toContain('host-action:');
+    const delegateLaunch = 'Launch task-scoped roles as T3 delegates';
+    if (managesChildren) expect(output.join('')).toContain(delegateLaunch);
+    else expect(output.join('')).not.toContain(delegateLaunch);
     expect(output.join('')).toContain('"model":"configured"');
     output.length = 0;
     await runStart(cliInput(['diagnostics', '--config', fixture.path, '--format', 'json'], text => output.push(text), true));
@@ -193,5 +201,21 @@ it('requires verified T3 placement for startup even when the T3 executable is in
     expect(result.hostAction).toBeUndefined();
     expect(vi.mocked(probe).mock.calls.some(([cmd]) => cmd.endsWith('t3'))).toBe(false);
     expect(await inspectStartup(fixture.path, plain)).toHaveProperty('step', 'standalone-launch');
+  });
+});
+
+it('keeps the discovered configuration in the plain-shell startup retry', async () => {
+  ready();
+  vi.stubEnv('T3CODE_THREAD_ID', undefined);
+  vi.stubEnv('ORCA_AGENT_SESSION_ID', undefined);
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', undefined);
+  await withStartupFixture(async fixture => {
+    const cwd = process.cwd();
+    try {
+      process.chdir(fixture.root);
+      const output: string[] = [];
+      await runStart(cliInput(['startup'], text => output.push(text), true));
+      expect(output.join('')).toContain(`next: i247 startup --config '${fixture.path}'`);
+    } finally { process.chdir(cwd); }
   });
 });

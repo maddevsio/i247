@@ -6,7 +6,7 @@ import { runCli } from '../../../src/cli/cli.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { registerBinding } from '../../../src/config/state/bindings.js';
 import { probe } from '../../../src/onboarding/process.js';
-import type { OrcaStartupReport } from '../../../src/onboarding/startup-orca.js';
+import type { OrcaStartupReport } from '../../../src/ade/orca/startup.js';
 import { installOrcaFixture, withStartupFixture } from './startup.js';
 
 const provider = 'codex';

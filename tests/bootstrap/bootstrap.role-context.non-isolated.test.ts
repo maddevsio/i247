@@ -96,13 +96,13 @@ it.each(['observer', 'planner'])('guides the renamed %s entrypoint independently
     expect(context.executionTopology).toEqual({ entrypoint, actors: config.topology.actors, current: config.topology.actors![role] });
     expect(context.profile).toEqual({ id: config.roles[role].profile, ...config.profiles[config.roles[role].profile] });
     expect(context.threadTitles).toContain('grant no permissions');
-    expect(context.threadTitles).toContain('only when work is assigned');
     if (role === entrypoint) {
       expect(context.next).toContain('preferred cold-start entrypoint');
       expect(renderBriefing(startupContext(config, role, config.id))).toContain('reconcile required standalone sessions');
     } else expect(context.next).not.toContain('preferred cold-start entrypoint');
     if (role === 'builder') {
-      expect(context.threadTitles).toContain('owned by configured parent role observer');
+      expect(context.threadTitles).toContain('task-scoped role under observer');
+      expect(context.threadTitles).toContain('only when work is assigned');
       expect(context.threadTitles).toContain('not a global session binding');
       expect(context.coordinationPolicy).toBeNull();
       expect(context.launch).toEqual([]);
@@ -112,7 +112,7 @@ it.each(['observer', 'planner'])('guides the renamed %s entrypoint independently
 
 it('describes only graph-owned launch requests and preserves exact configured profiles', () => {
   const config = executionConfig();
-  const read = (role: string) => readStartupBriefing(startupContext(config, role, config.id));
+  const read = (role: string) => readStartupBriefing(startupContext(config, role, config.id, undefined, undefined, false, { backend: 't3', sessionId: 'test-caller' }));
   expect(read('observer').launch.map((row: { role: string }) => row.role)).toEqual(['planner', 'builder']);
   expect(read('planner').launch.map((row: { role: string }) => row.role)).toEqual(['inspector', 'approver']);
   expect(read('observer').launch).toContainEqual({ role: 'planner', profile: config.roles.planner.profile,

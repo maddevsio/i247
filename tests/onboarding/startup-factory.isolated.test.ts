@@ -174,13 +174,16 @@ it.each(['observer', 'planner'])('plans the configured %s entrypoint with exact 
   ready();
   await withStartupFixture(async fixture => {
     graph(fixture, entrypoint);
+    fixture.config.roles.planner.permissions.push('task.assign');
     const before = coreStore(fixture.config).read();
     const result = await startupFactory(fixture.config, 'selector');
     expect(result).toMatchObject({ step: 'standalone-launch', hostAction: {
       tool: 't3_thread_launch', role: entrypoint, bindingKey: entrypoint, root: fixture.root,
       profile: fixture.config.profiles.worker,
     } });
-    expect(result.prompt).toContain('Delegate specialists only for assigned work');
+    const launch = 'Launch task-scoped roles as T3 delegates only for assigned work';
+    if (entrypoint === 'planner') expect(result.prompt).toContain(launch);
+    else expect(result.prompt).not.toContain(launch);
     expect(result.prompt).toContain('after a host receipt');
     expect(await startupFactory(fixture.config, 'selector')).toEqual(result);
     expect(coreStore(fixture.config).read()).toEqual(before);
@@ -290,7 +293,7 @@ it('preserves and reads a mixed topology’s already bound Orca chat from T3 sta
       vi.mocked(probe).mockImplementation((command, ...args) => command === cli ? undefined : baseline(command, ...args));
       registerBinding(fixture.config, 'dispatcher', 'orca-chat', 'observed chat', undefined,
         { backend: 'orca', surface: 'chat', sessionId: 'orca-chat' });
-      expect(await startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'chat-observation' });
+      expect(await startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'chat-observation', checked: 'Recorded Orca chat for dispatcher is unverified; preserve the binding and inspect the actual chat.', next: 'i247 startup --ade orca selector' });
       const chat = { kind: 'chat', orcaSessionId: 'orca-chat', places: [{ kind: 'chat', agent: 'codex', hostId: 'local' }] };
       vi.mocked(probe).mockImplementation((command, ...args) => command === cli
         ? JSON.stringify({ ok: true, result: chat }) : baseline(command, ...args));

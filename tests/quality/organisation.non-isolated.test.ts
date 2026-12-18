@@ -73,3 +73,29 @@ it('rejects executing the receipt schema after the transaction has written and c
   writeFileSync(join(root, writer), reordered);
   expect(() => runOrganisationCheck(root)).toThrow('Invalid work receipt migration registration');
 });
+
+it.each([
+  "const native = 'Use orca-ide orchestration worker-start';",
+  "const catalog = caller.backend === 't3' ? primary : secondary;",
+])('rejects locally owned host guidance in a generic onboarding consumer', source => {
+  const path = 'src/onboarding/setup.ts';
+  const root = fixture([path]);
+  writeFileSync(join(root, path), source);
+  expect(() => runOrganisationCheck(root)).toThrow('ADE guidance ownership: src/onboarding/setup.ts');
+});
+
+it('accepts a generic onboarding consumer that requests selected guidance', () => {
+  const path = 'src/onboarding/setup.ts';
+  const root = fixture([path]);
+  writeFileSync(join(root, path), "import { hostGuidance } from '../ade/guidance.js';\nconst guidance = hostGuidance(caller.backend);\n");
+  expect(() => runOrganisationCheck(root)).not.toThrow();
+});
+
+it.each(['src/onboarding/start.ts', 'src/onboarding/startup-factory.ts'])('guards startup guidance ownership in %s', path => {
+  const root = fixture([path]);
+  const route = "const legacyRoute = caller.backend === 'orca';\n";
+  writeFileSync(join(root, path), route);
+  expect(() => runOrganisationCheck(root)).not.toThrow();
+  writeFileSync(join(root, path), route + "const retry = 'i247 startup --ade orca';\n");
+  expect(() => runOrganisationCheck(root)).toThrow(`ADE guidance ownership: ${path}`);
+});
