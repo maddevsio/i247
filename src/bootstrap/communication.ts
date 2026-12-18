@@ -29,5 +29,5 @@ function relayGuidance(text: string, project: StartupInputs['project'], caller?:
     ?? Object.keys(project.roles).filter(id => project.roles[id].permissions.includes('task.assign'));
   const observed = caller ?? { backend: null, sessionId: null };
   const routes = recipients.map(role => contactHint(observed, role, resolveBinding(project, role).session));
-  return text.replace('<relay-destinations>', routes.join(' ') || 'Confirm the registered coordinator recipient before sending.');
+  return text.replace('<relay-destinations>', routes.join(' ') || 'No workflow recipient is configured.');
 }

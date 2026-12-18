@@ -195,3 +195,19 @@ it('requires verified T3 placement for startup even when the T3 executable is in
     expect(await inspectStartup(fixture.path, plain)).toHaveProperty('step', 'standalone-launch');
   });
 });
+
+it('keeps the discovered configuration in the plain-shell startup retry', async () => {
+  ready();
+  vi.stubEnv('T3CODE_THREAD_ID', undefined);
+  vi.stubEnv('ORCA_AGENT_SESSION_ID', undefined);
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', undefined);
+  await withStartupFixture(async fixture => {
+    const cwd = process.cwd();
+    try {
+      process.chdir(fixture.root);
+      const output: string[] = [];
+      await runStart(cliInput(['startup'], text => output.push(text), true));
+      expect(output.join('')).toContain(`next: i247 startup --config '${fixture.path}'`);
+    } finally { process.chdir(cwd); }
+  });
+});

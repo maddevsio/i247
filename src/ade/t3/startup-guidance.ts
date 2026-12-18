@@ -5,6 +5,11 @@ import type { FactoryConfig } from '../../config/config.js';
 import { probe, quote } from '../../onboarding/process.js';
 import type { StartupStep } from '../../onboarding/start.js';
 
+export type T3StandaloneLaunch = {
+  tool: 't3_thread_launch'; role: string; profile: FactoryConfig['profiles'][string];
+  clientRequestId: string; bindingKey: string; root: string;
+};
+
 export const legacySchedulerGuidance = 'A declaration is not an installed timer. For T3 role ticks, follow the host steps in i247 schedule status and bind actual receipts. For sensor schedules, reconcile existing owners without creating a second loop or inferring perpetual liveness. This plan invokes no recovery and establishes no automatic T3 reconnect hook; ambiguous liveness requires status inspection.';
 
 export function standaloneStep(config: FactoryConfig, role: string, selector: string, installation: string): StartupStep {

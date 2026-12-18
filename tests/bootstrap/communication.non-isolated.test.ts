@@ -23,7 +23,7 @@ it('renders common and only applicable role rules in JSON and every text format'
     expect(status.communicationRules).toEqual(expected);
     const text = rendered(source);
     for (const rule of renderedRules) expect(text.split(rule.text).length - 1).toBe(expected.includes(rule) ? 1 : 0);
-    for (const output of [source, text]) expect(output.split('docs/coordinator-entry.md#tool-cancellation')).toHaveLength(2);
+    for (const output of [source, text]) expect(output.split('docs/adr/active/contain-interrupted-thread-sends-at-the-briefing-boundary.md#decision')).toHaveLength(2);
     expect(text).toContain(`Communication languages: replies ${role === 'supervisor' ? 'ru' : 'en'}; agents en; artifacts en.`);
   }
 });
@@ -111,7 +111,7 @@ it('derives urgent task message guidance from priority flags for every role and 
   }
 });
 
-it('requests coordinator evidence when no workflow entry or coordinating role exists', () => {
+it('reports when no workflow entry or coordinating role exists', () => {
   const config = configuration();
   delete config.workflow;
   for (const role of Object.values(config.roles)) {
@@ -119,5 +119,5 @@ it('requests coordinator evidence when no workflow entry or coordinating role ex
   }
   const context = startupInputs(config, 'supervisor', config.id);
   expect(communicationRules(context).communicationRules.find(rule => rule.id === 'relay')?.text)
-    .toContain('Confirm the registered coordinator recipient before sending.');
+    .toContain('No workflow recipient is configured.');
 });

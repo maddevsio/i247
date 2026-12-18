@@ -1,7 +1,7 @@
 import { incompatibleOrcaPlan, orcaDiagnostics, orcaLegacyPlanConflict, orcaRuntimeReady, orcaStartupRetry, renderOrcaReport } from '../ade/orca/startup-guidance.js';
 import { callerGuidance } from '../ade/guidance.js';
 import { observeLocalOrca, resolveCaller, type Caller } from '../ade/caller.js';
-import { observeLocalT3, t3StartupPrerequisite, t3TargetMismatch } from '../ade/t3/startup-guidance.js';
+import { observeLocalT3, t3StartupPrerequisite, t3TargetMismatch, type T3StandaloneLaunch } from '../ade/t3/startup-guidance.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { configCommandFlag, selectedConfigSource } from '../config/source.js';
 import { resolve } from 'node:path';
@@ -33,8 +33,7 @@ export interface StartupStep {
   retry?: string;
   mismatch?: { id: string; declaredBackend: Backend; selectedADE: Backend; audience: string[] };
   disabledSchedules?: { id: string; backend: Backend; audience: string[] }[];
-  hostAction?: { tool: 't3_thread_launch'; role: string; profile: FactoryConfig['profiles'][string];
-    clientRequestId: string; bindingKey: string; root: string };
+  hostAction?: T3StandaloneLaunch;
 }
 export const step = (name: string, checked: string, next: string): StartupStep => ({ step: name, checked, next });
 
@@ -85,7 +84,7 @@ async function planStartup(config: FactoryConfig, selector: string, caller: Call
 function inspectUnlaunchedStartup(config: FactoryConfig, selector: string, caller: Caller) {
   const admission = startupAdmission(config, selector);
   if (typeof admission !== 'string') return admission;
-  return callerGuidance(caller, selector ? ` ${selector}` : '').planning;
+  return callerGuidance(caller, ` ${selector}`).planning;
 }
 
 async function planNative(config: FactoryConfig, selector: string, backend: Backend, plan: () => StartupStep | Promise<StartupStep>,

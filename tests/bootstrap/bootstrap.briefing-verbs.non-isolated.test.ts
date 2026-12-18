@@ -114,7 +114,8 @@ it('keeps command grants and supervisor sections with renamed roles and explicit
     const actual = readStartupBriefing(startupContext(renamed, after, 'example'));
     expect(actual.commands).toEqual(expected.commands);
     expect(actual.supervision).toEqual(JSON.parse(JSON.stringify(expected.supervision).replaceAll('--role supervisor', `--role ${after}`)));
-    expect(actual.communicationRules).toEqual(expected.communicationRules);
+    expect(actual.communicationRules).toEqual(expected.communicationRules.map(rule => rule.id === 'relay'
+      ? { ...rule, text: rule.text.replace('recipient for coordinator', 'recipient for dispatcher') } : rule));
     if (before === 'supervisor') {
       expect(actual.supervision?.startup.start).toContain(`--role ${after}`);
       expect(actual.supervision?.findings.command).toContain(`--role ${after}`);
