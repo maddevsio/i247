@@ -9,7 +9,7 @@ import { orcaChatProfile } from './chat-profile.js';
 import type { FactoryConfig } from '../../config/config.js';
 import { orcaIntervalCron, transferSchedule, type PortableDeclaration } from '../../config/schedule-config.js';
 import { coreStore } from '../../config/state/core-store.js';
-import type { ScheduleObservation } from '../../config/state/schema.js';
+import type { CoreState, ScheduleObservation } from '../../config/state/schema.js';
 import { secondsPerMinute } from '../../model/time-units.js';
 import { invocationConfigFlag } from '../../config/source.js';
 import { effectiveScheduleRevision } from '../../schedules/schedule-revision.js';
@@ -35,7 +35,9 @@ export function orcaStartupWorkspace(host: Host, root: string) {
 
 type Context = { config: FactoryConfig; installation: string; cli: string; host: Host; launcher?: string; retry?: string };
 type Target = { id: string; schedule: PortableDeclaration; workspace: string; session?: string; recordedTimer?: string };
-type Result = { next?: string; launch?: true; session?: string; timer?: Timer; runs?: Run[]; ready?: true };
+type TimerNext = { next?: string; ready?: true };
+type Result = { next?: string; launch?: true; timer?: Timer; session?: never; runs?: never; ready?: never }
+  | (TimerNext & { timer: Timer; session: string; runs: Run[]; launch?: never });
 
 function timerGuidance(ctx: Context, target: Target): WorkspaceTimerTarget {
   const { installation, cli, config } = ctx;
@@ -106,13 +108,18 @@ function verifyTimerSession(ctx: Context, target: Target, timer: Timer, runs: Ru
   }
   const observed = orcaChatProfile(session, target.workspace);
   const evidence = { timer, session, runs };
-  if (!isDeepStrictEqual(observed, guidance.profile)) return { ...evidence,
-    next: `Profile mismatch in exact reuse chat ${session}. Expected ${JSON.stringify(guidance.profile)}. Observed ${JSON.stringify(observed ?? null)}. Set the model and effort in that chat, select Speed Fast for serviceTier priority when configured, and rerun ${guidance.retry} for readback. Keep the timer disabled until verified.` };
+  if (!isDeepStrictEqual(observed, guidance.profile)) return { timer,
+    next: profileMismatch(timer, session, observed, guidance) };
   if (!target.session) return evidence;
   return { ...evidence, ...workingTimer(target, evidence, guidance, schedulePrecheck(ctx.config, target.id, ctx.cli)) };
 }
 
-function workingTimer(target: Target, evidence: { timer: Timer; session: string }, { cli, retry }: WorkspaceTimerTarget, precheck: string): Result {
+function profileMismatch(timer: Timer, session: string, observed: ReturnType<typeof orcaChatProfile>, guidance: WorkspaceTimerTarget) {
+  const hold = timer.enabled ? `Disable automation ${timer.id} before continuing.` : `Keep automation ${timer.id} disabled until verified.`;
+  return `Profile mismatch in exact reuse chat ${session}. Expected ${JSON.stringify(guidance.profile)}. Observed ${JSON.stringify(observed ?? null)}. ${hold} Set the model and effort in that chat, select Speed → Fast for serviceTier priority when configured, and rerun ${guidance.retry} for readback.`;
+}
+
+function workingTimer(target: Target, evidence: { timer: Timer; session: string }, { cli, retry }: WorkspaceTimerTarget, precheck: string): TimerNext {
   const { timer, session } = evidence;
   const prompt = target.schedule.contents.prompt;
   if (timer.prompt !== prompt || timer.precheck?.command !== precheck) {
@@ -125,16 +132,15 @@ function workingTimer(target: Target, evidence: { timer: Timer; session: string 
   return { ready: true };
 }
 
-export function portableOrcaReceipt(config: FactoryConfig, id: string, schedule: PortableDeclaration, owner: string, session: string, cli: string): ScheduleObservation | undefined {
-  const state = coreStore(config).read();
-  if (!state || !schedule.enabled) return;
+export function portableOrcaReceipt(config: FactoryConfig, state: CoreState, id: string, schedule: PortableDeclaration,
+  owner: string, session: string, cli: string): ScheduleObservation | undefined {
   const host = inspectOrcaStartup(cli);
   const workspace = orcaStartupWorkspace(host, config.root);
   if (!workspace) return;
   const previous = Object.values(state.schedules ?? {}).find(row => row.scheduleId === id && row.backend === 'orca');
   const result = inspectPortableTimer({ config, installation: state.installation.id, cli, host },
     { id, schedule, workspace, session, recordedTimer: previous?.schedulerId });
-  if (!result.ready || !result.timer) return;
+  if (!result.ready) return;
   const { timer } = result;
   return { installationId: state.installation.id, scheduleId: id, backend: 'orca', schedulerId: timer.id,
     orcaCli: cli, observedAt: new Date().toISOString(), source: 'Verified Orca Workspace Automation Chat + Reuse', availability: 'observed',
@@ -147,8 +153,7 @@ export function portableOrcaReceipt(config: FactoryConfig, id: string, schedule:
 export function admitPortableOrca(config: FactoryConfig, id: string) {
   const state = coreStore(config).read();
   const declared = config.scheduling?.schedules[id];
-  const receipt = Object.values(state?.schedules ?? {}).find(row => row.scheduleId === id && row.backend === 'orca'
-    && row.source === 'Verified Orca Workspace Automation Chat + Reuse');
+  const receipt = recordedWorkspaceTimer(state, id);
   if (declared?.backend !== 'ade' && !receipt?.configAdeOverride) return false;
   if (!receipt || receipt.installationId !== state?.installation.id) {
     throw new VerbRefusal('Orca scheduled run requires a verified workspace timer receipt.');
@@ -158,6 +163,11 @@ export function admitPortableOrca(config: FactoryConfig, id: string) {
   verifyPortableAdmission(config, id, schedule, receipt);
   if (!portableAdmissionOpen(config)) throw new VerbRefusal('Orca scheduled run skipped by STOP.');
   return true;
+}
+
+function recordedWorkspaceTimer(state: CoreState | undefined, id: string) {
+  return Object.values(state?.schedules ?? {}).find(row => row.scheduleId === id && row.backend === 'orca'
+    && row.source === 'Verified Orca Workspace Automation Chat + Reuse');
 }
 
 function portableAdmissionOpen(config: FactoryConfig) {

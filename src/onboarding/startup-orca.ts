@@ -135,19 +135,19 @@ function observePortableRoleTimer(ctx: Context, role: Role, row: Evidence,
   const timer = inspectPortableTimer({ ...ctx, cli: ctx.cliPath },
     { id, schedule, workspace: plan.workspaceId, session: role.binding.session?.sessionId, recordedTimer: ctx.portable?.timerIds.get(id) });
   const evidence = { ...row, workspaceId: plan.workspaceId, automationId: timer.timer?.id };
-  if (!timer.session || !timer.timer || (timer.next && !role.binding.session)) {
+  if (!timer.session) {
     return { ...evidence, action: timer.launch ? 'launch' : row.action, next: timer.next };
   }
   const verified = verifyChat(ctx, role, evidence, plan, timer.session);
   if (!verified.binding) return verified;
   const apply = `${ctx.launcher} schedule apply${invocationConfigFlag(ctx.config)} --id ${id} --role ${schedule.owner} --session <actual-owner-session>`;
   return { ...verified, recurring: schedule.contents.prompt, runs: scheduledRuns(timer), next: timer.next
-    ?? (timer.ready ? `Run ${apply}${ctx.override ? ' --override-config-ade' : ''} to verify and retain the timer receipt.` : undefined) };
+    ?? `Run ${apply}${ctx.override ? ' --override-config-ade' : ''} to verify and retain the timer receipt.` };
 }
 
-function scheduledRuns(timer: ReturnType<typeof inspectPortableTimer>) {
-  return (timer.runs ?? []).filter(run => run.status === 'completed' && run.trigger === 'scheduled' && run.chatSessionId === timer.session)
-    .map(run => ({ id: run.id, origin: run.trigger, sessionId: timer.session!, turn: 'completed' }));
+function scheduledRuns(timer: Extract<ReturnType<typeof inspectPortableTimer>, { session: string }>) {
+  return timer.runs.filter(run => run.status === 'completed' && run.trigger === 'scheduled' && run.chatSessionId === timer.session)
+    .map(run => ({ id: run.id, origin: run.trigger, sessionId: timer.session, turn: 'completed' }));
 }
 
 function initialEvidence(role: Role, managed: ReturnType<typeof managedRoute>): Evidence {

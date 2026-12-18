@@ -1,0 +1,137 @@
+import { caller, chatProfile, completeRun, configure, invoke, fixture, host, profile, role, session, startup, timerId, workspace } from '../fixtures/onboarding/startup-native.js';
+import { expect, it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { stringify } from 'yaml';
+import { loadConfig } from '../../src/config/file.js';
+import { saveObservation } from '../../src/schedules/schedule-observations.js';
+import { coreStore } from '../../src/config/state/core-store.js';
+import { registerBinding } from '../../src/config/state/bindings.js';
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
+
+it('holds a portable timer on missing or contradictory host readback', async () => {
+  configure('ade');
+  caller('orca');
+  host.worktrees = { truncated: true, worktrees: [] };
+  expect((await startup()).next).toContain('exact project root');
+  host.worktrees = { truncated: false, worktrees: [] };
+  expect((await startup()).next).toContain('exact project root');
+  host.worktrees = { truncated: false, worktrees: [{ id: workspace, path: fixture.root, hostId: 'local', isArchived: false, isBare: false }] };
+  host.automationIndexAvailable = false;
+  expect((await startup()).next).toContain('complete Orca automation inventory');
+  host.automationIndexAvailable = true;
+  const name = `i247:${coreStore(fixture.config).read()!.installation.id}:${role}`;
+  host.timers = [{ id: timerId, name }, { id: 'duplicate', name }];
+  expect((await startup()).next).toContain('reconcile the existing workspace automation identity');
+  host.timers.pop();
+  host.readback.workspaceId = 'another-workspace';
+  expect((await startup()).next).toContain('did not confirm the configured local workspace');
+  Object.assign(host.readback, { workspaceId: workspace, surface: 'terminal', enabled: true });
+  expect((await startup()).next).toContain('before correcting Chat and Reuse session');
+  host.readback.enabled = false;
+  expect((await startup()).next).toContain('Rerun');
+  Object.assign(host.readback, { surface: 'chat', rrule: '*/10 * * * *' });
+  expect((await startup()).next).toContain('reconcile the YAML cadence');
+  host.readback.rrule = '*/5 * * * *';
+  host.runs = [{ ...completeRun('manual'), automationId: 'foreign-timer' }];
+  expect((await startup()).next).toContain('Verify the run history');
+  host.runs = [{ ...completeRun('manual'), status: 'failed' }];
+  expect((await startup()).next).toContain('Reconcile the existing run and reuse chat');
+  host.runs = [completeRun('manual')];
+  host.chatRead = undefined;
+  expect((await startup()).next).toContain('Verify the native role chat');
+});
+
+it('finds a regular role chat by its exact discovery prompt without provisioning a disabled timer', async () => {
+  configure('ade', false);
+  caller('orca');
+  host.orcaAgents = { truncated: true, agents: [] };
+  expect((await startup()).next).toContain('complete Orca chat inventory');
+  host.orcaAgents = { truncated: false, agents: [] };
+  const launched = (await startup()).orcaPlan?.roles[0];
+  expect(launched).toMatchObject({ action: 'launch', next: asymmetric.stringContaining('same discovery prompt') });
+  expect(launched?.next).not.toContain('automations create');
+  host.orcaAgents = { truncated: false, agents: [{ kind: 'chat', agent: 'codex', orcaSessionId: session, worktreeId: workspace }] };
+  host.chatReply = { kind: 'other' };
+  expect((await startup()).next).toContain('Read the existing Orca chats');
+  host.chatReply = { kind: 'chat', orcaSessionId: session, entries: [{ role: 'user', text: launched?.prompt }] };
+  expect((await startup()).next).toContain('Verify the profile in Orca chat');
+  host.orcaAgents = { truncated: false, agents: [session, 'different-chat'].map(orcaSessionId =>
+    ({ kind: 'chat', agent: 'codex', orcaSessionId, worktreeId: workspace })) };
+  expect((await startup()).next).toContain('Multiple chats');
+  host.orcaAgents = { truncated: false, agents: [{ kind: 'chat', agent: 'codex', orcaSessionId: session, worktreeId: workspace }] };
+  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: profile.options.serviceTier });
+  expect((await startup()).orcaPlan?.roles[0]).toMatchObject({ action: 'bind' });
+  registerBinding(fixture.config, role, session, 'verified fixture', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
+  expect((await startup()).orcaPlan?.roles[0]).toMatchObject({ action: 'reuse' });
+});
+
+it('keeps a different backend receipt visible and refuses overriding a role onto it', async () => {
+  configure('ade');
+  const config = loadConfig(fixture.path);
+  const state = coreStore(config).read()!;
+  saveObservation(config, { installationId: state.installation.id, scheduleId: 'tick', backend: 'orca',
+    schedulerId: 'old-orca-timer', observedAt: new Date().toISOString(), source: 'fixture Orca timer',
+    availability: 'observed', enabled: true, nextRunAt: null, ownerSession: session,
+    recipients: { [role]: session }, acceptedRevision: null, timing: null, contents: null });
+  expect(await startup('--ade', 't3')).toMatchObject({ step: 'ade-schedule-conflict' });
+  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', 'actual-t3-thread',
+    '--override-config-ade'])).rejects.toThrow('Verify the actual owner ADE binding');
+  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', 'actual-t3-thread']))
+    .rejects.toThrow('Verify the schedule owner and recipient bindings');
+  registerBinding(config, role, 'actual-t3-thread', 'fixture T3 receipt');
+  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', 'actual-t3-thread']))
+    .rejects.toThrow('foreign backend receipt');
+  configure('ade', false);
+  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', 'actual-t3-thread']))
+    .rejects.toThrow('requires enabled intent');
+});
+
+it('refuses an Orca apply without exact chat readback and rejects admission without a retained receipt', async () => {
+  configure('ade');
+  const config = loadConfig(fixture.path);
+  registerBinding(config, role, session, 'fixture chat', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
+  await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('requires a verified workspace timer receipt');
+  host.worktrees = { truncated: true, worktrees: [] };
+  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session]))
+    .rejects.toThrow('readback is incomplete');
+});
+
+it('surfaces unsupported role providers before offering a timer creation step', async () => {
+  configure('ade');
+  const config = loadConfig(fixture.path);
+  config.profiles.worker.provider = 'opencode';
+  writeFileSync(fixture.path, stringify(config));
+  caller('orca');
+  expect((await startup()).next).toContain('dispatcher uses opencode');
+});
+
+it('preserves a configured absence of schedules when the global override is explicit', async () => {
+  const result = await startup('--ade', 't3', '--override-config-ade');
+  expect(result).toMatchObject({ step: 'standalone-launch', forcedADE: 't3', nativeSchedules: [] });
+  expect(await invoke(['startup', '--ade', 't3', '--override-config-ade'], 'text')).toContain('recheck: i247 startup');
+});
+
+it('discloses a disabled foreign declaration while completing T3 startup for the remaining config', async () => {
+  configure('orca', false);
+  caller('t3');
+  const config = loadConfig(fixture.path);
+  registerBinding(config, role, 'actual-t3-thread', 'fixture T3 receipt');
+  expect(await startup()).toMatchObject({ step: 'schedules', disabledSchedules: [{ id: 'tick', backend: 'orca' }] });
+  config.scheduling!.schedules.digest.enabled = false;
+  writeFileSync(fixture.path, stringify(config));
+  expect(await startup()).toMatchObject({ step: 'done', disabledSchedules: [{ id: 'tick', backend: 'orca' }] });
+  configure('ade', false);
+  expect(await invoke(['schedule', 'status'], 'text')).toContain('Intentionally disabled');
+  await expect(invoke(['schedule', 'status', '--override-config-ade'])).rejects.toThrow('only with schedule apply');
+});
+
+it('identifies a foreign owner pin without taking a delegate binding as a standalone role', async () => {
+  configure('ade');
+  const config = loadConfig(fixture.path);
+  config.roles.worker = { ...config.roles.dispatcher };
+  const topology = { ...config.topology, actors: { ...config.topology.actors, worker: { placement: 'delegate', parent: role } } };
+  config.scheduling!.schedules.tick.owner = 'worker';
+  config.scheduling!.threads.worker = 'pinned-t3-owner';
+  writeFileSync(fixture.path, stringify({ ...config, topology }));
+  expect(await startup('--ade', 'orca')).toMatchObject({ step: 'ade-binding-conflict', checked: asymmetric.stringContaining('tick: worker is bound to t3') });
+});
