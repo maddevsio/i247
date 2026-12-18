@@ -1,5 +1,6 @@
 import { caller, chatProfile, completeRun, configure, invoke, fixture, host, profile, role, session, startup, timerId, updateStartupConfig, workspace } from '../fixtures/onboarding/startup-native.js';
 import { expect, it } from 'vitest';
+import type { FactoryConfig } from '../../src/config/config.js';
 import { loadConfig } from '../../src/config/file.js';
 import { saveObservation } from '../../src/schedules/schedule-observations.js';
 import { coreStore } from '../../src/config/state/core-store.js';
@@ -120,17 +121,6 @@ it('discloses a disabled foreign declaration while completing T3 startup for the
   await expect(invoke(['schedule', 'status', '--override-config-ade'])).rejects.toThrow('only with schedule apply');
 });
 
-it('identifies a foreign owner pin without taking a delegate binding as a standalone role', async () => {
-  configure('ade');
-  updateStartupConfig(config => {
-    config.roles.worker = { ...config.roles.dispatcher };
-    config.scheduling!.schedules.tick.owner = 'worker';
-    config.scheduling!.threads.worker = 'pinned-t3-owner';
-    return { ...config, topology: { ...config.topology, actors: { ...config.topology.actors, worker: { placement: 'delegate', parent: role } } } };
-  });
-  expect(await startup('--ade', 'orca')).toMatchObject({ step: 'ade-binding-conflict', checked: asymmetric.stringContaining('tick: worker is bound to t3') });
-});
-
 it('does not infer the backend of a disabled portable schedule before a role is bound', async () => {
   configure('ade', false);
   expect(JSON.parse(await invoke(['schedule', 'status']))).toMatchObject({
@@ -138,11 +128,28 @@ it('does not infer the backend of a disabled portable schedule before a role is 
   });
 });
 
-it('reports two portable timers for one standalone role as unsupported at the public entry point', async () => {
+const invalidConfigurations = [
+  {
+    backend: 'orca', step: 'ade-binding-conflict', message: 'tick: worker is bound to t3',
+    update(config: FactoryConfig) {
+      config.roles.worker = { ...config.roles.dispatcher };
+      config.scheduling!.schedules.tick.owner = 'worker';
+      config.scheduling!.threads.worker = 'pinned-t3-owner';
+      return { ...config, topology: { ...config.topology, actors: { ...config.topology.actors, worker: { placement: 'delegate', parent: role } } } };
+    },
+  },
+  {
+    backend: 't3', step: 'config-check', message: 'one recurring prompt per standalone audience role',
+    update(config: FactoryConfig) {
+      config.scheduling!.schedules.second = { ...config.scheduling!.schedules.tick };
+    },
+  },
+];
+
+it.each(invalidConfigurations)('reports $step for unsupported native configuration in $backend', async test => {
   configure('ade');
-  updateStartupConfig(config => { config.scheduling!.schedules.second = { ...config.scheduling!.schedules.tick }; });
-  expect(await startup('--ade', 't3')).toMatchObject({ step: 'config-check',
-    checked: asymmetric.stringContaining('one recurring prompt per standalone audience role') });
+  updateStartupConfig(test.update);
+  expect(await startup('--ade', test.backend)).toMatchObject({ step: test.step, checked: asymmetric.stringContaining(test.message) });
 });
 
 it('preserves legacy plan parsing before any portable schedule has been configured', async () => {
