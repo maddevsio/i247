@@ -41,6 +41,7 @@ export function resolveScheduleDeclarations(config: Pick<FactoryConfig, 'roles' 
     throw new ConfigValidationError(error.problems.map(problem => ({ ...problem, path: `scheduling.schedules.${problem.path}` })));
   }
   const graph = resolveExecutionTopology(config.roles, config.topology);
+  const portableAudiences = new Set<string>();
   for (const [id, entry] of Object.entries(parsed.data)) {
     const path = `scheduling.schedules.${id}`;
     reference(graph.actors, entry.owner, 'schedule owner role', `${path}.owner`);
@@ -51,6 +52,14 @@ export function resolveScheduleDeclarations(config: Pick<FactoryConfig, 'roles' 
     });
     if (entry.backend === 't3' && entry.contents.kind === 'context') {
       reference(config.context, entry.contents.reference, 'schedule context', `${path}.contents.reference`);
+    }
+    if (entry.backend === 'ade') {
+      const [audience] = entry.audience;
+      if (graph.actors[audience].placement !== 'standalone' || portableAudiences.has(audience)) {
+        configProblem(`${path}.audience`, 'Portable schedules require one recurring prompt per standalone audience role',
+          'A standalone role without another portable schedule', []);
+      }
+      portableAudiences.add(audience);
     }
   }
   return parsed.data;

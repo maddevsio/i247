@@ -5,6 +5,7 @@ const text = z.string().min(1);
 const inventory = z.object({ automations: z.array(z.object({ id: text, name: text, workspaceId: text.nullish() })) });
 const timer = z.object({ automation: z.object({
   id: text, bot: z.unknown().optional(), surface: text.nullish(), reuseSession: z.boolean().nullish(), workspaceMode: text.nullish(),
+  nextRunAt: z.int().nonnegative().nullish(), name: text.optional(),
   workspaceId: text.nullish(), agentId: text.nullish(), rrule: text, timezone: text, prompt: z.string(), enabled: z.boolean(),
 }) });
 const runs = z.object({ runs: z.array(z.object({
@@ -15,6 +16,12 @@ const runs = z.object({ runs: z.array(z.object({
 const chat = z.object({ kind: z.literal('chat'), orcaSessionId: text,
   places: z.tuple([z.object({ kind: z.literal('chat'), hostId: z.literal('local'), agent: text, worktreeId: text })]),
 });
+const worktrees = z.object({ truncated: z.boolean(), worktrees: z.array(z.object({
+  id: text, path: text, hostId: text, isArchived: z.boolean(), isBare: z.boolean(),
+})) });
+const agents = z.object({ truncated: z.boolean(), agents: z.array(z.object({
+  kind: text, agent: text.nullish(), orcaSessionId: text.nullish(), worktreeId: text,
+})) });
 const transcript = z.object({ kind: z.literal('chat'), orcaSessionId: text,
   entries: z.array(z.object({ role: text.optional(), text: z.string().optional() })),
 });
@@ -28,9 +35,11 @@ export function inspectOrcaStartup(cli: string) {
     catch { return undefined; }
   }
   return {
+    worktrees: () => read(worktrees, ['worktree', 'list']),
     inventory: () => read(inventory, ['automations', 'list'])?.automations,
     timer: (id: string) => read(timer, ['automations', 'show', id])?.automation,
     runs: (id: string) => read(runs, ['automations', 'runs', '--id', id])?.runs,
+    agents: (workspace: string) => read(agents, ['agent', 'list', '--worktree', `id:${workspace}`]),
     chat: (id: string) => read(chat, ['agent', 'show', id]),
     transcript: (id: string) => read(transcript, ['agent', 'read', id, '--limit', '100']),
     help: (args: string[]) => probe(cli, [...args, '--environment', 'local', '--help'], process.cwd(), timeoutMs),

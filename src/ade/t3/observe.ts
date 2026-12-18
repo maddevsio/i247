@@ -9,7 +9,7 @@ const saturday = 6;
 const scheduleSnapshot = z.object({
   timeZone: z.string().min(1),
   tasks: z.array(z.object({
-    id, title: z.string(), prompt: z.string(), enabled: z.boolean(), projectId: id, threadId: id.nullable(),
+    id, nextRunAt: z.iso.datetime().nullish(), title: z.string(), prompt: z.string(), enabled: z.boolean(), projectId: id, threadId: id.nullable(),
     threadMode: z.enum(['new_thread', 'continue', 'fresh_session']).optional(),
     schedule: z.discriminatedUnion('type', [
       z.object({ type: z.literal('interval'), everyMs: z.int().positive() }),

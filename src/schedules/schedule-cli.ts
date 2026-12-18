@@ -16,7 +16,7 @@ import type { FactoryConfig } from '../config/config.js';
 const schedulePositionals = 2;
 
 function renderStatus(result: ReturnType<typeof scheduleStatus>) {
-  const plans = result.schedules.filter(row => row.desired.backend === 't3').map(row =>
+  const plans = result.schedules.filter(row => (row.effectiveBackend ?? row.desired.backend) === 't3').map(row =>
     `${row.id}: owner ${row.desired.owner}; audience ${row.desired.audience.join(', ')}; expected ${row.expected}\nmodel input: ${row.procedure.modelInput}\n${row.procedure.steps.join('\n')}`);
   const context = plans.length ? [`installation: ${result.installationId ?? 'unknown'}; desired revision: ${result.desiredRevision ?? 'unknown'}`] : [];
   const observed = result.loop.observation;
@@ -24,7 +24,9 @@ function renderStatus(result: ReturnType<typeof scheduleStatus>) {
     ...(observed.firstSuccess ? [`First successful pass at ${observed.firstSuccess}`] : [])] : [];
   const failure = observed?.failure;
   const pass = failure ? [`i247 Scheduler pass failed ${failure.count} consecutive time(s) · ${failure.at} · ${failure.reason}`] : [];
-  return [renderScheduleHealth(result), ...runtime, ...pass, ...context, ...plans, ...(plans.length ? [result.hint] : [])].filter(Boolean).join('\n') + '\n';
+  const native = result.schedules.filter(row => row.desired.backend === 'ade').flatMap(row =>
+    row.observations.map(observed => `${row.id}: ${observed.backend} timer ${observed.schedulerId} · observed ${observed.observedAt}`));
+  return [renderScheduleHealth(result), ...native, ...runtime, ...pass, ...context, ...plans, ...(plans.length ? [result.hint] : [])].filter(Boolean).join('\n') + '\n';
 }
 
 function bindFromFile(config: FactoryConfig, values: CliContext['values']) {
@@ -37,6 +39,7 @@ function bindFromFile(config: FactoryConfig, values: CliContext['values']) {
 }
 
 function previewOptions(command: string, values: CliContext['values']) {
+  if (values['override-config-ade'] && command !== 'apply') throw new VerbRefusal('--override-config-ade is available only with schedule apply.');
   const focused = command === 'run' && values['dry-run'] && values.id;
   if ((values.force || values.diagnostics || values.override !== undefined) && !focused) {
     throw new VerbRefusal('--force, --diagnostics and --override require schedule run --id with --dry-run');

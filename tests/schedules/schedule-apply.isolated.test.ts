@@ -320,3 +320,37 @@ it('recognizes a registered host ID whose project, title and prompt have since d
   await expect(apply()).rejects.toThrow('differs: projectId, prompt');
   expect(write).not.toHaveBeenCalled();
 });
+
+it('reuses a portable T3 continuation with the configured service tier and retains its host receipt', async () => {
+  configure({ backend: 'ade' });
+  tasks = [{ ...matching, nextRunAt: new Date(Date.now() + 300_000).toISOString() }];
+  const modelSelection = { instanceId: 'codex', model: 'configured', options: [
+    { id: 'reasoningEffort', value: 'high' }, { id: 'serviceTier', value: 'default' }, { id: 'otherHostDefault', value: true },
+  ] };
+  observe.mockImplementation(async () => ({ ...snapshot(), thread: { ...thread, modelSelection } }));
+  await diagnose();
+  expect(JSON.parse(output)).toMatchObject({ status: 'unrecorded', candidates: [{ task: { id: matching.id } }] });
+  await apply();
+  expect(write).not.toHaveBeenCalled();
+  await cli(['schedule', 'status']);
+  const status = JSON.parse(output);
+  expect(status.schedules[0]).toMatchObject({ effectiveBackend: 't3', status: 'active',
+    observations: [{ schedulerId: matching.id, nextRunAt: tasks[0].nextRunAt }] });
+  await diagnose();
+  expect(JSON.parse(output)).toMatchObject({ status: 'match', candidates: [{ task: { id: matching.id } }] });
+  modelSelection.options[0].value = 'medium';
+  await diagnose();
+  expect(JSON.parse(output)).toMatchObject({ status: 'mismatch', next: asymmetric.stringContaining('T3 profile mismatch') });
+});
+
+it('forces an Orca declaration onto the verified T3 binding and reports its receipt without a caller', async () => {
+  configure({ backend: 'orca' });
+  const modelSelection = { instanceId: 'codex', model: 'configured', options: [{ id: 'reasoningEffort', value: 'high' }] };
+  tasks = [matching];
+  observe.mockImplementation(async () => ({ ...snapshot(), thread: { ...thread, modelSelection } }));
+  await cli(['schedule', 'apply', '--id', 'wakeup', '--role', owner, '--session', ownerThread, '--override-config-ade']);
+  expect(write).not.toHaveBeenCalled();
+  await cli(['schedule', 'status']);
+  expect(JSON.parse(output).schedules[0]).toMatchObject({ effectiveBackend: 't3', declaredBackend: 'orca',
+    observations: [{ schedulerId: matching.id, configAdeOverride: true }] });
+});

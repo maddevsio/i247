@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
 import { VerbRefusal } from '../../model/verb-refusal.js';
 import { invocationConfigFlag } from '../../config/source.js';
 import type { FactoryConfig } from '../../config/config.js';
@@ -34,6 +36,10 @@ async function inspect(config: FactoryConfig, row: Row): Promise<Report> {
   catch (error) { return { id: row.id, status: 'unbound', next: (error as Error).message }; }
   try {
     const observation = await observeT3ScheduleDestination(threadId);
+    if (row.desired.backend === 'ade') {
+      const mismatch = portableTargetMismatch(config, row, observation);
+      if (mismatch) return { id: row.id, status: 'mismatch', next: mismatch };
+    }
     return classify(config, row, t3SchedulePlan(config.id, row, observation), observation.environmentId);
   } catch (error) {
     const message = (error as Error).message;
@@ -42,14 +48,37 @@ async function inspect(config: FactoryConfig, row: Row): Promise<Report> {
   }
 }
 
+function portableTargetMismatch(config: FactoryConfig, row: Row, observed: Awaited<ReturnType<typeof observeT3ScheduleDestination>>) {
+  if (config.t3?.environmentId && config.t3.environmentId !== observed.environmentId) {
+    return `The recorded thread is visible in T3 environment ${observed.environmentId}; expected ${config.t3.environmentId}.`;
+  }
+  const actor = row.recipients[0].role;
+  const profile = config.profiles[config.roles[actor].profile];
+  const { instanceId, model, options } = observed.thread.modelSelection;
+  const requested = { ...profile.options, ...(profile.effort && { reasoningEffort: profile.effort }) };
+  const parsed = z.array(z.object({ id: z.string(), value: z.unknown() })).safeParse(options);
+  const actual = Object.fromEntries((parsed.data ?? []).map(option => [option.id, option.value]));
+  const matching = Object.entries(requested).every(([id, value]) => isDeepStrictEqual(actual[id], value));
+  if (instanceId !== profile.provider || model !== profile.model || !matching) {
+    return `T3 profile mismatch for ${actor}. Expected ${JSON.stringify(profile)}; thread reports ${JSON.stringify(observed.thread.modelSelection)}.`;
+  }
+}
+
 export function selectT3Schedule(config: FactoryConfig, id: string, status = scheduleStatus(config)) {
-  const row = status.schedules.find(entry => entry.id === id && entry.desired.backend === 't3');
+  const row = status.schedules.find(entry => entry.id === id && (entry.effectiveBackend ?? entry.desired.backend) === 't3');
   if (!row) throw new VerbRefusal(`No configured T3 schedule with ID ${id}; inspect scheduling.schedules in i247 config reference.`);
   return row;
 }
 
 export function inspectT3Schedules(config: FactoryConfig, rows: Row[]) {
-  return Promise.all(rows.map(row => inspect(config, row)));
+  return Promise.all(rows.map(async row => {
+    const report = await inspect(config, row);
+    const task = report.candidates?.[0]?.task;
+    if (row.desired.backend === 'ade' && report.status === 'match' && task && !row.observations.some(value => value.schedulerId === task.id)) {
+      return { ...report, status: 'unrecorded', next: applyHint(config, row) };
+    }
+    return report;
+  }));
 }
 
 export function renderT3Schedule(report: Report) {

@@ -14,6 +14,7 @@ import { probe } from './process.js';
 import { startupAdmission, startupFactory } from './startup-factory.js';
 import { startupScheduleReport, targetedScheduleReport } from './startup-schedules.js';
 import { startupOrca, type OrcaStartupReport } from './startup-orca.js';
+import { nativeStartup, projectConfigADE } from './startup-native.js';
 import type { FactoryConfig } from '../config/config.js';
 
 type Backend = NonNullable<Caller['backend']>;
@@ -24,6 +25,10 @@ export interface StartupStep {
   orca?: { runtime: 'ready' | 'unknown'; caller: 'unverified' | 't3' | 'orca'; observation: string; config: string };
   planningHost?: PlanningHost;
   orcaPlan?: OrcaStartupReport;
+  forcedADE?: Backend;
+  retry?: string;
+  mismatch?: { id: string; declaredBackend: Backend; selectedADE: Backend; audience: string[] };
+  disabledSchedules?: { id: string; backend: Backend; audience: string[] }[];
   hostAction?: { tool: 't3_thread_launch'; role: string; profile: FactoryConfig['profiles'][string];
     clientRequestId: string; bindingKey: string; root: string };
 }
@@ -64,12 +69,17 @@ function startupContract(config: FactoryConfig, selector: string) {
   } catch (error) { return step('task-fields', `Task fields or priority mappings are unavailable for tasks.driver: ${config.tasks.driver}. Use labels with configured mappings for personal repositories, or native where GitHub supports native fields. ${String(error)}`, `i247 config check ${selector}`); }
 }
 
-function planStartup(config: FactoryConfig, selector: string, caller: Caller, command: string) {
+async function planStartup(config: FactoryConfig, selector: string, caller: Caller, command: string) {
+  if (command === 'startup' && caller.backend) {
+    return planNative(config, selector, caller.backend, () => {
+      const contract = startupContract(config, selector);
+      return contract ?? (caller.backend === 'orca' ? inspectOrca(config, selector, caller) : startupFactory(config, selector));
+    });
+  }
   const contract = startupContract(config, selector);
   if (contract) return contract;
   if (caller.backend === 'orca') {
-    return command === 'startup' ? inspectOrca(config, selector, caller)
-      : step('ade', 'Orca native chat and local runtime are verified. Inspect the current installation before requesting a launch.', `i247 state status ${selector}`);
+    return step('ade', 'Orca native chat and local runtime are verified. Inspect the current installation before requesting a launch.', `i247 state status ${selector}`);
   }
   if (command === 'startup' && caller.backend !== 't3') return inspectUnlaunchedStartup(config, selector);
   return startupFactory(config, selector);
@@ -81,6 +91,11 @@ function inspectUnlaunchedStartup(config: FactoryConfig, selector: string) {
   return step('ade-caller', 'The intended ADE is unverified. Rerun from a live host chat to verify the caller. For explicit local planning, add --ade t3 or --ade orca to the command below.', `i247 startup ${selector}`);
 }
 
+async function planNative(config: FactoryConfig, selector: string, backend: Backend, plan: () => StartupStep | Promise<StartupStep>, forced = false) {
+  const { disabled, refusal } = nativeStartup(config, backend, selector, forced);
+  return { ...(refusal ?? await plan()), ...(disabled.length && { disabledSchedules: disabled }) };
+}
+
 async function inspectOrca(config: FactoryConfig, selector: string, caller: Caller, plan?: string) {
   const admission = startupAdmission(config, selector);
   if (typeof admission !== 'string') return admission;
@@ -89,14 +104,16 @@ async function inspectOrca(config: FactoryConfig, selector: string, caller: Call
     : step('ade-runtime', host.reason!, `i247 startup --ade orca ${selector}`);
 }
 
-async function explicitStartup(path: string, backend: Backend, caller: Caller, plan?: string): Promise<StartupStep> {
+async function explicitStartup(path: string, backend: Backend, caller: Caller, options: { plan?: string; override: boolean; legacy: boolean }): Promise<StartupStep> {
   const host = backend === 'orca' ? observeExplicitOrca() : await observeLocalT3();
   const planningHost: PlanningHost = { backend, runtime: host.ready ? 'ready' : 'unknown',
     caller, config: path, observation: host.reason ?? 'Local Orca runtime is ready.',
     ...'environmentId' in host && { environmentId: host.environmentId } };
   const legacy = backend === 'orca' ? { orca: { runtime: planningHost.runtime, caller: caller.backend ?? 'unverified' as const,
     config: path, observation: planningHost.observation } } : {};
-  return { ...await planExplicitTarget(path, planningHost, 'command' in host ? host.command : undefined, plan), ...legacy, planningHost };
+  return { ...await planExplicitTarget(path, planningHost, 'command' in host ? host.command : undefined, options),
+    ...legacy, planningHost, ...(options.override && { forcedADE: backend,
+      retry: `i247 startup${configCommandFlag(path)} --ade ${backend} --override-config-ade` }) };
 }
 
 function observeExplicitOrca() {
@@ -113,14 +130,30 @@ async function observeLocalT3() {
   }
 }
 
-async function planExplicitTarget(path: string, host: PlanningHost, orca: string | undefined, plan?: string) {
+async function planExplicitTarget(path: string, host: PlanningHost, orca: string | undefined,
+  options: { plan?: string; override: boolean; legacy: boolean }) {
   const target = startupConfig(path, 'startup');
   if ('step' in target) return target;
   const admission = startupAdmission(target.config, target.selector);
   if (typeof admission !== 'string') return admission;
   host.installation = admission;
   if (host.runtime !== 'ready') return step('ade-runtime', host.observation, `i247 startup --ade ${host.backend} ${target.selector}`);
-  if (orca) return startupOrca(target.config, target.selector, admission, orca, host.caller, plan);
+  if (options.legacy && host.caller.backend === 't3' && Object.values(target.config.scheduling?.schedules ?? {}).some(row => row.backend === 'ade')) {
+    return step('ade-plan-conflict', 'The verified T3 caller cannot use an Orca plan for automatic portable startup.',
+      `Run i247 startup ${target.selector} from the selected ADE without --orca-plan.`);
+  }
+  if (options.override) {
+    try { target.config = projectConfigADE(target.config, host.backend); }
+    catch (error) { return step('ade-override-conflict', String(error), `Inspect the selected config with i247 config check ${target.selector}.`); }
+  }
+  return planNative(target.config, target.selector, host.backend, () => planReadyHost(target, host, admission, orca, options), options.override);
+}
+
+function planReadyHost(
+  target: { config: FactoryConfig; selector: string }, host: PlanningHost, admission: string, orca: string | undefined,
+  options: { plan?: string; override: boolean },
+) {
+  if (orca) return startupOrca(target.config, target.selector, admission, orca, host.caller, options.plan, options.override, true);
   const expected = target.config.t3?.environmentId;
   if (expected && expected !== host.environmentId) {
     return step('ade-target', `The selected config expects T3 environment ${expected}; the local host reports ${host.environmentId}.`,
@@ -134,9 +167,12 @@ export async function runStart({ command, values, output }: CliContext) {
   if (values.id) return targetedScheduleReport(path, values.id, output);
   const plan = values['orca-plan'] as string | undefined;
   if (values.ade === 't3' && plan) throw new VerbRefusal('--orca-plan requires Orca planning; remove it when using --ade t3');
-  const backend = (values.ade as Backend | undefined) ?? (plan ? 'orca' : undefined);
+  const requested = values.ade as Backend | undefined;
+  const override = values['override-config-ade'] === true;
+  if (override && !requested) throw new VerbRefusal('--override-config-ade requires explicit --ade t3 or --ade orca.');
+  const backend = requested ?? (plan ? 'orca' : undefined);
   const caller = resolveCaller();
-  const result = backend ? await explicitStartup(resolve(path ?? 'i247.yaml'), backend, caller, plan)
+  const result = backend ? await explicitStartup(resolve(path ?? 'i247.yaml'), backend, caller, { plan, override, legacy: !requested })
     : await inspectStartup(path, caller, command);
   if (path && ['schedules', 'done'].includes(result.step)) return startupScheduleReport(path, result, output);
   renderStartup(result, output);
@@ -145,12 +181,20 @@ export async function runStart({ command, values, output }: CliContext) {
 export function renderPlanningHost(result: StartupStep) {
   const host = result.planningHost;
   if (!host) return '';
-  return `config: ${host.config}\nade: ${host.backend}\nruntime: ${host.runtime} — ${host.observation}\ncaller: ${host.caller.backend ?? 'unverified'}\ncaller evidence: ${JSON.stringify(host.caller)}\ninstallation: ${host.installation ?? 'unverified'}\n`;
+  return `config: ${host.config}\nade: ${host.backend}${result.forcedADE ? ' (configuration override)' : ''}\nruntime: ${host.runtime} — ${host.observation}\ncaller: ${host.caller.backend ?? 'unverified'}\ncaller evidence: ${JSON.stringify(host.caller)}\ninstallation: ${host.installation ?? 'unverified'}\n`;
 }
 
 export function renderStartup(result: StartupStep, output: CliContext['output']) {
-  const host = renderPlanningHost(result);
-  output(result, () => `${host}checked: ${result.checked}\nstep: ${result.step}\nnext: ${result.next}\n${result.orcaPlan ? renderOrcaReport(result.orcaPlan) : ''}${result.hostAction ? `host-action: ${JSON.stringify(result.hostAction)}\n` : ''}${result.prompt ? `prompt:\n${result.prompt}\n` : ''}`);
+  const host = renderPlanningHost(result) + renderDisabledSchedules(result);
+  output(result, () => `${host}checked: ${result.checked}\nstep: ${result.step}\nnext: ${result.next}\n${renderStartupRetry(result)}${result.orcaPlan ? renderOrcaReport(result.orcaPlan) : ''}${result.hostAction ? `host-action: ${JSON.stringify(result.hostAction)}\n` : ''}${result.prompt ? `prompt:\n${result.prompt}\n` : ''}`);
+}
+
+export function renderStartupRetry(result: StartupStep) {
+  return result.retry ? `recheck: ${result.retry}\n` : '';
+}
+
+export function renderDisabledSchedules(result: StartupStep) {
+  return (result.disabledSchedules ?? []).map(row => `${row.id}: disabled · ${row.backend} · audience ${row.audience.join(', ')}\n`).join('');
 }
 
 function renderOrcaReport(report: OrcaStartupReport) {
