@@ -174,13 +174,16 @@ it.each(['observer', 'planner'])('plans the configured %s entrypoint with exact 
   ready();
   await withStartupFixture(async fixture => {
     graph(fixture, entrypoint);
+    fixture.config.roles.planner.permissions.push('task.assign');
     const before = coreStore(fixture.config).read();
     const result = await startupFactory(fixture.config, 'selector');
     expect(result).toMatchObject({ step: 'standalone-launch', hostAction: {
       tool: 't3_thread_launch', role: entrypoint, bindingKey: entrypoint, root: fixture.root,
       profile: fixture.config.profiles.worker,
     } });
-    expect(result.prompt).toContain('Launch task-scoped roles as T3 delegates only for assigned work');
+    const launch = 'Launch task-scoped roles as T3 delegates only for assigned work';
+    if (entrypoint === 'planner') expect(result.prompt).toContain(launch);
+    else expect(result.prompt).not.toContain(launch);
     expect(result.prompt).toContain('after a host receipt');
     expect(await startupFactory(fixture.config, 'selector')).toEqual(result);
     expect(coreStore(fixture.config).read()).toEqual(before);

@@ -28,6 +28,10 @@ function relayGuidance(text: string, project: StartupInputs['project'], caller?:
   const recipients = project.workflow?.entry?.roles
     ?? Object.keys(project.roles).filter(id => project.roles[id].permissions.includes('task.assign'));
   const observed = caller ?? { backend: null, sessionId: null };
-  const routes = recipients.map(role => contactHint(observed, role, resolveBinding(project, role).session));
+  const routes = recipients.map(role => {
+    const binding = resolveBinding(project, role);
+    return binding.mismatch ? `Reconcile the configured and registered bindings for ${role} before sending.`
+      : contactHint(observed, role, binding.session);
+  });
   return text.replace('<relay-destinations>', routes.join(' ') || 'No workflow recipient is configured.');
 }

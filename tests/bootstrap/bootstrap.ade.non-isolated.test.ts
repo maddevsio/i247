@@ -132,6 +132,9 @@ it('routes supervisor relay to the registered coordinator while retaining the ca
   expect(relay()).toContain('Contact coordinator from Orca in its registered native chat orca-coordinator');
   expect(relay()).not.toContain('t3_thread_send');
   expect(briefing().communicationWorkaround).toContain('t3_thread_send');
+  config.scheduling = { ...config.scheduling!, threads: { coordinator: 'stale-t3-pin' } };
+  expect(relay()).toContain('Reconcile the configured and registered bindings for coordinator before sending.');
+  expect(relay()).not.toMatch(/stale-t3-pin|orca-coordinator|t3_thread_send|agent send/);
   for (const caller of [t3, { backend: 'orca', sessionId: 'chat', send: false }] as const) {
     const supervisor = readStartupBriefing(startupContext(config, 'supervisor', config.id, undefined, undefined, false, caller));
     expect(supervisor.threadTitles).toContain('Run supervisor as a standalone role.');

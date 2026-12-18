@@ -1,3 +1,4 @@
+import { managesTaskScopedRoles } from '../config/execution-topology/management.js';
 import { contactHint } from '../ade/guidance.js';
 import { stateContext } from '../config/state/context.js';
 import { resolveBinding } from '../config/state/bindings.js';
@@ -136,15 +137,14 @@ function configuredScheduleControl({ project, roleId }: StartupInputs, control: 
   };
 }
 
-function executionInstructions({ ade, config, role, roleId, selector }: StartupInputs) {
+function executionInstructions({ ade, config, roleId, selector }: StartupInputs) {
   const placement = config.topology.actors[roleId];
   const entry = roleId === config.topology.entrypoint
     ? `You are the preferred cold-start entrypoint. Run i247 diagnostics${selector} to reconcile required standalone sessions; preserve STOP and active work, reuse observed sessions, and record bindings only after actual host receipts. ` : '';
   const route = placement.placement === 'delegate' ? `Run ${roleId} as a task-scoped role under ${placement.parent} after assignment.`
     : `Run ${roleId} as a standalone role.`;
   const taskScoped = placement.placement === 'delegate';
-  const managesChildren = role.permissions.includes('task.assign') &&
-    Object.values(config.topology.actors).some(actor => actor.placement === 'delegate' && actor.parent === roleId);
+  const managesChildren = managesTaskScopedRoles(config, roleId);
   const assignment = taskScoped || managesChildren ? [
     'Read i247 task-status --issue N --next-alias <role>.',
     managesChildren ? ade.placement?.() : ade.workerPlacement,
