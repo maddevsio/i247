@@ -30,7 +30,7 @@ export function hostGuidance(backend: Caller['backend'] | undefined): HostGuidan
 
 export function contactHint(caller: Caller, role: string, recipient?: Session): string {
   if (!recipient) return `Confirm the registered recipient for ${role} before sending.`;
-  if (!caller.backend) return `Contact the assigned ${role} using its registered session ${recipient.sessionId}.`;
+  if (!caller.backend) return `Contact the assigned ${role} using its registered session.`;
   return recipient.backend === 't3' ? providers.t3.contact(caller, role, recipient) : providers.orca.contact(caller, role, recipient);
 }
 

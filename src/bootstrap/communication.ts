@@ -1,3 +1,4 @@
+import { productDocumentationUrl } from '../config/product-documentation.js';
 import { alias as messageAlias } from './message-alias.js';
 import audiences from './communication-audiences.json' with { type: 'json' };
 import rules from './communication-rules.json' with { type: 'json' };
@@ -17,6 +18,6 @@ export function communicationRules({ ade, roleId, role, project, config }: Start
     },
     communicationRules: rules.filter(rule => rule.appliesTo === 'all' || rule.appliesTo === kind)
       .map(rule => ({ ...rule, text: rule.text.replace('<message-route>', ade.messageRoute ?? 'using the registered session') })),
-    communicationWorkaround: ade.recovery ?? 'Verify the available messaging capability and delivery receipt before retrying.',
+    communicationWorkaround: ade.recovery ?? `Verify the available messaging capability and delivery receipt before retrying. See ${productDocumentationUrl('docs/principles.md#communication')}.`,
   };
 }
