@@ -27,7 +27,7 @@ export let fixture: ReturnType<typeof startupFixture>;
 export let orca: string;
 export const host = {
   timers: [] as { id: string; name: string }[], readback: {} as Record<string, unknown>, runs: [] as object[],
-  briefing: '', editHelp: undefined as string | undefined, launchHelp: undefined as string | undefined, worktrees: undefined as unknown, orcaAgents: undefined as unknown,
+  models: undefined as unknown, briefing: '', editHelp: undefined as string | undefined, launchHelp: undefined as string | undefined, worktrees: undefined as unknown, orcaAgents: undefined as unknown,
   automationIndexAvailable: true, chatRead: undefined as Record<string, unknown> | undefined,
   transcripts: new Map<string, unknown>(), otherChats: new Map<string, unknown>(), gitProjects: new Map<string, string>(),
   chatReply: undefined as Record<string, unknown> | undefined, beforeTimerRead: undefined as (() => void) | undefined,
@@ -111,6 +111,7 @@ beforeEach(() => {
   host.transcripts.clear();
   host.editHelp = undefined;
   host.launchHelp = undefined;
+  host.models = undefined;
   host.gitProjects.clear();
   host.chatReply = undefined;
   host.beforeTimerRead = undefined;
@@ -123,6 +124,7 @@ beforeEach(() => {
   const ready = startupProbe('main');
   vi.mocked(probe).mockImplementation((command, args, directory) => {
     if (command === 'git' && args.includes('--git-common-dir')) return host.gitProjects.get(directory!);
+    if (command === orca && args[1] === 'models') return envelope(host.models);
     if (command === orca) return args.includes('--help') ? orcaHelp(args[1]) : orcaProbe(args);
     if (args[0] === 'thread' && args[1] === 'show') return JSON.stringify({ thread: { threadId: args[2], archived: false } });
     return ready(command, args);

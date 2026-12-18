@@ -54,12 +54,15 @@ it('guides ordinary and timed standalones in one YAML without writing to the hos
 });
 
 it('guides ordinary startup with no schedules and refuses missing or ambiguous workspace observations', async () => {
-  host.launchHelp = '--surface';
+  host.launchHelp = '--surface --model --effort';
+  host.models = { agent: 'codex', models: [{ id: 'configured', efforts: [] }] };
   updateStartupConfig(config => { delete config.profiles.worker.effort; });
   const result = await startup('--ade', 'orca');
   expect(result).toMatchObject({ planningHost: { caller: { backend: null } }, nativeSchedules: [],
     orcaPlan: { retry: asymmetric.stringContaining('--ade orca'), roles: [{ action: 'launch' }] } });
   expect(result.next).toContain("'--model' 'configured' '--prompt'");
+  host.models = { agent: 'codex', models: [] };
+  expect((await startup('--ade', 'orca')).next).toContain('did not confirm codex/configured.');
   const local = { id: workspace, path: fixture.root, hostId: 'local', isArchived: false, isBare: false };
   host.worktrees = { truncated: false, worktrees: [local, { ...local, id: 'second' }] };
   expect((await startup('--ade', 'orca')).next).toContain('Multiple local Orca workspaces');

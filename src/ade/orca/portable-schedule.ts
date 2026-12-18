@@ -14,6 +14,7 @@ import { invocationConfigFlag } from '../../config/source.js';
 import { effectiveScheduleRevision } from '../../schedules/schedule-revision.js';
 import { probe, quote } from '../../onboarding/process.js';
 import { inspectOrcaStartup } from './startup-observation.js';
+import { profileRepair } from './startup-profile-repair.js';
 import { workspaceTimerPatch } from './startup-timer-guidance.js';
 
 type Host = ReturnType<typeof inspectOrcaStartup>;
@@ -55,7 +56,7 @@ type Context = { config: FactoryConfig; installation: string; cli: string; host:
 type Target = { id: string; schedule: PortableDeclaration; workspace: string; session?: string; recordedTimer?: string };
 type TimerNext = { next?: string; ready?: true };
 type Result = { next?: string; launch?: true; timer?: Timer; session?: never; runs?: never; ready?: never }
-  | (TimerNext & { timer: Timer; session: string; runs: Run[]; launch?: never });
+  | (TimerNext & { timer: Timer; session: string; runs: Run[]; launch?: never; profileMismatch?: true });
 
 function timerGuidance(ctx: Context, target: Target) {
   const { installation, cli, config } = ctx;
@@ -125,15 +126,15 @@ function verifyTimerSession(ctx: Context, target: Target, timer: Timer, runs: Ru
   }
   const observed = orcaChatProfile(session, target.workspace);
   const evidence = { timer, session, runs };
-  if (!isDeepStrictEqual(observed, guidance.profile)) return { timer,
+  if (!isDeepStrictEqual(observed, guidance.profile)) return { ...evidence, profileMismatch: true as const,
     next: profileMismatch(timer, session, observed, guidance) };
   if (!target.session) return evidence;
   return { ...evidence, ...workingTimer(target, evidence, guidance, schedulePrecheck(ctx.config, target.id, ctx.cli)) };
 }
 
 function profileMismatch(timer: Timer, session: string, observed: ReturnType<typeof orcaChatProfile>, guidance: ReturnType<typeof timerGuidance>) {
-  const hold = timer.enabled ? `Disable automation ${timer.id} before continuing.` : `Keep automation ${timer.id} disabled until verified.`;
-  return `Profile mismatch in exact reuse chat ${session}. Expected ${JSON.stringify(guidance.profile)}. Observed ${JSON.stringify(observed ?? null)}. ${hold} Set the model and effort in that chat, select Speed → Fast for serviceTier priority when configured, and rerun ${guidance.retry} for readback.`;
+  if (timer.enabled) return `Disable automation ${timer.id} before repairing its exact reuse chat profile. Rerun ${guidance.retry}.`;
+  return profileRepair({ ...guidance, session, observed, workspace: guidance.workspaceId, timer: timer.id });
 }
 
 function workingTimer(target: Target, evidence: { timer: Timer; session: string }, { cli, retry }: ReturnType<typeof timerGuidance>, precheck: string): TimerNext {

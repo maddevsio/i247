@@ -175,7 +175,7 @@ export function renderPlanningHost(result: StartupStep) {
 
 export function renderStartup(result: StartupStep, output: CliContext['output']) {
   const host = renderPlanningHost(result) + renderScheduleRoutes(result);
-  output(result, () => `${host}checked: ${result.checked}\nstep: ${result.step}\nnext: ${result.next}\n${renderStartupRetry(result)}${result.orcaPlan ? renderOrcaReport(result.orcaPlan) : ''}${result.hostAction ? `host-action: ${JSON.stringify(result.hostAction)}\n` : ''}${result.prompt ? `prompt:\n${result.prompt}\n` : ''}`);
+  output(result, () => `${host}checked: ${result.checked}\nstep: ${result.step}\nnext: ${result.next}\n${renderStartupRetry(result)}${result.orcaPlan ? renderOrcaReport(result.orcaPlan, result.next) : ''}${result.hostAction ? `host-action: ${JSON.stringify(result.hostAction)}\n` : ''}${result.prompt ? `prompt:\n${result.prompt}\n` : ''}`);
 }
 
 export function renderStartupRetry(result: StartupStep) {

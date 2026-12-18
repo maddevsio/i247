@@ -84,7 +84,7 @@ it.each(['ade', 't3'] as const)('recovers the same Orca timer for %s and retains
   host.runs = [completeRun('manual')];
   expect((await startup(...flags)).next).toContain('Observed null');
   chatProfile({ model: profile.model, effort: profile.effort, serviceTier: 'default' });
-  expect((await startup(...flags)).next).toContain('Speed → Fast');
+  expect((await startup(...flags)).next).toContain('Persist the configured profile');
   chatProfile({ model: profile.model, effort: profile.effort, serviceTier: 'priority' });
   expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, action: 'bind', session: { sessionId: session } });
   registerBinding(fixture.config, role, session, 'fixture Orca chat', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });

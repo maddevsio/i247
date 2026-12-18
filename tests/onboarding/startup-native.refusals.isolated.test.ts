@@ -53,7 +53,7 @@ it('finds a regular role chat by its exact discovery prompt without provisioning
   host.chatReply = { kind: 'other' };
   expect((await startup()).next).toContain('Read the existing Orca chats');
   host.chatReply = { kind: 'chat', orcaSessionId: session, entries: [{ role: 'user', text: launched?.prompt }] };
-  expect((await startup()).next).toContain('Verify the profile in Orca chat');
+  expect((await startup()).next).toContain('Persist the configured profile in the exact Orca chat');
   host.orcaAgents = { truncated: false, agents: [session, 'different-chat'].map(orcaSessionId =>
     ({ kind: 'chat', agent: 'codex', orcaSessionId, worktreeId: workspace })) };
   host.transcripts.set('different-chat', { ...host.chatReply, orcaSessionId: 'different-chat' });

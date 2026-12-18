@@ -5,6 +5,7 @@ import type { ScheduleObservation } from '../../config/state/schema.js';
 import { coreStore } from '../../config/state/core-store.js';
 import { invocationConfigFlag } from '../../config/source.js';
 import { inspectPortableTimer, orcaStartupWorkspace, portableSchedule } from './portable-schedule.js';
+import { profileRepair } from './startup-profile-repair.js';
 import { orcaChatProfile } from './chat-profile.js';
 import { isDeepStrictEqual } from 'node:util';
 import type { Caller } from '../caller.js';
@@ -119,6 +120,9 @@ function observePortableRoleTimer(ctx: Context, role: Role, row: Evidence,
   if (!timer.session) {
     return { ...evidence, action: timer.launch ? 'launch' : row.action, next: timer.next };
   }
+  if (timer.profileMismatch) {
+    return { ...evidence, session: { backend: 'orca', sessionId: timer.session, surface: 'chat' }, next: timer.next };
+  }
   const verified = verifyChat(ctx, role, evidence, placement, timer.session);
   if (!verified.binding) return verified;
   const current = { ...verified, recurring: schedule.contents.prompt, runs: scheduledRuns(timer) };
@@ -153,13 +157,24 @@ async function observeT3Role(row: Evidence, session: Session): Promise<Evidence>
 function observeChat(ctx: Context, role: Role, row: Evidence, placement: ChatPlacement, discovery: string) {
   const id = placement.sessionId ?? role.binding.session?.sessionId;
   if (id) return verifyChat(ctx, role, row, placement, id);
-  const help = ctx.host.help(['agent', 'launch']);
-  const args = ['--agent', role.profile.provider, '--worktree', `id:${placement.workspaceId}`, '--model', role.profile.model,
-    ...(role.profile.effort ? ['--effort', role.profile.effort] : []), '--prompt', discovery];
-  const launch = help?.includes('--surface') && !role.profile.options
-    ? `Use ${ctx.cli} agent launch --environment local --json --surface chat ${args.map(quote).join(' ')}.`
-    : 'Open a native Chat in the intended workspace with the exact configured profile. If Orca cannot select that profile, report the blocker.';
+  const launch = ordinaryLaunch(ctx, role, placement.workspaceId, discovery);
   return { ...row, action: 'launch' as const, prompt: discovery, next: `Inspect existing chats in ${placement.workspaceId} with ${ctx.cli} agent list --environment local --json before launching. ${launch} If a launch result is lost, inspect existing chats or use the original operation ID with --retry-launch. Rerun ${ctx.retry} with the same discovery prompt for readback.` };
+}
+
+function ordinaryLaunch(ctx: Context, role: Role, workspace: string, discovery: string) {
+  const help = ctx.host.help(['agent', 'launch']);
+  const { provider, model, effort } = role.profile;
+  if (!help?.includes('--surface') || !help.includes('--model') || (effort && !help.includes('--effort'))) {
+    return 'Native Orca chat launch with the configured model and effort is unavailable on this host.';
+  }
+  const catalog = ctx.host.models(provider, workspace);
+  const choice = catalog?.agent === provider && catalog.models.find(item => item.id === model);
+  if (!choice || (effort && !choice.efforts.some(item => item.value === effort))) {
+    return `The exact Orca workspace model catalog did not confirm ${provider}/${model}${effort ? '/' + effort : ''}.`;
+  }
+  const args = ['--agent', provider, '--worktree', `id:${workspace}`, '--model', choice.id,
+    ...(effort ? ['--effort', effort] : []), '--prompt', discovery];
+  return `Use ${ctx.cli} agent launch --environment local --json --surface chat ${args.map(quote).join(' ')}.`;
 }
 
 function verifyChat(ctx: Context, role: Role, row: Evidence, placement: ChatPlacement, id: string): Evidence {
@@ -170,8 +185,10 @@ function verifyChat(ctx: Context, role: Role, row: Evidence, placement: ChatPlac
   }
   const session = { backend: 'orca', sessionId: id, surface: 'chat' } as const;
   const observed = { ...row, session, workspaceId: placement.workspaceId };
-  if (!isDeepStrictEqual(orcaChatProfile(id, placement.workspaceId), role.profile)) return { ...observed,
-    next: `Verify the profile in Orca chat ${id} for ${role.id}. Select ${JSON.stringify(role.profile)} with Speed Fast for serviceTier priority when configured, then rerun startup.` };
+  const profile = orcaChatProfile(id, placement.workspaceId);
+  if (!isDeepStrictEqual(profile, role.profile)) return { ...observed,
+    next: profileRepair({ cli: ctx.cliPath, role: role.id, session: id, workspace: placement.workspaceId,
+      profile: role.profile, observed: profile, retry: ctx.retry }) };
   if (recorded) return { ...observed, binding: true, action: 'reuse' };
   const receipt = JSON.stringify({ kind: 'standalone', role: role.id, session });
   return { ...observed, action: 'bind', next: `After verifying the host receipt, run ${ctx.launcher} state bind ${ctx.selector} --key ${quote(role.id)} --value ${quote(id)} --placement ${quote(receipt)} --text ${quote(`Orca agent show ${id} in ${placement.workspaceId}`)}.` };

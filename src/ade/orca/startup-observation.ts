@@ -25,16 +25,21 @@ const agents = z.object({ truncated: z.boolean(), agents: z.array(z.object({
 const transcript = z.object({ kind: z.literal('chat'), orcaSessionId: text,
   entries: z.array(z.object({ role: text.optional(), text: z.string().optional() })),
 });
+const models = z.object({ agent: text, models: z.array(z.object({
+  id: text, efforts: z.array(z.object({ value: text })),
+})) });
 const envelope = z.object({ ok: z.literal(true), result: z.unknown() });
 const timeoutMs = 3000;
+const modelCatalogTimeoutMs = 15000;
 
 export function inspectOrcaStartup(cli: string) {
-  function read<Schema extends z.ZodType>(schema: Schema, args: string[]): z.infer<Schema> | undefined {
-    const raw = probe(cli, [...args, '--environment', 'local', '--json'], process.cwd(), timeoutMs);
+  function read<Schema extends z.ZodType>(schema: Schema, args: string[], timeout = timeoutMs): z.infer<Schema> | undefined {
+    const raw = probe(cli, [...args, '--environment', 'local', '--json'], process.cwd(), timeout);
     try { return schema.parse(envelope.parse(JSON.parse(raw ?? '')).result); }
     catch { return undefined; }
   }
   return {
+    models: (agent: string, workspace: string) => read(models, ['agent', 'models', '--agent', agent, '--worktree', `id:${workspace}`], modelCatalogTimeoutMs),
     worktrees: () => read(worktrees, ['worktree', 'list']),
     inventory: () => read(inventory, ['automations', 'list'])?.automations,
     timer: (id: string) => read(timer, ['automations', 'show', id])?.automation,
