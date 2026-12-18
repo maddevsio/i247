@@ -1,5 +1,7 @@
 import { secondsPerMinute } from '../model/time-units.js';
 import { z } from 'zod';
+import { readPromptFile } from './prompt-file.js';
+import { configProblem } from './diagnostics.js';
 
 const scheduleTextLimit = 16_000;
 export const maximumIntervalSeconds = 31_536_000;
@@ -8,6 +10,12 @@ const maximumReceiptAgeSeconds = 86_400;
 const defaultObservationAgeSeconds = 900;
 
 const text = z.string().trim().min(1).max(scheduleTextLimit);
+const configuredPrompt = z.strictObject({
+  kind: z.literal('prompt'),
+  prompt: text.optional().describe('Inline prompt text. Use exactly one of prompt and file.'),
+  file: z.string().min(1).optional().describe('Local UTF-8 prompt file, absolute or relative to the project root. Use exactly one of prompt and file.'),
+}).refine(({ prompt, file }) => (prompt === undefined) !== (file === undefined), 'Specify exactly one of prompt and file')
+  .meta({ examples: [{ kind: 'prompt', file: 'prompts/coordinator-tick.md' }] });
 const role = z.string().regex(/^[a-z][a-z0-9_-]*$/);
 const promptContents = z.strictObject({ kind: z.literal('prompt'), prompt: text });
 const sensorWork = z.strictObject({
@@ -38,25 +46,42 @@ const declaration = {
   observationMaxAgeSeconds: z.int().positive().max(maximumReceiptAgeSeconds).default(defaultObservationAgeSeconds),
 };
 
-/** Canonical declarations; the existing sensor runner is switched at its explicit integration boundary. */
+const contextContents = z.strictObject({ kind: z.literal('context'), reference: role });
+const t3Schedule = z.strictObject({ ...declaration, backend: z.literal('t3'),
+  contents: z.discriminatedUnion('kind', [promptContents, contextContents]) });
+const sensorSchedule = z.strictObject({ ...declaration, backend: z.literal('i247'),
+  digestBudgetMs: z.int().positive().max(maximumDigestBudgetMs).optional().describe('Maximum sensor collection time in milliseconds.'),
+  delivery: z.enum(['queue', 'steer']).default('queue'), steerWhen: z.literal('urgent').optional(),
+  contents: sensorWork.extend({ kind: z.literal('sensors') }) });
+const orcaSchedule = z.strictObject({ ...declaration, backend: z.literal('orca'),
+  audience: z.tuple([role]), timing: orcaCadence, contents: promptContents });
+const adeSchedule = orcaSchedule.extend({ backend: z.literal('ade') });
+
+const t3IntervalMinimum = 'T3 interval schedules require at least 60 seconds';
+function validScheduleInterval(value: { backend: string; timing: z.infer<typeof timing> }) {
+  return value.backend !== 't3' || value.timing.kind !== 'interval' || value.timing.intervalSeconds >= secondsPerMinute;
+}
+
 export const scheduleDeclarationSchema = z.discriminatedUnion('backend', [
-  z.strictObject({ ...declaration, backend: z.literal('t3'), contents: z.discriminatedUnion('kind', [
-    promptContents,
-    z.strictObject({ kind: z.literal('context'), reference: role }),
-  ]) }),
-  z.strictObject({ ...declaration, backend: z.literal('i247'),
-    digestBudgetMs: z.int().positive().max(maximumDigestBudgetMs).optional().describe('Maximum sensor collection time in milliseconds.'),
-    delivery: z.enum(['queue', 'steer']).default('queue'), steerWhen: z.literal('urgent').optional(),
-    contents: sensorWork.extend({ kind: z.literal('sensors') }) }),
-  z.strictObject({ ...declaration, backend: z.literal('orca'),
-    audience: z.tuple([role]), timing: orcaCadence,
-    contents: promptContents }),
-  z.strictObject({ ...declaration, backend: z.literal('ade'),
-    audience: z.tuple([role]), timing: orcaCadence,
-    contents: promptContents }),
-]).refine(value => value.backend !== 't3' || value.timing.kind !== 'interval' || value.timing.intervalSeconds >= secondsPerMinute,
-  'T3 interval schedules require at least 60 seconds');
+  t3Schedule, sensorSchedule, orcaSchedule, adeSchedule,
+]).refine(validScheduleInterval, t3IntervalMinimum);
+
+const configuredSchedule = z.discriminatedUnion('backend', [
+  t3Schedule.extend({ contents: z.discriminatedUnion('kind', [configuredPrompt, contextContents]) }),
+  sensorSchedule,
+  orcaSchedule.extend({ contents: configuredPrompt }),
+  adeSchedule.extend({ contents: configuredPrompt }),
+]).refine(validScheduleInterval, t3IntervalMinimum);
 export type ScheduleDeclaration = z.infer<typeof scheduleDeclarationSchema>;
+
+function filePrompt(root: string, id: string, file: string) {
+  const field = `scheduling.schedules.${id}.contents.file`;
+  const loaded = readPromptFile(root, field, file);
+  const parsed = text.safeParse(loaded.text);
+  if (!parsed.success) configProblem(field, `Invalid prompt text at ${JSON.stringify(loaded.path)}`,
+    `UTF-8 text containing 1 to ${scheduleTextLimit} characters after trimming`, 'prompts/coordinator-tick.md');
+  return parsed.data;
+}
 
 export type PortableDeclaration = Extract<ScheduleDeclaration, { backend: 'ade' }>;
 
@@ -73,3 +98,16 @@ export const schedulingSchema = z.strictObject({
   threads: z.record(z.string().min(1), z.string().min(1)).default({}).meta({ operational: true }).describe('Optional deliberate audience pins; absent roles resolve registered installation bindings.'),
   schedules: scheduleDeclarationsSchema,
 }).describe('Native ADE prompt schedules, explicitly pinned T3 and Orca wakeups, and i247 sensor work; actual scheduler identities and observations belong in installation state.');
+
+export const configuredSchedulingSchema = schedulingSchema.extend({ schedules: z.record(role, configuredSchedule) });
+
+/** Capture prompt text once at the configuration boundary. Backends receive the normal inline shape. */
+export function materializeScheduling(root: string, scheduling: z.infer<typeof configuredSchedulingSchema> | undefined) {
+  if (!scheduling) return undefined;
+  const schedules = Object.fromEntries(Object.entries(scheduling.schedules).map<[string, unknown]>(([id, entry]) => {
+    const contents = entry.contents;
+    if (contents.kind !== 'prompt' || contents.file === undefined) return [id, entry];
+    return [id, { ...entry, contents: { kind: 'prompt', prompt: filePrompt(root, id, contents.file) } }];
+  }));
+  return { ...scheduling, schedules: scheduleDeclarationsSchema.parse(schedules) };
+}

@@ -1,6 +1,7 @@
 import { githubNumberSchema } from '../model/github-number.js';
 import { taskSectionsSchema } from './task-headings.js';
-import { schedulingSchema } from './schedule-config.js';
+import { configuredSchedulingSchema, materializeScheduling } from './schedule-config.js';
+import { resolve } from 'node:path';
 import communicationSchema from './communication.js';
 import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from './sensor-config.js';
@@ -166,7 +167,7 @@ export const configSchema = z.strictObject({
       staleQueuedMinutes: z.int().positive().default(configurationLimits.defaultStaleQueuedMinutes).describe('Ignore queued runs without jobs older than this many minutes when counting CI occupancy.'),
       localCheck: z.enum(['full', 'quick']).default('full').describe('Local verification gate; CI always runs the full check.'),
     }).prefault({}),
-    scheduling: schedulingSchema.optional(),
+    scheduling: configuredSchedulingSchema.optional(),
     sensors: z.record(identifier, sensorConfigSchema).optional().describe('Sensor registry overrides and command plugins.'),
     workflow: workflowSchema.optional(),
     tasks: z.strictObject({ driver: z.enum(['native', 'labels']).default('native').describe('Task metadata implementation.'), types: z.array(text).min(1).default(['Task', 'Feature', 'Bug', 'Epic']).describe('Issue type names for the labels driver.'), maxActive: z.int().positive().optional().meta({ operational: true }), stall: stalledThresholds.prefault({}) }).prefault({}).describe('Task driver, labels type names, active implementer ceiling and stall thresholds.'),
@@ -254,7 +255,9 @@ export const configSchema = z.strictObject({
 });
 
 export type Capability = z.infer<typeof capabilitySchema>;
-export type FactoryConfig = z.infer<typeof configSchema>;
+export type FactoryConfig = Omit<z.infer<typeof configSchema>, 'scheduling'> & {
+  scheduling?: ReturnType<typeof materializeScheduling>;
+};
 
 /** Parse trusted factory configuration and reject invalid topology before command execution. */
 export function parseConfig(input: unknown, baseDirectory = process.cwd()): FactoryConfig {
@@ -263,7 +266,8 @@ export function parseConfig(input: unknown, baseDirectory = process.cwd()): Fact
   }
   const parsed = configSchema.safeParse(normalizeConfigDurations(input));
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, input);
-  const config = parsed.data;
+  const { root, scheduling } = parsed.data;
+  const config: FactoryConfig = { ...parsed.data, scheduling: materializeScheduling(resolve(baseDirectory, root), scheduling) };
   validateConfigReferences(config, baseDirectory);
   if (config.githubReadiness) Object.defineProperty(config.githubReadiness, 'installation', { value: config });
   return config;

@@ -69,6 +69,69 @@ records the invariant boundary and deferred migration areas under #174.
 See [priority ranking and switches](task-verbs.md) for the current behavior and
 the [schema](../src/config/config.ts) for accepted configuration.
 
+## File-backed schedule prompts
+
+Prompt schedules for T3, Orca and portable ADE accept exactly one of
+`contents.file` and `contents.prompt` under `kind: prompt`.
+Use a local UTF-8 file. Relative paths start at the configured project root,
+even when the configuration file is outside the repository or the command runs
+from another directory. Absolute paths such as
+`/opt/i247/prompts/coordinator-tick.md` also work.
+
+```yaml
+scheduling:
+  command: [t3]
+  schedules:
+    crd-tick:
+      backend: t3
+      owner: coordinator
+      audience: [coordinator]
+      interval: 15m
+      contents:
+        kind: prompt
+        file: prompts/coordinator-tick.md
+```
+
+Contents of `prompts/coordinator-tick.md`.
+
+```markdown
+Read the board and report which tasks are ready.
+Include any blockers.
+```
+
+The equivalent inline configuration uses a YAML block scalar.
+
+```yaml
+scheduling:
+  command: [t3]
+  schedules:
+    crd-tick:
+      backend: t3
+      owner: coordinator
+      audience: [coordinator]
+      interval: 15m
+      contents:
+        kind: prompt
+        prompt: |
+          Read the board and report which tasks are ready.
+          Include any blockers.
+```
+
+Both sources preserve interior whitespace and line breaks. The existing prompt
+rules trim outer whitespace and require 1–16,000 characters after trimming.
+Configuration loading validates all references before any schedule is changed.
+An invalid reference reports the owning field and path.
+
+Each CLI invocation reads the file into its configuration snapshot. Editing a
+prompt file changes the effective schedule revision on the next load.
+An existing backend timer keeps its registered prompt until explicitly
+reconciled. The long-running i247 sensor loop reads prompt files when it
+reloads the YAML or operational configuration, or restarts.
+
+The `interval` shorthand expresses recurring timing and can replace the
+explicit `timing: { kind: interval, intervalSeconds: 900 }` for this example.
+Context references and sensor schedules retain their dedicated fields.
+
 ## Stalled task advice
 
 `tasks.stall` remains the sole stall configuration key. Its `after`,

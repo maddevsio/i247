@@ -12,7 +12,6 @@ import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { bindScheduleObservation } from '../../src/schedules/schedule-observations.js';
 import { startupFixture, startupProbe } from '../fixtures/onboarding/startup.js';
 import { observeT3ScheduleDestination, writeT3Schedule } from '../../src/ade/t3/observe.js';
-import { scheduleDeclarationSchema } from '../../src/config/schedule-config.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
 import { nativeCatalog } from '../../src/native/catalog.js';
 import { probe } from '../../src/onboarding/process.js';
@@ -39,10 +38,10 @@ let output: string;
 
 function configure(input: Record<string, unknown> = {}, isolated = true) {
   const initial = fixture.config;
-  const wakeup = scheduleDeclarationSchema.parse({
+  const wakeup = {
     backend: 't3', owner, audience: [recipient], timing: { kind: 'interval', intervalSeconds: 300 },
     contents: { kind: 'prompt', prompt }, ...input,
-  });
+  };
   writeFileSync(fixture.path, stringify({
     ...initial, githubReadiness: { ...initial.githubReadiness, testFixture: isolated },
     roles: {
@@ -128,6 +127,8 @@ function createInT3(loseReply = false) {
 }
 
 it('creates exactly one enabled schedule when applying twice and preserves installation state', async () => {
+  writeFileSync(join(fixture.root, 'prompt.md'), `${prompt}\n`);
+  configure({ contents: { kind: 'prompt', file: 'prompt.md' } });
   const state = coreStore(loadConfig(fixture.path));
   const before = state.read();
   createInT3();

@@ -136,6 +136,22 @@ delivery:
     commitAuthorName: Example factory
     commitAuthorEmail: factory@example.invalid
 root: .
+
+# Optional local UTF-8 timer prompt. Create prompts/coordinator-tick.md under
+# root, use an absolute path, or replace file with an inline prompt block.
+# T3, Orca and ADE prompt schedules accept exactly one source. The next config
+# load reads the file. An existing timer needs explicit reconciliation.
+# scheduling:
+#   command: [t3]
+#   schedules:
+#     crd-tick:
+#       backend: t3
+#       owner: coordinator
+#       audience: [coordinator]
+#       interval: 15m
+#       contents:
+#         kind: prompt
+#         file: prompts/coordinator-tick.md
 tasks:
   driver: native # Use labels for personal repos; see docs/onboarding.md.
   maxActive: 2
