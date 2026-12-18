@@ -1,3 +1,4 @@
+import { initializedInstallation } from '../fixtures/configuration/state-installation.js';
 import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { resolveCaller } from '../../src/ade/caller.js';
@@ -120,25 +121,20 @@ it('uses the verified Orca shim for a supervised worker in an isolated checkout'
 });
 
 it('routes supervisor relay to the registered coordinator while retaining the caller recovery procedure', () => {
-  const state = temporaryDirectory('supervisor-relay-');
-  const config = configuration();
+  const { config } = initializedInstallation();
   config.workflow = deliveryWorkflowFixture();
-  config.state.directory = state.path;
   const t3 = { backend: 't3', sessionId: 'verified-supervisor' } as const;
   const briefing = () => readStartupBriefing(startupContext(config, 'supervisor', config.id, undefined, undefined, false, t3));
   const relay = () => briefing().communicationRules.find(rule => rule.id === 'relay')?.text;
-  try {
-    coreStore(config).initialize();
-    expect(relay()).toContain('Confirm the registered recipient for coordinator');
-    registerBinding(config, 'coordinator', 'orca-coordinator', 'observed chat', undefined,
-      { backend: 'orca', sessionId: 'orca-coordinator', surface: 'chat' });
-    expect(relay()).toContain('Contact coordinator from Orca in its registered native chat orca-coordinator');
-    expect(relay()).not.toContain('t3_thread_send');
-    expect(briefing().communicationWorkaround).toContain('t3_thread_send');
-    for (const caller of [t3, { backend: 'orca', sessionId: 'chat', send: false }] as const) {
-      const supervisor = readStartupBriefing(startupContext(config, 'supervisor', config.id, undefined, undefined, false, caller));
-      expect(supervisor.threadTitles).toContain('Run supervisor as a standalone role.');
-      expect(supervisor.threadTitles).not.toMatch(/child|delegate|task-start|worker-start|next-alias/);
-    }
-  } finally { state.remove(); }
+  expect(relay()).toContain('Confirm the registered recipient for coordinator');
+  registerBinding(config, 'coordinator', 'orca-coordinator', 'observed chat', undefined,
+    { backend: 'orca', sessionId: 'orca-coordinator', surface: 'chat' });
+  expect(relay()).toContain('Contact coordinator from Orca in its registered native chat orca-coordinator');
+  expect(relay()).not.toContain('t3_thread_send');
+  expect(briefing().communicationWorkaround).toContain('t3_thread_send');
+  for (const caller of [t3, { backend: 'orca', sessionId: 'chat', send: false }] as const) {
+    const supervisor = readStartupBriefing(startupContext(config, 'supervisor', config.id, undefined, undefined, false, caller));
+    expect(supervisor.threadTitles).toContain('Run supervisor as a standalone role.');
+    expect(supervisor.threadTitles).not.toMatch(/child|delegate|task-start|worker-start|next-alias/);
+  }
 });
