@@ -1,5 +1,6 @@
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { z } from 'zod';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { parseConfig } from '../../src/config/config.js';
@@ -50,6 +51,11 @@ const validationFieldsSchema = z.record(z.string(), z.string());
 
 it('preserves the configured i247 sequence and roles for every specialist', () => {
   const config = readTrackedConfig('i247.yaml');
+  const fixture = temporaryDirectory('workflow-briefing-');
+  onTestFinished(fixture.remove);
+  config.root = fixture.path;
+  config.state.directory = '.state';
+  delete config.scheduling;
   expect(config.roles.acceptor).toBeDefined();
   for (const role of Object.keys(config.roles)) {
     const source = startupContext(config, role, 'i247', undefined, undefined, false);
