@@ -9,7 +9,7 @@ const saturday = 6;
 const scheduleSnapshot = z.object({
   timeZone: z.string().min(1),
   tasks: z.array(z.object({
-    id, title: z.string(), prompt: z.string(), enabled: z.boolean(), projectId: id, threadId: id.nullable(),
+    id, nextRunAt: z.iso.datetime().nullish(), title: z.string(), prompt: z.string(), enabled: z.boolean(), projectId: id, threadId: id.nullable(),
     threadMode: z.enum(['new_thread', 'continue', 'fresh_session']).optional(),
     schedule: z.discriminatedUnion('type', [
       z.object({ type: z.literal('interval'), everyMs: z.int().positive() }),
@@ -110,8 +110,8 @@ export async function requireT3ScheduleDrained(taskId: string, recipients: strin
 const unsettledScheduleRun = new Set(['preparing', 'queued', 'starting', 'running', 'waiting']);
 
 /** Use a separate short-lived operate session only for an admitted schedule write. */
-export async function writeT3Schedule(environmentId: string, request: { tag: 'scheduledTasks.upsert' | 'scheduledTasks.setEnabled'; payload: object }) {
+export async function writeT3Schedule(environmentId: string, request: { tag: 'scheduledTasks.upsert' | 'scheduledTasks.setEnabled'; payload: object }, beforeDispatch?: () => void) {
   const { home, origin, descriptor } = await discoverT3Reader();
   if (descriptor.environmentId !== environmentId) throw t3Refusal('UNAVAILABLE', 'the T3 environment changed before apply');
-  return withT3Session(home, token => t3OrchestrationRequest(origin, token, request), 'operate');
+  return withT3Session(home, token => t3OrchestrationRequest(origin, token, request, beforeDispatch), 'operate');
 }

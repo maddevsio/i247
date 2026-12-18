@@ -51,9 +51,19 @@ export const scheduleDeclarationSchema = z.discriminatedUnion('backend', [
   z.strictObject({ ...declaration, backend: z.literal('orca'),
     audience: z.tuple([role]), timing: orcaCadence,
     contents: promptContents }),
+  z.strictObject({ ...declaration, backend: z.literal('ade'),
+    audience: z.tuple([role]), timing: orcaCadence,
+    contents: promptContents }),
 ]).refine(value => value.backend !== 't3' || value.timing.kind !== 'interval' || value.timing.intervalSeconds >= secondsPerMinute,
   'T3 interval schedules require at least 60 seconds');
 export type ScheduleDeclaration = z.infer<typeof scheduleDeclarationSchema>;
+
+export type PortableDeclaration = Extract<ScheduleDeclaration, { backend: 'ade' }>;
+
+export function transferSchedule(entry: ScheduleDeclaration): PortableDeclaration | undefined {
+  const result = scheduleDeclarationSchema.safeParse({ ...entry, backend: 'ade' });
+  if (result.success && result.data.backend === 'ade') return result.data;
+}
 
 export const scheduleDeclarationsSchema = z.record(role, scheduleDeclarationSchema);
 
@@ -62,4 +72,4 @@ export const schedulingSchema = z.strictObject({
   alias: z.string().trim().min(1).default('[i247 scheduler · automation]').describe('Message prefix identifying the external sender.'),
   threads: z.record(z.string().min(1), z.string().min(1)).default({}).meta({ operational: true }).describe('Optional deliberate audience pins; absent roles resolve registered installation bindings.'),
   schedules: scheduleDeclarationsSchema,
-}).describe('Typed T3 and Orca model wakeups and i247 sensor work; actual scheduler identities and observations belong in installation state.');
+}).describe('Native ADE prompt schedules, explicitly pinned T3 and Orca wakeups, and i247 sensor work; actual scheduler identities and observations belong in installation state.');

@@ -100,3 +100,15 @@ it('holds a replacement when T3 retirement evidence is unavailable', async () =>
   await expect(drain()).rejects.toThrow('original T3 target run projection');
   await expect(requireT3ScheduleDrained('missing', [threadId])).rejects.toThrow('disabled T3 timer');
 });
+
+it('runs the final admission check after requesting a WebSocket ticket and before sending a write', async () => {
+  let stopped = false;
+  reply.ticket = () => {
+    stopped = true;
+    return Response.json({ ticket: 'test-ticket' });
+  };
+  await expect(writeT3Schedule(descriptor.environmentId, request, () => {
+    if (stopped) throw new Error('STOP arrived while requesting the ticket');
+  })).rejects.toThrow('STOP arrived while requesting the ticket');
+  expect(send).not.toHaveBeenCalled();
+});

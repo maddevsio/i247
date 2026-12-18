@@ -53,12 +53,12 @@ export function saveObservation(config: FactoryConfig, receipt: ScheduleObservat
 }
 
 /** Status observes the selected core; absence/corruption remains unknown, never an empty healthy installation. */
-export function scheduleStatus(config: FactoryConfig, now = Date.now()) {
+export function scheduleStatus(config: FactoryConfig, now = Date.now(), planningBackend?: 't3' | 'orca') {
   let core: CoreState | null = null;
   let availability: 'observed' | 'unavailable' = 'observed';
   try { core = coreStore(config).read() ?? null; }
   catch { availability = 'unavailable'; }
-  const inventory = currentInventory(config, core, availability);
+  const inventory = currentInventory(config, core, availability, planningBackend);
   const builtin = core?.guards['schedule-loop'] || inventory.schedules.some(row => row.desired.backend === 'i247');
   const lock = (builtin || availability === 'unavailable') ? schedulerLockState(config) : 'free';
   const health = scheduleHealth(inventory, now, lock === 'held' ? schedulerWriter(core) : undefined);
@@ -68,12 +68,12 @@ export function scheduleStatus(config: FactoryConfig, now = Date.now()) {
     hint: 'Only actual backend readbacks establish scheduler state. No timer or process was created, enabled, restarted or cancelled.' };
 }
 
-function currentInventory(config: FactoryConfig, core: CoreState | null, availability: 'observed' | 'unavailable' = 'observed') {
+function currentInventory(config: FactoryConfig, core: CoreState | null, availability: 'observed' | 'unavailable' = 'observed', planningBackend?: 't3' | 'orca') {
   const roles = new Set(Object.values(config.scheduling?.schedules ?? {}).flatMap(row => [row.owner, ...row.audience]));
   const bindings = Object.fromEntries([...roles].map(role => [role, resolveBinding(config, role)]));
   const current = core && { ...core, configuration: { ...core.configuration, desired: desiredRevision(config) } };
   return scheduleInventory(config, config.scheduling?.schedules ?? {}, {
-    core: current, bindings, observations: Object.values(core?.schedules ?? {}), availability,
+    core: current, bindings, observations: Object.values(core?.schedules ?? {}), availability, planningBackend,
   });
 }
 

@@ -7,7 +7,7 @@ type Periodic = Extract<OrcaRolePlan, { mode: 'periodic' }>;
 type Profile = FactoryConfig['profiles'][string];
 
 export type WorkspaceTimerTarget = {
-  cli: string; role: string; name: string; plan: Periodic; profile: Profile; discovery: string; retry: string;
+  cli: string; role: string; name: string; plan: Periodic; profile: Profile; portable?: true; discovery: string; retry: string;
 };
 
 const gap = "The public Orca CLI on this host cannot set Chat for a Workspace Automation.";
@@ -53,7 +53,8 @@ export function workspaceTimerPatch(target: WorkspaceTimerTarget, id: string, ed
     '',
     workspaceChatReuseBlock(target.cli, id, target.plan.workspaceId),
     '',
-    'The script returns the saved ID, workspace, surface, reuseSession and enabled state. It does not observe the model or reasoning effort. ' + workspaceTimerProfile(target),
+    'The script returns the saved ID, workspace, surface, reuseSession and enabled state. ' +
+      (target.portable ? `Rerun ${target.retry} to verify the timer and its reuse chat.` : workspaceTimerProfile(target)),
   ].join('\n');
 }
 

@@ -55,6 +55,7 @@ const binding = z.union([
 export const scheduleObservationSchema = z.strictObject({
   installationId: z.uuid(), scheduleId: z.string().regex(/^[a-z][a-z0-9_-]*$/),
   backend: z.enum(['t3', 'i247', 'orca']), schedulerId: z.string().trim().min(1).max(persistedLimits.schedulerIdLimit),
+  configAdeOverride: z.literal(true).optional(),
   orcaCli: text.refine(isAbsolute).optional(),
   processInstance: text.optional(),
   invocation: z.strictObject({
