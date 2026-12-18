@@ -30,7 +30,9 @@ it.each([false, true])('scopes the explicit T3 launch prompt from a plain shell 
     if (managesChildren) {
       fixture.config.roles.dispatcher.permissions.push('task.assign');
       fixture.config.roles.builder = { ...fixture.config.roles.dispatcher, permissions: ['work.submit'] };
-      fixture.config.topology.actors.builder = { placement: 'delegate', parent: 'dispatcher' };
+      fixture.config.topology = { ...fixture.config.topology, actors: {
+        ...fixture.config.topology.actors, builder: { placement: 'delegate', parent: 'dispatcher' },
+      } };
       writeFileSync(fixture.path, stringify(fixture.config));
     }
     const before = readFileSync(fixture.path, 'utf8');
