@@ -1,0 +1,178 @@
+import type { FactoryConfig } from '../../config/config.js';
+import { quote } from '../../onboarding/process.js';
+
+type Target = {
+  cli: string; role: string; session: string; workspace: string; timer?: string;
+  profile: FactoryConfig['profiles'][string]; observed?: unknown; retry: string;
+};
+
+export function profileRepair(target: Target) {
+  const hold = target.timer ? ' Keep automation ' + target.timer + ' disabled until the profile matches.' : '';
+  return [
+    'Persist the configured profile in the exact Orca chat ' + target.session + ' for ' + target.role + '.' + hold,
+    'Observed ' + JSON.stringify(target.observed ?? null) + '. Required ' + JSON.stringify(target.profile) + '.',
+    'Run this step on the local Orca Desktop host. It reads the saved profile and reruns startup on success.',
+    '',
+    '```bash',
+    "node - " + quote(JSON.stringify(target)) + " <<'NODE' && " + target.retry,
+    repairScript,
+    'NODE',
+    '```',
+  ].join('\n');
+}
+
+const repairScript = String.raw`const { execFileSync } = require('node:child_process');
+const { randomUUID } = require('node:crypto');
+const { realpathSync } = require('node:fs');
+const { homedir } = require('node:os');
+const { dirname, join } = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
+
+const { cli, role, session, workspace, timer, profile, retry } = JSON.parse(process.argv[2]);
+const { provider, model, effort, options = {} } = profile;
+const desired = { model, ...(effort && { effort }), ...options };
+const fallback = ' Apply the required values in native settings on this exact existing chat if available. '
+  + 'If a setting is unavailable, report which capability is missing. Preserve the YAML.'
+  + (timer ? ' Keep the timer disabled until startup verifies the stored profile.' : '');
+
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function local(args) {
+  const response = JSON.parse(execFileSync(cli, [...args, '--environment', 'local', '--json'],
+    { encoding: 'utf8', timeout: 15000 }));
+  check(response.ok, 'Orca refused the local read.');
+  return response;
+}
+
+function status() {
+  const { app, runtime } = local(['status']).result;
+  check(process.platform === 'linux' && app?.running && Number.isSafeInteger(app.pid) && app.pid > 0
+    && runtime?.reachable && runtime.appVersion === '1.4.312' && runtime.runtimeId,
+    'Automatic persistent profile repair requires local Orca Desktop 1.4.312 on Linux.' + fallback);
+  return { pid: app.pid, runtimeId: runtime.runtimeId };
+}
+
+function bundled(pid) {
+  try {
+    const out = join(dirname(realpathSync('/proc/' + pid + '/exe')), 'resources/app.asar.unpacked/out');
+    const client = require(join(out, 'cli/runtime/client.js'));
+    const mutation = require(join(out, 'shared/agent-session/lifecycle/operations/structured-agent-session-mutation.js'));
+    check(typeof client.RuntimeClient === 'function'
+      && typeof mutation.createStructuredAgentSessionOperationId === 'function'
+      && typeof mutation.structuredAgentSessionPayloadFingerprint === 'function', 'required native exports are missing');
+    return { ...client, ...mutation };
+  } catch (error) {
+    throw new Error('The bundled Orca profile repair client is unavailable: ' + error.message + '.' + fallback);
+  }
+}
+
+function persisted() {
+  const dir = process.env.ORCA_USER_DATA_PATH ?? process.env.ORCA_DEV_USER_DATA_PATH
+    ?? join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'orca');
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(join(dir, 'agent-session-domain.db'), { readOnly: true });
+  try {
+    const row = db.prepare('SELECT record_json FROM agent_session_records WHERE session_id = ?').get(session);
+    const data = JSON.parse(row?.record_json ?? 'null');
+    check(data?.sessionId === session && data.provider === provider && data.location?.workspaceId === workspace
+      && data.location.executionHostId === 'local' && data.lease?.runtimeKind === 'native'
+      && Number.isSafeInteger(data.lease.runtimeFence), 'The saved record does not confirm the exact local native chat and lease.');
+    return data;
+  } finally {
+    db.close();
+  }
+}
+
+function verifyPlan() {
+  const plan = JSON.parse(execFileSync('bash', ['-c', retry + ' --format json'],
+    { encoding: 'utf8', timeout: 45000 })).orcaPlan;
+  const owners = plan?.roles.filter(row => row.session?.sessionId === session
+    || (row.recordedSession?.backend === 'orca' && row.recordedSession.sessionId === session)
+    || (timer && row.automationId === timer));
+  const row = owners?.[0];
+  check(owners?.length === 1 && row.role === role && row.session?.sessionId === session
+    && row.session.backend === 'orca' && row.workspaceId === workspace && row.automationId === timer
+    && isDeepStrictEqual(row.profile, profile), 'Startup no longer confirms exclusive ownership of this chat and configured profile.');
+}
+
+function verifyLocalTarget(runtimeId) {
+  const { result: chat, _meta } = local(['agent', 'show', session]);
+  const [place] = chat.places ?? [];
+  check(_meta?.runtimeId === runtimeId && chat.kind === 'chat' && chat.orcaSessionId === session
+    && chat.places.length === 1 && place.kind === 'chat' && place.hostId === 'local'
+    && place.worktreeId === workspace && place.agent === provider && ['idle', 'done'].includes(place.state),
+    'The exact local Orca chat, workspace, provider and idle state could not be verified.');
+  if (!timer) return;
+  const response = local(['automations', 'show', timer]);
+  const saved = response.result.automation;
+  check(response._meta?.runtimeId === runtimeId && saved?.id === timer && saved.workspaceId === workspace
+    && saved.agentId === provider && saved.workspaceMode === 'existing' && !saved.bot
+    && saved.surface === 'chat' && saved.reuseSession === true && saved.enabled === false,
+    'The exact Workspace Automation must still be disabled with Chat + Reuse.');
+}
+
+function verifyOptions(catalog, stored) {
+  check(Object.keys(options).every(key => key === 'serviceTier')
+    && Object.keys(stored).every(key => Object.hasOwn(desired, key)),
+    'The configured or stored profile has options this repair cannot reconcile.' + fallback);
+  const choice = catalog?.models?.find(item => item.id === model);
+  check(choice && catalog.listedModelIds?.includes(model), 'Orca did not confirm support for model ' + model + '.' + fallback);
+  check(!effort || choice.efforts?.some(item => item.value === effort), 'Orca did not confirm support for effort ' + effort + '.' + fallback);
+  check(!Object.hasOwn(options, 'serviceTier') || choice.serviceTiers?.some(item => item.value === options.serviceTier),
+    'Orca did not confirm support for Speed ' + options.serviceTier + '.' + fallback);
+}
+
+async function main() {
+  const desktop = status();
+  verifyPlan();
+  verifyLocalTarget(desktop.runtimeId);
+  const { RuntimeClient, createStructuredAgentSessionOperationId, structuredAgentSessionPayloadFingerprint } = bundled(desktop.pid);
+  const client = new RuntimeClient(undefined, 15000, null, null);
+  async function call(method, params) {
+    let response;
+    try {
+      response = await client.call(method, params, { requestSelection: {
+        paramsForStatus: current => {
+          check(current.runtimeId === desktop.runtimeId, 'Orca changed before the native request.');
+          return params;
+        },
+      } });
+    } catch (error) {
+      const unavailable = ['method_not_found', 'capability_unsupported', 'structured_agent_session_unsupported'];
+      if (!unavailable.includes(error.code)) throw error;
+      throw new Error('Orca capability ' + method + ' is unavailable: ' + error.message + '.' + fallback);
+    }
+    check(response.ok && response._meta?.runtimeId === desktop.runtimeId, 'The client did not reach the verified Orca runtime.');
+    return response.result;
+  }
+
+  verifyOptions(await call('agentSession.options', { sessionId: session }), persisted().options ?? {});
+  for (const [key, value] of Object.entries(desired)) {
+    const current = persisted();
+    if (current.options?.[key] === value) continue;
+    verifyPlan();
+    check(isDeepStrictEqual(status(), desktop), 'Orca restarted before the profile update.');
+    verifyLocalTarget(desktop.runtimeId);
+    const handoff = await call('agentSession.handoffStatus', { sessionId: session });
+    check(handoff.owner === 'native' && handoff.phase === 'idle', 'The chat is no longer owned by the idle native runtime.');
+    const method = 'agentSession.setOption';
+    const fields = { key, value };
+    const envelope = { sessionId: session, expectedRuntimeFence: current.lease.runtimeFence,
+      clientOperationId: createStructuredAgentSessionOperationId(randomUUID),
+      payloadFingerprint: structuredAgentSessionPayloadFingerprint({ method, sessionId: session, fields }) };
+    try {
+      const result = await call(method, { envelope, ...fields });
+      check(result?.ok && persisted().options?.[key] === value, 'native refusal or missing saved readback');
+    } catch (error) {
+      throw new Error('Orca did not confirm persisting ' + key + ': ' + error.message + '. Rerun startup before retrying.');
+    }
+  }
+  verifyLocalTarget(desktop.runtimeId);
+  const saved = persisted().options;
+  check(isDeepStrictEqual(saved, desired), 'The exact stored chat profile does not match. Rerun startup before retrying.');
+  console.log(JSON.stringify({ sessionId: session, provider, ...saved }));
+}
+
+main().catch(error => { console.error(error.message); process.exitCode = 1; });`;
