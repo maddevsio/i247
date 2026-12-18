@@ -1,6 +1,7 @@
 # Изделие 247
 
-[![Line coverage unavailable](https://github.com/maddevsio/i247/blob/coverage-report/coverage.svg?raw=true)](https://github.com/maddevsio/i247/blob/coverage-report/README.md)
+[![Downloads](https://img.shields.io/github/downloads/maddevsio/i247/total?label=Downloads&color=0074a6)](https://github.com/maddevsio/i247/releases)
+[![Coverage](https://github.com/maddevsio/i247/blob/coverage-report/coverage.svg?raw=true)](https://github.com/maddevsio/i247/blob/coverage-report/README.md)
 [![Check on main](https://github.com/maddevsio/i247/actions/workflows/check.yml/badge.svg?branch=main&event=push)](https://github.com/maddevsio/i247/actions/workflows/check.yml?query=branch%3Amain+event%3Apush)
 
 **Изделие 247** (*Izdeliye 247*, “Product No. 247”) provides portable project configuration, dynamic rules, sensors, plugins and CLI tools for running a 24/7 agent factory. People set direction, and agents follow a shared workflow that turns approved GitHub issues into tested pull requests with independent review and product acceptance.
