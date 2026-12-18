@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { VerbRefusal } from '../../model/verb-refusal.js';
+import { coreStore } from '../../config/state/core-store.js';
+import { T3DispatchRefused } from './orchestration-rpc.js';
 import { invocationConfigFlag } from '../../config/source.js';
 import type { FactoryConfig } from '../../config/config.js';
 import { observeT3ScheduleDestination, writeT3Schedule } from './observe.js';
@@ -23,6 +25,11 @@ function classify(config: FactoryConfig, row: Row, plan: Plan, environmentId: st
   const { desired, candidates } = plan;
   const [candidate] = candidates;
   const report = { id: row.id, desired, candidates, environmentId };
+  if (row.desired.backend === 'ade') {
+    const missing = row.observations.find(receipt => !candidates.some(candidate => candidate.task.id === receipt.schedulerId));
+    if (missing) return { ...report, status: 'mismatch',
+      next: `Retained T3 timer ${missing.schedulerId} was not confirmed. Reconcile its exact ID before applying this schedule.` };
+  }
   if (candidates.length > 1) return { ...report, status: 'mismatch', next: 'Resolve multiple T3 tasks for this declaration by ID before applying.' };
   if (candidate?.differences.length) {
     return { ...report, status: 'mismatch', next: 'Reconcile the differing fields of the observed T3 task by ID, then rerun diagnostics.' };
@@ -101,17 +108,32 @@ export async function applyT3Schedule(config: FactoryConfig, row: Row) {
     ? { tag: 'scheduledTasks.setEnabled' as const, payload: { id: task.id, enabled: true } }
     : { tag: 'scheduledTasks.upsert' as const, payload: desired };
   const expectedId = task?.id ?? `scheduled-task:${desired.commandId}`;
-  let failure: string | undefined;
-  try { await writeT3Schedule(before.environmentId!, request); }
-  catch (error) {
-    failure = (error as Error).message;
-    if (failure.startsWith('T3_AUTH_FAILED:')) throw error;
-  }
+  const admit = row.desired.backend === 'ade' ? () => requirePortableWrite(config) : undefined;
+  admit?.();
+  const failure = await attemptScheduleWrite(before.environmentId!, request, admit);
   const after = await inspect(config, row);
   if (verified(after, before.environmentId!, expectedId)) {
     return { ...after, action: task ? 'enabled' : 'created' };
   }
   throw new VerbRefusal(`T3 apply could not be verified${failure ? ` (${failure})` : ''}. Reobserved after the write attempt. ${renderT3Schedule(after)}`);
+}
+
+async function attemptScheduleWrite(environment: string, request: Parameters<typeof writeT3Schedule>[1], admit?: () => void) {
+  try {
+    if (admit) await writeT3Schedule(environment, request, admit);
+    else await writeT3Schedule(environment, request);
+  } catch (error) {
+    const failure = (error as Error).message;
+    if (error instanceof T3DispatchRefused || failure.startsWith('T3_AUTH_FAILED:')) throw error;
+    return failure;
+  }
+}
+
+function requirePortableWrite(config: FactoryConfig) {
+  const state = coreStore(config).read();
+  if (state?.lifecycle !== 'initialized' || state.recovery.hold || state.stop?.active) {
+    throw new T3DispatchRefused('Portable T3 schedule write requires initialized installation state and release of any recovery or STOP hold.');
+  }
 }
 
 function requireFutureSchedule(desired: NonNullable<Report['desired']>) {

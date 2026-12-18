@@ -22,7 +22,7 @@ const editRejection = z.object({
   }) })]),
 });
 
-/** The matching command exit proves that the operation did not commit. */
+/** The operation was refused before it could commit. */
 export class T3DispatchRefused extends VerbRefusal {}
 
 type DispatchCommand = { commandId: string; [key: string]: unknown } & (
