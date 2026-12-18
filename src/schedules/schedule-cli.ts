@@ -1,6 +1,6 @@
+import { statusDetails, statusPlans } from '../ade/schedule-guidance.js';
 import { admitPortableOrca } from '../ade/orca/portable-schedule.js';
-import { observedOrcaDigests } from '../ade/orca/digest-delivery.js';
-import { admitOrcaSchedule, inspectOrcaSchedule, renderOrcaTimer } from '../ade/orca/schedule.js';
+import { admitOrcaSchedule } from '../ade/orca/schedule.js';
 import { renderSensorDiagnostics } from '../sensors/sensor-diagnostics.js';
 import { loadConfig } from '../config/file.js';
 import type { CliContext } from '../cli/input.js';
@@ -17,9 +17,7 @@ import type { FactoryConfig } from '../config/config.js';
 const schedulePositionals = 2;
 
 function renderStatus(result: ReturnType<typeof scheduleStatus>) {
-  const plans = result.schedules.filter(row => (row.effectiveBackend ?? row.desired.backend) === 't3').map(row =>
-    `${row.id}: owner ${row.desired.owner}; audience ${row.desired.audience.join(', ')}; expected ${row.expected}\nmodel input: ${row.procedure.modelInput}\n${row.procedure.steps.join('\n')}`);
-  const context = plans.length ? [`installation: ${result.installationId ?? 'unknown'}; desired revision: ${result.desiredRevision ?? 'unknown'}`] : [];
+  const { plans, context } = statusPlans(result);
   const observed = result.loop.observation;
   const runtime = observed ? [`i247 schedule loop PID ${observed.pid} · running SHA ${observed.sha ?? 'unknown'}`,
     ...(observed.firstSuccess ? [`First successful pass at ${observed.firstSuccess}`] : [])] : [];
@@ -86,12 +84,8 @@ function runLoopCli(config: FactoryConfig, project: string, values: CliContext['
 
 function reportStatus(config: FactoryConfig, output: CliContext['output']) {
   const result = scheduleStatus(config);
-  const orca = result.schedules.filter(row => row.desired.backend === 'orca').map(row => inspectOrcaSchedule(config, row.id));
-  const orcaDigests = result.schedules.some(row => row.desired.backend === 'i247' &&
-    row.recipients.some(target => 'backend' in target && target.backend === 'orca')) ? observedOrcaDigests(config.root) : [];
-  const projected = { ...result, ...(orca.length && { orca }), ...(orcaDigests.length && { orcaDigests }) };
-  output(projected, () => renderStatus(result) + orca.map(renderOrcaTimer).join('') +
-    orcaDigests.map(row => `${row.schedule}: ${row.role} · Orca ${row.sessionId} · firing ${row.at} · request ${row.requestId ?? 'unknown'} · role turn: ${row.turn}\n`).join(''));
+  const { projected, renderDetails } = statusDetails(config, result);
+  output(projected, () => renderStatus(result) + renderDetails());
 }
 
 function admitFromCli(config: FactoryConfig, values: CliContext['values']) {

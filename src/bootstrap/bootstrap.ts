@@ -1,3 +1,4 @@
+import { briefingHost } from '../ade/guidance.js';
 import type { Caller } from '../ade/caller.js';
 import { prettyJson } from '../output/json.js';
 import { resolvePolicies } from '../config/policy-resolve.js';
@@ -49,6 +50,7 @@ export function startupContext(config: FactoryConfig, roleId: string, projectId:
 function startupFields(context: StartupInputs, observe: boolean, alias?: string) {
   return {
     ...startupProject(context, observe),
+    sessionPlaceholder: context.ade.session,
     ...startupValidation(context),
     ...communicationRules(context, alias),
     ...taskHandoffs(context),
@@ -67,10 +69,11 @@ export function readStartupBriefing(source: string): StartupBriefing {
 /** Placement describes eligible host requests, never permission or task admission. */
 function launchProfiles(config: FactoryConfig, roleId: string, caller?: Caller) {
   const graph = config.topology.actors;
+  const tool = briefingHost(caller).placementTool;
   return Object.entries(config.roles).filter(([id]) => graph[id].placement === 'delegate'
     ? graph[id].parent === roleId : roleId === config.topology.entrypoint && id !== roleId)
     .map(([id, settings]) => ({ role: id, profile: settings.profile, ...config.profiles[settings.profile],
       placement: graph[id].placement, parent: graph[id].parent,
-      ...(!caller || caller.backend === 't3' ? { hostTool: graph[id].placement === 'delegate' ? 'delegate_task' : 't3_thread_launch' } : {}),
+      ...(tool && { hostTool: tool(graph[id].placement === 'delegate') }),
     }));
 }

@@ -47,7 +47,7 @@ function roleRules(status: Startup, workingRules: readonly string[]): Section {
 
 function workflowRoute(status: Startup): Section {
   const placement = Object.entries(status.executionTopology.actors).map(([role, actor]) =>
-    actor.placement === 'delegate' ? `${role} delegates from ${actor.parent}` : `${role} is standalone`).join(', ');
+    actor.placement === 'delegate' ? `${role} is task-scoped under ${actor.parent}` : `${role} is standalone`).join(', ');
   return {
     title: startupSections.route,
     purpose: 'Identify the configured stages, owners and prerequisites. Use task-status for the current state of an assigned issue.',

@@ -41,7 +41,7 @@ export function showCommandHelp(context: CliContext) {
   if (!values.config || !values.project || !values.role || positionals.length !== helpPositionals) throw new VerbRefusal('command-help requires config, project, role and command');
   const config = loadConfig(values.config);
   assertProject(config, values.project!);
-  const result = commands.commandHelp(config, values.role, name!, values.project, values.config);
+  const result = commands.commandHelp(config, values.role, name!, values.project, values.config, resolveCaller().backend);
   output(result, () => cliOutput.renderHelp(result));
   return;
 

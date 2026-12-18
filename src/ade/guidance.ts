@@ -1,19 +1,66 @@
 import type { Caller } from './caller.js';
 import type { Session } from '../model/session.js';
-import { quote } from '../onboarding/process.js';
+import { orcaGuidance } from './orca/guidance.js';
+import { t3Guidance } from './t3/guidance.js';
+
+export interface HostGuidance {
+  session: string;
+  profileCatalog: string;
+  observation: string;
+  standingWorkspace?: string;
+  placement?: string;
+  workerPlacement?: string;
+  placementTool?: (taskScoped: boolean) => string;
+  messageRoute?: string;
+  assignedContact?: string;
+  supervisorContact?: (session: string) => string;
+  recovery?: string;
+}
+
+const providers = { t3: t3Guidance, orca: orcaGuidance };
+const neutral: HostGuidance = {
+  session: '<actual-session-id>',
+  profileCatalog: 'the selected ADE’s verified profile catalog',
+  observation: 'If session context observation is needed, verify the selected ADE’s observation capability before configuring a source.',
+};
+
+export function hostGuidance(backend: Caller['backend'] | undefined): HostGuidance {
+  return backend ? providers[backend] : neutral;
+}
+
+export function briefingHost(caller?: Caller): HostGuidance {
+  return caller ? hostGuidance(caller.backend) : t3Guidance;
+}
 
 export function contactHint(caller: Caller, role: string, recipient?: Session): string {
   if (!recipient) return `Confirm the registered recipient for ${role} before sending.`;
-  if (!caller.backend) return `Contact the assigned ${role} using its registered session.`;
-  if (recipient.backend === 't3') {
-    if (caller.backend === 't3') return `Contact ${role} via t3_thread_send for ${recipient.sessionId}.`;
-    return `Contact ${role} from T3 in its registered T3 session ${recipient.sessionId}.`;
-  }
-  if (recipient.surface === 'terminal') {
-    return `Reconcile the active Orca dispatch for ${role} before contacting its registered terminal ${recipient.sessionId}.`;
-  }
-  if (caller.backend === 'orca' && caller.send) {
-    return `Contact ${role} via \`${quote(caller.send)} agent send ${quote(recipient.sessionId)} '<message>' --environment local\`.`;
-  }
-  return `Contact ${role} from Orca in its registered native chat ${recipient.sessionId}; verify the Orca messaging capability before sending.`;
+  if (!caller.backend) return `Contact the assigned ${role} using its registered session ${recipient.sessionId}.`;
+  return recipient.backend === 't3' ? providers.t3.contact(caller, role, recipient) : providers.orca.contact(caller, role, recipient);
+}
+
+export function callerGuidance(caller: Caller, selector: string) {
+  const verify = 'Verify the intended ADE by rerunning from a live host chat.';
+  const runtime = caller.backend === null && caller.orcaRuntimeReady ? orcaGuidance : undefined;
+  const reason = caller.backend === null ? caller.reason : undefined;
+  return {
+    observation: caller.backend ?? runtime?.runtimeUnverified ?? [reason, verify].filter(Boolean).join(' '),
+    setup: caller.backend === null ? [`${reason ? reason + ' ' : ''}${verify} Then rerun i247 setup${selector}.`] : [],
+    fallback: runtime?.planningFallback(selector),
+    retry: (command: string) => ({
+      step: 'ade-caller',
+      checked: command === 'diagnostics' ? reason! : [reason, runtime?.planningReady ?? verify].filter(Boolean).join(' '),
+      next: command === 'diagnostics' ? `Verify the invoking ADE session and retry i247 diagnostics${selector}.`
+        : runtime?.planningFallback(selector).command ?? `i247 startup${selector}`,
+    }),
+  };
+}
+
+export function nativeScheduleSteps(backend: 't3' | 'orca' | 'i247' | undefined) {
+  return backend && backend !== 'i247' ? providers[backend].scheduleSteps
+    : ['Use startup from the selected ADE to verify the native timer and bind the role chat.'];
+}
+
+export function taskDestinationLink(recorded: string, environmentId?: string, threadId?: string) {
+  if (providers.orca.recordedLink(recorded)) return recorded;
+  return environmentId && threadId ? providers.t3.statusLink(environmentId, threadId) : undefined;
 }

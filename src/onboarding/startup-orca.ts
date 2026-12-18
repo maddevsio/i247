@@ -1,3 +1,4 @@
+import { orcaGuidance } from '../ade/orca/guidance.js';
 import { isAbsolute, resolve } from 'node:path';
 import { effectiveScheduleRevision } from '../schedules/schedule-revision.js';
 import type { ScheduleObservation } from '../config/state/schema.js';
@@ -53,13 +54,13 @@ export async function startupOrca(config: FactoryConfig, selector: string, insta
   const next = (evidence.find(row => !row.binding && row.next) ?? evidence.find(row => row.next))?.next;
   return {
     ...step(next ? 'orca-startup' : 'orca-ready',
-      'Orca startup uses operator host actions and live readback. Delegates are placed only for assigned work.',
+      'Orca startup uses operator host actions and live readback. Task-scoped roles are placed only for assigned work.',
       next ?? `Inspect declared schedule owners with ${scheduleCommand(context)}.`),
     orcaPlan: { installation, launcher, caller, entrypoint: entry, roles: evidence, retry, ...(!portable && legacyExamples(installation, roles)),
       delegates: delegateGuidance(config),
       schedules: Object.entries(config.scheduling?.schedules ?? {}).map(([id, schedule]) => ({ id, backend: schedule.backend, owner: schedule.owner })),
-      settings: portable ? 'Workspace, cadence and working prompt are selected from the project and its YAML. Follow the exact timer and role chat readbacks.'
-        : `Use ${context.cli} worktree list --environment local --json to locate the intended local workspace ID. Use mode chat for a role without a workspace timer. For mode periodic, supply interval (for example 5m), timezone and the approved instruction. The example duration is for illustration. Keep validation discovery and control ticks separate from the approved recurring role instruction. Record automationId and sessionId from readback to recover interrupted setup. After observing the exact provider, model, effort and any options on the profile used in Orca, record them under observedProfile. For a periodic role, observe the profile on the exact saved automation and record its automationId and observedProfile together.` },
+      settings: orcaGuidance.standingWorkspace + ' ' + (portable ? `Workspace, cadence and working prompt are selected from the project and its YAML. Follow the exact timer and role chat readbacks.`
+        : `Use ${context.cli} worktree list --environment local --json to locate the intended local workspace ID. Use mode chat for a role without a workspace timer. For mode periodic, supply interval (for example 5m), timezone and the approved instruction. The example duration is for illustration. Keep validation discovery and control ticks separate from the approved recurring role instruction. Record automationId and sessionId from readback to recover interrupted setup. After observing the exact provider, model, effort and any options on the profile used in Orca, record them under observedProfile. For a periodic role, observe the profile on the exact saved automation and record its automationId and observedProfile together.`) },
   };
 }
 

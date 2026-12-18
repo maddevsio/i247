@@ -68,3 +68,18 @@ it('routes actual startup briefings using the recipient backend and role binding
   config.supervisor = { threadId: 'legacy-override' };
   expect(brief('coordinator', { backend: 't3', sessionId: 'caller' })).toContain('t3_thread_send for legacy-override');
 });
+
+it('keeps the configured task scope and names the actual supervised worker launch', () => {
+  const config = configuration();
+  const brief = (role: string, caller: Caller) =>
+    readStartupBriefing(startupContext(config, role, config.id, undefined, undefined, false, caller));
+  const neutral = brief('implementer', { backend: null, sessionId: null });
+  expect(neutral.threadTitles).toContain('Run implementer as a task-scoped role under coordinator after assignment.');
+  expect(neutral.executionTopology.current.placement).toBe('delegate');
+  const t3 = brief('coordinator', { backend: 't3', sessionId: 'thread' });
+  expect(t3.threadTitles).toContain('as a T3 delegate');
+  const orca = brief('coordinator', { backend: 'orca', sessionId: 'chat', send: false });
+  expect(orca.threadTitles).toContain('orca-ide orchestration worker-start --task <orca-task-id> --agent <agent> --worktree new-child --base-branch <approved-base>');
+  expect(orca.threadTitles).toContain('id:<task-worktree-id>');
+  expect(orca.threadTitles).not.toMatch(/subagent|--worktree current/);
+});

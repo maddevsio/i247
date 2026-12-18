@@ -1,3 +1,4 @@
+import { callerGuidance, hostGuidance } from '../ade/guidance.js';
 import { configCommandFlag } from '../config/source.js';
 import { dirname } from 'node:path';
 import { inspectOnboarding } from './hello.js';
@@ -9,25 +10,27 @@ import type { CliContext } from '../cli/input.js';
 export function runSetup({ values, output }: CliContext) {
   const observed = inspectOnboarding(values.config);
   const { caller, path, exists, localState, issue } = observed;
-  const hostCatalog = caller.backend === 't3' ? 'the current host catalog (T3 orchestrator_capabilities)' : 'the selected ADE’s verified profile catalog';
+  const host = hostGuidance(caller.backend);
   const selector = configCommandFlag(path);
+  const guidance = callerGuidance(caller, selector);
   const next = setupNext(observed, selector);
   const checked = issue ?? 'The selected configuration is usable. Complete the project checks below before startup.';
   const retry = `i247 setup${selector}`;
   const prerequisite = observed.inspection?.diagnosis ?? observed.gitCheck;
   const steps = [
     ...(prerequisite ? [`Run ${prerequisite} to diagnose the observation, then rerun ${retry} after resolving the reported issue.`] : []),
-    ...(caller.backend === null ? ['Verify the intended ADE by rerunning i247 setup from a live chat in that host before following host-specific advice.'] : []),
+    ...guidance.setup,
     'From the target root, observe the GitHub default branch and read the available README, product context and existing build and test commands. Reuse the commands that enforce the project’s quality gate.',
     'Read existing AGENTS.md, CLAUDE.md and scoped agent instructions. Preserve them and resolve material policy conflicts with the OWNER before launch, including restrictions on assigned pushes, publication or guarded merges.',
     'Inspect CI workflow inputs, job dependencies and repository rules for required checks and delivery. If policy requires an aggregate check for conditional jobs, verify that it fails when a selected required job fails and use its actual check name.',
     'Verify exact-candidate dispatch inputs and SHA validation against the manual CI contract. If support is missing, prepare the smallest compatible workflow patch and preserve existing triggers and jobs.',
     exists ? `Inspect and reuse valid settings in ${path}.` : 'Run i247 init --draft from the target root to get a read-only draft with the bootstrap roles. Keep candidate files in scratch space and preserve target-relative paths.',
     'Treat init’s workflow and job list as suggestions. Compare ciSource.requiredJobs and requiredChecks with the verified gate. Check the task driver and existing labels, preserve project-owned labels, and propose namespaced labels for separate i247 state if needed.',
-    `Read profile candidates from ${hostCatalog}. Preserve the required roles, role policy and independent execution and review. For an existing config, check current assignments first and put any proposed reassignment in the draft.`,
+    `Read profile candidates from ${host.profileCatalog}. Preserve the required roles, role policy and independent execution and review. For an existing config, check current assignments first and put any proposed reassignment in the draft.`,
     `Run i247 config check${selector} --bindings --format json on the selected configuration. For a draft, pass --config with the draft path and preserve path resolution. Use profile bindings to verify authorized candidates, since catalog presence alone cannot establish account access. Choose a confirmed alternative for an unavailable profile where policy permits, then recheck the edited draft. Keep unknown quota as a caveat and continue checking profiles even when the repository has no commits.`,
     'From the binding report, propose creating missing labels and a missing named branch from the observed suggestedBase SHA. If branch creation requires a first commit and no approved source is available, report that decision while completing the other checks. Run the target’s real quality commands where available.',
-    caller.backend === 't3' ? 'If thread context observation is needed, identify and verify the local T3 telemetry database, then configure sensors.thread-observation.threadObservation.contextSourcePath for that installation; do not copy another host path.' : 'If session context observation is needed, verify the selected ADE’s observation capability before configuring a source.',
+    host.observation,
+    ...(host.standingWorkspace ? [host.standingWorkspace] : []),
     'Work through reversible setup in a scratch checkout. For a refusal, reproduce it and look for a supported equivalent or minimal adapter. Continue the unaffected work. Distinguish missing evidence or permissions from a confirmed incompatibility.',
     "Review the local i247 state report before the first write. Preserve existing ignore rules that cover the reported directories and nested files. After verifying the Git evidence, include any missing root-anchored patterns in the proposed bootstrap diff and rerun setup. Inspect tracked files before proposing any cleanup.",
     'For a material blocker, report what you checked, the actual refusal or missing contract, what still works and the smallest supported remedy. Ask the OWNER only for a material choice or policy conflict.',
@@ -36,7 +39,7 @@ export function runSetup({ values, output }: CliContext) {
     `After applying the plan, rerun i247 config check${selector} --bindings on the resulting configuration and report verified bindings and outstanding caveats. Then run i247 startup${selector} for readiness. A trial agent launch requires separate authorization.`,
   ];
   output({ route: 'setup', config: path, ade: caller.backend, steps, next, localState, checked }, () =>
-    `config: ${path}\nade: ${caller.backend ?? caller.reason ?? 'unverified caller'}\nchecked: ${checked}\n${renderLocalState(localState)}${steps.map((line, index) => `${index + 1}. ${line}`).join('\n')}\nnext: ${next}\n`);
+    `config: ${path}\nade: ${guidance.observation}\nchecked: ${checked}\n${renderLocalState(localState)}${steps.map((line, index) => `${index + 1}. ${line}`).join('\n')}\nnext: ${next}\n`);
 }
 
 function setupNext({ exists, path, inspection, route, gitCheck }: ReturnType<typeof inspectOnboarding>, selector: string) {

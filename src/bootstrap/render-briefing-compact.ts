@@ -26,7 +26,7 @@ export function renderBriefing(source: string, workingRules: string[] = []): str
     for (const sentence of value.split(/(?<=[.!?]) (?=[A-Z])/)) add(key, sentence);
   };
   add('briefing', `${status.role} · ${status.project.id} · language: ${status.project.language}`);
-  add('identity', `Alias: ${status.alias}. Use --role ${status.role} --session <actual-T3-thread-id>; briefing grants no assignment.`);
+  add('identity', `Alias: ${status.alias}. Use --role ${status.role} --session ${status.sessionPlaceholder}; briefing grants no assignment.`);
   // Keep the next action before optional observations and context.
   const next = `next: ${status.nextCommand ?? status.next}`;
   lines.push(Buffer.byteLength(next) <= briefingLineByteLimit ? next : `next: see --section next for the configured task-status command.`);

@@ -1,3 +1,4 @@
+import { nativeScheduleSteps } from '../ade/guidance.js';
 import { isDeepStrictEqual } from 'node:util';
 import { transferSchedule, type ScheduleDeclaration } from '../config/schedule-config.js';
 import { resolveScheduleDeclarations } from '../config/validation.js';
@@ -104,19 +105,9 @@ export function completedOnce(observation: ScheduleObservation, core: NonNullabl
 function procedure(entry: ScheduleDeclaration, config: Config, backend: ScheduleObservation['backend'] | undefined) {
   if (entry.backend === 'i247') return { modelInput: null,
     steps: ['Use the existing i247 schedule run/loop after reconciliation; do not start a second loop.'] };
-  if (entry.backend === 'orca') return { modelInput: entry.contents.prompt,
-    steps: ['Apply the native Orca timer against the verified bot chat binding.'] };
-  if (entry.backend === 'ade' && backend !== 't3') return { modelInput: entry.contents.prompt,
-    steps: ['Use startup from the selected ADE to verify the native timer and bind the role chat.'] };
   const modelInput = entry.contents.kind === 'prompt' ? entry.contents.prompt
     : `Use configured context ${entry.contents.reference}: ${config.context[entry.contents.reference]}`;
-  return { modelInput, steps: [
-    'Observe existing T3 scheduled tasks and current recipient bindings before creating or changing anything.',
-    'If the existing task matches the recipient, cadence, prompt and enabled intent, reuse it and verify its receipt without changing it.',
-    'If one existing task needs correction, update the observed scheduledTaskId. Reconcile unresolved or duplicate bindings before creating anything.',
-    'Only after confirming there is no existing task for this schedule, use schedule_task in the verified recipient thread with bindToCurrentThread=true.',
-    'Read back actual task ID, boundThreadId, cadence, prompt, enabled and nextRunAt; register that receipt in installation state.',
-  ] };
+  return { modelInput, steps: nativeScheduleSteps(entry.backend === 'ade' ? backend : entry.backend) };
 }
 
 export type ScheduleInventory = ReturnType<typeof scheduleInventory>;

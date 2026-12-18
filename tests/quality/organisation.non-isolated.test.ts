@@ -73,3 +73,13 @@ it('rejects executing the receipt schema after the transaction has written and c
   writeFileSync(join(root, writer), reordered);
   expect(() => runOrganisationCheck(root)).toThrow('Invalid work receipt migration registration');
 });
+
+it.each([
+  'Use orca-ide orchestration worker-start',
+  "const catalog = caller.backend === 't3' ? primary : secondary;",
+])('rejects locally owned host guidance in a generic onboarding consumer', source => {
+  const path = 'src/onboarding/setup.ts';
+  const root = fixture([path]);
+  writeFileSync(join(root, path), source);
+  expect(() => runOrganisationCheck(root)).toThrow('ADE guidance ownership: src/onboarding/setup.ts');
+});

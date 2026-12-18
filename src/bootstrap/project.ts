@@ -1,3 +1,5 @@
+import type { HostGuidance } from '../ade/guidance.js';
+import { briefingHost } from '../ade/guidance.js';
 import type { Caller } from '../ade/caller.js';
 import { resolveHumanContact } from '../config/human-contact.js';
 import { configCommandFlag } from '../config/source.js';
@@ -22,7 +24,8 @@ export function startupInputs(config: FactoryConfig, roleId: string, projectId: 
   const selected = (text: string) => text.replace(/i247 (board|task-new|task-status|command-help|task-update|task-decision|task-start|task-impl|task-cleanup|review|decide|deliver|pr-status|pr-check|task-deliver|ci-status)\b/g, (_match, verb: string) => `i247 ${verb}${selector}`);
 
   const decision = project.githubReadiness ? Object.entries(decisionPolicy.decisionsFor(project.githubReadiness)).find(([, p]) => p.roles.includes(roleId)) : undefined;
-  return { caller, config, roleId, projectId, role, project, trusted, selector, selected, decision: decision?.[1], decisionVerb: decision?.[0] === 'review' ? 'review' : 'decide' };
+  const ade: HostGuidance = briefingHost(caller);
+  return { caller, ade, config, roleId, projectId, role, project, trusted, selector, selected, decision: decision?.[1], decisionVerb: decision?.[0] === 'review' ? 'review' : 'decide' };
 }
 export type StartupInputs = ReturnType<typeof startupInputs>;
 

@@ -101,7 +101,7 @@ it.each([
   const output: string[] = [];
   await cli.runCli(['briefing', '--config', file, '--role', 'coordinator', '--section', 'startup:Workflow route'], text => output.push(text));
   expect(output.join('')).toContain('coordinator is standalone');
-  expect(output.join('')).toContain('implementer delegates from coordinator');
+  expect(output.join('')).toContain('implementer is task-scoped under coordinator');
   expect(output.join('')).toContain('Assign an eligible READY issue to an implementer.');
   expect(output.join('')).toContain('review when Candidate recorded');
   expect(output.join('')).toContain('ci when Current-base CI refresh is required');

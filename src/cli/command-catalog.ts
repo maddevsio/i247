@@ -1,3 +1,5 @@
+import { hostGuidance } from '../ade/guidance.js';
+import type { Caller } from '../ade/caller.js';
 import { configCommandFlag } from '../config/source.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { commandRegistrations } from '../commands/registry.js';
@@ -29,13 +31,13 @@ export function roleCommands(config: FactoryConfig, role: string) {
 }
 
 /** Uses the same operation schemas as execution, so help cannot drift into a second protocol. */
-export function commandHelp(config: FactoryConfig, role: string, command: string, project: string, configPath: string) {
+export function commandHelp(config: FactoryConfig, role: string, command: string, project: string, configPath: string, backend?: Caller['backend']) {
   if (!(config.id === project)) throw new Error('Unknown project');
   const entry = availableCommands(config, role).find(entry => entry.name === command);
   if (!entry) throw new VerbRefusal('Command unavailable for configured role');
   const selectors = configCommandFlag(configPath);
   const shape = commandFields(command);
-  const selected = `${selectors}${shape.role ? ` --role ${role}` : ''}${shape.session ? ' --session <actual-T3-thread-id>' : ''}`;
+  const selected = `${selectors}${shape.role ? ` --role ${role}` : ''}${shape.session ? ` --session ${hostGuidance(backend).session}` : ''}`;
   return { command: `i247 ${command}${selected} --input request.json`, schema: schemaDocument(command, { role }, config),
     flags: schemaFlags(command), next: `${decisionNotesGuidance} Read i247 task-status${selectors} --issue N for canonical version, ownership, cycle, criteria and next action. Use JSON for writes with text.` };
 }

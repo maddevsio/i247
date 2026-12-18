@@ -97,7 +97,7 @@ it('shares execution schemas, rejects forbidden/inherited identities and keeps c
     expect(()=>startupContext(config,'reviewer',role)).toThrow('Unknown project');
   }
   expect(commandHelp(config,'coordinator','task-update','example','i247.yaml').schema).toHaveProperty('input');
-  expect(commandHelp(config,'reviewer','task-decision','example','i247.yaml').command).toContain('--session <actual-T3-thread-id>');
+  expect(commandHelp(config,'reviewer','task-decision','example','i247.yaml').command).toContain('--session <actual-session-id>');
   expect(()=>commandHelp(config,'reviewer','task-update','example','i247.yaml')).toThrow('unavailable');
   expect(commandHelp(config,'reviewer','pr-status','example','i247.yaml').schema).toHaveProperty('input');
   const inventoryHelp = commandHelp(config, 'reviewer', 'github-inventory', 'example', 'i247.yaml');

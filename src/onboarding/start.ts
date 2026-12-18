@@ -1,3 +1,5 @@
+import { renderOrcaReport } from '../ade/orca/startup-guidance.js';
+import { callerGuidance } from '../ade/guidance.js';
 import { observeLocalOrca, resolveCaller, type Caller } from '../ade/caller.js';
 import { discoverT3Reader } from '../ade/t3/read-transport.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -39,18 +41,11 @@ export const step = (name: string, checked: string, next: string): StartupStep =
 
 /** Stop at the first missing prerequisite; never perform the suggested action. */
 export async function inspectStartup(path?: string, caller = resolveCaller(), command = 'diagnostics'): Promise<StartupStep> {
-  if (caller.backend === null && caller.reason) return callerRetry(caller.reason, path, command, caller.orcaRuntimeReady);
+  if (caller.backend === null && caller.reason) return callerGuidance(caller, configCommandFlag(path)).retry(command);
   const prerequisite = startupPrerequisite(caller, command);
   if (prerequisite) return prerequisite;
   const target = startupConfig(path, command);
   return 'step' in target ? target : planStartup(target.config, target.selector, caller, command);
-}
-
-function callerRetry(reason: string, path: string | undefined, command: string, orcaRuntimeReady?: true) {
-  if (command === 'diagnostics') return step('ade-caller', reason, 'Verify the invoking ADE session and retry i247 diagnostics.');
-  if (orcaRuntimeReady) return step('ade-caller', `${reason} The local Orca runtime is ready for explicit read-only planning.`,
-    `i247 startup --ade orca${configCommandFlag(path)}`);
-  return step('ade-caller', `${reason} Verify the intended ADE from a live chat, then rerun the command below.`, `i247 startup${configCommandFlag(path)}`);
 }
 
 function startupConfig(path: string | undefined, command: string) {
@@ -211,21 +206,6 @@ export function renderScheduleRoutes(result: StartupStep) {
   const routes = (result.nativeSchedules ?? []).filter(row => row.declaredBackend !== row.effectiveBackend)
     .map(row => `${row.id}: ${row.declaredBackend} → ${row.effectiveBackend} · audience ${row.audience.join(', ')}\n`);
   return [...disabled, ...routes].join('');
-}
-
-function renderOrcaReport(report: OrcaStartupReport) {
-  const delegates = report.delegates.map(row =>
-    `${row.role}: delegate under ${row.parent}; profile ${JSON.stringify(row.profile)}. ${row.next}
-`).join('');
-  const roles = report.roles.map(row => [
-    `${row.role}: standalone ${row.backend}; action: ${row.action}; profile ${JSON.stringify(row.profile)}; schedule owner ${row.scheduleOwner}`,
-    `chat: ${row.session?.sessionId ?? 'unobserved'}; workspace: ${row.workspaceId ?? 'unobserved'}; binding: ${row.binding}; briefing: ${row.briefing}; counterparts: ${row.counterparts}`,
-    row.recordedSession && `recorded session: ${row.recordedSession.backend} ${row.recordedSession.sessionId}`,
-    row.automationId && `automation: ${row.automationId}; tick delivery: ${JSON.stringify(row.runs)}`,
-    row.next, row.prompt && `prompt:\n${row.prompt}`, row.recurring && `recurring prompt:\n${row.recurring}`,
-  ].filter(Boolean).join('\n')).join('\n');
-  const example = report.example ? `plan example: ${JSON.stringify(report.example)}\nperiodic role template: ${JSON.stringify(report.periodicTemplate)}\n` : '';
-  return `installation: ${report.installation}\nlauncher: ${report.launcher}\ncaller observation: ${JSON.stringify(report.caller)}\nentrypoint: ${report.entrypoint}\ndeclared schedule owners: ${JSON.stringify(report.schedules)}\n${roles}\n${delegates}${report.settings}\n${example}recheck: ${report.retry}\n`;
 }
 
 function startupPrerequisite(caller: Caller, command: string): StartupStep | undefined {

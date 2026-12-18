@@ -180,7 +180,7 @@ it.each(['observer', 'planner'])('plans the configured %s entrypoint with exact 
       tool: 't3_thread_launch', role: entrypoint, bindingKey: entrypoint, root: fixture.root,
       profile: fixture.config.profiles.worker,
     } });
-    expect(result.prompt).toContain('Delegate specialists only for assigned work');
+    expect(result.prompt).toContain('Launch task-scoped roles as T3 delegates only for assigned work');
     expect(result.prompt).toContain('after a host receipt');
     expect(await startupFactory(fixture.config, 'selector')).toEqual(result);
     expect(coreStore(fixture.config).read()).toEqual(before);

@@ -1,3 +1,4 @@
+import { taskDestinationLink } from '../ade/guidance.js';
 import { decisionAssignees } from './decision-assignees.js';
 import type { ciSnapshot } from '../ci/ci.js';
 import { taskBrief } from './brief.js';
@@ -15,7 +16,7 @@ function stalledFields(stalled: ReturnType<typeof projectTaskStatus>['stalled'])
 }
 
 export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stage?: string; adrs?: { id: string; title: string }[]; nextCommand?: string | null }, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
-  const { threadId, nextCommand } = status;
+  const { thread, threadId, nextCommand } = status;
   const assignees = decisionAssignees(status);
   const identities: Parameters<typeof aliasText>[0] = [...status.assignmentHistory.map(entry => entry.assignment), ...status.decisionAssignments, ...(status.assignment ? [status.assignment] : [])];
   if (status.ownerRole && status.cycle) identities.push({ role: status.ownerRole, workCycle: status.cycle, owner: status.owner, sessionId: status.threadId ?? '' });
@@ -40,5 +41,6 @@ export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stag
     decisions: status.decisions.filter(d => d.decision).map(d => `${d.scope} ${d.decision!.reason}`),
     advisory: Object.entries(status.advisory).filter(([, a]) => a.state !== 'unknown').map(([kind, a]) => `${kind}: ${a.state} (${a.reason})`), publication: status.publication,
   }, brief.next, nextCommand ? [`placement command: ${nextCommand}`] : []);
-  return context.environmentId && threadId ? rendered.replace('\nnext:', `\nthread: t3-thread://v2/${context.environmentId}/${encodeURIComponent(threadId)}\nnext:`) : rendered;
+  const link = taskDestinationLink(thread, context.environmentId, threadId ?? undefined);
+  return link ? rendered.replace('\nnext:', `\nthread: ${link}\nnext:`) : rendered;
 }
