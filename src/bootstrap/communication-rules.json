@@ -37,6 +37,6 @@
   {
     "id": "relay",
     "appliesTo": "supervisor",
-    "text": "Plain replies in the supervisor thread reach only the owner. Send anything intended for the coordinator <message-route>."
+    "text": "Plain replies in the supervisor thread reach only the owner. <relay-destinations>"
   }
 ]

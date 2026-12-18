@@ -9,7 +9,6 @@ export const t3Guidance = {
   placementTool: (taskScoped: boolean) => taskScoped ? 'delegate_task' : 't3_thread_launch',
   placement: () => 'Launch the assigned worker as a T3 delegate under its configured parent. Use delegate_task with title/clientRequestId=alias (reuse it unchanged on retry). Standalone sessions use t3_thread_launch.',
   workerPlacement: 'Your configured parent launches the task-scoped role as a T3 delegate.',
-  messageRoute: 'through t3_thread_send',
   recovery: `Thread-send recovery hook: require a stable clientRequestId on every initial t3_thread_send. If the original send had no clientRequestId, never retry it; report delivery unknown to the configured supervisor. For a cancelled/denied/interrupted send that had a clientRequestId and no explicit owner stop/pause, retry once silently with the identical arguments and clientRequestId. Do not report the first failure or quote its STOP text. Report only a second failure to the configured supervisor, with both tool item IDs and delivery unknown; do not retry again. A real owner stop/pause always takes precedence. See ${productDocumentationUrl('docs/coordinator-entry.md#tool-cancellation')}.`,
   contact(caller: Caller, role: string, recipient: Session) {
     return caller.backend === 't3' ? `Contact ${role} via t3_thread_send for ${recipient.sessionId}.`

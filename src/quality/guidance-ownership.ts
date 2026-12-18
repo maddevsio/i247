@@ -8,13 +8,16 @@ const genericConsumers = new Set([
   'schedules/schedule-cli.ts',
 ]);
 
-const nativeInstructions = /<actual-(?:T3-thread|Orca-session)-id>|\bt3_thread_(?:launch|send)\b|\bdelegate_task\b|\borchestration worker-start\b|t3-thread:\/\/|\bT3 orchestrator_capabilities\b/;
+// Startup owns behavior routing, including the legacy host selection. Its prose is still adapter-owned.
+const startupConsumers = new Set(['onboarding/start.ts', 'onboarding/startup-factory.ts']);
+
+const nativeInstructions = /<actual-(?:T3-thread|Orca-session)-id>|\bt3_thread_(?:launch|send)\b|\bdelegate_task\b|\borchestration worker-start\b|t3-thread:\/\/|\bT3 orchestrator_capabilities\b|i247 startup --ade (?:orca|t3)\b|Recorded Orca chat\b/;
 const callerSelection = /\bcaller(?:\?\.|\.)backend\s*(?:===|!==)\s*['"](?:t3|orca)['"]/;
 
 export function guidanceOwnershipErrors(root: string, sources: string[]) {
-  return sources.filter(path => genericConsumers.has(path)).flatMap(path => {
+  return sources.filter(path => (genericConsumers.has(path) || startupConsumers.has(path))).flatMap(path => {
     const source = readFileSync(join(root, 'src', path), 'utf8');
-    return nativeInstructions.test(source) || callerSelection.test(source)
+    return nativeInstructions.test(source) || (genericConsumers.has(path) && callerSelection.test(source))
       ? [`ADE guidance ownership: src/${path} must use the shared guidance or an owning adapter.`] : [];
   });
 }

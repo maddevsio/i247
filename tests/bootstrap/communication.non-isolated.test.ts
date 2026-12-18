@@ -18,7 +18,7 @@ it('renders common and only applicable role rules in JSON and every text format'
     const source = bootstrap.startupContext(config, role, 'example', undefined, undefined, false, { backend: 't3', sessionId: 'test-caller' });
     const status = bootstrap.readStartupBriefing(source);
     const kind = role === 'dispatcher' ? 'coordinator' : role;
-    const renderedRules = catalog.map(rule => ({ ...rule, text: rule.text.replace('<message-route>', 'through t3_thread_send') }));
+    const renderedRules = catalog.map(rule => ({ ...rule, text: rule.text.replace('<relay-destinations>', 'Confirm the registered recipient for dispatcher before sending.') }));
     const expected = renderedRules.filter(rule => rule.appliesTo === 'all' || rule.appliesTo === kind);
     expect(status.communicationRules).toEqual(expected);
     const text = rendered(source);
@@ -109,4 +109,15 @@ it('derives urgent task message guidance from priority flags for every role and 
     expect(queue).toContain('steer only for act on urgent tasks (incident, expedite)');
     expect(rendered(source).split(queue)).toHaveLength(2);
   }
+});
+
+it('requests coordinator evidence when no workflow entry or coordinating role exists', () => {
+  const config = configuration();
+  delete config.workflow;
+  for (const role of Object.values(config.roles)) {
+    role.permissions = role.permissions.filter(permission => permission !== 'task.assign');
+  }
+  const context = startupInputs(config, 'supervisor', config.id);
+  expect(communicationRules(context).communicationRules.find(rule => rule.id === 'relay')?.text)
+    .toContain('Confirm the registered coordinator recipient before sending.');
 });

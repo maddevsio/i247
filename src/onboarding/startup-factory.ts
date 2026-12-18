@@ -1,3 +1,4 @@
+import { orcaChatRecovery } from '../ade/orca/startup-guidance.js';
 import { standaloneStep, legacySchedulerGuidance } from '../ade/t3/startup-guidance.js';
 import { coreStore } from '../config/state/core-store.js';
 import { resolveBinding } from '../config/state/bindings.js';
@@ -57,7 +58,7 @@ async function graphStartup(config: FactoryConfig, selector: string, installatio
       `Binding for ${role} is stale or disagrees with its explicit pin; preserve active work and reconcile the observed session before continuing.`, `i247 state status ${selector}`);
     if (binding.session?.backend === 'orca') {
       try { verifyOrcaChat(binding.session); }
-      catch { return step('chat-observation', `Recorded Orca chat for ${role} is unverified; preserve the binding and inspect the actual chat.`, `i247 startup --ade orca ${selector}`); }
+      catch { return orcaChatRecovery(role, selector); }
       continue;
     }
     if (!binding.threadId) return standaloneStep(config, role, selector, installation);

@@ -13,7 +13,6 @@ export interface HostGuidance {
   placement?: () => string;
   workerPlacement?: string;
   placementTool?: (taskScoped: boolean) => string;
-  messageRoute?: string;
   recovery?: string;
 }
 

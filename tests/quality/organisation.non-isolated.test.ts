@@ -90,3 +90,12 @@ it('accepts a generic onboarding consumer that requests selected guidance', () =
   writeFileSync(join(root, path), "import { hostGuidance } from '../ade/guidance.js';\nconst guidance = hostGuidance(caller.backend);\n");
   expect(() => runOrganisationCheck(root)).not.toThrow();
 });
+
+it.each(['src/onboarding/start.ts', 'src/onboarding/startup-factory.ts'])('guards startup guidance ownership in %s', path => {
+  const root = fixture([path]);
+  const route = "const legacyRoute = caller.backend === 'orca';\n";
+  writeFileSync(join(root, path), route);
+  expect(() => runOrganisationCheck(root)).not.toThrow();
+  writeFileSync(join(root, path), route + "const retry = 'i247 startup --ade orca';\n");
+  expect(() => runOrganisationCheck(root)).toThrow(`ADE guidance ownership: ${path}`);
+});

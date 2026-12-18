@@ -290,7 +290,7 @@ it('preserves and reads a mixed topology’s already bound Orca chat from T3 sta
       vi.mocked(probe).mockImplementation((command, ...args) => command === cli ? undefined : baseline(command, ...args));
       registerBinding(fixture.config, 'dispatcher', 'orca-chat', 'observed chat', undefined,
         { backend: 'orca', surface: 'chat', sessionId: 'orca-chat' });
-      expect(await startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'chat-observation' });
+      expect(await startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'chat-observation', checked: 'Recorded Orca chat for dispatcher is unverified; preserve the binding and inspect the actual chat.', next: 'i247 startup --ade orca selector' });
       const chat = { kind: 'chat', orcaSessionId: 'orca-chat', places: [{ kind: 'chat', agent: 'codex', hostId: 'local' }] };
       vi.mocked(probe).mockImplementation((command, ...args) => command === cli
         ? JSON.stringify({ ok: true, result: chat }) : baseline(command, ...args));

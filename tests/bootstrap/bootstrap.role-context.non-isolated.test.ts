@@ -96,13 +96,13 @@ it.each(['observer', 'planner'])('guides the renamed %s entrypoint independently
     expect(context.executionTopology).toEqual({ entrypoint, actors: config.topology.actors, current: config.topology.actors![role] });
     expect(context.profile).toEqual({ id: config.roles[role].profile, ...config.profiles[config.roles[role].profile] });
     expect(context.threadTitles).toContain('grant no permissions');
-    expect(context.threadTitles).toContain('only when work is assigned');
     if (role === entrypoint) {
       expect(context.next).toContain('preferred cold-start entrypoint');
       expect(renderBriefing(startupContext(config, role, config.id))).toContain('reconcile required standalone sessions');
     } else expect(context.next).not.toContain('preferred cold-start entrypoint');
     if (role === 'builder') {
       expect(context.threadTitles).toContain('task-scoped role under observer');
+      expect(context.threadTitles).toContain('only when work is assigned');
       expect(context.threadTitles).toContain('not a global session binding');
       expect(context.coordinationPolicy).toBeNull();
       expect(context.launch).toEqual([]);

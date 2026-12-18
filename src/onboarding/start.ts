@@ -1,4 +1,4 @@
-import { orcaDiagnostics, orcaRuntimeReady, renderOrcaReport } from '../ade/orca/startup-guidance.js';
+import { incompatibleOrcaPlan, orcaDiagnostics, orcaLegacyPlanConflict, orcaRuntimeReady, orcaStartupRetry, renderOrcaReport } from '../ade/orca/startup-guidance.js';
 import { callerGuidance } from '../ade/guidance.js';
 import { observeLocalOrca, resolveCaller, type Caller } from '../ade/caller.js';
 import { observeLocalT3, t3StartupPrerequisite, t3TargetMismatch } from '../ade/t3/startup-guidance.js';
@@ -107,7 +107,7 @@ async function inspectOrca(config: FactoryConfig, selector: string, caller: Call
   if (typeof admission !== 'string') return admission;
   const host = observeLocalOrca();
   return host.command ? startupOrca(config, selector, admission, host.command, caller, plan)
-    : step('ade-runtime', host.reason!, `i247 startup --ade orca ${selector}`);
+    : orcaStartupRetry(host.reason!, selector);
 }
 
 async function explicitStartup(path: string, backend: Backend, caller: Caller, options: { plan?: string; override: boolean; legacy: boolean }): Promise<StartupStep> {
@@ -136,8 +136,7 @@ async function planExplicitTarget(path: string, host: PlanningHost, orca: string
   host.installation = admission;
   if (host.runtime !== 'ready') return step('ade-runtime', host.observation, `i247 startup --ade ${host.backend} ${target.selector}`);
   if (options.legacy && host.caller.backend === 't3' && Object.values(target.config.scheduling?.schedules ?? {}).some(row => row.backend === 'ade')) {
-    return step('ade-plan-conflict', 'The verified T3 caller cannot use an Orca plan for automatic portable startup.',
-      `Run i247 startup ${target.selector} from the selected ADE without --orca-plan.`);
+    return orcaLegacyPlanConflict(target.selector);
   }
   const original = target.config;
   if (options.override) {
@@ -163,7 +162,7 @@ export async function runStart({ command, values, output }: CliContext) {
   const path = values.config ?? discoverConfig();
   if (values.id) return targetedScheduleReport(path, values.id, output);
   const plan = values['orca-plan'] as string | undefined;
-  if (values.ade === 't3' && plan) throw new VerbRefusal('--orca-plan requires Orca planning; remove it when using --ade t3');
+  if (values.ade === 't3' && plan) throw new VerbRefusal(incompatibleOrcaPlan);
   const requested = values.ade as Backend | undefined;
   const override = values['override-config-ade'] === true;
   if (override && !requested) throw new VerbRefusal('--override-config-ade requires explicit --ade t3 or --ade orca.');

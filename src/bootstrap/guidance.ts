@@ -142,10 +142,17 @@ function executionInstructions({ ade, config, role, roleId, selector }: StartupI
     ? `You are the preferred cold-start entrypoint. Run i247 diagnostics${selector} to reconcile required standalone sessions; preserve STOP and active work, reuse observed sessions, and record bindings only after actual host receipts. ` : '';
   const route = placement.placement === 'delegate' ? `Run ${roleId} as a task-scoped role under ${placement.parent} after assignment.`
     : `Run ${roleId} as a standalone role.`;
-  const assignment = `The parent registers the actual child, parent and task with state bind, then task-assigns the actual child. The assigned worker runs task-start after both are confirmed.`;
-  const native = role.permissions.includes('task.assign') ? ade.placement?.() : ade.workerPlacement;
-  const threadTitles = [route, 'Read i247 task-status --issue N --next-alias <role>.', native, assignment, entry,
-    'Launch task-scoped roles only when work is assigned. A worker role ID is not a global session binding. If the required host capability or configured profile is unavailable, report it; never substitute a provider/model. Placement and coordinating responsibility grant no permissions, task ownership or independent decision authority.'].filter(Boolean).join(' ');
+  const taskScoped = placement.placement === 'delegate';
+  const managesChildren = role.permissions.includes('task.assign') &&
+    Object.values(config.topology.actors).some(actor => actor.placement === 'delegate' && actor.parent === roleId);
+  const assignment = taskScoped || managesChildren ? [
+    'Read i247 task-status --issue N --next-alias <role>.',
+    managesChildren ? ade.placement?.() : ade.workerPlacement,
+    'The parent registers the actual child, parent and task with state bind, then task-assigns the actual child. The assigned worker runs task-start after both are confirmed.',
+    'Launch task-scoped roles only when work is assigned. A worker role ID is not a global session binding.',
+  ] : [];
+  const threadTitles = [route, ...assignment, entry,
+    'If the required host capability or configured profile is unavailable, report it; never substitute a provider/model. Placement and coordinating responsibility grant no permissions, task ownership or independent decision authority.'].filter(Boolean).join(' ');
   return { entry, threadTitles };
 }
 

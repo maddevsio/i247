@@ -21,3 +21,19 @@ export function orcaDiagnostics(selector: string) {
 }
 
 export const orcaRuntimeReady = 'Local Orca runtime is ready.';
+
+export function orcaStartupRetry(reason: string, selector: string) {
+  return { step: 'ade-runtime', checked: reason, next: `i247 startup --ade orca ${selector}` };
+}
+
+export function orcaChatRecovery(role: string, selector: string) {
+  return { ...orcaStartupRetry(`Recorded Orca chat for ${role} is unverified; preserve the binding and inspect the actual chat.`, selector),
+    step: 'chat-observation' };
+}
+
+export function orcaLegacyPlanConflict(selector: string) {
+  return { step: 'ade-plan-conflict', checked: 'The verified T3 caller cannot use an Orca plan for automatic portable startup.',
+    next: `Run i247 startup ${selector} from the selected ADE without --orca-plan.` };
+}
+
+export const incompatibleOrcaPlan = '--orca-plan requires Orca planning; remove it when using --ade t3';
