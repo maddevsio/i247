@@ -1,4 +1,6 @@
 import { isAbsolute, resolve } from 'node:path';
+import { effectiveScheduleRevision } from '../schedules/schedule-revision.js';
+import type { ScheduleObservation } from '../config/state/schema.js';
 import { coreStore } from '../config/state/core-store.js';
 import { invocationConfigFlag } from '../config/source.js';
 import { inspectPortableTimer, orcaStartupWorkspace, portableSchedule } from '../ade/orca/portable-schedule.js';
@@ -18,7 +20,7 @@ import { hasReceipt, rolePrompts } from './startup-prompts.js';
 
 type Host = ReturnType<typeof inspectOrcaStartup>;
 type TimerReadback = Extract<ReturnType<typeof inspectWorkspaceTimer>, { next?: never }>;
-type Context = { override?: boolean; portable?: { workspace?: string; timerIds: Map<string, string> }; workspaceNames: string[]; timers: Map<string, TimerReadback>; config: FactoryConfig; selector: string; cliPath: string; installation: string; launcher: string; cli: string; host: Host; retry: string };
+type Context = { override?: boolean; portable?: { workspace?: string; timers: Map<string, ScheduleObservation> }; workspaceNames: string[]; timers: Map<string, TimerReadback>; config: FactoryConfig; selector: string; cliPath: string; installation: string; launcher: string; cli: string; host: Host; retry: string };
 type Role = { id: string; plan?: OrcaRolePlan; binding: ReturnType<typeof resolveBinding>; profile: FactoryConfig['profiles'][string] };
 type Evidence = { role: string; backend: 'orca' | 't3'; profile: Role['profile']; scheduleOwner: string;
   action: 'launch' | 'reuse' | 'reconcile' | 'bind'; recordedSession?: Session; session?: Session; workspaceId?: string; automationId?: string; binding: boolean; briefing: boolean; counterparts: boolean;
@@ -102,8 +104,8 @@ async function observeRole(ctx: Context, role: Role): Promise<Evidence> {
 
 function portableContext(ctx: Context) {
   const entries = Object.values(coreStore(ctx.config).read()?.schedules ?? {})
-    .filter(row => row.backend === 'orca').map(row => [row.scheduleId, row.schedulerId] as const);
-  return { workspace: orcaStartupWorkspace(ctx.host, ctx.config.root), timerIds: new Map(entries) };
+    .filter(row => row.backend === 'orca').map(row => [row.scheduleId, row] as const);
+  return { workspace: orcaStartupWorkspace(ctx.host, ctx.config.root), timers: new Map(entries) };
 }
 
 function observePortableRole(ctx: Context, role: Role, row: Evidence): Evidence {
@@ -132,17 +134,22 @@ function observeOrdinaryPortableChat(ctx: Context, role: Role, row: Evidence, pl
 
 function observePortableRoleTimer(ctx: Context, role: Role, row: Evidence,
   plan: Extract<OrcaRolePlan, { mode: 'chat' }>, [id, schedule]: NonNullable<ReturnType<typeof portableSchedule>>): Evidence {
+  const previous = ctx.portable?.timers.get(id);
   const timer = inspectPortableTimer({ ...ctx, cli: ctx.cliPath },
-    { id, schedule, workspace: plan.workspaceId, session: role.binding.session?.sessionId, recordedTimer: ctx.portable?.timerIds.get(id) });
+    { id, schedule, workspace: plan.workspaceId, session: role.binding.session?.sessionId, recordedTimer: previous?.schedulerId });
   const evidence = { ...row, workspaceId: plan.workspaceId, automationId: timer.timer?.id };
   if (!timer.session) {
     return { ...evidence, action: timer.launch ? 'launch' : row.action, next: timer.next };
   }
   const verified = verifyChat(ctx, role, evidence, plan, timer.session);
   if (!verified.binding) return verified;
+  const current = { ...verified, recurring: schedule.contents.prompt, runs: scheduledRuns(timer) };
+  if (timer.next) return { ...current, next: timer.next };
+  if (previous?.enabled && previous.acceptedRevision === effectiveScheduleRevision(ctx.config, schedule)) {
+    return current;
+  }
   const apply = `${ctx.launcher} schedule apply${invocationConfigFlag(ctx.config)} --id ${id} --role ${schedule.owner} --session <actual-owner-session>`;
-  return { ...verified, recurring: schedule.contents.prompt, runs: scheduledRuns(timer), next: timer.next
-    ?? `Run ${apply}${ctx.override ? ' --override-config-ade' : ''} to verify and retain the timer receipt.` };
+  return { ...current, next: `Run ${apply}${ctx.override ? ' --override-config-ade' : ''} to verify and retain the timer receipt.` };
 }
 
 function scheduledRuns(timer: Extract<ReturnType<typeof inspectPortableTimer>, { session: string }>) {

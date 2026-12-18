@@ -26,7 +26,7 @@ export const host = {
   timers: [] as { id: string; name: string }[], readback: {} as Record<string, unknown>, runs: [] as object[],
   briefing: '', worktrees: undefined as unknown, orcaAgents: undefined as unknown,
   automationIndexAvailable: true, chatRead: undefined as Record<string, unknown> | undefined,
-  chatReply: undefined as Record<string, unknown> | undefined,
+  chatReply: undefined as Record<string, unknown> | undefined, beforeTimerRead: undefined as (() => void) | undefined,
 };
 let selected: 't3' | 'orca' | undefined;
 
@@ -65,7 +65,7 @@ function orcaProbe(args: string[]) {
       caller: selected === 'orca' ? { live: true, orcaSessionId: 'caller-chat' } : undefined });
     case 'worktree list': return envelope(host.worktrees);
     case 'automations list': return host.automationIndexAvailable ? envelope({ automations: host.timers }) : undefined;
-    case 'automations show': return envelope({ automation: host.readback });
+    case 'automations show': host.beforeTimerRead?.(); return envelope({ automation: host.readback });
     case 'automations runs': return envelope({ runs: host.runs });
     case 'agent list': return envelope(host.orcaAgents);
     case 'agent show': return envelope(host.chatRead);
@@ -95,6 +95,7 @@ beforeEach(() => {
   host.orcaAgents = { truncated: false, agents: [] };
   host.chatRead = { kind: 'chat', orcaSessionId: session, places: [{ kind: 'chat', hostId: 'local', agent: 'codex', worktreeId: workspace }] };
   host.chatReply = undefined;
+  host.beforeTimerRead = undefined;
   host.runs = [];
   host.briefing = '';
   host.readback = { id: timerId, workspaceId: workspace, workspaceMode: 'existing', agentId: 'codex', rrule: '*/5 * * * *',

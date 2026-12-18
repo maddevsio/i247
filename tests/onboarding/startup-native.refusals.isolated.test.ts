@@ -135,3 +135,24 @@ it('identifies a foreign owner pin without taking a delegate binding as a standa
   writeFileSync(fixture.path, stringify({ ...config, topology }));
   expect(await startup('--ade', 'orca')).toMatchObject({ step: 'ade-binding-conflict', checked: asymmetric.stringContaining('tick: worker is bound to t3') });
 });
+
+it('does not infer the backend of a disabled portable schedule before a role is bound', async () => {
+  configure('ade', false);
+  expect(JSON.parse(await invoke(['schedule', 'status']))).toMatchObject({
+    schedules: [ { id: 'tick', effectiveBackend: null, status: 'disabled' }, { id: 'digest' } ],
+  });
+});
+
+it('reports two portable timers for one standalone role as unsupported at the public entry point', async () => {
+  configure('ade');
+  const config = loadConfig(fixture.path);
+  config.scheduling!.schedules.second = { ...config.scheduling!.schedules.tick };
+  writeFileSync(fixture.path, stringify(config));
+  expect(await startup('--ade', 't3')).toMatchObject({ step: 'config-check',
+    checked: asymmetric.stringContaining('one recurring prompt per standalone audience role') });
+});
+
+it('preserves legacy plan parsing before any portable schedule has been configured', async () => {
+  caller('t3');
+  await expect(startup('--orca-plan', '/unused.json')).rejects.toThrow('Cannot read Orca startup plan');
+});

@@ -8,7 +8,7 @@ import { registerBinding } from '../../src/config/state/bindings.js';
 import { schedulePrecheck } from '../../src/ade/orca/schedule-precheck.js';
 import { observeT3ScheduleDestination, writeT3Schedule } from '../../src/ade/t3/observe.js';
 import { probe } from '../../src/onboarding/process.js';
-import { setOwnerStop } from '../../src/state/resume.js';
+import { resumeOwnerStop, setOwnerStop } from '../../src/state/resume.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
 import type { scheduleStatus } from '../../src/schedules/schedule-observations.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
@@ -86,6 +86,7 @@ it.each(['ade', 't3'] as const)('recovers the same Orca timer for %s and retains
   host.readback.prompt = next!.split("'--prompt' '")[1].split("'. Rerun")[0].replaceAll(String.raw`'\''`, "'");
   expect((await startup(...flags)).next).toContain(`Run now once on disabled automation ${timerId}`);
   host.runs = [completeRun('manual')];
+  expect((await startup(...flags)).next).toContain('Observed null');
   chatProfile({ model: profile.model, effort: profile.effort, serviceTier: 'default' });
   expect((await startup(...flags)).next).toContain('Speed → Fast');
   chatProfile({ model: profile.model, effort: profile.effort, serviceTier: 'priority' });
@@ -107,19 +108,39 @@ it.each(['ade', 't3'] as const)('recovers the same Orca timer for %s and retains
   expect(status.schedules).toEqual(asymmetric.arrayContaining([asymmetric.objectContaining({ id: 'tick', effectiveBackend: 'orca', status: 'active',
     observations: [asymmetric.objectContaining({ schedulerId: timerId, contents: { kind: 'prompt', prompt } })] })]));
   host.timers[0].name = 'renamed after receipt';
-  expect((await startup('--ade', 'orca', ...override)).orcaPlan?.roles[0]?.automationId).toBe(timerId);
+  const repeated = await startup('--ade', 'orca', ...override);
+  expect(repeated).toMatchObject({ step: 'orca-ready', orcaPlan: { roles: [{ automationId: timerId }] } });
+  await verifyPortableAdmission(override);
+  if (backend !== 't3') return;
+  configure('t3', true, { timing: { kind: 'interval', intervalSeconds: 90 } });
+  const changed = JSON.parse(await invoke(['schedule', 'status'])) as ReturnType<typeof scheduleStatus>;
+  expect(changed.schedules.find(row => row.id === 'tick')?.desired.backend).toBe('t3');
+  await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('skipped by current configuration');
+});
+
+async function verifyPortableAdmission(override: string[]) {
   await invoke(['schedule', 'admit', '--id', 'tick']);
   chatProfile({ model: profile.model, effort: profile.effort, serviceTier: 'default' });
   expect((await startup('--ade', 'orca', ...override)).next).toContain(`Disable automation ${timerId}`);
   await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('chat or role profile changed');
   chatProfile({ model: profile.model, effort: profile.effort, serviceTier: 'priority' });
+  const config = loadConfig(fixture.path);
+  host.beforeTimerRead = () => setOwnerStop(config, 'owner-stop:target', 'fixture STOP during timer readback');
+  await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('skipped by STOP');
+  host.beforeTimerRead = undefined;
+  resumeOwnerStop(config, 'owner-resume:target', 'fixture OWNER resume');
+  registerBinding(config, role, 'new-orca-chat', 'chat changed after timer verification', undefined,
+    { backend: 'orca', sessionId: 'new-orca-chat', surface: 'chat' });
+  await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('requires the verified schedule owner');
+  registerBinding(config, role, session, 'verified original chat', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
   host.readback.precheck = { command: 'changed outside i247' };
+  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session, ...override])).rejects.toThrow('readback is incomplete');
   await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('desired inputs changed');
   expect((await startup('--ade', 'orca', ...override)).next).toContain(`Disable verified automation ${timerId}`);
   setOwnerStop(loadConfig(fixture.path), 'owner-stop:target', 'fixture owner STOP');
   await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('skipped by current configuration or STOP');
   expect(await startup('--ade', 'orca', ...override)).toMatchObject({ step: 'owner-resume' });
-});
+}
 
 it('tracks the root portable timer and the existing sensor schedules', () => {
   const root = loadConfig('i247.yaml');
@@ -139,9 +160,10 @@ it.each(['ade', 'orca'] as const)('reuses the exact T3 continuation and keeps a 
   const timer = { id: 'actual-t3-timer', title: 'i247:target:tick', prompt, enabled: true, projectId: 't3-project', threadId,
     threadMode: 'continue' as const, schedule: { type: 'interval' as const, everyMs: 300_000 },
     nextRunAt: backend === 'orca' ? null : new Date(Date.now() + 300_000).toISOString() };
+  let liveOptions: unknown = options;
   vi.mocked(observeT3ScheduleDestination).mockImplementation(async () => ({ environmentId: 'local-t3', timeZone: 'UTC',
     kind: 't3-schedules', tasks: [timer], thread: { ...projectedThread(threadId), projectId: timer.projectId,
-      modelSelection: { instanceId: 'codex', model: profile.model, options }, runtimeMode: 'auto', interactionMode: 'default' } }));
+      modelSelection: { instanceId: 'codex', model: profile.model, options: liveOptions }, runtimeMode: 'auto', interactionMode: 'default' } }));
   const override = backend === 'orca' ? ['--override-config-ade'] : [];
   const planned = await startup('--ade', 't3', ...override);
   expect(planned.next).toContain('schedule apply');
@@ -153,7 +175,8 @@ it.each(['ade', 'orca'] as const)('reuses the exact T3 continuation and keeps a 
   const result = JSON.parse(await invoke(['schedule', 'status'])) as ReturnType<typeof scheduleStatus>;
   expect(result.schedules.find(row => row.id === 'tick')).toMatchObject({ effectiveBackend: 't3', status: backend === 'orca' ? 'unknown' : 'active',
     observations: [{ schedulerId: timer.id, nextRunAt: timer.nextRunAt }] });
-  options.splice(0, options.length);
+  expect((await startup('--ade', 't3', ...override)).next).not.toContain('schedule apply');
+  liveOptions = undefined;
   expect((await startup('--ade', 't3', ...override)).next).toContain('T3 profile mismatch');
   if (backend !== 'ade') return;
   const config = loadConfig(fixture.path);
