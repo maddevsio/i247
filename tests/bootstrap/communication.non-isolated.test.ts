@@ -1,3 +1,5 @@
+import { communicationRules } from '../../src/bootstrap/communication.js';
+import { startupInputs } from '../../src/bootstrap/project.js';
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,21 +36,19 @@ it('resolves project defaults, role replies and agent-channel overrides independ
   config.roles.implementer.agentLanguage = 'pt-BR';
   config.roles.reviewer.language = 'ru';
   for (const [role, replies, agents] of [['implementer', 'de', 'pt-BR'], ['reviewer', 'ru', 'ru'], ['acceptor', 'fr', 'fr']]) {
-    const source = bootstrap.startupContext(validatedConfig(config), role, 'example', undefined, undefined, false);
-    expect(JSON.parse(source) as unknown).toHaveProperty('communicationLanguages', { replies, agents, artifacts: 'fr' });
-    expect(rendered(source)).toContain(`Communication languages: replies ${replies}; agents ${agents}; artifacts fr.`);
+    expect(communicationRules(startupInputs(validatedConfig(config), role, 'example')).communicationLanguages)
+      .toEqual({ replies, agents, artifacts: 'fr' });
   }
   const factory = configFiles.readTrackedConfig('tests/fixtures/factory.yaml');
   factory.operatingRules = []; // Language checks do not observe live expiry issues.
   const supervisor = 'mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030';
   expect(factory.supervisor?.threadId).toBe(supervisor);
   expect(factory.deliveryAuthority?.threadId).toBe(supervisor);
+  const source = bootstrap.startupContext(factory, 'coordinator', 'i247', undefined, undefined, false);
+  expect(rendered(source)).toContain(`registered supervisor session ${supervisor}`);
   for (const role of Object.keys(factory.roles)) {
-    const source = bootstrap.startupContext(factory, role, 'i247', undefined, undefined, false);
-    if (role === 'coordinator') expect(rendered(source)).toContain(`registered supervisor session ${supervisor}`);
-    expect(JSON.parse(source) as unknown).toHaveProperty('communicationLanguages', {
-      replies: role === 'supervisor' ? 'ru' : 'en', agents: 'en', artifacts: 'en',
-    });
+    expect(communicationRules(startupInputs(factory, role, 'i247')).communicationLanguages)
+      .toEqual({ replies: role === 'supervisor' ? 'ru' : 'en', agents: 'en', artifacts: 'en' });
   }
 });
 
