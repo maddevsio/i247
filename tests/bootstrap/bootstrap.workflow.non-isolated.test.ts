@@ -52,7 +52,7 @@ it('preserves the configured i247 sequence and roles for every specialist', () =
   const config = readTrackedConfig('i247.yaml');
   expect(config.roles.acceptor).toBeDefined();
   for (const role of Object.keys(config.roles)) {
-    const source = startupContext(config, role, 'i247');
+    const source = startupContext(config, role, 'i247', undefined, undefined, false);
     const sequence = readStartupBriefing(source).decisionSequence;
     const stages = ['implementation (implementer)', 'ci (implementer)', 'review (reviewer)', 'delivery (coordinator)', 'done (coordinator)'];
     expect(sequence).not.toContain('acceptance (acceptor)');
