@@ -7,6 +7,7 @@ import { commandCatalog } from '../../src/cli/command-catalog.js';
 import { runCli } from '../../src/cli/cli.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import * as processes from '../../src/onboarding/process.js';
+import * as runtime from '../../src/runtime/loaded-runtime.js';
 import { startupFixture } from '../fixtures/onboarding/startup.js';
 
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
@@ -61,6 +62,7 @@ it('guides setup for missing, invalid and valid configurations without writes', 
 
 
 it('offers init when the current directory and its parents have no config', async () => {
+  vi.spyOn(runtime, 'loadedRuntime').mockReturnValue(undefined);
   const directory = temporaryDirectory('hello-unconfigured-');
   const cwd = process.cwd();
   try {
@@ -70,12 +72,27 @@ it('offers init when the current directory and its parents have no config', asyn
     expect(JSON.parse(output) as unknown).toHaveProperty('next', `cd '${directory.path}' && i247 init --draft`);
     const { steps } = helloPlan.parse(JSON.parse(output));
     const ciGuidance = steps.find(step => step.includes('Verify exact-candidate dispatch'));
-    expect(ciGuidance).toContain('docs/manual-ci.md#install-the-target-workflow');
-    expect(ciGuidance).toContain('examples/ci/check.yml');
+    expect(ciGuidance).toMatch(/^Run i247 version with the verified launcher.*against docs\/manual-ci\.md#install-the-target-workflow.*use examples\/ci\/check\.yml/);
+    expect(ciGuidance).not.toContain('https://');
     expect(steps.join(' ')).toMatch(/init --draft.*profile catalog.*confirmed alternative.*unknown quota.*no commits.*suggestedBase SHA/s);
     expect(steps.find(step => step.includes("local i247 state report"))).toMatch(/nested files.*root-anchored patterns.*rerun setup/);
     expect(steps.find(step => step.includes('material blocker'))).toMatch(/actual refusal or missing contract.*what still works.*smallest supported remedy.*material choice or policy conflict/);
   } finally { process.chdir(cwd); directory.remove(); }
+});
+
+it('pins both setup CI links to the loaded runtime source revision', async () => {
+  const fixture = startupFixture();
+  const sha = 'a'.repeat(40);
+  vi.spyOn(runtime, 'loadedRuntime').mockReturnValue({ sha, root: fixture.root, activeAtStartup: true });
+  try {
+    let output = '';
+    await runCli(['setup', '--config', fixture.path, '--format', 'json'], text => { output += text; });
+    const { steps } = helloPlan.parse(JSON.parse(output));
+    const ciGuidance = steps.find(step => step.includes('Verify exact-candidate dispatch'));
+    const source = `https://github.com/maddevsio/i247/blob/${sha}/`;
+    expect(ciGuidance).toContain(`${source}docs/manual-ci.md#install-the-target-workflow`);
+    expect(ciGuidance).toContain(`${source}examples/ci/check.yml`);
+  } finally { fixture.remove(); }
 });
 
 it('keeps T3 setup guidance for a verified T3 caller', async () => {
