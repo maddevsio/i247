@@ -17,9 +17,11 @@ it('refuses branch writes with a single runtime diagnostic before any external w
   const config = configFile.readTrackedConfig('tests/fixtures/factory.yaml');
   delete config.operational;
   const path = directory.file('config.json', JSON.stringify(config));
-  const result = directory.run(['--quiet', '--config', path, '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '' }, encoding: 'utf8', timeout: 30000 });
+  const runtime = `${directory.path}/runtime`;
+  const result = directory.run(['--quiet', '--config', path, '--role', 'implementer', '--session', 'builder', '--issue', '181', 'task-start'], { env: { PATH: '', I247_RUNTIME: runtime }, encoding: 'utf8', timeout: 30000 });
   expectSingleRefusal(result);
-  expect(result.stderr).toContain('refused: Live writes require a verified release; use ');
+  expect(result.stderr).toContain(`refused: Live writes require a verified release (runtime root ${runtime})`);
+  expect(result.stderr).toContain(`I247_RUNTIME='${runtime}' bash -s -- --config '${path}'`);
 });
 
 it('checks delegate placement after normal writer observation without granting assignment authority', () => {
