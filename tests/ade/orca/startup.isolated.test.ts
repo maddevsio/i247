@@ -32,6 +32,8 @@ function receipts(prompt: string) {
 it('guides ordinary and timed standalones in one YAML without writing to the host', async () => {
   configure('ade');
   addPeer();
+  host.launchHelp = '--surface --model --effort';
+  host.models = { agent: profile.provider, models: [{ id: profile.model, efforts: [{ value: profile.effort }] }] };
   caller('orca');
   const result = await startup();
   expect(result).toMatchObject({
@@ -50,6 +52,7 @@ it('guides ordinary and timed standalones in one YAML without writing to the hos
     ['automations', 'list', '--environment', 'local', '--json'], ['worktree', 'list', '--environment', 'local', '--json'],
     ['agent', 'list', '--worktree', `id:${workspace}`, '--environment', 'local', '--json'],
     ['agent', 'launch', '--environment', 'local', '--help'],
+    ['agent', 'models', '--agent', profile.provider, '--worktree', `id:${workspace}`, '--environment', 'local', '--json'],
   ]);
 });
 

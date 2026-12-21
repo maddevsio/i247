@@ -199,6 +199,7 @@ function initializeCore(env: Environment) {
     }
     if (readdirSync(env.directory).some(name => name !== 'writer.lock')) throw new VerbRefusal('Uninitialized directory contains local-only or unknown data; preserve it and restore/import explicitly');
     const state = emptyCore(env);
+    state.ownerProfiles = { required: true };
     save(state);
     return { state, initialized: true, loss: 'Prior local-only data, STOP, obligations and bindings unknown; restore a snapshot or explicitly import observed sources. No consumption or ownership inferred.' };
   });

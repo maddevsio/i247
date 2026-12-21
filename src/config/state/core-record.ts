@@ -12,7 +12,7 @@ function invalidRecord(input: unknown) {
   const raw = input && typeof input === 'object' ? input as Record<string, unknown> : {};
   if (typeof raw.schemaVersion === 'number' && raw.schemaVersion !== 1) throw new VerbRefusal('Unsupported managed state schema version; use its owning migration before recovery');
   const evidence: Record<string, unknown> = {}, identity: Record<string, unknown> = {};
-  for (const key of ['installation', 'guards', 'stop', 'pending', 'application', 'configuration', 'maintenance', 'restoration', 'relocation', 'bindings', 'handovers', 'migration', 'resolutions', 'schedules'] as const) {
+  for (const key of ['installation', 'guards', 'stop', 'pending', 'application', 'configuration', 'ownerProfiles', 'maintenance', 'restoration', 'relocation', 'bindings', 'handovers', 'migration', 'resolutions', 'schedules'] as const) {
     const parsed = coreStateSchema.shape[key].safeParse(raw[key]);
     if (parsed.success) evidence[key] = parsed.data;
   }
@@ -42,6 +42,7 @@ export function readCoreRecord(path: string, maxBytes: number): CoreState | unde
 
 /** Preserve valid STOP and outstanding facts; recovery cannot infer their completion. */
 export function preserveRecoveryEvidence(target: CoreState, evidence: Partial<CoreState>) {
+  if (evidence.ownerProfiles) target.ownerProfiles = evidence.ownerProfiles;
   if (evidence.stop) target.stop = evidence.stop;
   for (const pending of evidence.pending ?? []) {
     const existing = target.pending.find(record => record.id === pending.id);

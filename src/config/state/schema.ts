@@ -78,6 +78,15 @@ export const coreStateSchema = z.strictObject({
   installation: z.strictObject({ id: z.uuid(), project: text, root: text, directory: text, config: text.nullable().default(null) }),
   application: applicationStateSchema.optional(),
   configuration: z.strictObject({ desired: text.nullable(), accepted: keyedText }),
+  ownerProfiles: z.strictObject({
+    required: z.literal(true).optional(),
+    approval: z.strictObject({
+      assignments: safeRecordInput.pipe(z.record(text, z.strictObject({
+        provider: text, model: text, effort: text.nullable(), options: z.record(z.string(), z.unknown()),
+      }))),
+      source: text, recordedAt: z.iso.datetime(),
+    }).optional(),
+  }).optional(),
   bindings: safeRecordInput.pipe(z.record(text, binding)),
   schedules: safeRecordInput.pipe(z.record(text, scheduleObservationSchema)).refine(value => Object.keys(value).length <= persistedLimits.scheduleReceiptLimit, 'Schedule receipt bound exceeded').optional(),
   recovery: z.strictObject({ status: z.enum(['unknown', 'operator-reconciled']), source: text, at: z.iso.datetime().nullable(), hold: z.boolean().default(true) }).default({ status: 'unknown', source: 'External obligations have not been reconciled', at: null, hold: true }),

@@ -174,23 +174,27 @@ function observeChat(ctx: Context, role: Role, row: Evidence, placement: ChatPla
   const id = placement.sessionId ?? role.binding.session?.sessionId;
   if (id) return verifyChat(ctx, role, row, placement, id);
   const launch = ordinaryLaunch(ctx, role, placement.workspaceId, discovery);
-  return { ...row, action: 'launch' as const, prompt: discovery, next: `Inspect existing chats in ${placement.workspaceId} with ${ctx.cli} agent list --environment local --json before launching. ${launch} If a launch result is lost, inspect existing chats or use the original operation ID with --retry-launch. Rerun ${ctx.retry} with the same discovery prompt for readback.` };
+  if (launch.refusal) return { ...row, next: `${launch.refusal} Rerun ${ctx.retry} after resolving the route.` };
+  return { ...row, action: 'launch' as const, prompt: discovery, next: `Inspect existing chats in ${placement.workspaceId} with ${ctx.cli} agent list --environment local --json before launching. ${launch.command} If a launch result is lost, inspect existing chats or use the original operation ID with --retry-launch. Rerun ${ctx.retry} with the same discovery prompt for readback.` };
 }
 
 function ordinaryLaunch(ctx: Context, role: Role, workspace: string, discovery: string) {
   const help = ctx.host.help(['agent', 'launch']);
   const { provider, model, effort } = role.profile;
   if (!help?.includes('--surface') || !help.includes('--model') || (effort && !help.includes('--effort'))) {
-    return 'Native Orca chat launch with the configured model and effort is unavailable on this host.';
+    return { refusal: 'Native Orca chat launch with the configured model and effort is unavailable on this host. Ask the OWNER to choose a compatible route before changing the profile.' };
   }
   const catalog = ctx.host.models(provider, workspace);
-  const choice = catalog?.agent === provider && catalog.models.find(item => item.id === model);
+  const models = catalog?.agent === provider ? catalog.models : [];
+  const choice = models.find(item => item.id === model);
   if (!choice || (effort && !choice.efforts.some(item => item.value === effort))) {
-    return `The exact Orca workspace model catalog did not confirm ${provider}/${model}${effort ? '/' + effort : ''}.`;
+    const available = models.map(item => `${item.id} (${item.efforts.map(entry => entry.value).join(', ') || 'no explicit effort listed'})`);
+    const alternatives = available.length ? ` Reported model and effort choices: ${available.join('; ')}.` : '';
+    return { refusal: `The exact Orca workspace model catalog did not confirm ${provider}/${model}${effort ? '/' + effort : ''}.${alternatives} Ask the OWNER to choose a supported profile or a compatible route for the current profile.` };
   }
   const args = ['--agent', provider, '--worktree', `id:${workspace}`, '--model', choice.id,
     ...(effort ? ['--effort', effort] : []), '--prompt', discovery];
-  return `Use ${ctx.cli} agent launch --environment local --json --surface chat ${args.map(quote).join(' ')}.`;
+  return { command: `Use ${ctx.cli} agent launch --environment local --json --surface chat ${args.map(quote).join(' ')}.` };
 }
 
 function verifyChat(ctx: Context, role: Role, row: Evidence, placement: ChatPlacement, id: string): Evidence {
