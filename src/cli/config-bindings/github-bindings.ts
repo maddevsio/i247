@@ -42,12 +42,13 @@ function branchBinding(repository: string, configured: string | undefined): Bind
 }
 
 function labelBindings(repository: string, config: FactoryConfig): Binding[] {
-  const labels = [...configuredLabels(config)].map(([value, { path }]) => ({ kind: 'label', path, value } as const));
+  const labels = [...configuredLabels(config)].map(([value, { path }]) => ({ kind: 'label', path, value, ...(value === 'needs-analysis' ? { source: 'built-in' } : {}) } as const));
   try {
     const names = new Set(githubPages(`repos/${repository}/labels`, labelSchema).map(label => label.name));
     return labels.map(row => names.has(row.value)
       ? { ...row, status: 'confirmed', reason: 'label_confirmed' }
-      : { ...row, status: 'missing', reason: 'label_missing' });
+      : { ...row, status: 'missing', reason: 'label_missing',
+        ...(config.tasks.driver === 'labels' ? { required: false as const } : {}) });
   } catch {
     return labels.map(row => ({ ...row, status: 'unknown', reason: 'github_unavailable' }));
   }
