@@ -1,3 +1,6 @@
+import { resolveBinding } from '../../config/state/bindings.js';
+import { resolveCaller } from '../../ade/caller.js';
+import { orcaStandaloneProfileProblem } from '../../ade/orca/standalone-profile.js';
 import { withReadOnlyCapacity } from '../../capacity/observation-mode.js';
 import { builtinCapacity } from '../../capacity/native.js';
 import type { ProductQuota } from '../../capacity/quota.js';
@@ -6,6 +9,7 @@ import type { Binding } from './bindings.js';
 import type { FactoryConfig } from '../../config/config.js';
 
 export async function profileBindings(config: FactoryConfig): Promise<Binding[]> {
+  const orca = resolveCaller().backend === 'orca';
   const roles = Object.entries(config.roles);
   const profiles = roles.flatMap(([, role]) => [role.profile, ...(role.candidates ?? [])]);
   const providers = new Set(profiles.map(profile => config.profiles[profile].provider));
@@ -14,7 +18,8 @@ export async function profileBindings(config: FactoryConfig): Promise<Binding[]>
     providers.has('codex') ? observeCodexAccount() : undefined,
   ]);
   return roles.flatMap(([role, definition]) => [
-    ...observeProfile(config, `roles.${role}.profile`, definition.profile, snapshot.products, codex),
+    ...applyRouteProblem(observeProfile(config, `roles.${role}.profile`, definition.profile, snapshot.products, codex),
+      orca ? orcaRouteProblem(config, role) : undefined),
     ...(definition.candidates ?? []).flatMap((value, index) =>
       observeProfile(config, `roles.${role}.candidates[${index}]`, value, snapshot.products, codex)
         .map(row => ({ ...row, required: false as const }))),
@@ -64,4 +69,15 @@ function quotaBinding(path: string, value: string, quota: ProductQuota['quota'] 
   }
   const remainingPercent = Math.min(...remaining);
   return { ...row, status: 'confirmed', reason: remainingPercent === 0 ? 'quota_exhausted' : 'quota_observed', remainingPercent };
+}
+
+function applyRouteProblem([profile, quota]: Binding[], detail: string | undefined): Binding[] {
+  if (!detail) return [profile, quota];
+  return [{ ...profile, status: 'incompatible', reason: 'orca_standalone_route_unsupported', detail }, quota];
+}
+
+function orcaRouteProblem(config: FactoryConfig, role: string) {
+  if (config.topology.actors[role].placement !== 'standalone') return;
+  const problem = orcaStandaloneProfileProblem(config, role);
+  if (problem && resolveBinding(config, role).session?.backend !== 't3') return problem;
 }
