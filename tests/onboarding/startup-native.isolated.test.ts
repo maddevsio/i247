@@ -58,7 +58,10 @@ it.each([['t3', 'orca'], ['orca', 't3']] as const)('projects a %s declaration to
 it('refuses non-transferable work or a foreign binding before suggesting native actions', async () => {
   configure('t3', true, { timing: { kind: 'interval', intervalSeconds: 90 } });
   expect(await startup('--ade', 'orca', '--override-config-ade')).toMatchObject({ step: 'ade-override-conflict',
-    checked: asymmetric.stringContaining('tick: cannot transfer') });
+    checked: asymmetric.stringContaining('Orca RRULE does not support interval multipliers') });
+  configure('t3', true, { timing: { kind: 'once', at: '2027-01-01T09:00:00Z' } });
+  expect(await startup('--ade', 'orca', '--override-config-ade')).toMatchObject({ step: 'ade-override-conflict',
+    checked: asymmetric.stringContaining('Use one standalone audience and a recurring prompt') });
   configure('t3');
   registerBinding(fixture.config, role, 'retained-t3-thread', 'fixture receipt');
   expect(await startup('--ade', 'orca', '--override-config-ade')).toMatchObject({ step: 'ade-binding-conflict',
