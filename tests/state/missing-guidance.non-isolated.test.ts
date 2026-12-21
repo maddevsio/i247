@@ -12,7 +12,8 @@ import { mainOutput } from '../fixtures/input/main-output.js';
 import { stateInstallation, stoppedInstallation } from '../fixtures/configuration/state-installation.js';
 
 const observedPath = z.object({ path: z.string(), status: z.string(), reason: z.string().optional(),
-  identity: z.object({ status: z.string(), reason: z.string().optional() }).optional() });
+  identity: z.object({ status: z.string(), reason: z.string().optional() }).optional(),
+  relocation: coreStateSchema.shape.relocation });
 const statusOutput = z.object({ missingState: z.object({ directory: observedPath, paths: z.array(observedPath), command: z.string().optional() }) });
 
 function inspect(s: ReturnType<typeof stateInstallation>) {
@@ -78,7 +79,8 @@ it('exposes an unverifiable recovery path and skipped reads for an unsafe active
   symlinkSync('/uninspected-directory', directory);
   const unsafe = statusOutput.parse(JSON.parse((await run('--format', 'json')).stdout)).missingState;
   expect(unsafe.directory.status).toBe('could not verify');
-  expect(unsafe.paths[0].status).toBe('not checked');
+  expect(unsafe.paths.map(path => path.status)).toEqual(['not checked', 'not checked', 'not checked']);
+  expect((await run()).stdout).toContain(`Checked ${directory}.snapshot — not checked`);
 });
 
 it('uses native host guidance and makes an interrupted write visible', () => {
@@ -174,4 +176,24 @@ it('identifies an observed unrelated artifact without inferring installation ide
   expect(report.paths[3]).toEqual({ path: artifact, status: 'found' });
   expect(renderMissingState(missingStateGuidance(structuredClone(s.config)))).toContain('Config: unverified');
   expect(report.command).toContain('state check');
+});
+
+it('shows parser-retained relocation from an invalid core without recommending a write', async () => {
+  const s = stateInstallation(), directory = s.store.directory;
+  const { state } = s.store.initialize();
+  const relocation = { from: directory, to: directory + '-new', config: join(s.temp.path, 'relocated.yaml') };
+  const active = join(directory, 'state.json');
+  const invalid = JSON.stringify({ ...state, pending: 'invalid', relocation });
+  writeFileSync(active, invalid);
+  const run = inspect(s);
+  const report = statusOutput.parse(JSON.parse((await run('--format', 'json')).stdout)).missingState;
+  expect(report.paths[0]).toMatchObject({ path: active, status: 'found', identity: { status: 'could not verify' }, relocation });
+  expect(report.command).toContain('state check');
+  const text = (await run()).stdout;
+  expect(text).toContain('Invalid managed state schema');
+  expect(text).toContain(`Recorded maintenance: ${JSON.stringify(relocation)}`);
+  expect(text).not.toContain('state initialize --config');
+  expect(text).not.toContain('state restore --config');
+  expect(readFileSync(active, 'utf8')).toBe(invalid);
+  expect(existsSync(relocation.to)).toBe(false);
 });

@@ -11,7 +11,8 @@ import type { OwnedArea } from './directory-health.js';
 import { verifiedSnapshot } from './snapshot.js';
 
 type Identity = { status: 'matches' | 'conflicts' | 'could not verify'; reason?: string };
-type PathObservation = { path: string; status: 'found' | 'not found' | 'could not verify' | 'not checked'; reason?: string; identity?: Identity };
+type RecordEvidence = { reason?: string; identity?: Identity; relocation?: CoreState['relocation'] };
+type PathObservation = RecordEvidence & { path: string; status: 'found' | 'not found' | 'could not verify' | 'not checked' };
 type Selected = { config: FactoryConfig; root: string; directory: string };
 
 function observe(path: string, inspect: (info: Stats) => Partial<PathObservation>): PathObservation {
@@ -38,30 +39,32 @@ function identityOf(selected: Selected, saved: Partial<CoreState['installation']
   return { status: 'matches' };
 }
 
-function describeRecord(selected: Selected, state: CoreState): Pick<PathObservation, 'identity' | 'reason'> {
-  const identity = identityOf(selected, state.installation, state);
+function describeRecord(state: Partial<CoreState>): RecordEvidence {
   const maintenance = state.relocation ?? state.maintenance ?? state.restoration;
-  return { identity, reason: maintenance ? `Recorded maintenance: ${JSON.stringify(maintenance)}` : undefined };
+  return { relocation: state.relocation, reason: maintenance ? `Recorded maintenance: ${JSON.stringify(maintenance)}` : undefined };
 }
 
-function inspectRecord(selected: Selected, path: string): Pick<PathObservation, 'identity' | 'reason'> {
+function inspectRecord(selected: Selected, path: string): RecordEvidence {
   const { maxBytes, maxAreaBytes } = selected.config.state;
   try {
     const state = readCoreRecord(path, Math.min(maxBytes, maxAreaBytes));
     if (!state) return { identity: { status: 'could not verify', reason: `Record unavailable at ${path}` } };
-    return describeRecord(selected, state);
+    return { identity: identityOf(selected, state.installation, state), ...describeRecord(state) };
   } catch (error) {
-    const identity = error instanceof InvalidCoreRecord ? identityOf(selected, error.identity) : { status: 'could not verify' as const };
-    return { identity, reason: String(error) };
+    if (!(error instanceof InvalidCoreRecord)) return { identity: { status: 'could not verify' }, reason: String(error) };
+    const retained = describeRecord(error.evidence);
+    return { ...retained, identity: identityOf(selected, error.identity),
+      reason: [String(error), retained.reason].filter(Boolean).join(' · ') };
   }
 }
 
 function inspectSnapshot(selected: Selected, directory: string, areas: OwnedArea[]) {
   try {
-    return describeRecord(selected, verifiedSnapshot(selected.config, directory, areas).state);
+    const { state } = verifiedSnapshot(selected.config, directory, areas);
+    return { identity: identityOf(selected, state.installation, state), ...describeRecord(state) };
   } catch (error) {
-    const { identity, reason } = inspectRecord(selected, join(directory, 'state.json'));
-    return { identity, reason: [reason, `Snapshot verification failed: ${String(error)}`].filter(Boolean).join(' · ') };
+    const record = inspectRecord(selected, join(directory, 'state.json'));
+    return { ...record, reason: [record.reason, `Snapshot verification failed: ${String(error)}`].filter(Boolean).join(' · ') };
   }
 }
 
@@ -88,24 +91,26 @@ function selectDirectory(config: FactoryConfig) {
 /** Observe only the selected directory, its direct entries and the two owned recovery paths. */
 export function observeMissingState(config: FactoryConfig, areas: OwnedArea[]) {
   const { root, directory, problem } = selectDirectory(config);
-  const selected = { config, root, directory };
+  const configPath = selectedConfigSource(config, 'invocation');
   const activePath = join(directory, 'state.json');
-  const activeDirectory = problem
-    ? { observation: { path: directory, status: 'could not verify' as const, reason: problem }, names: [] }
-    : inspectDirectory(directory, config.state.maxFiles);
-  const active = problem ? { path: activePath, status: 'not checked' as const, reason: problem }
-    : observe(activePath, () => inspectRecord(selected, activePath));
   const snapshotPath = `${directory}.snapshot`, originalPath = `${directory}.recovery-original`;
+  if (problem) return {
+    config: configPath, directory: { path: directory, status: 'could not verify' as const, reason: problem },
+    paths: [activePath, snapshotPath, originalPath].map((path): PathObservation => ({ path, status: 'not checked', reason: problem })),
+  };
+  const selected = { config, root, directory };
+  const activeDirectory = inspectDirectory(directory, config.state.maxFiles);
+  const active = observe(activePath, () => inspectRecord(selected, activePath));
   const snapshot = observe(snapshotPath, () => inspectSnapshot(selected, snapshotPath, areas));
   const original = observe(originalPath, () => inspectRecord(selected, join(originalPath, 'state.json')));
   const artifacts = activeDirectory.names.filter(name => name !== 'state.json').map(name => {
     const path = join(directory, name);
     return observe(path, () => name.endsWith('.tmp') ? inspectStaged(selected, path) : {});
   });
-  return { config: selectedConfigSource(config, 'invocation'), directory: activeDirectory.observation, paths: [active, snapshot, original, ...artifacts] };
+  return { config: configPath, directory: activeDirectory.observation, paths: [active, snapshot, original, ...artifacts] };
 }
 
 function inspectStaged(selected: Selected, path: string) {
-  const { identity, reason } = inspectRecord(selected, path);
-  return { identity, reason: ['Interrupted atomic write candidate', reason].filter(Boolean).join(' · ') };
+  const record = inspectRecord(selected, path);
+  return { ...record, reason: ['Interrupted atomic write candidate', record.reason].filter(Boolean).join(' · ') };
 }
