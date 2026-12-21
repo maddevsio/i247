@@ -7,20 +7,17 @@ import { mergeInputRefusal, requiredJobResult, runIdentityRefusal } from './run-
 
 const candidatePullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string() }).optional(), merge_commit_sha: sha.nullable(), state: z.string() });
 
-export type RunObservation = { source: { repository: string; workflow: string }; root: string; input: CiInput; testedSha: string; evidence: CiEvidence; required: string[]; completedJobs: Map<string, CiJob[]>; target?: string };
+export type RunObservation = { source: { repository: string; workflow: string }; root: string; input: CiInput; testedSha: string; evidence: CiEvidence; required: string[]; completedJobs: Map<string, CiJob[]>; target?: string; prBase?: string };
 
-export function testedCandidateSha(root: string, input: CiInput, target?: string) {
-  let testedSha = input.sha;
-  if (input.mode === 'pr-merge' || input.pr !== '') {
-    const pr = candidatePullSchema.parse(ciApi(`${root}/pulls/${input.pr}`));
-    if (target) requireDeliveryTarget(target, pr.base?.ref);
-    if (pr.head.sha !== input.sha) return null;
-    if (input.mode === 'pr-merge') {
-      if (pr.state !== 'open' || pr.merge_commit_sha === null) return null;
-      testedSha = pr.merge_commit_sha;
-    }
-  }
-  return testedSha;
+export function testedCandidate(root: string, input: CiInput, target?: string) {
+  if (input.mode !== 'pr-merge' && input.pr === '') return { testedSha: input.sha };
+  const pr = candidatePullSchema.parse(ciApi(`${root}/pulls/${input.pr}`));
+  if (target) requireDeliveryTarget(target, pr.base?.ref);
+  if (pr.head.sha !== input.sha) return null;
+  const prBase = pr.base?.ref;
+  if (input.mode !== 'pr-merge') return { testedSha: input.sha, prBase };
+  if (pr.state !== 'open' || pr.merge_commit_sha === null) return null;
+  return { testedSha: pr.merge_commit_sha, prBase };
 }
 
 export function inspectRun(context: RunObservation, runId: string, observedRun?: z.infer<typeof runSchema>) {

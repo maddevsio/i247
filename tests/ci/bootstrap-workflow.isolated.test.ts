@@ -37,22 +37,22 @@ function transport(failure: string, stderr: string, tree: unknown, defaultBranch
   });
 }
 
-async function status(format: string, pr = true) {
+async function status(format: string, pr = true, mode = 'merge-result') {
   const config = configuration();
   config.githubReadiness!.delivery = { ...config.githubReadiness!.delivery!, targetBranch: 'main' };
   vi.spyOn(loader, 'loadConfig').mockReturnValue(config);
   const output = vi.fn<(text: string) => void>();
-  const candidate = pr ? ['--pr', '17', '--mode', 'merge-result'] : ['--sha', candidateSha];
+  const candidate = pr ? ['--pr', '17', '--mode', mode] : ['--sha', candidateSha];
   await runCli(['ci-status', '--config', 'fixture.yaml', ...candidate, '--format', format], output);
   return output.mock.calls[0][0];
 }
 
-it.each([['/actions/workflows/', 'main'], ['/contents/', 'default']])('guides the first workflow after a 404 from %s', async (failure, defaultBranch) => {
+it.each([['/actions/workflows/', 'main', 'merge-result'], ['/contents/', 'default', 'merge-result'], ['/actions/workflows/', 'main', 'head']])('guides the first workflow after a 404 from %s', async (failure, defaultBranch, mode) => {
   transport(failure, 'gh: Not Found (HTTP 404)', { truncated: false, tree: [] }, defaultBranch);
-  const json = await status('json');
+  const json = await status('json', true, mode);
   expect(JSON.parse(json)).toMatchObject({ next: { state: 'bootstrap-required', command: null } });
   expect(json).toContain('owner-led bootstrap PR route');
-  expect(await status('text')).toContain('once the workflow is on the default branch');
+  expect(await status('text', true, mode)).toContain('once the workflow is on the default branch');
 });
 
 const listing = '/actions/workflows/';
@@ -67,9 +67,17 @@ it.each([
   { endpoint: contents, stderr: notFound },
   { endpoint: listing, stderr: notFound, tree: { truncated: true, tree: [] } },
   { endpoint: listing, stderr: notFound, pr: false },
-])('keeps $endpoint unavailable after $stderr when absence cannot be established', ({ endpoint, stderr, tree = workflowTree, pr }) => {
+  { endpoint: listing, stderr: notFound, mode: 'head' },
+])('keeps $endpoint unavailable after $stderr when absence cannot be established', ({ endpoint, stderr, tree = workflowTree, pr, mode }) => {
   transport(endpoint, stderr, tree);
-  return expect(status('json', pr).then(JSON.parse)).resolves.toMatchObject({
+  return expect(status('json', pr, mode).then(JSON.parse)).resolves.toMatchObject({
     status: 'unavailable', reason: 'github_or_payload_unavailable', next: { command: null },
   });
+});
+
+it('keeps ordinary head dispatch on the PR head ref when run discovery succeeds', async () => {
+  transport('/unexpected', '', workflowTree);
+  const json = await status('json', true, 'head');
+  expect(JSON.parse(json)).toMatchObject({ status: 'no-run', next: { state: 'needs-ci', ref: 'bootstrap' } });
+  expect(json).toContain("--ref 'bootstrap'");
 });
