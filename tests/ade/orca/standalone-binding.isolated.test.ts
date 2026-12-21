@@ -108,7 +108,7 @@ it('reads a bound Claude chat from verified T3 startup and recovers when the Orc
   const { bind, store } = setup();
   updateStartupConfig(config => {
     config.roles.observer = config.roles[role];
-    config.topology.actors.observer = { placement: 'standalone' };
+    config.topology.actors = { ...config.topology.actors, observer: { placement: 'standalone' } };
     config.scheduling!.threads = { observer: 'observed-t3-peer' };
   });
   saveProfile(claude.model);
