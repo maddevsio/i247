@@ -30,7 +30,7 @@ export function verifyPackagedStartup(execute, binary, target, fakeBin) {
   writeFileSync(config, JSON.stringify({
     id: 'startup-smoke', version: 1, root: '.', context: {}, state: { directory: join(workspace, 'state') },
     profiles: { native: { provider: 'codex', model: 'gpt-6.2-sol', effort: 'low', options: { serviceTier: 'priority' } } },
-    roles: { supervisor: { profile: 'native', permissions: [] }, coordinator: { profile: 'native', permissions: [] } },
+    roles: { supervisor: { profile: 'native', permissions: [] }, coordinator: { profile: 'native', permissions: ['config.operational'] } },
     topology: { entrypoint: 'supervisor', actors: { supervisor: { placement: 'standalone' }, coordinator: { placement: 'standalone' } } },
     scheduling: { command: ['t3'], schedules: { work: { enabled: true, owner: 'coordinator', audience: ['coordinator'], backend: 'ade',
       timing: { kind: 'interval', interval: '5m' }, contents: { kind: 'prompt', prompt: 'Read the board.' } } } },
@@ -69,6 +69,49 @@ function verifyPackagedProfile(execute, binary, args, workspace, env) {
   } finally {
     db.close();
   }
+  verifyPackagedPrecheck(execute, binary, args[2], workspace, env);
+}
+
+function verifyPackagedPrecheck(execute, binary, config, workspace, env) {
+  const cli = env.ORCA_CLI_COMMAND;
+  const dist = pathToFileURL(join(dirname(realpathSync(binary)), '../dist/') + '/').href;
+  const prepare = `
+    import { loadConfig } from '${dist}config/file.js';
+    import { registerBinding } from '${dist}config/state/bindings.js';
+    import { schedulePrecheck } from '${dist}ade/orca/schedule-precheck.js';
+    const [file, cli] = process.argv.slice(1);
+    const config = loadConfig(file);
+    registerBinding(config, 'coordinator', 'timed-chat', 'Controlled package smoke fixture', undefined,
+      { backend: 'orca', sessionId: 'timed-chat', surface: 'chat' });
+    console.log(schedulePrecheck(config, 'work', cli));
+  `;
+  const command = execute(process.execPath, ['--input-type=module', '-e', prepare, config, cli],
+    workspace, { ...env, I247_INVOKED_LAUNCHER: binary }).trim();
+  const readback = join(workspace, 'enabled-timer.json');
+  writeFileSync(readback, JSON.stringify({ automation: {
+    id: 'timed-automation', workspaceId: 'fixture', workspaceMode: 'existing', agentId: 'codex',
+    surface: 'chat', reuseSession: true, enabled: true, rrule: '*/5 * * * *', timezone: 'UTC',
+    prompt: 'Read the board.', precheck: { command },
+  } }));
+  const observationEnv = { ...env, I247_SMOKE_ORCA_READBACK: readback };
+  const record = `
+    import { loadConfig } from '${dist}config/file.js';
+    import { coreStore } from '${dist}config/state/core-store.js';
+    import { portableOrcaReceipt } from '${dist}ade/orca/portable-schedule.js';
+    import { saveObservation } from '${dist}schedules/schedule-observations.js';
+    const [file, cli] = process.argv.slice(1);
+    const config = loadConfig(file);
+    const receipt = portableOrcaReceipt(config, coreStore(config).read(), 'work',
+      config.scheduling.schedules.work, 'timed-chat', 'timed-chat', cli);
+    if (!receipt?.enabled) throw new Error('Controlled enabled timer readback missing');
+    saveObservation(config, receipt);
+  `;
+  execute(process.execPath, ['--input-type=module', '-e', record, config, cli],
+    workspace, { ...observationEnv, I247_INVOKED_LAUNCHER: binary });
+  const result = spawnSync('sh', ['-c', command], { cwd: workspace, encoding: 'utf8', env: { ...process.env, ...observationEnv } });
+  if (result.status !== 0 || /ExperimentalWarning/.test(result.stdout + result.stderr)) {
+    throw new Error(`Packaged timer precheck failed: ${result.stdout}${result.stderr}`);
+  }
 }
 
 const initializeState = dist => `
@@ -102,7 +145,9 @@ case "$1 $2" in
     if [ -n "\${I247_SMOKE_ORCA_INSTALLATION:-}" ]; then
       result='{"automations":[{"id":"timed-automation","name":"i247:'"$I247_SMOKE_ORCA_INSTALLATION"':coordinator"}]}'
     else result='{"automations":[]}'; fi ;;
-  "automations show") result='{"automation":{"id":"timed-automation","workspaceId":"fixture","workspaceMode":"existing","agentId":"codex","surface":"chat","reuseSession":true,"enabled":false,"rrule":"*/5 * * * *","timezone":"UTC","prompt":"Discovery"}}' ;;
+  "automations show")
+    if [ -n "\${I247_SMOKE_ORCA_READBACK:-}" ]; then result=$(cat "$I247_SMOKE_ORCA_READBACK")
+    else result='{"automation":{"id":"timed-automation","workspaceId":"fixture","workspaceMode":"existing","agentId":"codex","surface":"chat","reuseSession":true,"enabled":false,"rrule":"*/5 * * * *","timezone":"UTC","prompt":"Discovery"}}'; fi ;;
   "automations runs") result='{"runs":[{"id":"manual","automationId":"timed-automation","status":"completed","trigger":"manual","chatSessionId":"timed-chat","sessionKind":"chat"}]}' ;;
   *) exit 1 ;;
 esac

@@ -24,6 +24,7 @@ type Context = { override?: boolean; receipts: Map<string, ScheduleObservation>;
 type Role = { id: string; binding: ReturnType<typeof resolveBinding>; profile: FactoryConfig['profiles'][string] };
 type Evidence = { role: string; backend: 'orca' | 't3'; profile: Role['profile']; scheduleOwner: string;
   action: 'launch' | 'reuse' | 'reconcile' | 'bind'; recordedSession?: Session; session?: Session; workspaceId?: string; automationId?: string; binding: boolean; briefing: boolean; counterparts: boolean;
+  timerApply?: { id: string; owner: string; enabled: boolean };
   runs: { id: string; origin: string; sessionId: string; turn: string }[]; next?: string; prompt?: string; recurring?: string };
 
 export type OrcaStartupReport = {
@@ -44,7 +45,14 @@ export async function startupOrca(config: FactoryConfig, selector: string, insta
   const roles = ids.map(id => ({ id, profile: config.profiles[config.roles[id].profile], binding: resolveBinding(config, id) }));
   const observations = await Promise.all(roles.map(role => observeRole(context, role)));
   const bindings = observations.map(row => distinctPlacement(row, observations));
-  const evidence = bindings.map((row, index) => finishRole(context, roles[index], row, bindings));
+  const evidence = bindings.map(({ timerApply, ...row }, index) => {
+    const finished = finishRole(context, roles[index], row, bindings);
+    if (!timerApply || !row.binding) return finished;
+    const owner = bindings.find(peer => peer.role === timerApply.owner && peer.binding)?.session;
+    if (owner && finished.next) return finished;
+    const hint = timerApplyHint(context, timerApply, owner);
+    return { ...finished, next: finished.next ? `${finished.next} ${hint}` : hint };
+  });
   const next = (evidence.find(row => !row.binding && row.next) ?? evidence.find(row => row.next))?.next;
   return {
     ...step(next ? 'orca-startup' : 'orca-ready',
@@ -131,8 +139,15 @@ function observePortableRoleTimer(ctx: Context, role: Role, row: Evidence,
   if (previous?.enabled && previous.acceptedRevision === effectiveScheduleRevision(ctx.config, schedule)) {
     return current;
   }
-  const apply = `${ctx.launcher} schedule apply${invocationConfigFlag(ctx.config)} --id ${id} --role ${schedule.owner} --session <actual-owner-session>`;
-  return { ...current, next: `Run ${apply}${ctx.override ? ' --override-config-ade' : ''} to verify and retain the timer receipt.` };
+  return { ...current, timerApply: { id, owner: schedule.owner, enabled: timer.timer.enabled } };
+}
+
+function timerApplyHint(ctx: Context, { id, owner, enabled }: NonNullable<Evidence['timerApply']>, session?: Session) {
+  const selector = session ? quote(session.sessionId) : '<actual-owner-session>';
+  const apply = `${ctx.launcher} schedule apply${invocationConfigFlag(ctx.config)} --id ${id} --role ${owner} --session ${selector}${ctx.override ? ' --override-config-ade' : ''}`;
+  const action = enabled ? 'confirm the enabled timer and retain its receipt' : 'record the disabled timer before enabling it. After enabling, run apply again to confirm it';
+  const discovery = session ? '' : ` Verify the bound ${owner} session through host readback and rerun startup to resolve <actual-owner-session>.`;
+  return `Run ${apply} to ${action}.${discovery}`;
 }
 
 function scheduledRuns(timer: Extract<ReturnType<typeof inspectPortableTimer>, { session: string }>) {

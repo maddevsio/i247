@@ -55,11 +55,34 @@ const publishedConfigs = fs.readdirSync(examples).filter(name => /\.ya?ml$/.test
 it.each(['tests/fixtures/factory.yaml', 'i247.bootstrap.yaml', ...publishedConfigs])('checks schema-valid controlled/example configuration %s', async path => {
   const output: string[] = [];
   await cli.runCli(['config', 'check', '--config', path, '--format', 'json'], text => output.push(text));
-  expect(JSON.parse(output.join(''))).toEqual({ valid: true, problems: [] });
+  const legacy = ['batch-with-acceptance.yaml', 'project-merge-with-periodic-report.yaml']
+    .some(name => path === paths.join(examples, name));
+  const warning = 'delivery.queue: placeholder value; set the merge commit author for this installation';
+  expect(JSON.parse(output.join(''))).toEqual({
+    valid: true, problems: [], ...(legacy ? { warnings: [warning] } : {}),
+  });
   expect(githubExec).not.toHaveBeenCalled();
   output.length = 0;
   await cli.runCli(['config', 'check', '--config', path], text => output.push(text));
   expect(output.join('')).toContain('Config valid:');
+  if (legacy) expect(output.join('')).toContain(`Warning: ${warning}`);
+});
+
+it.each([
+  ['Example factory', 'owner@example.org'],
+  ['Repository owner', 'factory@example.invalid'],
+  ['Repository owner', 'owner@example.org'],
+])('accepts configured author %s <%s> without the legacy-pair warning', async (commitAuthorName, commitAuthorEmail) => {
+  const directory = temporaryDirectory('config-author-');
+  try {
+    const config = configuration();
+    Object.assign(config.delivery.queue, { commitAuthorName, commitAuthorEmail });
+    const file = paths.join(directory.path, 'config.yaml');
+    fs.writeFileSync(file, yaml.stringify(config));
+    const output: string[] = [];
+    await cli.runCli(['config', 'check', '--config', file, '--format', 'json'], text => output.push(text));
+    expect(JSON.parse(output.join(''))).toEqual({ valid: true, problems: [] });
+  } finally { directory.remove(); }
 });
 
 it('keeps unexpected filesystem failures diagnostic', () => {

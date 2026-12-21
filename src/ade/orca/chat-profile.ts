@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { loadSqlite } from '../../runtime/sqlite.js';
 
 const record = z.object({
   sessionId: z.string(), provider: z.string(),
@@ -12,7 +13,7 @@ const record = z.object({
 export function orcaChatProfile(sessionId: string, workspaceId: string) {
   const directory = process.env.ORCA_USER_DATA_PATH ?? process.env.ORCA_DEV_USER_DATA_PATH
     ?? defaultOrcaDirectory();
-  const sqlite = process.getBuiltinModule('node:sqlite') as typeof import('node:sqlite') | undefined;
+  const sqlite = loadSqlite();
   let db: import('node:sqlite').DatabaseSync | undefined;
   try {
     db = sqlite && new sqlite.DatabaseSync(join(directory, 'agent-session-domain.db'), { readOnly: true });

@@ -99,12 +99,16 @@ it.each([
   host.briefing = [...pending!.prompt!.matchAll(/i247 (?:briefing|counterparts) [a-f0-9]{64}/g)].map(item => item[0]).join('\n');
   expect((await startup(...flags)).next).toContain('install the YAML prompt');
   Object.assign(host.readback, { prompt, precheck: { command: schedulePrecheck(loadConfig(fixture.path), 'tick', orca) } });
+  const record = (await startup(...flags)).next;
+  expect(record).toContain(`--role ${role} --session '${session}'`);
+  expect(record).toContain('record the disabled timer');
   const receipt = await invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session, ...override], 'text');
   expect(receipt).toContain(`verified Orca workspace timer ${timerId}`);
   expect((await startup(...flags)).next).toContain('enable the verified timer');
   Object.assign(host.readback, { enabled: true, nextRunAt: Date.now() + 300_000 });
   host.runs = [completeRun('scheduled'), ...host.runs];
   expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, runs: [{ origin: 'scheduled', sessionId: session }] });
+  expect((await startup(...flags)).next).toContain('confirm the enabled timer');
   const text = await invoke(['startup', ...flags], 'text');
   expect(text).toContain(`automation: ${timerId}; tick delivery:`);
   expect(text).toContain(`recurring prompt:\n${prompt}`);

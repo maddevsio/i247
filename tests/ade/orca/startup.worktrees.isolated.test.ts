@@ -50,6 +50,13 @@ it('retains two exact Orca role worktrees and the same timer when the config roo
     { role, action: 'reuse', workspaceId: workspace, automationId: timerId, session: { sessionId: session } },
     { role: peer, action: 'reuse', workspaceId: peerWorkspace, session: { sessionId: peerChat } },
   ]);
+  host.briefing = [...startupPlan.orcaPlan!.roles[0].prompt!.matchAll(/i247 (?:briefing|counterparts) [a-f0-9]{64}/g)]
+    .map(item => item[0]).join('\n');
+  expect((await startup(...flags)).orcaPlan?.roles[0].next).toContain(`--role ${peer} --session '${peerChat}'`);
+  const peerObservation = host.otherChats.get(peerChat);
+  host.otherChats.set(peerChat, { kind: 'chat', orcaSessionId: 'different-chat' });
+  expect((await startup(...flags)).orcaPlan?.roles[0].next).toContain(`Verify the bound ${peer} session`);
+  host.otherChats.set(peerChat, peerObservation);
   const apply = ['schedule', 'apply', '--id', 'tick', '--role', peer, '--session', peerChat, '--override-config-ade'];
   await invoke(apply);
   expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, workspaceId: workspace });
