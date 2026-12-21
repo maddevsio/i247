@@ -1,5 +1,6 @@
 import type { FactoryConfig } from '../../config/config.js';
 import { quote } from '../../onboarding/process.js';
+import { effectiveOrcaOptions } from './chat-profile.js';
 import { compatibilityAdvisory } from './startup-compatibility.js';
 
 type Target = {
@@ -32,14 +33,11 @@ const { isDeepStrictEqual } = require('node:util');
 const { cli, role, session, workspace, timer, profile, retry } = JSON.parse(process.argv[2]);
 const { provider, model, effort, options = {} } = profile;
 const desired = { model, ...(effort && { effort }), ...options };
-const fallback = ' Before editing, confirm the exact existing chat, its workspace and exclusive ownership'
-  + (timer ? ', and confirm the linked timer is the exact disabled Workspace Automation' : '') + '.'
-  + ' If any check is unverified or disagrees, inspect and reconcile it before editing.'
-  + ' Once confirmed, apply the required values in native settings on this exact existing chat if available. '
-  + 'If a setting is unavailable, report which capability is missing. Preserve the YAML.'
+const refusalAdvice = ' Preserve the YAML. Any change to the requested profile is an owner decision.'
   + (timer ? ' Keep the timer disabled until startup verifies the stored profile.' : '');
 
 ${compatibilityAdvisory}
+${effectiveOrcaOptions.toString()}
 
 function check(condition, message) {
   if (!condition) throw new Error(message);
@@ -127,7 +125,7 @@ function missingChoice(models) {
   if (effort && !(Array.isArray(choice.efforts) && choice.efforts.some(item => item?.value === effort))) {
     return 'effort ' + effort;
   }
-  if (Object.hasOwn(options, 'serviceTier') && !(Array.isArray(choice.serviceTiers)
+  if (Object.hasOwn(effectiveOrcaOptions(options), 'serviceTier') && !(Array.isArray(choice.serviceTiers)
     && choice.serviceTiers.some(item => item?.value === options.serviceTier))) {
     return 'Speed ' + options.serviceTier;
   }
@@ -147,7 +145,7 @@ function workspaceCatalog(runtimeId) {
 
 function verifyOptions(catalog, stored, runtimeId) {
   check(Object.keys(options).every(key => key === 'serviceTier')
-    && Object.keys(stored).every(key => Object.hasOwn(desired, key)),
+    && Object.keys(effectiveOrcaOptions(stored)).every(key => Object.hasOwn(desired, key)),
     'The configured or stored profile has options this repair cannot reconcile.');
   if (Array.isArray(catalog?.listedModelIds) && catalog.listedModelIds.includes(model) && !missingChoice(catalog.models)) return;
   const missing = missingChoice(workspaceCatalog(runtimeId));
@@ -180,9 +178,10 @@ async function main() {
   }
 
   verifyOptions(await call('agentSession.options', { sessionId: session }), persisted().options ?? {}, desktop.runtimeId);
+  const expected = effectiveOrcaOptions(desired);
   for (const [key, value] of Object.entries(desired)) {
     const current = persisted();
-    if (current.options?.[key] === value) continue;
+    if (effectiveOrcaOptions(current.options)[key] === expected[key]) continue;
     verifyPlan();
     check(isDeepStrictEqual(status(), desktop), 'Orca restarted before the profile update.');
     verifyLocalTarget(desktop.runtimeId);
@@ -195,15 +194,17 @@ async function main() {
       payloadFingerprint: structuredAgentSessionPayloadFingerprint({ method, sessionId: session, fields }) };
     try {
       const result = await call(method, { envelope, ...fields });
-      check(result?.ok && persisted().options?.[key] === value, 'native refusal or missing saved readback');
+      check(result?.ok && effectiveOrcaOptions(persisted().options)[key] === expected[key], 'native refusal or missing saved readback');
     } catch (error) {
-      throw new Error('Orca did not confirm persisting ' + key + ': ' + error.message + '. Rerun startup before retrying.');
+      throw new Error('Orca did not confirm persisting ' + key + ' ' + value + ': ' + error.message + '. Rerun startup before retrying.');
     }
   }
   verifyLocalTarget(desktop.runtimeId);
   const saved = persisted().options;
-  check(isDeepStrictEqual(saved, desired), 'The exact stored chat profile does not match. Rerun startup before retrying.');
+  check(isDeepStrictEqual(effectiveOrcaOptions(saved), expected),
+    'The exact stored chat profile does not match. Required ' + JSON.stringify(desired)
+    + '; saved ' + JSON.stringify(saved) + '. Rerun startup before retrying.');
   console.log(JSON.stringify({ sessionId: session, provider, ...saved }));
 }
 
-main().catch(error => { console.error(error.message + fallback); process.exitCode = 1; });`;
+main().catch(error => { console.error(error.message + refusalAdvice); process.exitCode = 1; });`;

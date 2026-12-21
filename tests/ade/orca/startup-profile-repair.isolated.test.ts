@@ -3,7 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { expect, it, vi } from 'vitest';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import {
-  chatProfile, completeRun, configure, fixture, host, invoke, profile, role, session, startup, timerId, workspace,
+  chatProfile, completeRun, configure, fixture, host, invoke, profile, role, session, startup, timerId, updateStartupConfig, workspace,
 } from '../../fixtures/onboarding/startup-native.js';
 
 const desired = { model: profile.model, effort: profile.effort, serviceTier: profile.options.serviceTier };
@@ -121,6 +121,28 @@ it.each(['1.4.311', '1.4.312', '1.4.316', undefined, 'dev'])('repairs the chat p
   expect(h.log).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ sessionId: session, provider: 'codex', ...desired }));
 });
 
+it.each([undefined, 'default'])('repairs effort at normal Speed with configured Speed %s', async serviceTier => {
+  timed();
+  updateStartupConfig(config => {
+    config.profiles.worker = { provider: profile.provider, model: profile.model, effort: 'medium',
+      ...(serviceTier && { options: { serviceTier } }) };
+  });
+  const stored = { model: profile.model, effort: 'xhigh', serviceTier: 'default' };
+  chatProfile(stored);
+  const h = controlled(await startup(...flags), stored);
+  h.state.runtime.appVersion = '1.4.316';
+  h.state.options = { ...catalog, models: [{ ...catalog.models[0], efforts: [{ value: 'medium' }] }] };
+  await h.execute();
+  expect(h.error).not.toHaveBeenCalled();
+  expect(h.update.mock.calls.map(([params]) => params.key)).toEqual(['effort']);
+  expect(h.log).toHaveBeenCalledExactlyOnceWith(JSON.stringify({
+    sessionId: session, provider: profile.provider, ...stored, effort: 'medium',
+  }));
+  expect(host.readback.enabled).toBe(false);
+  chatProfile(h.state.record.options);
+  expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ action: 'bind' });
+});
+
 it('launches an ordinary native chat with catalog model and effort even when YAML requests Speed', async () => {
   configure('ade', false);
   host.launchHelp = '--surface --model --effort';
@@ -177,10 +199,9 @@ it.each([false, true])('repairs the disabled timer chat from stored values (spar
 
 function expectRefused(h: ReturnType<typeof controlled>, reason: string) {
   expect(h.error).toHaveBeenCalledWith(expect.stringContaining(reason));
-  expect(h.error).toHaveBeenCalledWith(expect.stringMatching(
-    /confirm the exact existing chat, its workspace and exclusive ownership, and confirm the linked timer is the exact disabled Workspace Automation.*inspect and reconcile it before editing.*Once confirmed, apply/,
-  ));
-  expect(h.error).toHaveBeenCalledWith(expect.stringMatching(/native settings on this exact existing chat.*Preserve the YAML.*Keep the timer disabled/));
+  expect(h.error).toHaveBeenCalledWith(expect.stringMatching(/Preserve the YAML.*Keep the timer disabled/));
+  expect(h.error).not.toHaveBeenCalledWith(expect.stringContaining('native settings'));
+  expect(h.log).not.toHaveBeenCalled();
   expect(h.proc.exitCode).toBe(1);
 }
 
@@ -217,7 +238,7 @@ it.each([
   ['missing Speed capability', h => {
     h.state.options = { ...catalog, models: [{ ...catalog.models[0], serviceTiers: [] }] };
     h.publicCatalog.result = { agent: 'codex', models: [{ ...catalog.models[0], serviceTiers: [] }] };
-  }, 'support for Speed'],
+  }, 'support for Speed priority'],
 ] satisfies [string, (h: ReturnType<typeof controlled>) => void, string][])('refuses %s before a write', async (_name, change, reason) => {
   timed();
   const h = controlled(await startup(...flags));

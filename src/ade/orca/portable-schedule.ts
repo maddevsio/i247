@@ -1,11 +1,10 @@
-import { isDeepStrictEqual } from 'node:util';
 import { authorize } from '../../config/authorization.js';
 import { selectedConfigSource } from '../../config/source.js';
 import { resolveBinding } from '../../config/state/bindings.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
 import { schedulePrecheck } from './schedule-precheck.js';
 import { orcaScheduleExecutable } from './schedule-host.js';
-import { orcaChatProfile } from './chat-profile.js';
+import { matchesOrcaProfile, orcaChatProfile } from './chat-profile.js';
 import type { FactoryConfig } from '../../config/config.js';
 import { orcaIntervalCron, transferSchedule, type PortableDeclaration } from '../../config/schedule-config.js';
 import { coreStore } from '../../config/state/core-store.js';
@@ -126,7 +125,7 @@ function verifyTimerSession(ctx: Context, target: Target, timer: Timer, runs: Ru
   }
   const observed = orcaChatProfile(session, target.workspace);
   const evidence = { timer, session, runs };
-  if (!isDeepStrictEqual(observed, guidance.profile)) return { ...evidence, profileMismatch: true as const,
+  if (!matchesOrcaProfile(observed, guidance.profile)) return { ...evidence, profileMismatch: true as const,
     next: profileMismatch(timer, session, observed, guidance) };
   if (!target.session) return evidence;
   return { ...evidence, ...workingTimer(target, evidence, guidance, schedulePrecheck(ctx.config, target.id, ctx.cli)) };
@@ -214,7 +213,7 @@ function verifyPortableAdmission(config: FactoryConfig, id: string, schedule: Po
   if (!workspace || !matchingWorkingTimer(config, id, schedule, receipt, cli, timer, workspace, profile.provider)) {
     throw new VerbRefusal('Orca scheduled run skipped because the verified workspace timer or desired inputs changed.');
   }
-  if (!isDeepStrictEqual(orcaChatProfile(chat, workspace), profile)) {
+  if (!matchesOrcaProfile(orcaChatProfile(chat, workspace), profile)) {
     throw new VerbRefusal('Orca scheduled run skipped because the verified reuse chat or role profile changed.');
   }
 }
