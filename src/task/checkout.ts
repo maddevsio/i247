@@ -18,10 +18,6 @@ const recordSchema = z.strictObject({ identity: identitySchema, path: z.string()
   plan: z.strictObject({ sha: commitShaSchema, head: commitShaSchema, pr: githubNumberSchema, done: z.boolean() }).nullable() });
 type CheckoutRecord = z.infer<typeof recordSchema>;
 
-export function checkoutFingerprint(info: fs.BigIntStats) {
-  return [info.dev, info.ino, info.birthtimeNs].join(':');
-}
-
 /** All process paths come from the trusted checkout and Git's own worktree list. */
 export function taskCheckout(identity: Identity, checkout = process.cwd()) {
   identity = { ...identity, repository: repositoryStorageKey(identity.repository) };
@@ -55,7 +51,10 @@ export function taskCheckout(identity: Identity, checkout = process.cwd()) {
       return !other.plan?.done && (other.path === checkoutPath || (branch !== null && other.branch === branch)) ? [{ stored, other }] : [];
     });
   };
-  const fingerprint = (checkoutPath: string) => checkoutFingerprint(fs.statSync(checkoutPath, { bigint: true }));
+  const fingerprint = (checkoutPath: string) => {
+    const info = fs.statSync(checkoutPath, { bigint: true });
+    return [info.dev, info.ino, info.birthtimeNs].join(':');
+  };
   const release = () => fs.rmSync(file);
   return { cwd, git, trees, record, save, reservations, fingerprint, release, identity };
 }

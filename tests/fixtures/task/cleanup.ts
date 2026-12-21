@@ -15,7 +15,7 @@ afterAll(fixtureFile.remove);
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 vi.mock('node:fs', async original => {
   const source = await original<typeof import('node:fs')>();
-  return { ...source, renameSync: vi.fn(source.renameSync) };
+  return { ...source, renameSync: vi.fn(source.renameSync), rmSync: vi.fn(source.rmSync) };
 });
 export let f: ReturnType<typeof githubFixture>;
 export let directory: ReturnType<typeof temporaryDirectory>;
