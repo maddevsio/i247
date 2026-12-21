@@ -42,13 +42,21 @@ it.each(['project root', 'linked worktree'] as const)('records a matching native
   expect(result.orcaPlan?.roles[0]).toMatchObject({ binding: true, action: 'reuse', session: { sessionId: session } });
 });
 
-it('continues to bind a matching Codex chat for an enabled portable timer', async () => {
+it('keeps the legacy Codex bind gate without workspace inventory or saved profile metadata', async () => {
   const { bind, store } = setup();
   configure('ade', true);
-  observeAgent(profile.provider);
-  chatProfile({ model: profile.model, effort: profile.effort, ...profile.options });
+  host.worktrees = undefined;
+  host.chatRead = { kind: 'chat', orcaSessionId: session, places: [{ kind: 'chat', hostId: 'local', agent: 'codex' }] };
   await bind();
-  expect(store.read()?.bindings[role]).toHaveProperty('session.sessionId', session);
+  const registered = store.read()?.bindings[role];
+  expect(registered).toHaveProperty('session.sessionId', session);
+
+  observeAgent('claude');
+  await expect(bind()).rejects.toThrow('Orca chat unobserved or ambiguous');
+  observeAgent('codex');
+  host.chatRead = { ...host.chatRead, orcaSessionId: 'other-chat' };
+  await expect(bind()).rejects.toThrow('Orca chat session mismatch');
+  expect(store.read()?.bindings[role]).toEqual(registered);
 });
 
 function observeAgent(agent: string) {

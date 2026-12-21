@@ -3,16 +3,18 @@ import type { Session } from '../../model/session.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
 import { matchesOrcaProfile, orcaChatProfile } from './chat-profile.js';
 import { orcaExecutable } from './executable.js';
+import { verifyOrcaChat } from './placement.js';
 import { orcaStartupWorkspace, portableSchedule } from './portable-schedule.js';
 import { inspectOrcaStartup } from './startup-observation.js';
 
 export function verifyOrcaStandaloneBinding(config: FactoryConfig, role: string, session: Extract<Session, { backend: 'orca' }>) {
   const configured = Object.hasOwn(config.roles, role) && config.profiles[config.roles[role].profile];
   if (!configured) throw new VerbRefusal(`Orca standalone binding requires a configured role: ${role}`);
+  if (configured.provider === 'codex') return verifyOrcaChat(session);
   if (session.surface !== 'chat' || session.launchRef) {
     throw new VerbRefusal('Standalone Orca roles require a native chat with no delegated launch reference');
   }
-  if (configured.provider !== 'codex' && portableSchedule(config, role)?.[1].enabled) {
+  if (portableSchedule(config, role)?.[1].enabled) {
     throw new VerbRefusal(`Orca Workspace Automation Chat + Reuse requires Codex; ${role} uses ${configured.provider}`);
   }
   const { host, chat } = inspectStandaloneChat(session.sessionId);
@@ -20,7 +22,7 @@ export function verifyOrcaStandaloneBinding(config: FactoryConfig, role: string,
   if (agent !== configured.provider) {
     throw new VerbRefusal(`Orca chat provider mismatch: observed ${agent}, configured ${configured.provider}`);
   }
-  if (agent !== 'codex' && agent !== 'claude') {
+  if (agent !== 'claude') {
     throw new VerbRefusal(`Orca standalone binding does not support provider ${agent}`);
   }
   const workspace = orcaStartupWorkspace({ ...host, chat: () => chat }, config.root, session.sessionId);
