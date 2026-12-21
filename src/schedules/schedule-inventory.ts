@@ -1,6 +1,6 @@
 import { nativeScheduleSteps } from '../ade/guidance.js';
 import { isDeepStrictEqual } from 'node:util';
-import { transferSchedule, type ScheduleDeclaration } from '../config/schedule-config.js';
+import { orcaIntervalCron, transferSchedule, type ScheduleDeclaration } from '../config/schedule-config.js';
 import { resolveScheduleDeclarations } from '../config/validation.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { CoreState } from '../config/state/schema.js';
@@ -51,7 +51,7 @@ function effectiveDeclaration(id: string, declared: ScheduleDeclaration, context
   const backend = context.bindings[declared.audience[0]]?.session?.backend;
   if (!backend || backend === declared.backend) return declared;
   const candidate = transferSchedule(declared);
-  if (!candidate) return declared;
+  if (!candidate || (backend === 'orca' && !orcaIntervalCron(candidate.timing.intervalSeconds))) return declared;
   return context.observations.some(row => row.installationId === context.core?.installation.id && row.scheduleId === id && row.backend === backend
     && row.configAdeOverride) ? candidate : declared;
 }

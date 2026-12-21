@@ -1,4 +1,4 @@
-import { secondsPerMinute } from '../model/time-units.js';
+import { minutesPerHour, secondsPerMinute } from '../model/time-units.js';
 import { z } from 'zod';
 import { readPromptFile } from './prompt-file.js';
 import { configProblem } from './diagnostics.js';
@@ -27,15 +27,22 @@ const timing = z.discriminatedUnion('kind', [
   interval,
   z.strictObject({ kind: z.literal('once'), at: z.iso.datetime() }),
 ]);
-const orcaCadence = interval.refine(({ intervalSeconds }) => {
-  const minutes = intervalSeconds / secondsPerMinute;
-  return Number.isInteger(minutes) && secondsPerMinute % minutes === 0;
-}, 'Orca requires an interval in whole minutes that evenly divides an hour');
+const hoursPerDay = 24;
+const daysPerWeek = 7;
+export const orcaIntervalRestriction = 'Orca requires an elapsed interval expressible by one UTC cron trigger (whole minutes dividing an hour, whole hours dividing a day, or one week); Orca RRULE does not support interval multipliers';
 
 export function orcaIntervalCron(seconds: number) {
   const minutes = seconds / secondsPerMinute;
-  return minutes === secondsPerMinute ? '0 * * * *' : `*/${minutes} * * * *`;
+  if (!Number.isInteger(minutes)) return;
+  if (minutes < minutesPerHour && minutesPerHour % minutes === 0) return `*/${minutes} * * * *`;
+  const hours = minutes / minutesPerHour;
+  if (hours === 1) return '0 * * * *';
+  if (hours === hoursPerDay) return '0 0 * * *';
+  if (hours === hoursPerDay * daysPerWeek) return '0 0 * * 1';
+  if (Number.isInteger(hours) && hoursPerDay % hours === 0) return `0 */${hours} * * *`;
 }
+
+const orcaCadence = interval.refine(({ intervalSeconds }) => orcaIntervalCron(intervalSeconds) !== undefined, orcaIntervalRestriction);
 
 const declaration = {
   owner: role,
@@ -55,7 +62,10 @@ const sensorSchedule = z.strictObject({ ...declaration, backend: z.literal('i247
   contents: sensorWork.extend({ kind: z.literal('sensors') }) });
 const orcaSchedule = z.strictObject({ ...declaration, backend: z.literal('orca'),
   audience: z.tuple([role]), timing: orcaCadence, contents: promptContents });
-const adeSchedule = orcaSchedule.extend({ backend: z.literal('ade') });
+const adeSchedule = orcaSchedule.extend({
+  backend: z.literal('ade'),
+  timing: interval.extend({ intervalSeconds: interval.shape.intervalSeconds.min(secondsPerMinute) }),
+});
 
 const t3IntervalMinimum = 'T3 interval schedules require at least 60 seconds';
 function validScheduleInterval(value: { backend: string; timing: z.infer<typeof timing> }) {

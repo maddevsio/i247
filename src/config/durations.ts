@@ -87,7 +87,10 @@ export function normalizeConfigDurations(input: unknown) {
 
 /** Parse a positive, exactly representable duration for a YAML setting. */
 export function durationMilliseconds(value: unknown) {
-  const match = typeof value === 'string' && /^([1-9][0-9]*)(ms|[smhd])$/.exec(value);
-  const duration = match ? Number(match[1]) * units[match[2] as keyof typeof units] : 0;
+  if (typeof value !== 'string' || !/^(?:[1-9][0-9]*(?:ms|[smhd]))+$/.test(value)) return 0;
+  let duration = 0;
+  for (const [, count, unit] of value.matchAll(/([1-9][0-9]*)(ms|[smhd])/g)) {
+    duration += Number(count) * units[unit as keyof typeof units];
+  }
   return Number.isSafeInteger(duration) ? duration : 0;
 }

@@ -6,7 +6,7 @@ import { schedulePrecheck } from './schedule-precheck.js';
 import { orcaScheduleExecutable } from './schedule-host.js';
 import { matchesOrcaProfile, orcaChatProfile } from './chat-profile.js';
 import type { FactoryConfig } from '../../config/config.js';
-import { orcaIntervalCron, transferSchedule, type PortableDeclaration } from '../../config/schedule-config.js';
+import { orcaIntervalCron, orcaIntervalRestriction, transferSchedule, type PortableDeclaration } from '../../config/schedule-config.js';
 import { coreStore } from '../../config/state/core-store.js';
 import type { CoreState, ScheduleObservation } from '../../config/state/schema.js';
 import { invocationConfigFlag } from '../../config/source.js';
@@ -69,12 +69,14 @@ function timerGuidance(ctx: Context, target: Target) {
 }
 
 export function inspectPortableTimer(ctx: Context, target: Target): Result {
+  const cron = orcaIntervalCron(target.schedule.timing.intervalSeconds);
+  if (!cron) return { next: `${target.id}: ${orcaIntervalRestriction}` };
   const { host } = ctx;
   const inventory = host.inventory();
   if (!inventory) return { next: 'Verify the complete Orca automation inventory before proceeding.' };
   const guidance = timerGuidance(ctx, target);
   const matches = inventory.filter(row => row.name === guidance.name || row.id === target.recordedTimer);
-  if (!matches.length && !target.recordedTimer && !target.session) return createPortableTimer(target, guidance);
+  if (!matches.length && !target.recordedTimer && !target.session) return createPortableTimer(target, guidance, cron);
   const [match] = matches;
   if (matches.length !== 1 || (target.recordedTimer && match.id !== target.recordedTimer)) {
     return { next: `${target.id}: reconcile the existing workspace automation identity before retrying startup.` };
@@ -86,10 +88,10 @@ export function inspectPortableTimer(ctx: Context, target: Target): Result {
   return inspectSavedTimer(ctx, target, timer, guidance);
 }
 
-function createPortableTimer(target: Target, guidance: ReturnType<typeof timerGuidance>): Result {
+function createPortableTimer(target: Target, guidance: ReturnType<typeof timerGuidance>, cron: string): Result {
   const { cli, name, profile, discovery, retry } = guidance;
   const args = ['--name', name, '--workspace', `id:${target.workspace}`, '--provider', profile.provider,
-    '--trigger', orcaIntervalCron(target.schedule.timing.intervalSeconds), '--timezone', 'UTC', '--prompt', discovery];
+    '--trigger', cron, '--timezone', 'UTC', '--prompt', discovery];
   const command = `${quote(cli)} automations create --environment local --json --workspace-mode existing --disabled --reuse-session ${args.map(quote).join(' ')}`;
   return { launch: true, next: `With the schedule owner's authorization, create the disabled workspace timer with ${command}. Rerun ${retry} to read back its ID and Chat + Reuse settings before running it.` };
 }

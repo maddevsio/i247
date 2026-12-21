@@ -1,4 +1,4 @@
-import { configure, fixture, invoke, profile, prompt, role } from '../fixtures/onboarding/startup-native.js';
+import { caller, configure, fixture, invoke, profile, prompt, role } from '../fixtures/onboarding/startup-native.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { observeT3ScheduleDestination, writeT3Schedule } from '../../src/ade/t3/observe.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
@@ -62,4 +62,23 @@ it.each([false, true])('uses the transport admission guard when enabling a porta
   }
   await apply();
   expect(sent).toHaveBeenCalledExactlyOnceWith({ tag: 'scheduledTasks.setEnabled', payload: { id: timer.id, enabled: true } });
+});
+
+it.each([
+  ['5m', 300], ['1h', 3600], ['120m', 7200], ['1h30m', 5400], ['56h', 201600], ['3d', 259200],
+])('reads and reuses a portable T3 timer for %s and equivalent seconds', async (interval, intervalSeconds) => {
+  configure('ade', true, { timing: undefined, interval });
+  caller('t3');
+  expect(JSON.parse(await invoke(['config', 'check']))).toMatchObject({ valid: true });
+  const everyMs = intervalSeconds * 1000;
+  const nextRunAt = new Date(Date.parse('2026-12-21T23:59:00Z') + everyMs).toISOString();
+  const observed = { ...timer, schedule: { ...timer.schedule, everyMs }, nextRunAt };
+  vi.mocked(observeT3ScheduleDestination).mockResolvedValue(snapshot([observed]));
+  await apply();
+  configure('ade', true, { timing: { kind: 'interval', intervalSeconds } });
+  expect(JSON.parse(await apply())).toMatchObject({ action: 'reused', candidates: [{ task: observed }] });
+  expect(JSON.parse(await invoke(['startup', '--ade', 't3']))).toMatchObject({
+    schedules: [{ id: 'tick', status: 'match', candidates: [{ task: observed }] }],
+  });
+  expect(writeT3Schedule).not.toHaveBeenCalled();
 });

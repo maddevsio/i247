@@ -4,7 +4,7 @@ import { projectConfigADE } from '../onboarding/startup-native.js';
 import type { PortableDeclaration } from '../config/schedule-config.js';
 import type { CoreState } from '../config/state/schema.js';
 import { saveObservation } from './schedule-observations.js';
-import { applyOrcaSchedule, renderOrcaApply } from '../ade/orca/schedule.js';
+import { applyOrcaSchedule, renderOrcaApply, requireOrcaIntervalCron } from '../ade/orca/schedule.js';
 import { requireRetiredOwners } from './schedule-retirement.js';
 import type { CliContext } from '../cli/input.js';
 import { authorize } from '../config/authorization.js';
@@ -101,6 +101,7 @@ async function applyPortable(config: FactoryConfig, id: string, desired: Portabl
   const target = portableTarget(config, desired, actor);
   const state = portableState(config, id, desired, target.backend);
   if (target.backend === 'orca') {
+    requireOrcaIntervalCron(desired.timing.intervalSeconds);
     const receipt = portableOrcaReceipt(config, state, id, desired, actor.session, target.session, orcaScheduleExecutable());
     if (!receipt) throw new VerbRefusal('Orca Workspace Automation readback is incomplete. Follow startup guidance for the same timer and reuse chat.');
     const saved = saveObservation(config, { ...receipt, ...(actor.overridden && { configAdeOverride: true }) });
