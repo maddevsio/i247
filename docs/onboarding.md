@@ -44,7 +44,13 @@ and delivery convention. In a scratch checkout, prepare only the needed changes
 for the [task template](../.github/ISSUE_TEMPLATE/task.md), context and real
 quality gate. Include any configuration changes from the next step in the proposal.
 
-Check that the default branch requires PRs and the target's real CI gate.
+GitHub Free private repositories can return HTTP 403 when you check branch
+protection. Setup can continue in that case. i247 still requires its guarded
+delivery checks for merges it performs. Enforcement for direct pushes and
+merges through other paths depends on GitHub repository settings.
+
+Where branch protection is available, check that the default branch requires
+PRs and the target's real CI gate.
 For conditional jobs, verify that the required aggregate check fails when a
 selected required job fails. Use the actual aggregate check name in
 `requiredChecks` and `ciSource.requiredJobs`.
