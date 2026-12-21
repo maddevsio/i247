@@ -35,18 +35,25 @@ it('prints health and existing diagnostics on stdout with the established check 
     ...directoryHealth(s.config), operational: stateContext(s.config),
     bindings: ['supervision', 'delivery-authority', ...Object.keys(s.config.roles)].map(key => resolveBinding(s.config, key)),
   })));
-  expect(await invoke('status', '--format', 'json')).toMatchObject({ exit: 0, stdout });
+  const initialized = await invoke('status', '--format', 'json');
+  expect(initialized.exit).toBe(0);
+  expect(JSON.parse(initialized.stdout)).toMatchObject({ ...facts, next: asymmetric.stringContaining('writer/guard inventory') });
   expect((await invoke('status', '--format', 'text')).stdout).toContain('OWNER STOP: unknown · recovery: unknown');
 
   writeFileSync(state, '{broken');
   const invalid = await invoke('check', '--format', 'text');
   expect(invalid).toMatchObject({ exit: 2, stdout: asymmetric.stringMatching(/^State check: FAILED · 1 file checked\n/) });
-  expect(invalid.stdout).toContain('Restore snapshot or explicitly import sources.');
+  expect(invalid.stdout).toContain('local-only records and operational facts unknown.');
   expect(await invoke('status', '--format', 'text')).toMatchObject({ exit: 0, stdout: asymmetric.stringContaining('Operational state: unavailable') });
   const failure = await invoke('check', '--format', 'json');
   expect(failure.exit).toBe(2);
   expect(JSON.parse(failure.stdout)).toMatchObject({ valid: false, count: 1, operational: { status: 'unavailable' }, violations: asymmetric.arrayContaining([asymmetric.stringContaining('State absent or invalid')]) });
-  expect(await invoke('status', '--format', 'json')).toMatchObject({ exit: 0, stdout: failure.stdout });
+  const status = await invoke('status', '--format', 'json');
+  expect(status.exit).toBe(0);
+  expect(JSON.parse(status.stdout)).toMatchObject({ missingState: { paths: [
+    { path: state, status: 'found', identity: { status: 'could not verify' }, reason: asymmetric.stringContaining('Corrupt managed state') },
+    { status: 'not found' }, { status: 'not found' },
+  ] } });
   expect(readFileSync(state, 'utf8')).toBe('{broken');
   writeFileSync(state, original);
 });

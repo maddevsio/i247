@@ -22,20 +22,35 @@ import { cleanState, resetState } from './maintenance.js';
 import { registerBinding, resolveBinding } from '../config/state/bindings.js';
 import { exportState, restoreState } from './recovery.js';
 import { bindingReceiptSchema } from '../config/state/schema.js';
+import { holdGuidance, missingStateGuidance, stateCommand } from './missing-guidance.js';
+import { resolveCaller } from '../ade/caller.js';
 import { renderStateHealth, renderStateRestore, renderStateRelocation } from './text.js';
 
 type Values = CliContext['values'];
 
 function inspectState(config: FactoryConfig, command: string) {
-  const health = directoryHealth(config, [...findingAreas(), ...threadObservationAreas()]);
-  if (command === 'check' && !health.valid) process.exitCode = 2;
   const operational = stateContext(config);
+  const missingState = !operational.recovery ? missingStateGuidance(config, command === 'status' ? resolveCaller() : undefined) : undefined;
+  const health = inspectHealth(config, missingState);
+  if (command === 'check' && !health.valid) process.exitCode = 2;
   const keys = new Set(['supervision', 'delivery-authority', ...Object.keys(config.roles), ...registeredOrcaKeys(config)]);
-  return { ...health, operational, bindings: [...keys].map(key => resolveBinding(config, key)),
+  const status = command === 'status';
+  const next = status && operational.recovery ? holdGuidance(operational) : undefined;
+  return { ...health, operational: status && missingState ? { status: operational.status, next: missingState.next } : operational,
+    missingState: status ? missingState : undefined, next, bindings: [...keys].map(key => resolveBinding(config, key)),
     inventory: { core: 'state.json: identity, adoption, bindings, STOP, pending and bounded handovers',
       legacyApplication: '.state/config-application: retained migration sources; state.json is the sole application writer',
       runtimeRemaining: '.state delivery queue, publication journals, throttling and schedule receipts: not yet migrated',
       disposable: 'dist, coverage, node_modules, capacity cache: not installation truth', external: 'GitHub task/PR BODY, checks and reviews remain canonical' } };
+}
+
+function inspectHealth(config: FactoryConfig, missing: ReturnType<typeof missingStateGuidance> | undefined) {
+  const areas = [...findingAreas(), ...threadObservationAreas()];
+  if (!missing) return directoryHealth(config, areas);
+  try { return directoryHealth(config, areas); }
+  catch (error) {
+    return { directory: missing.directory.path, count: 0, initialized: false, valid: false, violations: [String(error)] };
+  }
 }
 
 function registeredOrcaKeys(config: FactoryConfig) {
@@ -72,7 +87,7 @@ function stateOperation(config: FactoryConfig, command: string, values: Values, 
     status: inspect, check: inspect,
     initialize: () => emit(initializeState(config, values), row => [
       `State initialize: ${row.initialized ? 'initialized' : 'already initialized'} · ${row.state.installation.directory}`,
-      ...row.loss ? [row.loss] : [],
+      row.loss, `Next: ${stateCommand(config, 'status')} to inspect any remaining reconciliation hold.`,
     ]),
     clean: () => emit(cleanState(config, apply, areas()), row => [
       `State clean: ${row.applied ? 'applied' : 'preview'} · ${row.selected.length} selected · ${row.removed.length} removed · ${row.preserved.length} preserved`,

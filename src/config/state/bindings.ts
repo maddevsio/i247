@@ -124,7 +124,7 @@ function validatePlacement(config: FactoryConfig, placement: BindingPlacement, b
   if (pin && (backend !== 't3' || pin !== placement.parentThreadId)) throw new VerbRefusal('Actual parent thread conflicts with its explicit configuration pin; reconcile the mismatch before continuing');
 }
 
-function configuredPin(config: FactoryConfig, key: string) {
+export function configuredPin(config: FactoryConfig, key: string) {
   if (key === 'supervision') return config.supervisor?.threadId;
   if (key === 'delivery-authority') return config.deliveryAuthority?.threadId;
   const threads = config.scheduling?.threads;

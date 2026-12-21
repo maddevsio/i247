@@ -1,5 +1,6 @@
 import { caller, chatProfile, completeRun, configure, discover, fixture, host, invoke, orca, profile, prompt, role, session, startup, timerId, verifyChatChangeRefusal } from '../fixtures/onboarding/startup-native.js';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { stringify } from 'yaml';
 import { expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config/file.js';
@@ -180,4 +181,19 @@ it.each(['ade', 'orca'] as const)('reuses the exact T3 continuation and keeps a 
   config.t3 = { environmentId: 'another-t3' };
   writeFileSync(fixture.path, stringify(config));
   expect(await invoke(['diagnostics', '--id', 'tick'], 'text')).toContain('expected another-t3');
+});
+
+it('reports an interrupted installation before planning a portable Orca schedule', async () => {
+  caller('orca');
+  configure('ade');
+  const directory = coreStore(fixture.config).directory;
+  rmSync(join(directory, 'state.json'));
+  writeFileSync(join(directory, 'retained.tmp'), 'interrupted');
+  const result = await startup();
+  expect(result).toMatchObject({ step: 'state', state: { paths: [
+    { status: 'not found' }, { status: 'not found' }, { status: 'not found' },
+    { path: join(directory, 'retained.tmp'), status: 'found' },
+  ] } });
+  expect(await invoke(['diagnostics'])).toContain('Interrupted atomic write candidate');
+  expect(result.orcaPlan).toBeUndefined();
 });

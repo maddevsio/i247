@@ -9,6 +9,8 @@ import { probe, quote } from './process.js';
 import { bootstrapFileMetadata } from './bootstrap-transport.js';
 import { step, type StartupStep } from './start.js';
 import { scheduleStatus } from '../schedules/schedule-observations.js';
+import type { Caller } from '../ade/caller.js';
+import { missingStateGuidance, stateCommand } from '../state/missing-guidance.js';
 import { renderScheduleHealth } from '../schedules/schedule-health.js';
 
 type Project = FactoryConfig;
@@ -28,23 +30,30 @@ function mergedBootstrap(repo: string, root: string): 'present' | 'missing' | 'u
 }
 
 /** Continue through externally provisioned state, keeping unknown observations explicit. */
-export async function startupFactory(config: FactoryConfig, selector: string): Promise<StartupStep> {
+export async function startupFactory(config: FactoryConfig, selector: string, caller?: Caller, backend?: Caller['backend']): Promise<StartupStep> {
 
   const project = config;
   const repo = project.githubReadiness!.repository;
   const bootstrap = mergedBootstrap(repo, project.root);
   if (bootstrap === 'unknown') return step('bootstrap-observation', 'GitHub could not confirm the bootstrap files on the default branch. Check authentication and connectivity, then retry diagnostics.', 'gh auth status');
   if (bootstrap === 'missing') return step('bootstrap', 'Root config, Makefile and task template have not all been observed on the default branch. Use i247 setup to prepare the CI identity contract, product context, quality gate and labels in a bootstrap PR. A human OWNER must merge it once; diagnostics never merges.', `gh pr list --repo ${quote(repo)} --state open`);
-  const admission = startupAdmission(config, selector);
+  const admission = startupAdmission(config, caller, backend);
   if (typeof admission !== 'string') return admission;
   return graphStartup(config, selector, admission);
 }
 
-export function startupAdmission(config: FactoryConfig, selector: string): string | StartupStep {
-  const state = coreStore(config).read();
-  if (state?.lifecycle !== 'initialized') return step('state', 'Managed installation state is missing/uninitialized; local-only handovers, STOP and obligations remain unknown. Restore/import or explicitly initialize before continuing.', `i247 state status ${selector}`);
-  if (state.recovery.hold || state.stop?.active || state.maintenance || state.relocation || state.restoration) return step('owner-resume', 'Initialization/recovery or STOP remains on hold until an explicit OWNER instruction is recorded; no process/session restart is inferred.', `i247 state status ${selector}`);
+export function startupAdmission(config: FactoryConfig, caller?: Caller, backend?: Caller['backend']): string | StartupStep {
+  let state;
+  try { state = coreStore(config).read(); }
+  catch { return missingStateStep(config, caller, backend); }
+  if (state?.lifecycle !== 'initialized') return missingStateStep(config, caller, backend);
+  if (state.recovery.hold || state.stop?.active || state.maintenance || state.relocation || state.restoration) return step('owner-resume', 'Initialization/recovery or STOP remains on hold until an explicit OWNER instruction is recorded; no process/session restart is inferred.', stateCommand(config, 'status'));
   return state.installation.id;
+}
+
+function missingStateStep(config: FactoryConfig, caller?: Caller, backend?: Caller['backend']) {
+  const state = missingStateGuidance(config, caller, backend);
+  return { ...step('state', 'Managed installation state is missing, uninitialized or unavailable. Local-only handovers, STOP and obligations remain unknown.', state.next), state };
 }
 
 /** Plan only: host receipts and binding writes belong to their existing boundaries. */
