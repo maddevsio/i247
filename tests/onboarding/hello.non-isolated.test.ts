@@ -69,6 +69,9 @@ it('offers init when the current directory and its parents have no config', asyn
     await runCli(['setup', '--format', 'json'], text => { output += text; });
     expect(JSON.parse(output) as unknown).toHaveProperty('next', `cd '${directory.path}' && i247 init --draft`);
     const { steps } = helloPlan.parse(JSON.parse(output));
+    const ciGuidance = steps.find(step => step.includes('Verify exact-candidate dispatch'));
+    expect(ciGuidance).toContain('docs/manual-ci.md#install-the-target-workflow');
+    expect(ciGuidance).toContain('examples/ci/check.yml');
     expect(steps.join(' ')).toMatch(/init --draft.*profile catalog.*confirmed alternative.*unknown quota.*no commits.*suggestedBase SHA/s);
     expect(steps.find(step => step.includes("local i247 state report"))).toMatch(/nested files.*root-anchored patterns.*rerun setup/);
     expect(steps.find(step => step.includes('material blocker'))).toMatch(/actual refusal or missing contract.*what still works.*smallest supported remedy.*material choice or policy conflict/);
