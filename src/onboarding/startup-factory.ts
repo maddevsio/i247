@@ -49,7 +49,7 @@ export function startupAdmission(config: FactoryConfig, caller?: Caller, backend
   catch { return missingStateStep(config, caller, backend); }
   if (state?.lifecycle !== 'initialized') return missingStateStep(config, caller, backend);
   if (state.recovery.hold || state.stop?.active || state.maintenance || state.relocation || state.restoration) return step('owner-resume', 'Initialization/recovery or STOP remains on hold until an explicit OWNER instruction is recorded; no process/session restart is inferred.', stateCommand(config, 'status'));
-  return startupOwnerProfiles(config, state.ownerProfiles) ?? state.installation.id;
+  return startupOwnerProfiles(config, state) ?? state.installation.id;
 }
 
 function missingStateStep(config: FactoryConfig, caller?: Caller, backend?: Caller['backend']) {

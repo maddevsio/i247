@@ -14,8 +14,8 @@ export function resolvedRoleProfiles(config: FactoryConfig) {
     }));
 }
 
-export function readProfileApproval(config: FactoryConfig) {
-  try { return coreStore(config).read()?.ownerProfiles; }
+export function readProfileApprovalState(config: FactoryConfig) {
+  try { return coreStore(config).read(); }
   catch { return undefined; }
 }
 
@@ -33,14 +33,24 @@ export function recordProfileApproval(config: FactoryConfig, value: string, sour
   });
 }
 
-export function profileApprovalPlan(config: FactoryConfig, record: CoreState['ownerProfiles']) {
+export function profileApprovalPlan(config: FactoryConfig, state: CoreState | undefined) {
   const assignments = resolvedRoleProfiles(config);
-  const approved = record?.approval?.assignments;
+  const approved = state?.ownerProfiles?.approval?.assignments;
   const changed = Object.entries(assignments).filter(([role, current]) => !isDeepStrictEqual(approved?.[role], current));
   const removed = Object.keys(approved ?? {}).filter(role => !Object.hasOwn(assignments, role));
   const selector = invocationConfigFlag(config);
   const command = `i247 state approve-profiles${selector} --role ROLE --session ACTUAL_SESSION --value ${quote(JSON.stringify(assignments))} --text OWNER_INSTRUCTION`;
-  return { assignments, command, required: Boolean(record?.required || approved) && Boolean(changed.length || removed.length),
+  return { assignments, command, required: bootstrapProfileApprovalRequired(config, state) && Boolean(changed.length || removed.length),
     changes: [...changed.map(([role, current]) => ({ role, approved: approved?.[role] ?? null, current })),
       ...removed.map(role => ({ role, approved: approved![role], current: null }))] };
+}
+
+function bootstrapProfileApprovalRequired(config: FactoryConfig, state: CoreState | undefined): boolean {
+  if (!state?.ownerProfiles?.required) return false;
+  // A managed standalone receipt records a role that has already been started.
+  return Object.entries(config.topology.actors).some(([role, actor]) => {
+    if (actor.placement !== 'standalone') return false;
+    const receipt = state.bindings[role]?.placement;
+    return receipt?.kind !== 'standalone' || receipt.role !== role;
+  });
 }

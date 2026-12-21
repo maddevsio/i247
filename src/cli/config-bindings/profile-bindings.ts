@@ -7,7 +7,8 @@ import { withReadOnlyCapacity } from '../../capacity/observation-mode.js';
 import { builtinCapacity } from '../../capacity/native.js';
 import type { ProductQuota } from '../../capacity/quota.js';
 import { observeCodexAccount } from '../../capacity/codex-account.js';
-import { profileApprovalPlan, readProfileApproval } from '../../state/owner-profiles.js';
+import { profileApprovalPlan, readProfileApprovalState } from '../../state/owner-profiles.js';
+import type { CoreState } from '../../config/state/schema.js';
 import type { Binding } from './bindings.js';
 import type { FactoryConfig } from '../../config/config.js';
 
@@ -24,12 +25,14 @@ export async function profileBindings(config: FactoryConfig): Promise<Binding[]>
   const unobserved = [...providers].filter(provider => !observed.has(provider));
   const inventory = orca && unobserved.length ? observeOrcaAgentInventory() : undefined;
   const observations = new Map(unobserved.map(provider => [provider, unobservedProvider(provider, inventory)]));
-  const record = readProfileApproval(config);
-  const changed = new Set(profileApprovalPlan(config, record).changes.map(row => row.role));
+  const state = readProfileApprovalState(config);
+  const record = state?.ownerProfiles;
+  const plan = profileApprovalPlan(config, state);
+  const changed = new Set(plan.changes.map(row => row.role));
   return roles.flatMap(([role, definition]) => [
     ...applyRouteProblem(observeProfile(config, `roles.${role}.profile`, definition.profile, snapshot.products, codex, observations),
       orca ? orcaRouteProblem(config, role) : undefined)
-      .map(row => row.kind === 'profile' ? { ...row, ownerApproval: approvalStatus(record, changed.has(role)) } : row),
+      .map(row => row.kind === 'profile' ? { ...row, ownerApproval: approvalStatus(record, changed.has(role), plan.required) } : row),
     ...(definition.candidates ?? []).flatMap((value, index) =>
       observeProfile(config, `roles.${role}.candidates[${index}]`, value, snapshot.products, codex, observations)
         .map(row => ({ ...row, required: false as const }))),
@@ -94,7 +97,7 @@ function orcaRouteProblem(config: FactoryConfig, role: string) {
   if (problem && resolveBinding(config, role).session?.backend !== 't3') return problem;
 }
 
-function approvalStatus(record: ReturnType<typeof readProfileApproval>, changed: boolean): Binding['ownerApproval'] {
+function approvalStatus(record: CoreState['ownerProfiles'], changed: boolean, required: boolean): Binding['ownerApproval'] {
   if (record?.approval) return changed ? 'changed' : 'approved';
-  return record?.required ? 'pending' : 'unrecorded';
+  return required ? 'pending' : 'unrecorded';
 }

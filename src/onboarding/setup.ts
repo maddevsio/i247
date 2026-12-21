@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import { inspectOnboarding } from './hello.js';
 import { quote } from './process.js';
 import { renderLocalState } from './local-state.js';
-import { profileApprovalPlan, readProfileApproval } from '../state/owner-profiles.js';
+import { profileApprovalPlan, readProfileApprovalState } from '../state/owner-profiles.js';
 import type { CliContext } from '../cli/input.js';
 
 /** Explain the explicit preparation operations without running them. */
@@ -21,7 +21,7 @@ export function runSetup({ values, output }: CliContext) {
   const retry = `i247 setup${selector}`;
   const prerequisite = observed.inspection?.diagnosis ?? observed.gitCheck;
   const config = observed.inspection?.config;
-  const ownerProfiles = config && profileApprovalPlan(config, readProfileApproval(config));
+  const ownerProfiles = config && profileApprovalPlan(config, readProfileApprovalState(config));
   const steps = [
     ...(prerequisite ? [`Run ${prerequisite} to diagnose the observation, then rerun ${retry} after resolving the reported issue.`] : []),
     ...guidance.setup,

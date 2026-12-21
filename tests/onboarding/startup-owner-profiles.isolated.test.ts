@@ -55,21 +55,35 @@ it('gates the installed startup command before it offers to launch and rechecks 
     expect(changed).not.toHaveProperty('hostAction');
     await target.invoke([...approval(), ...actor]);
     expect(await status()).toMatchObject({ step: 'standalone-launch', hostAction: { profile: { effort: 'xhigh' } } });
+    registerBinding(target.config, 'dispatcher', 'working-t3', 'verified initial host');
+    reply.thread = id => Response.json({ projection: { thread: projectedThread(id) } });
+    target.config.profiles.worker.effort = 'medium';
+    target.write();
+    const completed = await status();
+    expect(completed).toMatchObject({ step: 'scheduling' });
+    expect(completed).not.toHaveProperty('prompt');
+    expect(coreStore(target.config).read()?.ownerProfiles?.approval?.assignments.dispatcher.effort).toBe('xhigh');
     expect(http.mock.calls.every(([, options]) => options.method === 'GET')).toBe(true);
   } finally {
     target.remove();
   }
 });
 
-it('leaves a healthy legacy installation without an approval record or owner prompt', async () => {
+it.each([false, true])('continues a working upgrade after a profile edit (voluntary approval: %s)', async voluntarilyApproved => {
   const target = fixture(true);
   try {
     registerBinding(target.config, 'dispatcher', 'working-t3', 'verified host');
     reply.thread = id => Response.json({ projection: { thread: projectedThread(id) } });
+    if (voluntarilyApproved) {
+      await target.invoke(['state', 'approve-profiles', '--role', 'dispatcher', '--session', 'test-operator',
+        '--value', JSON.stringify(resolvedRoleProfiles(target.config)), '--text', 'OWNER voluntarily approves the working profile']);
+    }
+    target.config.profiles.worker.effort = 'xhigh';
+    target.write();
     const result = await target.invoke(['startup', '--ade', 't3']);
     expect(result).toMatchObject({ step: 'scheduling' });
     expect(result).not.toHaveProperty('prompt');
-    expect(coreStore(target.config).read()?.ownerProfiles).toBeUndefined();
+    expect(coreStore(target.config).read()?.ownerProfiles?.approval?.assignments.dispatcher.effort).toBe(voluntarilyApproved ? 'high' : undefined);
   } finally {
     target.remove();
   }

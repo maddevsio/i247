@@ -43,13 +43,15 @@ the owner's explicit instruction. The command requires the same role and session
 authorization as `state resume`. A general resume instruction opens admission
 but does not approve role profiles.
 
-Startup withholds role launch and reconciliation offers while approval is
+During bootstrap, startup withholds role launch and reconciliation offers while approval is
 pending or while the configured assignments differ from the approved map. If
 the host requires a change during bootstrap, show the owner the approved and
 proposed profiles and record the decision before launching. Unrelated YAML
 changes do not affect the approval.
 
-Existing installations can keep working without an approval record. To record
+Once the installation has recorded its standalone role bindings, later profile
+edits follow the normal startup route. Existing installations can keep working
+without an approval record. To record
 approval voluntarily, use the command in the `ownerProfiles` object from
 `i247 setup --format json`. The `config check --bindings` report shows technical
 availability and recorded owner approval separately.
