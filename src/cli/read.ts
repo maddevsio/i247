@@ -64,7 +64,7 @@ export function showBriefing(invocation: CliContext) {
   if (!values.config || !values.role || !values.project) throw new VerbRefusal('briefing requires --config PATH --role ROLE');
   if (values['check-startup']) return checkStartupReport(invocation, positionals.length);
   if (positionals.length !== 1) throw new VerbRefusal('briefing accepts only --config and --role; task context is optional separate input');
-  if (values.session !== undefined) throw new VerbRefusal('briefing requires schema-valid input; --session is supported only with --check-startup');
+  if (values.session !== undefined) throw new VerbRefusal('briefing requires schema-valid input; --session is supported only with --check-startup. Use i247 briefing --role ROLE [--issue N] or i247 briefing --role ROLE --check-startup PATH --session ID');
   validateBriefingPlan(values);
   const mode = briefingMode(values);
   const config = mode.live ? loadConfig(values.config) : readTrackedConfig(values.config);

@@ -138,3 +138,21 @@ it('routes discovery and an explicit override to independent config authority an
     expect(beta.store.read()).toEqual(betaBefore);
   } finally { process.chdir(cwd); }
 });
+
+it.each(['review', 'decide'])('explains required notes and verdict options at the %s entry point', async command => {
+  const args = [command, '--role', 'reviewer', '--session', 'worker', '--issue', '8', '--pr', '17'];
+  const write = vi.fn();
+  await runCli([command, '--help'], write);
+  expect(write).toHaveBeenCalledWith(expect.stringContaining('Required: --notes or --text'));
+  expect(() => runCli([...args, '--verdict', 'approve'], write)).toThrow('provide --notes or --text');
+  expect(() => runCli([...args, '--verdict', 'maybe', '--text', 'Checked'], write)).toThrow(/verdict:.*approve.*changes/);
+});
+
+it.each([
+  [['ci-status', '--pr', '17'], 'i247 ci-status --pr N'],
+  [['briefing'], 'i247 briefing --role ROLE [--issue N]'],
+  [['briefing', '--check-startup', 'startup.md'], 'i247 briefing --role ROLE --check-startup PATH --session ID'],
+] as const)('shows the supported command when task selectors are copied into %j', (args, usage) => {
+  expect(() => runCli([...args, '--role', 'reviewer', '--session', 'worker', '--issue', '8', '--checkout', '/work'], vi.fn()))
+    .toThrow(usage);
+});

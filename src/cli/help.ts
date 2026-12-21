@@ -1,3 +1,4 @@
+import { requiredAlternatives } from './command-constraints.js';
 import * as ciEvidence from '../ci/evidence.js';
 import { markdownEncoding } from './markdown-input.js';
 import { outputFormats } from './formats.js';
@@ -41,6 +42,8 @@ export function cliHelp(command: string | undefined, values: Record<string, stri
   const entry = commandCatalog.find(entry => entry.name === command);
   if (!entry) throw new VerbRefusal('Unknown command; use i247 --help');
   const markdown = markdownEncoding(command);
+  const alternatives = requiredAlternatives(command);
+  const decisionHelp = command === 'review' || command === 'decide' ? `  Required: ${alternatives.map(name => `--${name}`).join(' or ')}\n` : '';
   const acEvidenceHelp = command === 'task-impl' ? `  --ac-evidence JSON  ${acEvidenceOption.description}\n  Example: --ac-evidence '${acEvidenceExample}'\n` : '';
-  return `i247 ${entry.name} ${schemaFlags(entry.name)}\n${entry.description}\n${command === 'ci-status' ? `  --mode ${ciEvidence.ciModeSchema.options.join('|')}  CI identity (default follows delivery policy)\n` : ''}${acEvidenceHelp}${command === 'update' ? updateHelp : ''}  --format ${outputFormats(entry.name).join('|')}  Select output format\n  --input file.json${markdown ? '|file.md' : ''}|-  Whole request from JSON${markdown ? ' or Markdown' : ''} (use - for stdin); role/session stay startup flags\n  --input-format json|markdown  Override input detection\n${markdown ? `  Markdown body field: ${markdown.bodyField}\nExample (role/session stay startup flags):\n${markdown.example}` : ''}  --schema  Print input and output JSON Schema\n  --quiet  Suppress progress on stderr\n  --help  Show this help\n`;
+  return `i247 ${entry.name} ${schemaFlags(entry.name)}\n${entry.description}\n${decisionHelp}${command === 'ci-status' ? `  --mode ${ciEvidence.ciModeSchema.options.join('|')}  CI identity (default follows delivery policy)\n` : ''}${acEvidenceHelp}${command === 'update' ? updateHelp : ''}  --format ${outputFormats(entry.name).join('|')}  Select output format\n  --input file.json${markdown ? '|file.md' : ''}|-  Whole request from JSON${markdown ? ' or Markdown' : ''} (use - for stdin); role/session stay startup flags\n  --input-format json|markdown  Override input detection\n${markdown ? `  Markdown body field: ${markdown.bodyField}\nExample (role/session stay startup flags):\n${markdown.example}` : ''}  --schema  Print input and output JSON Schema\n  --quiet  Suppress progress on stderr\n  --help  Show this help\n`;
 }
