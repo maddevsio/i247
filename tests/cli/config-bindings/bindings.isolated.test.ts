@@ -1,3 +1,8 @@
+import { join } from 'node:path';
+import { parse } from 'yaml';
+import { parseConfig } from '../../../src/config/config.js';
+import { nativeStartup } from '../../../src/onboarding/startup-native.js';
+import * as onboardingProcess from '../../../src/onboarding/process.js';
 import { expect, it, vi } from 'vitest';
 import { runCli } from '../../../src/cli/cli.js';
 import { githubExec } from '../../../src/github/process.js';
@@ -6,8 +11,9 @@ import { builtinCapacity } from '../../../src/capacity/native.js';
 import { observeCodexAccount } from '../../../src/capacity/codex-account.js';
 import { failedQuota, observedQuota, quotaWindow } from '../../../src/capacity/quota.js';
 import { taskFieldsDriver } from '../../../src/task-fields/driver.js';
-import { check, fixture, github, providerQuotas, sha, trunk, priority } from './fixture.js';
+import { check, fixture, github, providerQuotas, sha, trunk, priority, directory, dev } from './fixture.js';
 
+vi.mock('../../../src/ade/orca/executable.js', () => ({ orcaExecutable: () => 'controlled-orca' }));
 vi.mock('../../../src/github/process.js', () => ({ githubExec: vi.fn() }));
 vi.mock('../../../src/capacity/native.js', () => ({ builtinCapacity: vi.fn() }));
 vi.mock('../../../src/capacity/codex-account.js', () => ({ observeCodexAccount: vi.fn() }));
@@ -223,4 +229,66 @@ it.each([
   expect(result).toContain(reason);
   expect(result).toContain('quota_unavailable');
   expect(process.exitCode).toBe(code);
+});
+
+it('checks a draft from a verified Orca chat before bootstrap', async () => {
+  const config = fixture('claude');
+  github(config);
+  vi.stubEnv('T3CODE_THREAD_ID', '');
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', '');
+  vi.stubEnv('ORCA_AGENT_SESSION_ID', 'orca-test-chat');
+  const host = vi.spyOn(onboardingProcess, 'probe').mockImplementation((_command, args) => {
+    if (args[0] === 'status') return JSON.stringify({ ok: true, result: {
+      runtime: { state: 'ready', reachable: true }, caller: { live: true, orcaSessionId: 'orca-test-chat' },
+    } });
+    if (args[0] === 'thread') return JSON.stringify({ thread: { threadId: 't3-test-chat', archived: false } });
+    if (args[0] === 'repo') return JSON.stringify({
+      nameWithOwner: config.githubReadiness!.repository, defaultBranchRef: dev, isInOrganization: false,
+    });
+    if (args.includes('user')) return 'publisher';
+    if (args[0] === 'api') return JSON.stringify({ workflows: [] });
+    return undefined;
+  });
+  const draft = async () => {
+    const output: string[] = [];
+    const cwd = process.cwd();
+    try {
+      process.chdir(directory.path);
+      await runCli(['init', '--draft'], chunk => output.push(chunk));
+    } finally { process.chdir(cwd); }
+    return output.join('');
+  };
+  const orcaDraft = await draft();
+  const parsed = parseConfig(parse(orcaDraft), directory.path);
+  github(parsed);
+  expect(orcaDraft).toContain('Generated for the verified Orca ADE. Role profiles are proposals.');
+  expect(nativeStartup(parsed, 'orca', '--config draft.yaml').refusal).toBeUndefined();
+  for (const role of ['supervisor', 'coordinator']) {
+    expect(parsed.scheduling?.schedules[`${role}-tick`].backend).toBe('ade');
+    expect(parsed.profiles[parsed.roles[role].profile].provider).toBe('claude');
+  }
+  const report = await check(orcaDraft, 'text');
+  expect(report).toContain('supervisor uses claude. Unsupported route: the Orca Workspace Automation Chat + Reuse timer');
+  expect(report).toContain('coordinator uses claude. Unsupported route: the Orca Workspace Automation Chat + Reuse timer');
+  expect(process.exitCode).toBe(2);
+
+  process.exitCode = 0;
+  host.mockClear();
+  const offline: string[] = [];
+  await runCli(['config', 'check', '--config', join(directory.path, 'config.yaml')], chunk => offline.push(chunk));
+  expect(offline.join('')).toContain('Config valid:');
+  expect(host).not.toHaveBeenCalled();
+  expect(process.exitCode).toBe(0);
+
+  vi.stubEnv('ORCA_AGENT_SESSION_ID', '');
+  const shellDraft = await draft();
+  vi.stubEnv('T3CODE_THREAD_ID', 't3-test-chat');
+  expect(await draft()).toBe(shellDraft);
+  expect(await check(orcaDraft, 'text')).not.toContain('orca_standalone_route_unsupported');
+
+  vi.stubEnv('T3CODE_THREAD_ID', '');
+  vi.stubEnv('ORCA_AGENT_SESSION_ID', 'orca-test-chat');
+  expect(await check(shellDraft, 'text')).toContain('supervisor uses claude. Unsupported route: the ordinary Orca standalone chat route');
+  github(fixture());
+  expect(await check(fixture(), 'text')).not.toContain('orca_standalone_route_unsupported');
 });

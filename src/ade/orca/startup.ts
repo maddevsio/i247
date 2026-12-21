@@ -1,3 +1,4 @@
+import { orcaStandaloneProfileProblem } from './standalone-profile.js';
 import { orcaGuidance } from './guidance.js';
 import { isAbsolute } from 'node:path';
 import { effectiveScheduleRevision } from '../../schedules/schedule-revision.js';
@@ -87,7 +88,8 @@ function observeOrcaRole(ctx: Context, role: Role, row: Evidence): Evidence {
   const sessionId = role.binding.session?.sessionId;
   const workspace = orcaStartupWorkspace(ctx.host, ctx.config.root, sessionId);
   if (!workspace.id) return { ...row, next: `${workspace.next} Rerun ${ctx.retry}.` };
-  if (role.profile.provider !== 'codex') return { ...row, next: `Orca standalone binding requires native Codex chat; ${role.id} uses ${role.profile.provider}.` };
+  const problem = orcaStandaloneProfileProblem(ctx.config, role.id);
+  if (problem) return { ...row, next: problem };
   const placement = { workspaceId: workspace.id };
   row = { ...row, ...placement };
   const entry = portableSchedule(ctx.config, role.id);
