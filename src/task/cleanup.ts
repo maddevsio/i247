@@ -2,8 +2,9 @@ import { issueProtocolState } from '../publication/github-issue-records.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { commitShaSchema } from '../model/commit-sha.js';
-import { existsSync } from 'node:fs';
+import { lstatSync, realpathSync, rmSync } from 'node:fs';
 import { z } from 'zod';
+import { makeDirectoriesWritable } from './cleanup-permissions.js';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { github, readinessForIssue } from '../pr/observation.js';
@@ -74,7 +75,7 @@ function observeCleanupTarget(owned: OwnedCleanup, candidate: CleanupCandidate) 
   if (record.plan && (record.plan.pr !== pr || record.plan.head !== pull.head.sha)) throw new VerbRefusal('Delivered candidate differs from cleanup plan');
   const target = list.find(w => w.path === record.path);
   if (record.branch && list.some(w => w.path !== record.path && w.branch === record.branch)) throw new VerbRefusal('Branch is in use by another worktree');
-  if (!target && (!record.plan || existsSync(record.path))) throw new VerbRefusal('Bound worktree missing without a resumable removal');
+  if (!target && !record.plan) throw new VerbRefusal('Bound worktree missing without a resumable removal');
   if (target) {
     try { if (context.fingerprint(target.path) !== record.token) throw new Error('reused path'); }
     catch { throw new VerbRefusal('Bound worktree directory was replaced or is unavailable; cleanup refused'); }
@@ -100,13 +101,13 @@ function removeOwnedCheckout(owned: OwnedCleanup, candidate: CleanupCandidate, l
   const { context, record, main } = owned;
   const { git } = context;
   const { pr, pull } = candidate;
-  const { refs, sha, target } = local;
+  const { refs, sha } = local;
   if (!record.plan) {
     record.plan = { sha, head: pull.head.sha, pr, done: false };
     context.save(record); // Durable intent precedes either destructive Git operation.
   }
   const removed: string[] = [];
-  if (target) { git('-C', main, 'worktree', 'remove', '--', target.path); removed.push(target.path); }
+  if (removeWorktree(owned, local)) removed.push(record.path);
   if (context.trees().some(w => w.path === record.path || (record.branch && w.branch === record.branch))) throw new VerbRefusal('Worktree removal readback failed; retry cleanup');
   const remaining = refs();
   if (remaining) {
@@ -118,4 +119,36 @@ function removeOwnedCheckout(owned: OwnedCleanup, candidate: CleanupCandidate, l
   record.plan.done = true;
   context.save(record);
   return removed;
+}
+
+function removeWorktree(owned: OwnedCleanup, local: ReturnType<typeof verifyPreservedWork>) {
+  const { context, main } = owned;
+  if (!local.target) return recoverRemainder(owned, local);
+  try {
+    context.git('-C', main, 'worktree', 'remove', '--', local.target.path);
+  } catch (error) {
+    if (!recoverRemainder(owned, local)) throw error;
+  }
+  return true;
+}
+
+function recoverRemainder({ context, record }: OwnedCleanup, { refs, sha }: ReturnType<typeof verifyPreservedWork>) {
+  const { path, branch } = record;
+  // Git can drop the registration before it finishes deleting the checkout.
+  const directory = lstatSync(path, { throwIfNoEntry: false });
+  if (!directory) return false;
+  const trees = context.trees();
+  if (trees.some(tree => tree.path === path)) return false;
+  if (branch && trees.some(tree => tree.branch === branch)) throw new VerbRefusal('Branch is in use by another worktree');
+  const remaining = refs();
+  if (remaining && remaining !== sha) throw new VerbRefusal('Local branch changed after removal; cleanup refused');
+  try {
+    if (!directory.isDirectory() || realpathSync(path) !== path || context.fingerprint(path) !== record.token) throw new Error('reused path');
+  } catch {
+    throw new VerbRefusal('Bound worktree directory was replaced or is unavailable; cleanup refused');
+  }
+  makeDirectoriesWritable(path);
+  rmSync(path, { recursive: true });
+  if (lstatSync(path, { throwIfNoEntry: false })) throw new VerbRefusal('Worktree removal readback failed; retry cleanup');
+  return true;
 }
