@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 
 const record = z.object({
@@ -30,4 +31,19 @@ export function orcaChatProfile(sessionId: string, workspaceId: string) {
 function defaultOrcaDirectory() {
   if (process.platform === 'darwin') return join(homedir(), 'Library', 'Application Support', 'orca');
   return join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'orca');
+}
+
+// Also embedded in the standalone startup repair command.
+export function effectiveOrcaOptions(options: Record<string, unknown> = {}) {
+  return Object.fromEntries(Object.entries(options).filter(([key, value]) => key !== 'serviceTier' || value !== 'default'));
+}
+
+type Profile = { provider: string; model: string; effort?: string; options?: Record<string, unknown> };
+
+export function matchesOrcaProfile(observed: Profile | undefined, configured: Profile) {
+  if (!observed) return false;
+  const { options: saved, ...actual } = observed;
+  const { options: desired, ...expected } = configured;
+  return isDeepStrictEqual(actual, expected)
+    && isDeepStrictEqual(effectiveOrcaOptions(saved), effectiveOrcaOptions(desired));
 }

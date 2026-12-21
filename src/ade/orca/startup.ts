@@ -6,8 +6,7 @@ import { coreStore } from '../../config/state/core-store.js';
 import { invocationConfigFlag } from '../../config/source.js';
 import { inspectPortableTimer, orcaStartupWorkspace, portableSchedule } from './portable-schedule.js';
 import { profileRepair } from './startup-profile-repair.js';
-import { orcaChatProfile } from './chat-profile.js';
-import { isDeepStrictEqual } from 'node:util';
+import { matchesOrcaProfile, orcaChatProfile } from './chat-profile.js';
 import type { Caller } from '../caller.js';
 import { inspectOrcaStartup } from './startup-observation.js';
 import { observeT3ThreadLifecycle } from '../t3/thread-projection.js';
@@ -186,7 +185,7 @@ function verifyChat(ctx: Context, role: Role, row: Evidence, placement: ChatPlac
   const session = { backend: 'orca', sessionId: id, surface: 'chat' } as const;
   const observed = { ...row, session, workspaceId: placement.workspaceId };
   const profile = orcaChatProfile(id, placement.workspaceId);
-  if (!isDeepStrictEqual(profile, role.profile)) return { ...observed,
+  if (!matchesOrcaProfile(profile, role.profile)) return { ...observed,
     next: profileRepair({ cli: ctx.cliPath, role: role.id, session: id, workspace: placement.workspaceId,
       profile: role.profile, observed: profile, retry: ctx.retry }) };
   if (recorded) return { ...observed, binding: true, action: 'reuse' };

@@ -1,4 +1,4 @@
-import { caller, chatProfile, completeRun, configure, discover, fixture, host, invoke, orca, profile, prompt, role, session, startup, timerId, verifyChatChangeRefusal } from '../fixtures/onboarding/startup-native.js';
+import { caller, chatProfile, completeRun, configure, discover, fixture, host, invoke, orca, profile, prompt, role, session, startup, timerId, updateStartupConfig, verifyChatChangeRefusal } from '../fixtures/onboarding/startup-native.js';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
@@ -65,8 +65,14 @@ it('refuses non-transferable work or a foreign binding before suggesting native 
     checked: asymmetric.stringContaining('bound to t3') });
 });
 
-it.each(['ade', 't3'] as const)('recovers the same Orca timer for %s and retains its receipt outside the chat', async backend => {
+it.each([
+  ['ade', undefined], ['ade', 'default'], ['t3', 'priority'],
+] as const)('recovers the same Orca timer for %s at Speed %s', async (backend, serviceTier) => {
   configure(backend);
+  updateStartupConfig(config => {
+    config.profiles.worker = { provider: profile.provider, model: profile.model, effort: profile.effort,
+      ...(serviceTier && { options: { serviceTier } }) };
+  });
   const override = backend === 't3' ? ['--override-config-ade'] : [];
   const flags = backend === 't3' ? ['--ade', 'orca', ...override] : [];
   caller('orca');
@@ -84,9 +90,9 @@ it.each(['ade', 't3'] as const)('recovers the same Orca timer for %s and retains
   expect((await startup(...flags)).next).toContain(`Run now once on disabled automation ${timerId}`);
   host.runs = [completeRun('manual')];
   expect((await startup(...flags)).next).toContain('Observed null');
-  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: 'default' });
+  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier === 'priority' ? 'default' : 'priority' });
   expect((await startup(...flags)).next).toContain('Persist the configured profile');
-  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: 'priority' });
+  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier ?? 'default' });
   expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, action: 'bind', session: { sessionId: session } });
   registerBinding(fixture.config, role, session, 'fixture Orca chat', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
   const pending = (await startup(...flags)).orcaPlan?.roles[0];
@@ -111,7 +117,7 @@ it.each(['ade', 't3'] as const)('recovers the same Orca timer for %s and retains
   host.timers[0].name = 'renamed after receipt';
   const repeated = await startup('--ade', 'orca', ...override);
   expect(repeated).toMatchObject({ step: 'orca-ready', orcaPlan: { roles: [{ automationId: timerId }] } });
-  await verifyPortableAdmission(override);
+  await verifyPortableAdmission(override, serviceTier);
   if (backend !== 't3') return;
   configure('t3', true, { timing: { kind: 'interval', intervalSeconds: 90 } });
   const changed = JSON.parse(await invoke(['schedule', 'status'])) as ReturnType<typeof scheduleStatus>;
@@ -119,12 +125,12 @@ it.each(['ade', 't3'] as const)('recovers the same Orca timer for %s and retains
   await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('skipped by current configuration');
 });
 
-async function verifyPortableAdmission(override: string[]) {
+async function verifyPortableAdmission(override: string[], serviceTier: string | undefined) {
   await invoke(['schedule', 'admit', '--id', 'tick']);
-  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: 'default' });
+  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier === 'priority' ? 'default' : 'priority' });
   expect((await startup('--ade', 'orca', ...override)).next).toContain(`Disable automation ${timerId}`);
   await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('chat or role profile changed');
-  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: 'priority' });
+  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier ?? 'default' });
   const config = loadConfig(fixture.path);
   host.beforeTimerRead = () => setOwnerStop(config, 'owner-stop:target', 'fixture STOP during timer readback');
   await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('skipped by STOP');
