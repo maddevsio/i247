@@ -32,7 +32,10 @@ const { isDeepStrictEqual } = require('node:util');
 const { cli, role, session, workspace, timer, profile, retry } = JSON.parse(process.argv[2]);
 const { provider, model, effort, options = {} } = profile;
 const desired = { model, ...(effort && { effort }), ...options };
-const fallback = ' Apply the required values in native settings on this exact existing chat if available. '
+const fallback = ' Before editing, confirm the exact existing chat, its workspace and exclusive ownership'
+  + (timer ? ', and confirm the linked timer is the exact disabled Workspace Automation' : '') + '.'
+  + ' If any check is unverified or disagrees, inspect and reconcile it before editing.'
+  + ' Once confirmed, apply the required values in native settings on this exact existing chat if available. '
   + 'If a setting is unavailable, report which capability is missing. Preserve the YAML.'
   + (timer ? ' Keep the timer disabled until startup verifies the stored profile.' : '');
 

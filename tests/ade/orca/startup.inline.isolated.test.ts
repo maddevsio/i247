@@ -113,7 +113,9 @@ it.each([
   await h.execute();
   expect(h.proc.exitCode).toBe(1);
   expect(h.error).toHaveBeenCalledWith(expect.stringContaining(message));
-  expect(h.error).toHaveBeenCalledWith(expect.stringContaining('Keep the automation disabled'));
+  expect(h.error).toHaveBeenCalledWith(expect.stringMatching(
+    /confirm the exact existing Workspace Automation, its workspace, ownership and disabled state.*inspect and reconcile it before editing.*Once confirmed, use Open in → Chat.*keep the automation disabled/,
+  ));
   expect(h.call.mock.calls.every(([method]) => method === 'automation.show')).toBe(true);
   expect(h.log).not.toHaveBeenCalled();
 });

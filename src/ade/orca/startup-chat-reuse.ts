@@ -71,7 +71,9 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error(error.message + ' On this exact Workspace Automation, use Open in → Chat and Reuse session if available.'
-    + ' Preserve the YAML. Keep the automation disabled and verify both saved settings before rerunning startup.');
+  console.error(error.message + ' Before editing, confirm the exact existing Workspace Automation, its workspace, ownership and disabled state.'
+    + ' If any check is unverified or disagrees, inspect and reconcile it before editing.'
+    + ' Once confirmed, use Open in → Chat and Reuse session if available, preserve the YAML, keep the automation disabled,'
+    + ' and verify both saved settings before rerunning startup.');
   process.exitCode = 1;
 });`;

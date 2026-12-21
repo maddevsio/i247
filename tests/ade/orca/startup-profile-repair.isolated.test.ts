@@ -177,6 +177,9 @@ it.each([false, true])('repairs the disabled timer chat from stored values (spar
 
 function expectRefused(h: ReturnType<typeof controlled>, reason: string) {
   expect(h.error).toHaveBeenCalledWith(expect.stringContaining(reason));
+  expect(h.error).toHaveBeenCalledWith(expect.stringMatching(
+    /confirm the exact existing chat, its workspace and exclusive ownership, and confirm the linked timer is the exact disabled Workspace Automation.*inspect and reconcile it before editing.*Once confirmed, apply/,
+  ));
   expect(h.error).toHaveBeenCalledWith(expect.stringMatching(/native settings on this exact existing chat.*Preserve the YAML.*Keep the timer disabled/));
   expect(h.proc.exitCode).toBe(1);
 }
