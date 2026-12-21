@@ -5,6 +5,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installedPackage } from '../runtime/package-provenance.js';
+import { fullSourceSha } from '../runtime/package-pins.js';
 import { runtimeRoot } from '../runtime/verified-runtime.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { quote } from '../onboarding/process.js';
@@ -70,7 +71,21 @@ export function writerBootstrap(configFlag: string) {
   const root = runtimeRoot();
   const launcher = activatedLauncher(root);
   const install = `curl -fsSL https://github.com/maddevsio/i247/releases/latest/download/install-i247.sh | I247_RUNTIME=${quote(root)} bash -s --${configFlag}`;
-  return { root, launcher, install };
+  const pinned = pinnedWriterCommand(root, configFlag);
+  const alternative = pinned
+    ? `If the selected config requires this checkout's exact revision, install its package with:\n${pinned}\nThen retry with ${quote(join(root, 'bin/i247'))}.`
+    : '';
+  return { root, launcher, install, alternative };
+}
+
+function pinnedWriterCommand(root: string, configFlag: string): string | undefined {
+  if (!configFlag || !existsSync(join(sourceRoot, '.git'))) return;
+  try {
+    const sha = git(sourceRoot, 'rev-parse', 'HEAD');
+    if (fullSourceSha.test(sha)) {
+      return `${quote(join(sourceRoot, 'bin/i247'))} update --runtime ${quote(root)}${configFlag} --ref ${sha} --repo ${quote(sourceRoot)}`;
+    }
+  } catch { /* Without an exact source revision, only the published route is available. */ }
 }
 
 export function needsVerifiedWriter(): boolean {
@@ -81,9 +96,9 @@ export function needsVerifiedWriter(): boolean {
 export function requireReleasedWriter(testFixture: boolean, config: string, scope?: 'desired-config'): void {
   if (testFixture || releasedWriter(sourceRoot, scope === 'desired-config' ? config : undefined)) return;
   const configFlag = configCommandFlag(config);
-  const { root, launcher, install } = writerBootstrap(configFlag);
+  const { root, launcher, install, alternative } = writerBootstrap(configFlag);
   const action = launcher
     ? `rerun the original command with ${quote(launcher)}${configFlag}`
     : `install one with:\n${install}\nThen rerun the original command using the reported Launcher and the same arguments.`;
-  throw new VerbRefusal(`Live writes require a verified release (runtime root ${root}); ${action}`);
+  throw new VerbRefusal(`Live writes require a verified release (runtime root ${root}); ${[action, alternative].filter(Boolean).join('\n')}`);
 }

@@ -41,10 +41,11 @@ function initializationCommand(config: FactoryConfig, args: string, next: string
     return { next, command: `${stateCommand(config, 'initialize')} ${args}` };
   }
   const selector = invocationConfigFlag(config);
-  const { root, launcher, install } = writerBootstrap(selector);
-  if (launcher) return { next, command: `${stateCommand(config, 'initialize', launcher)} ${args}` };
+  const { root, launcher, install, alternative } = writerBootstrap(selector);
+  if (launcher) return { next: [next, alternative].filter(Boolean).join('\n'), command: `${stateCommand(config, 'initialize', launcher)} ${args}` };
+  const follow = `Install a verified runtime at ${root}. Then use the installer-reported Launcher to run: state initialize${selector} ${args}`;
   return {
-    next: `Install a verified runtime at ${root}. Then use the installer-reported Launcher to run: state initialize${selector} ${args}`,
+    next: [follow, alternative].filter(Boolean).join('\n'),
     command: install,
   };
 }
