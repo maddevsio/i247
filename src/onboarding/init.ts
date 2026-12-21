@@ -1,3 +1,4 @@
+import { resolvedRoleProfiles } from '../state/owner-profiles.js';
 import { resolveCaller } from '../ade/caller.js';
 import { orcaStandaloneProfileProblem } from '../ade/orca/standalone-profile.js';
 import { z } from 'zod';
@@ -70,7 +71,7 @@ export function renderInitialConfig(root: string, orcaDraft = false) {
   doc.commentBefore = ` Generated for ${facts.nameWithOwner}; default branch: ${facts.defaultBranch}; source language: ${facts.primaryLanguage?.name ?? 'unknown'}.\n Artifact language defaults to en; edit language and provider profiles for your team.\n Review detected CI job names and the manual CI identity contract before bootstrap.\n No delivery authority or actual T3 thread identity is inferred.`;
   const config = parseConfig(doc.toJS(), root);
   doc.commentBefore += orcaDraftHeader(config, [supervisor, coordinator], orcaDraft);
-  return { id, text: String(doc) };
+  return { id, text: String(doc), roleProfiles: resolvedRoleProfiles(config) };
 }
 
 function orcaDraftHeader(config: FactoryConfig, roles: string[], orcaDraft: boolean) {
@@ -86,7 +87,8 @@ export async function runInit({ values, output }: CliContext) {
   if (!values.draft && existsSync(path)) throw new VerbRefusal(`Refusing to overwrite ${path}; inspect it with i247 config check`);
   const generated = renderInitialConfig(process.cwd(), Boolean(values.draft) && resolveCaller().backend === 'orca');
   if (values.draft) {
-    output({ project: generated.id, draft: generated.text }, () => generated.text);
+    const draft = `# Proposed role profiles awaiting explicit OWNER approval before startup.\n# Role profiles: ${JSON.stringify(generated.roleProfiles)}\n${generated.text}`;
+    output({ project: generated.id, draft, roleProfiles: generated.roleProfiles, ownerProfileApproval: 'pending' }, () => draft);
     return;
   }
   if (!values.defaults) {

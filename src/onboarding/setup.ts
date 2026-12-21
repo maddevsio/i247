@@ -6,6 +6,7 @@ import { dirname } from 'node:path';
 import { inspectOnboarding } from './hello.js';
 import { quote } from './process.js';
 import { renderLocalState } from './local-state.js';
+import { profileApprovalPlan, readProfileApprovalState } from '../state/owner-profiles.js';
 import type { CliContext } from '../cli/input.js';
 
 /** Explain the explicit preparation operations without running them. */
@@ -19,6 +20,8 @@ export function runSetup({ values, output }: CliContext) {
   const checked = issue ?? 'The selected configuration is usable. Complete the project checks below before startup.';
   const retry = `i247 setup${selector}`;
   const prerequisite = observed.inspection?.diagnosis ?? observed.gitCheck;
+  const config = observed.inspection?.config;
+  const ownerProfiles = config && profileApprovalPlan(config, readProfileApprovalState(config));
   const steps = [
     ...(prerequisite ? [`Run ${prerequisite} to diagnose the observation, then rerun ${retry} after resolving the reported issue.`] : []),
     ...guidance.setup,
@@ -29,7 +32,7 @@ export function runSetup({ values, output }: CliContext) {
     exists ? `Inspect and reuse valid settings in ${path}.` : 'Run i247 init --draft from the target root to get a read-only draft with the bootstrap roles. Keep candidate files in scratch space and preserve target-relative paths.',
     'Treat init’s workflow and job list as suggestions. Compare ciSource.requiredJobs and requiredChecks with the verified gate. Check the task driver and existing labels, preserve project-owned labels, and propose namespaced labels for separate i247 state if needed.',
     `Read profile candidates from ${host.profileCatalog}. Preserve the required roles, role policy and independent execution and review. For an existing config, check current assignments first and put any proposed reassignment in the draft.`,
-    `Run i247 config check${selector} --bindings --format json on the selected configuration. For a draft, pass --config with the draft path and preserve path resolution. Use profile bindings to verify authorized candidates, since catalog presence alone cannot establish account access. Choose a confirmed alternative for an unavailable profile where policy permits, then recheck the edited draft. Keep unknown quota as a caveat and continue checking profiles even when the repository has no commits.`,
+    `Run i247 config check${selector} --bindings --format json on the selected configuration. For a draft, pass --config with the draft path and preserve path resolution. Use profile bindings to verify authorized candidates, since catalog presence alone cannot establish account access. Present supported alternatives for an unavailable profile to the OWNER, then recheck the draft after the OWNER chooses. Keep unknown quota as a caveat and continue checking profiles even when the repository has no commits.`,
     'From the binding report, record pending label provisioning and propose creating a missing named branch from the observed suggestedBase SHA. If branch creation requires a first commit and no approved source is available, report that decision while completing the other checks. Run the target’s real quality commands where available.',
     host.observation,
     ...(host.standingWorkspace ? [host.standingWorkspace] : []),
@@ -37,12 +40,14 @@ export function runSetup({ values, output }: CliContext) {
     "Review the local i247 state report before the first write. Preserve existing ignore rules that cover the reported directories and nested files. After verifying the Git evidence, include any missing root-anchored patterns in the proposed bootstrap diff and rerun setup. Inspect tracked files before proposing any cleanup.",
     'For a material blocker, report what you checked, the actual refusal or missing contract, what still works and the smallest supported remedy. Ask the OWNER only for a material choice or policy conflict.',
     'If writes are needed, show the OWNER the complete draft, proposed diff or file-by-file preview, profile choices, caveats and pending writes. Ask once for approval of the combined plan and allow corrections. Only after confirmation apply the agreed config, create the approved branches at the agreed SHA and open the bootstrap PR if needed. If the existing setup passes verification as-is, report the result and skip the PR.',
+    'For a first installation, show the resolved role profile assignments in the setup plan and get explicit OWNER approval. Record it in initialized state before startup. If a host constraint changes a bootstrap profile, get approval for the revised assignment before launch.',
+    ...(ownerProfiles?.required ? [`Record the explicit OWNER instruction with: ${ownerProfiles.command}`] : []),
     'The OWNER decides bootstrap PR merge, scope admission and agent launch; do not infer approval.',
     `After applying the plan, rerun i247 config check${selector} --bindings on the resulting configuration and report verified bindings and outstanding caveats. Then run i247 startup${selector} for readiness. A trial agent launch requires separate authorization.`,
     `After binding the authorized coordinator session and before the first task, provision configured labels with i247 config labels${selector} --role ROLE --session ACTUAL_SESSION. Use the role with github.update and its actual session from the binding report or host. Run from the verified launcher, then recheck the bindings.`,
   ];
-  output({ route: 'setup', config: path, ade: caller.backend, steps, next, localState, checked }, () =>
-    `config: ${path}\nade: ${guidance.observation}\nchecked: ${checked}\n${renderLocalState(localState)}${steps.map((line, index) => `${index + 1}. ${line}`).join('\n')}\nnext: ${next}\n`);
+  output({ route: 'setup', config: path, ade: caller.backend, steps, next, localState, checked, ownerProfiles }, () =>
+    `config: ${path}\nade: ${guidance.observation}\nchecked: ${checked}\n${renderLocalState(localState)}${ownerProfiles ? `Role profiles: ${JSON.stringify(ownerProfiles.assignments)}\n` : ''}${steps.map((line, index) => `${index + 1}. ${line}`).join('\n')}\nnext: ${next}\n`);
 }
 
 function candidateWorkflowGuidance() {

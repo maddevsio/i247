@@ -5,6 +5,7 @@ import { threadObservationAreas } from '../sensors/thread-observation/retention.
 import { findingAreas } from '../findings/local-areas.js';
 import { stateContext } from '../config/state/context.js';
 import { workReceipts } from './work-receipts.js';
+import { recordProfileApproval } from './owner-profiles.js';
 import { resumeOwnerStop, setOwnerStop } from './resume.js';
 import { importStateRecords } from './import.js';
 import { reconcileExternal, resolveObligation } from './reconciliation.js';
@@ -113,6 +114,9 @@ function stateOperation(config: FactoryConfig, command: string, values: Values, 
     ]),
     resume: () => emit(resumeOwnerStop(config, value, source), row => [
       `State resume: OWNER resume recorded · ${row.obligations.length} pending obligations · processes and sessions unchanged`,
+    ]),
+    'approve-profiles': () => emit(recordProfileApproval(config, value, source), row => [
+      `State approve-profiles: OWNER role profile approval recorded at ${row.recordedAt}`,
     ]),
     reconcile: () => key
       ? emit(resolveObligation(config, key, value, source), row => [

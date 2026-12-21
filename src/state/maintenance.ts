@@ -1,3 +1,4 @@
+import { preserveCompletedBootstrap } from './owner-profiles.js';
 import { finishSnapshot, verifiedSnapshot } from './snapshot.js';
 import { requireStopped } from '../config/state/admission.js';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, rmSync } from 'node:fs';
@@ -54,7 +55,10 @@ export function resetState(config: FactoryConfig, selection: string, confirmatio
       current.migration = []; delete current.resolutions; current.recovery.hold = true;
       delete current.application;
     } else if (selection === 'handovers') current.handovers = {};
-    else current.bindings = {};
+    else {
+      preserveCompletedBootstrap(config, current);
+      current.bindings = {};
+    }
     current.stop = preservedStop;
     current.maintenance!.phase = 'apply';
     save(current);

@@ -1,3 +1,5 @@
+import { requiredAlternatives } from './command-constraints.js';
+import type { z } from 'zod';
 import { markdownRequest } from './markdown-input.js';
 import { positionalRequest, restorePositionals } from './positionals.js';
 import { readFileSync } from 'node:fs';
@@ -14,10 +16,30 @@ export function requestValues(command: string, values: Values, positionals: stri
   if (command === 'ci-dispatch' && !request.ref) throw new VerbRefusal('ci-dispatch requires --ref <branch>');
   if (command === 'ci-status' && request.pr === undefined && request.sha === undefined) throw new VerbRefusal('Usage: i247 ci-status --pr N or i247 ci-status --sha <full-sha>');
   const result = commandSchema(command, { ...request, config: request.config ?? defaultConfig }).safeParse(request);
-  if (!result.success) throw new VerbRefusal(`${command} requires schema-valid input: ${result.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`);
+  if (!result.success) throw new VerbRefusal(`${command} requires schema-valid input: ${requestDiagnostic(command, request, result.error)}`);
   const parsed = result.data as Values;
   restorePositionals(command, parsed, positionals);
   return parsed;
+}
+
+function requestDiagnostic(command: string, request: Values, error: z.ZodError) {
+  const messages = error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`);
+  if (command === 'review' || command === 'decide') {
+    const alternatives = requiredAlternatives(command);
+    const issues = error.issues.flatMap(issue => issue.code === 'invalid_union' ? issue.errors.flat() : [issue]);
+    const verdict = issues.find(issue => issue.path[0] === 'verdict');
+    const missing = alternatives.every(name => request[name] === undefined);
+    if (verdict || missing) return [
+      ...(verdict ? [`verdict: ${verdict.message}`] : []),
+      ...(missing ? [`provide ${alternatives.map(name => `--${name}`).join(' or ')}`] : []),
+    ].join('; ');
+  }
+  const extra = error.issues.find(issue => issue.code === 'unrecognized_keys');
+  if (extra && command === 'ci-status') messages.push('Use i247 ci-status --pr N or i247 ci-status --sha <full-sha>');
+  if (extra && command === 'briefing') messages.push(request['check-startup']
+    ? 'Use i247 briefing --role ROLE --check-startup PATH --session ID'
+    : 'Use i247 briefing --role ROLE [--issue N]');
+  return messages.join('; ');
 }
 
 export function validatedRequest(validate: boolean, command: string | undefined, flags: Values, positionals: string[], defaultConfig?: string) {

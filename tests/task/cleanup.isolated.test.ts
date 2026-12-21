@@ -205,6 +205,7 @@ it.each(['reviewer', 'acceptor'])('binds detached %s checkouts only at the decis
   expect(run(actor)).toMatchObject({ removed: [] });
   expect(run(actor)).toMatchObject({ removed: [] });
   expect(gitState.refs).toBe(candidateSha);
+  expect(run(actor).next).toContain("original reviewer branch ownership is unverified");
   expect(removedCalls().some(c => c[1]!.includes('-D'))).toBe(false);
 });
 
@@ -238,4 +239,35 @@ it('selects submission authority by capability for a renamed worker', () => {
   const state = f.state(); state.assignment!.role = actor.role; f.setState(state);
   fs.rmSync(file()); bind(actor);
   expect(run(actor)).toMatchObject({ removed: [own, 'feature/task'] });
+});
+
+it('reports missing original-branch evidence after cleaning a detached squash-delivered checkout', async () => {
+  const actual = await vi.importActual<typeof import('node:child_process')>('node:child_process');
+  const git = (...args: string[]) => actual.execFileSync('git', ['-C', main, ...args], { encoding: 'utf8' }).trim();
+  fs.rmSync(file());
+  fs.rmdirSync(own);
+  git('init', '-b', 'main');
+  git('config', 'user.name', 'Cleanup Test');
+  git('config', 'user.email', 'cleanup@example.invalid');
+  git('remote', 'add', 'origin', gitState.remote);
+  git('commit', '--allow-empty', '-m', 'Base');
+  git('worktree', 'add', '-b', 'rev-unattributed', own);
+  fs.writeFileSync(path.join(own, 'change'), 'candidate');
+  git('-C', own, 'add', 'change');
+  git('-C', own, 'commit', '-m', 'Candidate');
+  const head = git('-C', own, 'rev-parse', 'HEAD');
+  git('-C', own, 'switch', '--detach', head);
+  git('merge', '--squash', 'rev-unattributed');
+  git('commit', '-m', 'Squash delivery');
+  const transport = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) =>
+    command === 'git' ? actual.execFileSync(command, args!, options) : transport(command, args, options));
+  assignDecision(actors.reviewer);
+  f.pull.head.sha = head;
+  checkout.bindTaskCheckout('maddevsio/i247', 8, 'owned-work', actors.reviewer, own, head);
+  const result = run(actors.reviewer);
+  expect(result.removed).toEqual([own]);
+  expect(result.next).toContain('original reviewer branch ownership is unverified');
+  expect(fs.existsSync(own)).toBe(false);
+  expect(git('rev-parse', 'refs/heads/rev-unattributed')).toBe(head);
 });

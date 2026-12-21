@@ -1,3 +1,4 @@
+import './mocks.js';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { runCli } from '../../../src/cli/cli.js';
@@ -8,9 +9,6 @@ import { registerBinding } from '../../../src/config/state/bindings.js';
 import { readTrackedConfig } from '../../../src/config/tracked-config.js';
 import { check, dev, directory, fixture, github, trunk } from './fixture.js';
 
-vi.mock('../../../src/github/process.js', () => ({ githubExec: vi.fn() }));
-vi.mock('../../../src/capacity/native.js', () => ({ builtinCapacity: vi.fn() }));
-vi.mock('../../../src/capacity/codex-account.js', () => ({ observeCodexAccount: vi.fn() }));
 
 it('follows the pending label command and confirms configured colors through the CLI', async () => {
   const config = fixture();

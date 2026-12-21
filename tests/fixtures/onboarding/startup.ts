@@ -27,7 +27,15 @@ export function startupFixture(initialized = true) {
   const path = join(directory.path, 'i247.yaml');
   writeFileSync(path, stringify(input));
   const config = parseConfig(input, directory.path);
-  if (initialized) { coreStore(config).initialize(); resumeOwnerStop(config, 'owner-resume:target', 'Explicit fixture OWNER approval'); }
+  if (initialized) {
+    const store = coreStore(config);
+    store.initialize();
+    store.update((state, save) => {
+      delete state!.ownerProfiles;
+      save(state!);
+    });
+    resumeOwnerStop(config, 'owner-resume:target', 'Explicit fixture OWNER approval');
+  }
   return { ...directory, remove: () => { directory.remove(); state.remove(); }, path, root: directory.path, config };
 }
 

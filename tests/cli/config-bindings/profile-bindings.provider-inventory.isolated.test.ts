@@ -1,3 +1,4 @@
+import './mocks.js';
 import { orcaExecutable } from '../../../src/ade/orca/executable.js';
 import { spawnSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
@@ -7,9 +8,6 @@ vi.mock('node:child_process', async importOriginal => ({
   ...await importOriginal<typeof import('node:child_process')>(), spawnSync: vi.fn(),
 }));
 vi.mock('../../../src/ade/orca/executable.js', () => ({ orcaExecutable: vi.fn(() => 'controlled-orca') }));
-vi.mock('../../../src/github/process.js', () => ({ githubExec: vi.fn() }));
-vi.mock('../../../src/capacity/native.js', () => ({ builtinCapacity: vi.fn() }));
-vi.mock('../../../src/capacity/codex-account.js', () => ({ observeCodexAccount: vi.fn() }));
 
 const installed = { ok: true, result: { agents: [{ id: 'gemini', name: 'Gemini', default: false }] } };
 const unsupported = { ok: false, error: {
