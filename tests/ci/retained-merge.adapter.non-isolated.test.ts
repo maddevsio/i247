@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import { candidateTitle } from '../../src/ci/ci-identity.js';
+import { mergeResultTitle } from '../../src/ci/merge-result.js';
 import { abbreviateCommitSha } from '../../src/model/git-identity.js';
 import { candidateSha as head, previousSha as base } from '../fixtures/fixture.js';
 import { retainedMergeFixture, merge, moved } from '../fixtures/retained-merge.js';
@@ -29,7 +30,10 @@ function renderAdapterRunName(expression: string, inputs: Record<string, string>
   return format.replaceAll(/\{(\d+)\}/g, (_, index: string) => args[Number(index)]);
 }
 
-it.each(['ordinary', 'candidate'])('observes the shipped adapter run in the %s lane', runner_lane => {
+it.each([
+  ['ordinary', ' · ordinary'],
+  ['candidate', ' · delivery'],
+])('observes the shipped adapter run in the %s lane', (runner_lane, suffix) => {
   const workflow = parse(readFileSync(new URL('../../examples/ci/check.yml', import.meta.url), 'utf8')) as {
     'run-name': string;
     jobs: Record<string, { steps: Array<{ name: string; run?: string }> }>;
@@ -51,9 +55,7 @@ it.each(['ordinary', 'candidate'])('observes the shipped adapter run in the %s l
     base_short_sha: abbreviateCommitSha(base),
   };
   f.run.display_title = renderAdapterRunName(workflow['run-name'], inputs);
-  expect(f.run.display_title).not.toBe(renderAdapterRunName(workflow['run-name'], {
-    ...inputs, runner_lane: runner_lane === 'candidate' ? 'ordinary' : 'candidate',
-  }));
+  expect(f.run.display_title).toBe(mergeResultTitle(f.request.pr, merge, head, base) + suffix);
   const [job] = Object.keys(workflow.jobs);
   const steps = workflow.jobs[job].steps;
   expect(steps.at(-2)?.run).toContain('verifyCandidate(process.env');
