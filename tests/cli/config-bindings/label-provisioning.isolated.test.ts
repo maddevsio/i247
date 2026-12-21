@@ -55,6 +55,13 @@ it.each(['unbound-coordinator', 'fallback-writer', 'no-writer'])('reports the pr
   if (route !== 'unbound-coordinator') config.roles.coordinator.permissions = ['task.assign'];
   if (route === 'no-writer') config.roles.supervisor.permissions = [];
   github(config, dev, []);
+  if (route === 'fallback-writer') {
+    config.state.directory = join(directory.path, 'state');
+    await check(config);
+    const selected = readTrackedConfig(join(directory.path, 'config.yaml'));
+    coreStore(selected).initialize();
+    registerBinding(selected, 'supervisor', 'actual-supervisor', 'host receipt');
+  }
   const result: unknown = JSON.parse(await check(config));
   expect(result).toMatchObject({ valid: true, labelProvisioning: { status: 'pending' } });
   if (route === 'no-writer') {
@@ -62,7 +69,11 @@ it.each(['unbound-coordinator', 'fallback-writer', 'no-writer'])('reports the pr
     expect(await check(config, 'text')).toContain('Configure a standalone role with github.update');
   } else {
     const role = route === 'fallback-writer' ? 'supervisor' : 'coordinator';
-    expect(result).toHaveProperty('labelProvisioning.command', expect.stringContaining(`--role '${role}' --session 'ACTUAL_SESSION'`));
+    const session = route === 'fallback-writer' ? 'actual-supervisor' : 'ACTUAL_SESSION';
+    const authority = `After binding the authorized ${role} session and before the first task, run from the verified launcher.`;
+    expect(result).toHaveProperty('labelProvisioning.command', expect.stringContaining(`--role '${role}' --session '${session}'`));
+    expect(result).toHaveProperty('labelProvisioning.authority', authority);
+    expect(await check(config, 'text')).toContain(authority);
   }
 });
 

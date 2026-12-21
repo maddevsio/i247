@@ -8,8 +8,9 @@ export function labelProvisioning(config: FactoryConfig, path: string, bindings:
   const missing = bindings.filter(row => row.kind === 'label' && row.status === 'missing' && row.required === false);
   if (missing.length === 0) return;
 
-  const authority = 'After binding the authorized coordinator session and before the first task, run from the verified launcher.';
-  const command = provisioningCommand(config, path);
+  const route = provisioningRoute(config, path);
+  const command = route?.command ?? null;
+  const authority = route?.authority ?? 'Configure a standalone role with github.update to provision the labels.';
   const next = command
     ? `Labels missing: ${missing.length}; create with: ${command}`
     : `Labels missing: ${missing.length}. Configure a standalone role with github.update to provision them.`;
@@ -19,7 +20,7 @@ export function labelProvisioning(config: FactoryConfig, path: string, bindings:
   };
 }
 
-function provisioningCommand(config: FactoryConfig, path: string) {
+function provisioningRoute(config: FactoryConfig, path: string) {
   const writers = Object.keys(config.roles).filter(role =>
     config.topology.actors[role]?.placement === 'standalone' && config.roles[role].permissions.includes('github.update'));
   const role = writers.find(id => config.roles[id].permissions.includes('task.assign')) ?? writers[0];
@@ -27,5 +28,7 @@ function provisioningCommand(config: FactoryConfig, path: string) {
   const binding = resolveBinding(config, role);
   const session = (binding.mismatch ? undefined : binding.session?.sessionId) ?? 'ACTUAL_SESSION';
   const invoked = process.env.I247_INVOKED_LAUNCHER;
-  return `${invoked ? quote(invoked) : 'i247'} config labels${configCommandFlag(path)} --role ${quote(role)} --session ${quote(session)}`;
+  const command = `${invoked ? quote(invoked) : 'i247'} config labels${configCommandFlag(path)} --role ${quote(role)} --session ${quote(session)}`;
+  const authority = `After binding the authorized ${role} session and before the first task, run from the verified launcher.`;
+  return { command, authority };
 }
