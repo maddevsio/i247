@@ -91,6 +91,7 @@ function bindingDetail(row: Binding): string | undefined {
     return `Create from ${row.suggestedBase.branch} at ${row.suggestedBase.sha}.`;
   }
   if (row.kind === 'profile') {
+    if (row.detail) return row.detail;
     return `Provider: ${row.provider}. Model: ${row.model}. Model catalog: ${row.catalogStatus}.`;
   }
   if (row.options) return `Available options: ${row.options.join(', ')}`;
