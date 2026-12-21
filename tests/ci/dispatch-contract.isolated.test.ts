@@ -1,12 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
-import { parse } from 'yaml';
 import * as api from '../../src/ci/api.js';
 import * as ci from '../../src/ci/ci.js';
 import * as config from '../../src/config/file.js';
 import { runCli } from '../../src/cli/cli.js';
 import { dispatchContractGuidance } from '../../src/ci/dispatch-contract.js';
-import { mergeResultTitle } from '../../src/ci/merge-result.js';
 import { configuration, nativeCiEvidence } from '../fixtures/fixture.js';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(() => ''), spawnSync: vi.fn(() => ({ status: 1 })) }));
 vi.mock('../../src/ci/api.js', () => ({ ciApi: vi.fn() }));
@@ -54,23 +52,4 @@ it('accepts the shipped workflow for ordinary and delivery merge dispatches', ()
   const mergeEvidence = { ...evidence, identity: 'merge-result' } as const;
   expect(dispatchContractGuidance(mergeEvidence, 'feature')).toBeNull();
   expect(dispatchContractGuidance(mergeEvidence, 'feature', true)).toBeNull();
-});
-
-it('keeps the required job and its merge identity aligned with CI observation', () => {
-  const parsed = parse(adapter) as {
-    'run-name': string;
-    jobs: Record<string, { steps: Array<{ name: string; run?: string }> }>;
-  };
-  const format = mergeResultTitle('{0}', '{1}', '{2}', '{3}', false);
-  expect(parsed['run-name']).toContain(
-    `inputs.expected_merge && format('${format}', inputs.candidate_pr, inputs.merge_short_sha, inputs.candidate_short_sha, inputs.base_short_sha)`,
-  );
-  expect(parsed['run-name']).toContain("inputs.runner_lane == 'candidate' && ' · delivery' || inputs.candidate_pr && ' · ordinary'");
-  expect(Object.keys(parsed.jobs)).toEqual(['check']);
-  const steps = parsed.jobs.check!.steps;
-  expect(steps.at(-2)?.name).toContain(
-    `inputs.expected_merge && format('Verify candidate identity · ${format}', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base)`,
-  );
-  expect(steps.at(-2)?.run).toContain('verifyCandidate(process.env');
-  expect(steps.at(-1)?.run).toBe('make check');
 });

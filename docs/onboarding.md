@@ -50,8 +50,8 @@ selected required job fails. Use the actual aggregate check name in
 `requiredChecks` and `ciSource.requiredJobs`.
 The [manual CI contract](manual-ci.md) specifies dispatch inputs, the identity
 check and the evidence that i247 reads. If exact-candidate support is missing,
-use the [factory workflow](../.github/workflows/check.yml) as a reference for a
-minimal adapter that preserves existing triggers, jobs and quality commands.
+start with the [shipped target workflow](../examples/ci/check.yml) and adapt it
+to preserve existing triggers, jobs and quality commands.
 
 Run `i247 setup --format json` before the first write. The `localState`
 report lists configured state paths and flags missing ignore rules and tracked

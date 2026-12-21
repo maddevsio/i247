@@ -59,7 +59,7 @@ CI always installs locked dependencies and runs the full gate. Structured
 ## Install the target workflow
 
 For a target without compatible CI, copy the [exact-candidate workflow example](../examples/ci/check.yml)
-to `.github/workflows/check.yml` using the [owner-led repository preparation route](onboarding.md#2-prepare-the-target-repository).
+to `.github/workflows/check.yml` using the [owner-led repository preparation route](onboarding.md#3-write-and-validate-project-configuration).
 Set the push branch to the target's default branch and configure `check` as the
 required job in `ciSource.requiredJobs` and the repository's required checks.
 The example uses one GitHub-hosted runner for both dispatch lanes.
