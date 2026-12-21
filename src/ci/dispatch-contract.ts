@@ -6,15 +6,18 @@ import type { CiEvidence } from './evidence.js';
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /** Check the resolved target branch workflow before advising or requesting candidate CI. */
-export function dispatchContractGuidance(evidence: CiEvidence, ref: string, candidate = false) {
-  if (!evidence.base_ref || !ref) return null;
+export function dispatchContractGuidance(evidence: CiEvidence, ref: string, candidate = false, observedBase = evidence.base_ref) {
+  if (!observedBase || !ref) return null;
   let content: string;
   try {
-    ({ content } = ciApi(`repos/${evidence.repository}/contents/.github/workflows/${evidence.workflow}?ref=${encodeURIComponent(evidence.base_ref)}`) as { content: string });
+    ({ content } = ciApi(`repos/${evidence.repository}/contents/.github/workflows/${evidence.workflow}?ref=${encodeURIComponent(observedBase)}`) as { content: string });
   } catch (error) {
-    if (workflowAbsent(error, evidence)) return bootstrapWorkflowGuidance(evidence);
+    const workflowEvidence = { ...evidence, base_ref: observedBase };
+    if (workflowAbsent(error, workflowEvidence)) return bootstrapWorkflowGuidance(workflowEvidence);
     throw error;
   }
+  // A head observation uses the PR base only to detect bootstrap absence.
+  if (!evidence.base_ref) return null;
   const workflow = parse(Buffer.from(content, 'base64').toString('utf8')) as { on?: { workflow_dispatch?: { inputs?: object } } } | null;
   const inputs = workflow?.on?.workflow_dispatch?.inputs ?? {};
   const required = ['expected_sha', 'candidate_short_sha', 'candidate_ref', 'candidate_pr',

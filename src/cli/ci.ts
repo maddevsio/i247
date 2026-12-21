@@ -60,7 +60,7 @@ export function showCliCi(context: CliContext) {
       contract = bootstrapWorkflowGuidance(snapshot);
     } else if (snapshot.status === 'no-run') {
       try {
-        contract = dispatchContractGuidance(snapshot, ref);
+        contract = dispatchContractGuidance(snapshot, ref, false, snapshot.base_ref ?? snapshot.pr_base_ref);
       } catch {
         snapshot = { ...snapshot, status: 'unavailable', reason: 'github_or_payload_unavailable' };
       }

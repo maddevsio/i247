@@ -13,7 +13,7 @@ export function discoverRun(context: RunObservation) {
   try {
     runs = workflowRuns(root, source.workflow, input.mode === 'merge-result' ? [evidence.base_sha!, input.sha] : [testedSha]);
   } catch (error) {
-    return workflowListingFailure(error, context);
+    return workflowListingFailure(error, evidence);
   }
   if (!runs) return finish('unavailable', 'incomplete_runs');
   const candidates = runs.filter(run => ['push', 'workflow_dispatch'].includes(run.event)).filter(run => input.mode !== 'merge-result' || [true, false].some(short => run.display_title === mergeResultTitle(input.pr, testedSha, input.sha, evidence.base_sha!, short))).sort((a, b) => b.id - a.id);
@@ -33,8 +33,8 @@ export function discoverRun(context: RunObservation) {
   return selected;
 }
 
-function workflowListingFailure(error: unknown, { evidence, prBase }: RunObservation) {
-  const workflowEvidence = { ...evidence, base_ref: evidence.base_ref ?? prBase };
+function workflowListingFailure(error: unknown, evidence: RunObservation['evidence']) {
+  const workflowEvidence = { ...evidence, base_ref: evidence.base_ref ?? evidence.pr_base_ref };
   if (workflowAbsent(error, workflowEvidence)) return ciResult(workflowEvidence, 'unavailable', 'bootstrap_workflow_absent');
   throw error;
 }

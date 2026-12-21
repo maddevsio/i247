@@ -23,6 +23,7 @@ function transport(failure: string, stderr: string, tree: unknown, defaultBranch
     const replies: Record<string, unknown> = {
       '': { default_branch: defaultBranch },
       '/pulls/17': pull,
+      '/contents/.github/workflows/check.yml?ref=main': { content: Buffer.from('on: { push: {} }').toString('base64') },
       '/branches/default': { commit: { sha: candidateSha } },
       [`/git/trees/${candidateSha}?recursive=1`]: { truncated: false, tree: [] },
       '/branches/main': { commit: { sha: previousSha } },
@@ -47,7 +48,7 @@ async function status(format: string, pr = true, mode = 'merge-result') {
   return output.mock.calls[0][0];
 }
 
-it.each([['/actions/workflows/', 'main', 'merge-result'], ['/contents/', 'default', 'merge-result'], ['/actions/workflows/', 'main', 'head']])('guides the first workflow after a 404 from %s', async (failure, defaultBranch, mode) => {
+it.each([['/actions/workflows/', 'main', 'merge-result'], ['/contents/', 'default', 'merge-result'], ['/actions/workflows/', 'main', 'head'], ['/contents/', 'main', 'head']])('guides the first workflow after a 404 from %s', async (failure, defaultBranch, mode) => {
   transport(failure, 'gh: Not Found (HTTP 404)', { truncated: false, tree: [] }, defaultBranch);
   const json = await status('json', true, mode);
   expect(JSON.parse(json)).toMatchObject({ next: { state: 'bootstrap-required', command: null } });
@@ -68,6 +69,7 @@ it.each([
   { endpoint: listing, stderr: notFound, tree: { truncated: true, tree: [] } },
   { endpoint: listing, stderr: notFound, pr: false },
   { endpoint: listing, stderr: notFound, mode: 'head' },
+  { endpoint: contents, stderr: notFound, mode: 'head' },
 ])('keeps $endpoint unavailable after $stderr when absence cannot be established', ({ endpoint, stderr, tree = workflowTree, pr, mode }) => {
   transport(endpoint, stderr, tree);
   return expect(status('json', pr, mode).then(JSON.parse)).resolves.toMatchObject({

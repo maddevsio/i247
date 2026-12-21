@@ -7,7 +7,7 @@ import { mergeInputRefusal, requiredJobResult, runIdentityRefusal } from './run-
 
 const candidatePullSchema = z.object({ head: z.object({ sha }), base: z.object({ ref: z.string() }).optional(), merge_commit_sha: sha.nullable(), state: z.string() });
 
-export type RunObservation = { source: { repository: string; workflow: string }; root: string; input: CiInput; testedSha: string; evidence: CiEvidence; required: string[]; completedJobs: Map<string, CiJob[]>; target?: string; prBase?: string };
+export type RunObservation = { source: { repository: string; workflow: string }; root: string; input: CiInput; testedSha: string; evidence: CiEvidence; required: string[]; completedJobs: Map<string, CiJob[]>; target?: string };
 
 export function testedCandidate(root: string, input: CiInput, target?: string) {
   if (input.mode !== 'pr-merge' && input.pr === '') return { testedSha: input.sha };
