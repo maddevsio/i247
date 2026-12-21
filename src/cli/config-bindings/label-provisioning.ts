@@ -1,0 +1,31 @@
+import type { FactoryConfig } from '../../config/config.js';
+import { configCommandFlag } from '../../config/source.js';
+import { resolveBinding } from '../../config/state/bindings.js';
+import { quote } from '../../onboarding/process.js';
+import type { Binding } from './bindings.js';
+
+export function labelProvisioning(config: FactoryConfig, path: string, bindings: Binding[]) {
+  const missing = bindings.filter(row => row.kind === 'label' && row.status === 'missing' && row.required === false);
+  if (missing.length === 0) return;
+
+  const authority = 'After binding the authorized coordinator session and before the first task, run from the verified launcher.';
+  const command = provisioningCommand(config, path);
+  const next = command
+    ? `Labels missing: ${missing.length}; create with: ${command}`
+    : `Labels missing: ${missing.length}. Configure a standalone role with github.update to provision them.`;
+  return {
+    json: { labelProvisioning: { status: 'pending', missing: missing.map(row => row.value), command, authority } },
+    lines: [next, ...(command ? [authority] : [])],
+  };
+}
+
+function provisioningCommand(config: FactoryConfig, path: string) {
+  const writers = Object.keys(config.roles).filter(role =>
+    config.topology.actors[role]?.placement === 'standalone' && config.roles[role].permissions.includes('github.update'));
+  const role = writers.find(id => config.roles[id].permissions.includes('task.assign')) ?? writers[0];
+  if (role === undefined) return null;
+  const binding = resolveBinding(config, role);
+  const session = (binding.mismatch ? undefined : binding.session?.sessionId) ?? 'ACTUAL_SESSION';
+  const invoked = process.env.I247_INVOKED_LAUNCHER;
+  return `${invoked ? quote(invoked) : 'i247'} config labels${configCommandFlag(path)} --role ${quote(role)} --session ${quote(session)}`;
+}
