@@ -176,7 +176,12 @@ i247 update --runtime /path/to/client --config /path/to/factory.yaml --artifact 
 i247 rollback --runtime /path/to/client
 ```
 
-For package activation from source, the client checks out the exact pinned commit in a temporary
+For a first write from a source launcher, follow the printed package installer
+command. It selects the runtime root and target configuration. Retry the
+authorized operation using the path printed as `Launcher:`.
+
+When you explicitly need an unpublished revision, use the pinned package
+activation command below. The client checks out the exact commit in a temporary
 checkout and runs that revision’s package installer. Older revisions without the entry point use
 the legacy npm pack path. Use `--repo` to select a trusted
 repository explicitly. With no `--repo`, the current directory supplies the

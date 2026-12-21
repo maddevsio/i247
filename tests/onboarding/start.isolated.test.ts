@@ -228,7 +228,7 @@ it('shows missing-state observations before the exact T3 continuation without wr
     fixture.config.roles.dispatcher.permissions.push('config.operational');
     files.writeFileSync(fixture.path, YAML.stringify(fixture.config));
     vi.stubEnv('T3CODE_THREAD_ID', 'live-setup-chat');
-    vi.stubEnv('I247_INVOKED_LAUNCHER', '/test runtime/bin/i247');
+    vi.stubEnv('I247_RUNTIME', '/test runtime');
     const fallback = vi.mocked(probe).getMockImplementation()!;
     vi.mocked(probe).mockImplementation((command, args, ...rest) => args[0] === 'thread'
       ? JSON.stringify({ thread: { threadId: 'live-setup-chat', archived: false } }) : fallback(command, args, ...rest));
@@ -241,10 +241,11 @@ it('shows missing-state observations before the exact T3 continuation without wr
     const text = await run();
     const checked = text.indexOf(`Checked ${directory}/state.json — not found`);
     expect(checked).toBeGreaterThan(-1);
-    expect(text.indexOf('Next: Initialize')).toBeGreaterThan(checked);
+    expect(text.indexOf('Next: Install a verified runtime at /test runtime')).toBeGreaterThan(checked);
     expect(JSON.parse(await run('--format', 'json'))).toMatchObject({
       step: 'state', state: { config: fixture.path, directory: { path: directory, status: 'found', reason: 'empty' },
-        command: `'/test runtime/bin/i247' state initialize --config '${fixture.path}' --role 'dispatcher' --session '<actual-T3-thread-id>' --value 'acknowledge-unknown:target'` },
+        next: expect.stringContaining(`state initialize --config '${fixture.path}' --role 'dispatcher' --session '<actual-T3-thread-id>' --value 'acknowledge-unknown:target'`),
+        command: expect.stringContaining(`I247_RUNTIME='/test runtime' bash -s -- --config '${fixture.path}'`) },
     });
     expect(files.readdirSync(directory)).toEqual([]);
   } finally { fixture.remove(); }

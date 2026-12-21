@@ -50,7 +50,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     return { status: 0, stdout } as ReturnType<typeof processes.spawnSync>;
   });
   const check = () => requireReleasedWriter(false, 'i247.yaml');
-  const refused = () => expect(check).toThrow('Live writes require a verified release; use ');
+  const refused = () => expect(check).toThrow('Live writes require a verified release');
   try {
     requireReleasedWriter(true, ''); expect(spawn).not.toHaveBeenCalled();
     refused(); branch = 'main'; check();
@@ -66,7 +66,7 @@ it('admits only clean primary main at origin/main or activated verified runtime 
     vi.stubEnv('I247_INVOKED_LAUNCHER', '/custom/runtime/bin/i247');
     check();
     saved = 'b';
-    expect(check).toThrow('checked runtime root /custom/runtime (override with I247_RUNTIME)');
+    expect(check).toThrow('runtime root /custom/runtime');
     saved = 'a';
     vi.stubEnv('I247_RUNTIME', temp.path);
     check();
