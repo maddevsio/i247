@@ -21,12 +21,13 @@ export function cleanupTask(config: FactoryConfig, actor: Actor, projectId: stri
   const candidate = cleanupCandidate(config, actor, projectId, issue);
   const owned = ownedCleanupCheckout(candidate, actor, issue, checkout);
   const { record, assignment } = owned;
-  const nothing = () => ({ command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: assignment.owner, removed: [], next: 'nothing to remove; finish' });
+  const branchEvidence = record.branch === null ? '; original reviewer branch ownership is unverified in the checkout receipt' : '';
+  const nothing = () => ({ command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: assignment.owner, removed: [], next: `nothing to remove${branchEvidence}; finish` });
   if (record.plan?.done) return nothing();
   const target = observeCleanupTarget(owned, candidate);
   const local = verifyPreservedWork(owned, candidate, target);
   const removed = removeOwnedCheckout(owned, candidate, local);
-  return { command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: assignment.owner, removed, next: `Removed ${removed.join(' and ')}; finish` };
+  return { command: 'task-cleanup', requestId: `cleanup-${issue}`, alias: assignment.owner, removed, next: `Removed ${removed.join(' and ')}${branchEvidence}; finish` };
 }
 
 function cleanupCandidate(config: FactoryConfig, actor: Actor, projectId: string, issue: number) {
