@@ -2,7 +2,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import { coreStore } from '../config/state/core-store.js';
 import { normalizeSession } from '../model/session.js';
-import { transferSchedule } from '../config/schedule-config.js';
+import { orcaIntervalCron, orcaIntervalRestriction, transferSchedule } from '../config/schedule-config.js';
 import { copyConfigSource } from '../config/source.js';
 import { resolveScheduleDeclarations } from '../config/validation.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -66,7 +66,10 @@ export function projectConfigADE(config: FactoryConfig, backend: ADE) {
   const schedules = Object.fromEntries(Object.entries(config.scheduling.schedules).map(([id, entry]) => {
     if (entry.backend === 'ade' || entry.backend === 'i247' || entry.backend === backend || !entry.enabled) return [id, entry];
     const transferred = transferSchedule(entry);
-    if (!transferred) throw new VerbRefusal(`${id}: cannot transfer the ${entry.backend} binding to ${backend}. Use one standalone audience and a recurring prompt with a whole-minute cadence that divides an hour.`);
+    if (!transferred) throw new VerbRefusal(`${id}: cannot transfer the ${entry.backend} binding to ${backend}. Use one standalone audience and a recurring prompt.`);
+    if (backend === 'orca' && !orcaIntervalCron(transferred.timing.intervalSeconds)) {
+      throw new VerbRefusal(`${id}: cannot transfer to Orca. ${orcaIntervalRestriction}`);
+    }
     return [id, transferred];
   }));
   const result = copyConfigSource(config, { ...config, scheduling: { ...config.scheduling, schedules } });

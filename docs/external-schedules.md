@@ -452,8 +452,13 @@ scheduling:
 
 Use an existing configured sensor in place of `schedule-health` when needed.
 Orca intervals use UTC slots. Five minutes maps to `*/5 * * * *` and one hour
-maps to `0 * * * *`. Choose whole minutes that divide 60 evenly. Existing
-`intervalSeconds` declarations continue to load. Supply one timing spelling.
+maps to `0 * * * *`. Orca can also use a single UTC cron trigger for whole
+hours that divide a day or for a weekly cadence. For example, `120m`
+maps to `0 */2 * * *`. For elapsed intervals such as `1h30m`, `56h`,
+and `3d`, use an ADE with a native elapsed interval, such as T3 Code.
+Orca's RRULE subset has no interval multipliers. UTC elapsed intervals
+and named-zone wall-clock triggers have different daylight-saving behavior.
+Existing `intervalSeconds` declarations continue to load. Supply one timing spelling.
 
 List the open bot chats with `orca-ide bot chats --bot BOT --environment local
 --json`. Verify the exact chat ID and record the recipient using the

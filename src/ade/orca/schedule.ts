@@ -3,7 +3,7 @@ import { millisecondsPerMinute } from '../../model/time-units.js';
 import { schedulePrecheck } from './schedule-precheck.js';
 import { authorize } from '../../config/authorization.js';
 import type { FactoryConfig } from '../../config/config.js';
-import { orcaIntervalCron, type ScheduleDeclaration } from '../../config/schedule-config.js';
+import { orcaIntervalCron, orcaIntervalRestriction, type ScheduleDeclaration } from '../../config/schedule-config.js';
 import { resolveBinding } from '../../config/state/bindings.js';
 import { coreStore } from '../../config/state/core-store.js';
 import type { CoreState } from '../../config/state/schema.js';
@@ -32,10 +32,16 @@ function scheduleName(state: CoreState, id: string) {
   return `i247:${state.installation.id}:${id}`;
 }
 
+export function requireOrcaIntervalCron(seconds: number) {
+  const cron = orcaIntervalCron(seconds);
+  if (!cron) throw new VerbRefusal(orcaIntervalRestriction);
+  return cron;
+}
+
 function desired(config: FactoryConfig, id: string, state: CoreState, settings: Settings) {
   const binding = resolveBinding(config, settings.audience[0]);
   if (binding.session?.backend !== 'orca' || binding.session.surface !== 'chat' || binding.mismatch) throw new VerbRefusal('Verify the current Orca role binding before enabling this timer');
-  const cron = orcaIntervalCron(settings.timing.intervalSeconds);
+  const cron = requireOrcaIntervalCron(settings.timing.intervalSeconds);
   const sessionId = binding.session.sessionId;
   const cli = orcaScheduleExecutable();
   return { name: scheduleName(state, id), cron, sessionId, bot: orcaTarget(sessionId), cli, precheck: schedulePrecheck(config, id, cli), prompt: settings.contents.prompt };
