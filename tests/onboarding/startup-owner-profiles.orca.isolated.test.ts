@@ -19,14 +19,20 @@ function approve() {
 }
 
 it('returns to owner approval after changing a bootstrap profile rejected by the selected Orca route', async () => {
-  updateStartupConfig(config => { config.profiles.worker.provider = 'claude'; });
+  updateStartupConfig(config => {
+    config.scheduling!.schedules.tick.enabled = true;
+    config.profiles.worker.provider = 'claude';
+  });
   await approve();
   const refused = await startup('--ade', 'orca');
   expect(JSON.stringify(refused)).toContain('Orca standalone binding requires native Codex chat');
   expect(JSON.stringify(refused)).toContain('Ask the OWNER');
   expect(refused.orcaPlan?.roles[0].action).not.toBe('launch');
 
-  updateStartupConfig(config => { config.profiles.worker = { provider: 'codex', model: 'configured', effort: 'xhigh' }; });
+  updateStartupConfig(config => {
+    config.scheduling!.schedules.tick.enabled = false;
+    config.profiles.worker = { provider: 'codex', model: 'configured', effort: 'xhigh' };
+  });
   const changed = await startup('--ade', 'orca');
   expect(changed.step).toBe('owner-profiles');
   expect(changed.checked).toMatch(/approved .*"provider":"claude".*current .*"effort":"xhigh"/);

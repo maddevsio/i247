@@ -173,6 +173,9 @@ async function observeT3Role(row: Evidence, session: Session): Promise<Evidence>
 function observeChat(ctx: Context, role: Role, row: Evidence, placement: ChatPlacement, discovery: string) {
   const id = placement.sessionId ?? role.binding.session?.sessionId;
   if (id) return verifyChat(ctx, role, row, placement, id);
+  if (role.profile.provider === 'claude') {
+    return { ...row, next: `Choose an existing native Claude chat in workspace ${placement.workspaceId}. Verify ${role.profile.provider}/${role.profile.model} and the chat session ID, then run ${ctx.launcher} state bind ${ctx.selector} with the standalone placement receipt.` };
+  }
   const launch = ordinaryLaunch(ctx, role, placement.workspaceId, discovery);
   if (launch.refusal) return { ...row, next: `${launch.refusal} Rerun ${ctx.retry} after resolving the route.` };
   return { ...row, action: 'launch' as const, prompt: discovery, next: `Inspect existing chats in ${placement.workspaceId} with ${ctx.cli} agent list --environment local --json before launching. ${launch.command} If a launch result is lost, inspect existing chats or use the original operation ID with --retry-launch. Rerun ${ctx.retry} with the same discovery prompt for readback.` };

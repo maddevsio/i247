@@ -286,7 +286,7 @@ it('checks a draft from a verified Orca chat before bootstrap', async () => {
 
   vi.stubEnv('T3CODE_THREAD_ID', '');
   vi.stubEnv('ORCA_AGENT_SESSION_ID', 'orca-test-chat');
-  expect(await check(shellDraft, 'text')).toContain('supervisor uses claude. Unsupported route: the ordinary Orca standalone chat route');
+  expect(await check(shellDraft, 'text')).not.toContain('orca_standalone_route_unsupported');
   await expectMixedOrcaRoutes(shellDraft);
   github(fixture());
   expect(await check(fixture(), 'text')).not.toContain('orca_standalone_route_unsupported');
@@ -300,5 +300,5 @@ async function expectMixedOrcaRoutes(shellDraft: string) {
   const mixedReport = await check(mixed, 'text');
   expect(mixedReport).toContain('roles.supervisor.profile (supervisor): unknown · profile_unverified');
   expect(mixedReport).not.toContain('supervisor uses claude');
-  expect(mixedReport).toContain('coordinator uses claude. Unsupported route: the ordinary Orca standalone chat route');
+  expect(mixedReport).not.toContain('orca_standalone_route_unsupported');
 }
