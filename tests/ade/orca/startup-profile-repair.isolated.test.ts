@@ -199,10 +199,9 @@ it.each([false, true])('repairs the disabled timer chat from stored values (spar
 
 function expectRefused(h: ReturnType<typeof controlled>, reason: string) {
   expect(h.error).toHaveBeenCalledWith(expect.stringContaining(reason));
-  expect(h.error).toHaveBeenCalledWith(expect.stringMatching(
-    /confirm the exact existing chat, its workspace and exclusive ownership, and confirm the linked timer is the exact disabled Workspace Automation.*inspect and reconcile it before editing.*Once confirmed, apply/,
-  ));
-  expect(h.error).toHaveBeenCalledWith(expect.stringMatching(/native settings on this exact existing chat.*Preserve the YAML.*Keep the timer disabled/));
+  expect(h.error).toHaveBeenCalledWith(expect.stringMatching(/Preserve the YAML.*Keep the timer disabled/));
+  expect(h.error).not.toHaveBeenCalledWith(expect.stringContaining('native settings'));
+  expect(h.log).not.toHaveBeenCalled();
   expect(h.proc.exitCode).toBe(1);
 }
 
@@ -239,7 +238,7 @@ it.each([
   ['missing Speed capability', h => {
     h.state.options = { ...catalog, models: [{ ...catalog.models[0], serviceTiers: [] }] };
     h.publicCatalog.result = { agent: 'codex', models: [{ ...catalog.models[0], serviceTiers: [] }] };
-  }, 'support for Speed'],
+  }, 'support for Speed priority'],
 ] satisfies [string, (h: ReturnType<typeof controlled>) => void, string][])('refuses %s before a write', async (_name, change, reason) => {
   timed();
   const h = controlled(await startup(...flags));

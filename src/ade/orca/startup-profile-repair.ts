@@ -33,12 +33,7 @@ const { isDeepStrictEqual } = require('node:util');
 const { cli, role, session, workspace, timer, profile, retry } = JSON.parse(process.argv[2]);
 const { provider, model, effort, options = {} } = profile;
 const desired = { model, ...(effort && { effort }), ...options };
-const fallback = ' Before editing, confirm the exact existing chat, its workspace and exclusive ownership'
-  + (timer ? ', and confirm the linked timer is the exact disabled Workspace Automation' : '') + '.'
-  + ' If any check is unverified or disagrees, inspect and reconcile it before editing.'
-  + ' Once confirmed, apply the required values in native settings on this exact existing chat if available. '
-  + 'Rerun startup to verify the saved profile. If a setting is unavailable, report which capability is missing. '
-  + 'Preserve the YAML. Any change to the requested profile is an owner decision.'
+const refusalAdvice = ' Preserve the YAML. Any change to the requested profile is an owner decision.'
   + (timer ? ' Keep the timer disabled until startup verifies the stored profile.' : '');
 
 ${compatibilityAdvisory}
@@ -212,4 +207,4 @@ async function main() {
   console.log(JSON.stringify({ sessionId: session, provider, ...saved }));
 }
 
-main().catch(error => { console.error(error.message + fallback); process.exitCode = 1; });`;
+main().catch(error => { console.error(error.message + refusalAdvice); process.exitCode = 1; });`;
