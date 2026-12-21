@@ -16,12 +16,14 @@ import { startupAdmission, startupFactory } from './startup-factory.js';
 import { startupScheduleReport, targetedScheduleReport } from '../ade/t3/startup-schedules.js';
 import { startupOrca, type OrcaStartupReport } from '../ade/orca/startup.js';
 import { nativeStartup, projectConfigADE } from './startup-native.js';
+import { renderMissingState, type missingStateGuidance } from '../state/missing-guidance.js';
 import type { FactoryConfig } from '../config/config.js';
 
 type Backend = NonNullable<Caller['backend']>;
 type PlanningHost = { backend: Backend; runtime: 'ready' | 'unknown'; caller: Caller;
   observation: string; config: string; installation?: string; environmentId?: string };
 export interface StartupStep {
+  state?: ReturnType<typeof missingStateGuidance>;
   step: string; checked: string; next: string; prompt?: string;
   orca?: { runtime: 'ready' | 'unknown'; caller: 'unverified' | 't3' | 'orca'; observation: string; config: string };
   planningHost?: PlanningHost;
@@ -69,20 +71,21 @@ async function planStartup(config: FactoryConfig, selector: string, caller: Call
   if (command === 'startup' && caller.backend) {
     return planNative(config, selector, caller.backend, () => {
       const contract = startupContract(config, selector);
-      return contract ?? (caller.backend === 'orca' ? inspectOrca(config, selector, caller) : startupFactory(config, selector));
+      return contract ?? (caller.backend === 'orca' ? inspectOrca(config, selector, caller) : startupFactory(config, selector, caller));
     });
   }
   const contract = startupContract(config, selector);
   if (contract) return contract;
   if (caller.backend === 'orca') {
-    return orcaDiagnostics(selector);
+    const admission = startupAdmission(config, caller);
+    return typeof admission !== 'string' && admission.step === 'state' ? admission : orcaDiagnostics(selector);
   }
   if (command === 'startup' && caller.backend !== 't3') return inspectUnlaunchedStartup(config, selector, caller);
-  return startupFactory(config, selector);
+  return startupFactory(config, selector, caller);
 }
 
 function inspectUnlaunchedStartup(config: FactoryConfig, selector: string, caller: Caller) {
-  const admission = startupAdmission(config, selector);
+  const admission = startupAdmission(config, caller);
   if (typeof admission !== 'string') return admission;
   return callerGuidance(caller, ` ${selector}`).planning;
 }
@@ -102,7 +105,7 @@ function plannedSchedules(config: FactoryConfig, original: FactoryConfig, backen
 }
 
 async function inspectOrca(config: FactoryConfig, selector: string, caller: Caller) {
-  const admission = startupAdmission(config, selector);
+  const admission = startupAdmission(config, caller);
   if (typeof admission !== 'string') return admission;
   const host = observeLocalOrca();
   return host.command ? startupOrca(config, selector, admission, host.command, caller)
@@ -130,7 +133,7 @@ async function planExplicitTarget(path: string, host: PlanningHost, orca: string
   override: boolean) {
   const target = startupConfig(path, 'startup');
   if ('step' in target) return target;
-  const admission = startupAdmission(target.config, target.selector);
+  const admission = startupAdmission(target.config, host.caller, host.backend);
   if (typeof admission !== 'string') return admission;
   host.installation = admission;
   if (host.runtime !== 'ready') return step('ade-runtime', host.observation, `i247 startup --ade ${host.backend} ${target.selector}${override ? ' --override-config-ade' : ''}`);
@@ -151,7 +154,7 @@ function planReadyHost(
   if (expected && expected !== host.environmentId) {
     return t3TargetMismatch(expected, host.environmentId, target.selector);
   }
-  return startupContract(target.config, target.selector) ?? startupFactory(target.config, target.selector);
+  return startupContract(target.config, target.selector) ?? startupFactory(target.config, target.selector, host.caller, host.backend);
 }
 
 export async function runStart({ command, values, output }: CliContext) {
@@ -175,7 +178,8 @@ export function renderPlanningHost(result: StartupStep) {
 
 export function renderStartup(result: StartupStep, output: CliContext['output']) {
   const host = renderPlanningHost(result) + renderScheduleRoutes(result);
-  output(result, () => `${host}checked: ${result.checked}\nstep: ${result.step}\nnext: ${result.next}\n${renderStartupRetry(result)}${result.orcaPlan ? renderOrcaReport(result.orcaPlan, result.next) : ''}${result.hostAction ? `host-action: ${JSON.stringify(result.hostAction)}\n` : ''}${result.prompt ? `prompt:\n${result.prompt}\n` : ''}`);
+  const continuation = result.state ? renderMissingState(result.state) : `next: ${result.next}`;
+  output(result, () => `${host}checked: ${result.checked}\nstep: ${result.step}\n${continuation}\n${renderStartupRetry(result)}${result.orcaPlan ? renderOrcaReport(result.orcaPlan, result.next) : ''}${result.hostAction ? `host-action: ${JSON.stringify(result.hostAction)}\n` : ''}${result.prompt ? `prompt:\n${result.prompt}\n` : ''}`);
 }
 
 export function renderStartupRetry(result: StartupStep) {

@@ -104,9 +104,9 @@ it('requires managed state and recovers actual routing without a GitHub handover
   ready();
   const missing = startupFixture(false);
   try {
-    expect(await startupFactory(missing.config, 'selector')).toMatchObject({ step: 'state', next: 'i247 state status selector' });
+    expect(await startupFactory(missing.config, 'selector')).toMatchObject({ step: 'state', next: 'Identify the configured operator with config.operational before initializing this installation.' });
     coreStore(missing.config).initialize();
-    expect(await startupFactory(missing.config, 'selector')).toMatchObject({ step: 'owner-resume', next: 'i247 state status selector' });
+    expect(await startupFactory(missing.config, 'selector')).toMatchObject({ step: 'owner-resume', next: 'i247 state status' });
   }
   finally { missing.remove(); }
   await withStartupFixture(async fixture => {

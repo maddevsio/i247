@@ -31,7 +31,10 @@ function portableConflict(config: FactoryConfig, schedules: [string, NonNullable
   if (!schedules.length && !forced) return;
   const conflict = foreignStandalone(config, backend);
   if (conflict) return step('ade-binding-conflict', conflict, `Inspect the existing bindings via i247 state status ${selector}.`);
-  const receipts = Object.values(coreStore(config).read()?.schedules ?? {});
+  let state;
+  try { state = coreStore(config).read(); }
+  catch { return; } // Startup admission reports the unreadable installation before any host action.
+  const receipts = Object.values(state?.schedules ?? {});
   for (const [id, row] of schedules) {
     const foreign = foreignBinding(config, row.owner, backend);
     if (foreign) return step('ade-binding-conflict', `${id}: ${foreign}`, `Inspect the existing binding via i247 state status ${selector}.`);

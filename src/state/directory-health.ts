@@ -87,6 +87,6 @@ export function directoryHealth(config: FactoryConfig, areas: OwnedArea[] = [], 
     if (state && Object.keys(state.handovers).length > config.state.maxHandovers) inventory.violations.push('Handover record budget exceeded; checkpoints preserved until explicit reconciliation');
   }
   catch (error) { inventory.violations.push(String(error)); }
-  if (!parsed) inventory.violations.push('State absent or invalid; local-only records and operational facts unknown. Restore snapshot or explicitly import sources.');
+  if (!parsed) inventory.violations.push('State absent or invalid; local-only records and operational facts unknown.');
   return { ...inventory, present: inventory.files.some(file => file.path === 'state.json'), initialized, valid: inventory.violations.length === 0 };
 }
