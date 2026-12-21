@@ -1,4 +1,5 @@
 import { verifyOrcaPlacement } from '../ade/orca/placement.js';
+import { verifyOrcaStandaloneBinding } from '../ade/orca/standalone-binding.js';
 import { normalizeSession } from '../model/session.js';
 import { threadObservationAreas } from '../sensors/thread-observation/retention.js';
 import { findingAreas } from '../findings/local-areas.js';
@@ -99,7 +100,10 @@ function stateOperation(config: FactoryConfig, command: string, values: Values, 
     ]),
     bind: () => {
       const receipt = bindingPlacement(values.placement);
-      if (receipt?.session?.backend === 'orca') verifyOrcaPlacement(receipt.placement, receipt.session);
+      if (receipt?.session?.backend === 'orca') {
+        if (receipt.placement.kind === 'standalone') verifyOrcaStandaloneBinding(config, receipt.placement.role, receipt.session);
+        else verifyOrcaPlacement(receipt.placement, receipt.session);
+      }
       return emit(registerBinding(config, key, value, source, receipt?.placement, receipt?.session), row => [
       `State bind: ${row.key} → ${normalizeSession(row.registered).sessionId}${row.pinned ? ' · configuration pin remains authoritative' : ''}`,
       ]);
