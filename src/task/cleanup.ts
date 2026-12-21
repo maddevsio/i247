@@ -2,9 +2,9 @@ import { issueProtocolState } from '../publication/github-issue-records.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { commitShaSchema } from '../model/commit-sha.js';
-import { lstatSync, realpathSync, rmSync } from 'node:fs';
+import { lstatSync } from 'node:fs';
 import { z } from 'zod';
-import { makeDirectoriesWritable } from './cleanup-permissions.js';
+import { removeBoundRemainder } from './cleanup-permissions.js';
 import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { github, readinessForIssue } from '../pr/observation.js';
@@ -135,20 +135,13 @@ function removeWorktree(owned: OwnedCleanup, local: ReturnType<typeof verifyPres
 function recoverRemainder({ context, record }: OwnedCleanup, { refs, sha }: ReturnType<typeof verifyPreservedWork>) {
   const { path, branch } = record;
   // Git can drop the registration before it finishes deleting the checkout.
-  const directory = lstatSync(path, { throwIfNoEntry: false });
-  if (!directory) return false;
+  if (!lstatSync(path, { throwIfNoEntry: false })) return false;
   const trees = context.trees();
   if (trees.some(tree => tree.path === path)) return false;
   if (branch && trees.some(tree => tree.branch === branch)) throw new VerbRefusal('Branch is in use by another worktree');
   const remaining = refs();
   if (remaining && remaining !== sha) throw new VerbRefusal('Local branch changed after removal; cleanup refused');
-  try {
-    if (!directory.isDirectory() || realpathSync(path) !== path || context.fingerprint(path) !== record.token) throw new Error('reused path');
-  } catch {
-    throw new VerbRefusal('Bound worktree directory was replaced or is unavailable; cleanup refused');
-  }
-  makeDirectoriesWritable(path);
-  rmSync(path, { recursive: true });
+  removeBoundRemainder(path, record.token);
   if (lstatSync(path, { throwIfNoEntry: false })) throw new VerbRefusal('Worktree removal readback failed; retry cleanup');
   return true;
 }
