@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as api from '../../src/ci/api.js';
 import * as ci from '../../src/ci/ci.js';
@@ -9,6 +10,7 @@ vi.mock('node:child_process', () => ({ execFileSync: vi.fn(() => ''), spawnSync:
 vi.mock('../../src/ci/api.js', () => ({ ciApi: vi.fn() }));
 afterEach(() => { vi.restoreAllMocks(); vi.resetAllMocks(); });
 const evidence = { ...nativeCiEvidence(), base_ref: 'main' };
+const adapter = readFileSync(new URL('../../examples/ci/check.yml', import.meta.url), 'utf8');
 function workflow(source: string) {
   vi.mocked(api.ciApi).mockReturnValue({ content: Buffer.from(source).toString('base64') });
 }
@@ -43,4 +45,11 @@ it('accepts the complete merge contract and shell-quotes branch names', () => {
   expect(dispatchContractGuidance({ ...evidence, identity: 'merge-result' }, 'feature', true)).toBeNull();
   workflow('on: {}');
   expect(dispatchContractGuidance(evidence, "owner's-branch")?.command).toContain("'owner'\\''s-branch'");
+});
+
+it('accepts the shipped workflow for ordinary and delivery merge dispatches', () => {
+  workflow(adapter);
+  const mergeEvidence = { ...evidence, identity: 'merge-result' } as const;
+  expect(dispatchContractGuidance(mergeEvidence, 'feature')).toBeNull();
+  expect(dispatchContractGuidance(mergeEvidence, 'feature', true)).toBeNull();
 });

@@ -1,5 +1,7 @@
 import { callerGuidance, hostGuidance } from '../ade/guidance.js';
 import { configCommandFlag } from '../config/source.js';
+import { productDocumentationUrl } from '../config/product-documentation.js';
+import { loadedRuntime } from '../runtime/loaded-runtime.js';
 import { dirname } from 'node:path';
 import { inspectOnboarding } from './hello.js';
 import { quote } from './process.js';
@@ -23,7 +25,7 @@ export function runSetup({ values, output }: CliContext) {
     'From the target root, observe the GitHub default branch and read the available README, product context and existing build and test commands. Reuse the commands that enforce the project’s quality gate.',
     'Read existing AGENTS.md, CLAUDE.md and scoped agent instructions. Preserve them and resolve material policy conflicts with the OWNER before launch, including restrictions on assigned pushes, publication or guarded merges.',
     'Inspect CI workflow inputs, job dependencies and repository rules for required checks and delivery. If policy requires an aggregate check for conditional jobs, verify that it fails when a selected required job fails and use its actual check name.',
-    'Verify exact-candidate dispatch inputs and SHA validation against the manual CI contract. If support is missing, prepare the smallest compatible workflow patch and preserve existing triggers and jobs.',
+    candidateWorkflowGuidance(),
     exists ? `Inspect and reuse valid settings in ${path}.` : 'Run i247 init --draft from the target root to get a read-only draft with the bootstrap roles. Keep candidate files in scratch space and preserve target-relative paths.',
     'Treat init’s workflow and job list as suggestions. Compare ciSource.requiredJobs and requiredChecks with the verified gate. Check the task driver and existing labels, preserve project-owned labels, and propose namespaced labels for separate i247 state if needed.',
     `Read profile candidates from ${host.profileCatalog}. Preserve the required roles, role policy and independent execution and review. For an existing config, check current assignments first and put any proposed reassignment in the draft.`,
@@ -41,6 +43,16 @@ export function runSetup({ values, output }: CliContext) {
   ];
   output({ route: 'setup', config: path, ade: caller.backend, steps, next, localState, checked }, () =>
     `config: ${path}\nade: ${guidance.observation}\nchecked: ${checked}\n${renderLocalState(localState)}${steps.map((line, index) => `${index + 1}. ${line}`).join('\n')}\nnext: ${next}\n`);
+}
+
+function candidateWorkflowGuidance() {
+  const guide = 'docs/manual-ci.md#install-the-target-workflow';
+  const example = 'examples/ci/check.yml';
+  const sha = loadedRuntime()?.sha;
+  const source = sha ? '' : 'Run i247 version with the verified launcher to identify the i247 source revision for these product paths. ';
+  const guideLocation = sha ? productDocumentationUrl(guide, sha) : guide;
+  const exampleLocation = sha ? productDocumentationUrl(example, sha) : example;
+  return `${source}Verify exact-candidate dispatch inputs and SHA validation against ${guideLocation}. If support is missing, use ${exampleLocation} to prepare a compatible workflow patch that preserves existing triggers, jobs and quality commands.`;
 }
 
 function setupNext({ exists, path, inspection, route, gitCheck }: ReturnType<typeof inspectOnboarding>, selector: string) {
