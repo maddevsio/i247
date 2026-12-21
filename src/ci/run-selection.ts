@@ -1,5 +1,6 @@
 import { mergeResultTitle } from './merge-result.js';
 import { z } from 'zod';
+import { workflowAbsent } from './bootstrap-workflow.js';
 import { ciCollection } from './collection.js';
 import { ciRunsSchema, ciResult, runSchema } from './evidence.js';
 import { inspectRun, type RunObservation } from './run-observation.js';
@@ -8,7 +9,13 @@ export function discoverRun(context: RunObservation) {
   const { root, source, testedSha, evidence, input } = context;
   const finish = (status: Parameters<typeof ciResult>[1], reason: string) => ciResult(evidence, status, reason);
   const inspect = (runId: string) => inspectRun(context, runId);
-  const runs = workflowRuns(root, source.workflow, input.mode === 'merge-result' ? [evidence.base_sha!, input.sha] : [testedSha]);
+  let runs: ReturnType<typeof workflowRuns>;
+  try {
+    runs = workflowRuns(root, source.workflow, input.mode === 'merge-result' ? [evidence.base_sha!, input.sha] : [testedSha]);
+  } catch (error) {
+    if (workflowAbsent(error, evidence)) return finish('unavailable', 'bootstrap_workflow_absent');
+    throw error;
+  }
   if (!runs) return finish('unavailable', 'incomplete_runs');
   const candidates = runs.filter(run => ['push', 'workflow_dispatch'].includes(run.event)).filter(run => input.mode !== 'merge-result' || [true, false].some(short => run.display_title === mergeResultTitle(input.pr, testedSha, input.sha, evidence.base_sha!, short))).sort((a, b) => b.id - a.id);
   if (candidates.length === 0) return finish('no-run', 'no_matching_run');

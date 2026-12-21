@@ -5,6 +5,7 @@ import { ciApi } from '../ci/api.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { assertProject } from '../config/project-identity.js';
 import { retryDisplacedRuns } from '../ci/priority-retry.js';
+import { bootstrapWorkflowGuidance } from '../ci/bootstrap-workflow.js';
 import { dispatchContractGuidance } from '../ci/dispatch-contract.js';
 import { ciOccupancyReport } from '../ci/occupancy.js';
 import { commandPhase, progressQuiet } from '../platform/command-progress.js';
@@ -54,8 +55,17 @@ export function showCliCi(context: CliContext) {
   const { sha, ref } = statusCandidate(values, config.githubReadiness?.ciSource?.repository);
   const request = { allowPreviousBase: Boolean(values.run || merge), sha, run: values.run, mode: values.mode, pr: values.pr, project: values.project, merge };
   const finish = (snapshot: ReturnType<typeof ci.ciSnapshot>) => {
+    let contract: ReturnType<typeof dispatchContractGuidance> = null;
+    if (snapshot.reason === 'bootstrap_workflow_absent') {
+      contract = bootstrapWorkflowGuidance(snapshot);
+    } else if (snapshot.status === 'no-run') {
+      try {
+        contract = dispatchContractGuidance(snapshot, ref);
+      } catch {
+        snapshot = { ...snapshot, status: 'unavailable', reason: 'github_or_payload_unavailable' };
+      }
+    }
     const next = ci.ciNext(snapshot, ref, snapshot.pr, resolve(values.config!));
-    const contract = snapshot.status === 'no-run' ? dispatchContractGuidance(snapshot, ref) : null;
     if (contract) Object.assign(next, contract, { state: 'bootstrap-required' });
     const result = { brief: ciBrief.ciActionableBrief(snapshot, next), ...snapshot, next, ci_occupancy: ciOccupancyReport(config, values.project) };
     output(result, () => cliOutput.renderCi(result));
