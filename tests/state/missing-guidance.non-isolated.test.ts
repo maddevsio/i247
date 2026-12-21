@@ -123,6 +123,27 @@ it('uses the actual host ID when the authorized role has a matching configuratio
   expect(report.next).toContain("--role 'coordinator' --session 'operator-live'");
 });
 
+it('uses the activated package launcher to initialize from an unverified checkout', () => {
+  expectBootstrapRuntime();
+  const runtime = process.env.I247_RUNTIME!;
+  const released = join(runtime, 'release');
+  const launcher = join(runtime, 'bin/i247');
+  const sha = 'a'.repeat(40), digest = 'd'.repeat(64);
+  mkdirSync(join(released, 'bin'), { recursive: true });
+  mkdirSync(join(released, 'dist'));
+  mkdirSync(join(runtime, 'bin'));
+  writeFileSync(join(released, 'bin/i247'), '');
+  writeFileSync(join(released, 'package.json'), JSON.stringify({ name: 'i247', version: '0.2.0' }));
+  writeFileSync(join(released, 'dist/release.json'), JSON.stringify({ sha }));
+  writeFileSync(join(released, '.package-digest'), digest);
+  writeFileSync(join(released, '.package-identity.json'), JSON.stringify({ sha, digest, version: '0.2.0' }));
+  symlinkSync(released, join(runtime, 'current'));
+  symlinkSync(join(released, 'bin/i247'), launcher);
+  const s = stateInstallation();
+  const report = missingStateGuidance(s.config, { backend: 't3', sessionId: 'operator-live' });
+  expect(report.command).toContain(`'${launcher}' state initialize --config '${s.file}' --role 'supervisor'`);
+});
+
 it('retains evidence of a verified installation with an incomplete snapshot manifest', () => {
   const s = stoppedInstallation(), directory = s.store.directory, snapshot = directory + '.snapshot';
   resetState(s.config, 'all', 'destroy:consumer:all', []);

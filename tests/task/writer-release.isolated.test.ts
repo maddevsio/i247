@@ -261,6 +261,15 @@ it('admits a locally activated package through upstream changes and refuses mism
     }
     expect(spawn).not.toHaveBeenCalled();
     spawn.mockReturnValue({ status: 1 } as ReturnType<typeof processes.spawnSync>);
+    const installed = paths.join(temp.path, 'release');
+    for (const name of ['.package-digest', '.package-identity.json', 'package.json', 'dist/release.json']) {
+      files.set(paths.join(installed, name), files.get(paths.join(root, name))!);
+    }
+    files.set(paths.join(temp.path, 'current'), installed);
+    files.set(launcher, paths.join(installed, 'bin/i247'));
+    expect(admit).toThrow(`rerun the original command with '${launcher}'`);
+    files.set(paths.join(temp.path, 'current'), root);
+    files.set(launcher, paths.join(root, 'bin/i247'));
     files.set(receipt, JSON.stringify({ sha: 'b'.repeat(40), digest, version: '0.2.0' }));
     expect(admit).toThrow('Live writes require');
     files.set(paths.join(root, '.package-digest'), 'unverified');
