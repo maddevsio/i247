@@ -13,6 +13,7 @@ import * as schedules from '../../src/schedules/schedule-observations.js';
 import * as labels from '../../src/bootstrap/config-labels.js';
 import * as fields from '../../src/task-fields/driver.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
+import { testConfigFile } from '../fixtures/config-file.js';
 import * as cli from '../../src/cli/cli.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -73,16 +74,13 @@ it.each([
   ['Repository owner', 'factory@example.invalid'],
   ['Repository owner', 'owner@example.org'],
 ])('accepts configured author %s <%s> without the legacy-pair warning', async (commitAuthorName, commitAuthorEmail) => {
-  const directory = temporaryDirectory('config-author-');
-  try {
-    const config = configuration();
-    Object.assign(config.delivery.queue, { commitAuthorName, commitAuthorEmail });
-    const file = paths.join(directory.path, 'config.yaml');
-    fs.writeFileSync(file, yaml.stringify(config));
-    const output: string[] = [];
-    await cli.runCli(['config', 'check', '--config', file, '--format', 'json'], text => output.push(text));
-    expect(JSON.parse(output.join(''))).toEqual({ valid: true, problems: [] });
-  } finally { directory.remove(); }
+  const { path } = testConfigFile();
+  const config = readTrackedConfig(path);
+  Object.assign(config.delivery.queue, { commitAuthorName, commitAuthorEmail });
+  fs.writeFileSync(path, JSON.stringify(config));
+  const output = vi.fn();
+  await cli.runCli(['config', 'check', '--config', path, '--format', 'json'], output);
+  expect(output).toHaveBeenCalledWith(JSON.stringify({ valid: true, problems: [] }, null, 2) + '\n');
 });
 
 it('keeps unexpected filesystem failures diagnostic', () => {
