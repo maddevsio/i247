@@ -41,4 +41,12 @@ Integration SHA: [`f9be05a`](https://github.com/maddevsio/i247/commit/f9be05a73f
 - Bind Orca sessions to verified task placements ([PR #1110](https://github.com/maddevsio/i247/pull/1110), [issue #1106](https://github.com/maddevsio/i247/issues/1106), [`61b4180`](https://github.com/maddevsio/i247/commit/61b418021196e3f1a24faebacfff33a882214be7))
 - Make startup guidance aware of the calling ADE ([PR #1109](https://github.com/maddevsio/i247/pull/1109), [issue #1105](https://github.com/maddevsio/i247/issues/1105), [`0877423`](https://github.com/maddevsio/i247/commit/0877423126e11e939b598490034bbf54539907a3))
 
+## Incompatible changes and migration
+
+From v0.1.3, request the published update from the existing launcher with `i247 update --release v0.2.0`. The installer reuses the project configuration and installation state. Verify the version and source SHA with `i247 version --format json`.
+
+Existing working installations can continue without a new profile approval. On a fresh installation, the owner must approve the initial role profiles before startup.
+
+Existing numeric `intervalSeconds` schedule values keep their meaning. If you adopt the new duration or file-backed prompt syntax, retain the previous YAML for rollback to v0.1.3.
+
 Thanks to @i247-automation[bot], @blitz-1306, @puzanov for contributing to this release!
