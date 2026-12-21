@@ -2,6 +2,7 @@ import type { CliContext } from '../input.js';
 import { readConfigForCheck } from '../config-check.js';
 import type { FactoryConfig } from '../../config/config.js';
 import { githubBindings } from './github-bindings.js';
+import { labelProvisioning } from './label-provisioning.js';
 import { profileBindings } from './profile-bindings.js';
 
 export type Binding = {
@@ -48,9 +49,11 @@ export async function reportBindings(path: string, output: CliContext['output'])
   const config = readConfigForCheck(path, output);
   if (!config) return;
   const { exitCode, ...report } = await checkBindings(config);
-  output(report, () => [
+  const provisioning = labelProvisioning(config, path, report.bindings);
+  output({ ...report, ...provisioning?.json }, () => [
     `Config bindings: ${path}`,
     ...renderBindings(report.bindings),
+    ...(provisioning?.lines ?? []),
   ].join('\n') + '\n');
   if (exitCode !== 0) process.exitCode = exitCode;
 }
@@ -75,9 +78,9 @@ function renderBindings(bindings: Binding[]): string[] {
 
 function renderBinding(row: Binding): string {
   const { path, value, status, reason } = row;
-  const selection = row.kind === 'branch'
-    ? `${row.resolvedBranch ?? value}, ${row.source}`
-    : value;
+  let selection = value;
+  if (row.kind === 'branch') selection = `${row.resolvedBranch ?? value}, ${row.source}`;
+  if (row.source === 'built-in') selection = `${value}, built-in`;
   const summary = `${path} (${selection}): ${status} · ${reason}`;
   const detail = bindingDetail(row);
   return detail ? `${summary}\n  ${detail}` : summary;

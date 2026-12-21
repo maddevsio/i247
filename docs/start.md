@@ -59,14 +59,23 @@ Show the owner the complete draft, bootstrap diff or file-by-file preview,
 binding results, caveats and pending writes. Include any missing labels and
 the observed source SHA for a proposed delivery branch. Ask once for approval
 of the combined plan and allow the owner to adjust selections. After approval,
-apply the agreed root `i247.yaml`, create only the agreed branches and labels,
+apply the agreed root `i247.yaml`, create only the agreed branches,
 and commit the approved configuration in the bootstrap PR. Rerun
 `i247 config check --bindings` on the resulting configuration and report
 the outcome. Follow the [onboarding reference](onboarding.md) for the remaining
 checks. The one-time bootstrap merge belongs to the human OWNER. Keep the factory paused until
 that merge and explicit scope authorization; configuration is not authority.
 
-Then follow the T3 coordinator prompt and `schedule loop` steps.
+Then follow the T3 coordinator prompt and `schedule loop` steps. After binding
+the authorized coordinator session and before the first task, provision the
+configured labels from the verified launcher:
+
+```sh
+i247 config labels --config PATH --role ROLE --session ACTUAL_SESSION
+```
+
+Use the selected config and the coordinator role with `github.update`. Substitute
+its actual session ID, then rerun `i247 config check --config PATH --bindings`.
 T3 owns agent execution. Record real thread IDs, never example placeholders.
 Run the scheduler in a dedicated terminal or service. `done` reports observed
 startup state, not continuous liveness or product acceptance.

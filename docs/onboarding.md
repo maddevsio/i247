@@ -99,7 +99,7 @@ For a missing named branch, include the default-branch SHA returned as
 `suggestedBase.sha`. For a material blocker, state what you tried, what is ready
 and which decision is needed. Ask once for approval of the complete plan,
 allowing the owner to override selections. After approval, apply the agreed
-configuration and GitHub writes, then rerun `i247 config check --bindings` on the
+configuration and approved branch writes, then rerun `i247 config check --bindings` on the
 resulting installation and report the outcome. If the existing setup passes
 verification as-is, report the result and skip the PR.
 
@@ -129,12 +129,15 @@ Resolve drift by the existing schedule ID. Run `i247 schedule loop` in a dedicat
 terminal or service when the installation declares enabled i247 sensor schedules.
 [Schedule setup and readback](external-schedules.md#inventory-actual-receipts-and-t3-wake-ups)
 
-Once the coordinator session is bound and authorized, use it to provision the
-configured labels. Substitute its actual thread ID for the example:
+After binding the authorized coordinator session and before the first task,
+provision the configured labels from the verified launcher. Use the selected
+config, the coordinator role with `github.update`, and its actual session ID:
 
 ```sh
-i247 config labels --role coordinator --session ACTUAL_COORDINATOR_THREAD
+i247 config labels --config PATH --role ROLE --session ACTUAL_SESSION
 ```
+
+Rerun `i247 config check --config PATH --bindings` to confirm the labels.
 
 ## 5. Create the first approved task
 
