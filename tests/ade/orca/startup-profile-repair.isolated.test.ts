@@ -55,7 +55,7 @@ function mockCli(plan: Awaited<ReturnType<typeof startup>>, runtime: object) {
 function controlled(plan: Awaited<ReturnType<typeof startup>>, options = prior) {
   const { target, script } = commands(plan.next);
   const state = {
-    runtime: { reachable: true, appVersion: '1.4.312', runtimeId: 'local-runtime' },
+    runtime: { reachable: true, appVersion: '1.4.312' as string | undefined, runtimeId: 'local-runtime' },
     record: { provider: 'codex', sessionId: session, location: { workspaceId: workspace, executionHostId: 'local' },
       lease: { runtimeKind: 'native', runtimeFence: 14 }, options: { ...options } },
     missingClient: false, missingOptions: false, rpcRuntimeId: 'local-runtime', refusal: '', skipPersistence: '', options: catalog as object,
@@ -96,16 +96,30 @@ function controlled(plan: Awaited<ReturnType<typeof startup>>, options = prior) 
   };
   const log = vi.fn();
   const error = vi.fn();
+  const warn = vi.fn();
   const proc = { argv: ['node', '-', target], platform: 'linux', env: {}, exitCode: 0 };
   function load(name: keyof typeof modules) {
     if (state.missingClient && name.endsWith('/client.js')) throw new Error('module missing');
     return modules[name];
   }
   const execute = () => runInNewContext(script, {
-    process: proc, console: { log, error }, require: load,
+    process: proc, console: { log, error, warn }, require: load,
   }) as Promise<void>;
-  return { state, chat, call, update, log, error, proc, execute, execFileSync, publicCatalog };
+  return { state, chat, call, update, log, error, warn, proc, execute, execFileSync, publicCatalog };
 }
+
+it.each(['1.4.311', '1.4.312', '1.4.316', undefined, 'dev'])('repairs the chat profile with version %s', async version => {
+  timed();
+  const h = controlled(await startup(...flags));
+  h.state.runtime.appVersion = version;
+  await h.execute();
+  const warnings = version === '1.4.311'
+    ? [['Warning: Orca Desktop 1.4.311 is below the compatibility baseline of 1.4.312. Continuing with runtime checks.']]
+    : [];
+  expect(h.warn.mock.calls).toEqual(warnings);
+  expect(h.error).not.toHaveBeenCalled();
+  expect(h.log).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ sessionId: session, provider: 'codex', ...desired }));
+});
 
 it('launches an ordinary native chat with catalog model and effort even when YAML requests Speed', async () => {
   configure('ade', false);
@@ -161,52 +175,56 @@ it.each([false, true])('repairs the disabled timer chat from stored values (spar
   expect((await startup(...flags)).next).toContain('state bind');
 });
 
+function expectRefused(h: ReturnType<typeof controlled>, reason: string) {
+  expect(h.error).toHaveBeenCalledWith(expect.stringContaining(reason));
+  expect(h.error).toHaveBeenCalledWith(expect.stringMatching(
+    /confirm the exact existing chat, its workspace and exclusive ownership, and confirm the linked timer is the exact disabled Workspace Automation.*inspect and reconcile it before editing.*Once confirmed, apply/,
+  ));
+  expect(h.error).toHaveBeenCalledWith(expect.stringMatching(/native settings on this exact existing chat.*Preserve the YAML.*Keep the timer disabled/));
+  expect(h.proc.exitCode).toBe(1);
+}
+
 it.each([
-  ['changed RPC runtime', h => { h.state.rpcRuntimeId = 'other-runtime'; }, 'changed before the native request', false],
-  ['wrong target', h => { h.chat.places[0].worktreeId = 'other'; }, 'exact local Orca chat', false],
+  ['changed RPC runtime', h => { h.state.rpcRuntimeId = 'other-runtime'; }, 'changed before the native request'],
+  ['wrong target', h => { h.chat.places[0].worktreeId = 'other'; }, 'exact local Orca chat'],
   ['enabled timer', h => {
     h.state.options = { models: [{ id: desired.model }] };
     host.readback.enabled = true;
-  }, 'must still be disabled', false],
-  ['unsupported runtime', h => { h.state.runtime.appVersion = '1.4.999'; }, 'requires local Orca', true],
-  ['missing bundled client', h => { h.state.missingClient = true; }, 'bundled Orca profile repair client is unavailable', true],
-  ['missing native option RPC', h => { h.state.missingOptions = true; }, 'agentSession.options is unavailable', true],
+  }, 'must still be disabled'],
+  ['unreachable runtime', h => { h.state.runtime.reachable = false; }, 'reachable local Orca runtime'],
+  ['missing bundled client', h => { h.state.missingClient = true; }, 'bundled Orca profile repair client is unavailable'],
+  ['missing native option RPC', h => { h.state.missingOptions = true; }, 'agentSession.options is unavailable'],
   ['unavailable workspace catalog', h => {
     h.state.options = {};
     h.publicCatalog.ok = false;
-  }, 'workspace catalog is unavailable', true],
+  }, 'workspace catalog is unavailable'],
   ['wrong workspace catalog runtime', h => {
     h.state.options = {};
     h.publicCatalog._meta.runtimeId = 'other-runtime';
-  }, 'workspace catalog did not confirm the verified runtime', true],
+  }, 'workspace catalog did not confirm the verified runtime'],
   ['wrong workspace catalog provider', h => {
     h.state.options = {};
     h.publicCatalog.result = { agent: 'claude', models: catalog.models };
-  }, 'workspace catalog did not confirm provider codex', true],
+  }, 'workspace catalog did not confirm provider codex'],
   ['missing workspace model', h => {
     h.state.options = { ...catalog, listedModelIds: [] };
     h.publicCatalog.result = { agent: 'codex', models: [] };
-  }, 'support for model', true],
+  }, 'support for model'],
   ['missing effort capability', h => {
     h.state.options = { ...catalog, models: [{ ...catalog.models[0], efforts: [] }] };
     h.publicCatalog.result = { agent: 'codex', models: [{ id: desired.model }] };
-  }, 'support for effort', true],
+  }, 'support for effort'],
   ['missing Speed capability', h => {
     h.state.options = { ...catalog, models: [{ ...catalog.models[0], serviceTiers: [] }] };
     h.publicCatalog.result = { agent: 'codex', models: [{ ...catalog.models[0], serviceTiers: [] }] };
-  }, 'support for Speed', true],
-] satisfies [string, (h: ReturnType<typeof controlled>) => void, string, boolean][])('refuses %s before a write', async (_name, change, reason, fallback) => {
+  }, 'support for Speed'],
+] satisfies [string, (h: ReturnType<typeof controlled>) => void, string][])('refuses %s before a write', async (_name, change, reason) => {
   timed();
   const h = controlled(await startup(...flags));
   change(h);
   await h.execute();
-  expect(h.error).toHaveBeenCalledWith(expect.stringContaining(reason));
-  expect(String(h.error.mock.lastCall?.[0]).includes('native settings on this exact existing chat')).toBe(fallback);
-  if (fallback) {
-    expect(h.error).toHaveBeenCalledWith(expect.stringMatching(/Preserve the YAML.*Keep the timer disabled/));
-  }
+  expectRefused(h, reason);
   expect(h.update).not.toHaveBeenCalled();
-  expect(h.proc.exitCode).toBe(1);
 });
 
 it('refuses a stale displayed plan when a peer holds the chat only as a recorded session', async () => {
@@ -216,9 +234,8 @@ it('refuses a stale displayed plan when a peer holds the chat only as a recorded
   const h = controlled(plan);
   rows.push({ ...rows[0], role: 'peer', session: undefined, automationId: undefined, recordedSession: rows[0].session });
   await h.execute();
-  expect(h.error).toHaveBeenCalledWith(expect.stringContaining('exclusive ownership'));
+  expectRefused(h, 'exclusive ownership');
   expect(h.call).not.toHaveBeenCalled();
-  expect(h.proc.exitCode).toBe(1);
 });
 
 it('stops on refusal and missing stored readback and resumes from persisted differences', async () => {
