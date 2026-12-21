@@ -391,6 +391,15 @@ records the single source and delivery requirement.
 
 ## Role candidates
 
+The built-in account or quota observers cover Codex, Claude, OpenCode and Kimi.
+For other providers, `i247 config check --bindings` can use the enabled agent CLI
+inventory from a verified Orca caller. An installed provider such as Gemini is
+reported as unobserved and its quota stays unknown. An absent entry in a complete
+inventory is reported separately from an incomplete or failed inventory. Orca
+must explicitly report that launch-time model selection is unsupported before
+the check reports that constraint. Verify the provider CLI, account and
+effective model in the target ADE for providers without i247 observations.
+
 Roles may declare `candidates` as ordered IDs from `profiles`. Each profile holds
 the exact provider, model, optional effort and provider options passed to the launch
 hint; omitted effort stays absent. Unknown profile IDs fail configuration validation.
