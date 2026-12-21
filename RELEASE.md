@@ -43,7 +43,15 @@ Integration SHA: [`f9be05a`](https://github.com/maddevsio/i247/commit/f9be05a73f
 
 ## Incompatible changes and migration
 
-From v0.1.3, request the published update from the existing launcher with `i247 update --release v0.2.0`. The installer reuses the project configuration and installation state. Verify the version and source SHA with `i247 version --format json`.
+Upgrade from v0.1.3 using your existing runtime and project configuration:
+
+```sh
+/path/to/runtime/bin/i247 update --runtime /path/to/runtime \
+  --config /path/to/i247.yaml --release v0.2.0
+/path/to/runtime/bin/i247 version --format json
+```
+
+The installer reuses the project configuration and installation state. Confirm that the launcher reports version 0.2.0 and the source SHA of this release.
 
 Existing working installations can continue without a new profile approval. On a fresh installation, the owner must approve the initial role profiles before startup.
 
