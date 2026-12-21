@@ -1,7 +1,7 @@
 import { http, projectedThread, reply } from '../fixtures/runtime/t3-transport.js';
 import '../fixtures/onboarding/startup-mocks.js';
 import { expect, it, vi } from 'vitest';
-import { writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
 import { coreStore } from '../../src/config/state/core-store.js';
@@ -85,6 +85,57 @@ it.each([false, true])('continues a working upgrade after a profile edit (volunt
     expect(result).not.toHaveProperty('prompt');
     expect(coreStore(target.config).read()?.ownerProfiles?.approval?.assignments.dispatcher.effort).toBe(voluntarilyApproved ? 'high' : undefined);
   } finally {
+    target.remove();
+  }
+});
+
+
+it.each([
+  ['bindings', true, 'standalone-launch'],
+  ['bindings', false, 'owner-profiles'],
+  ['all', true, 'owner-profiles'],
+] as const)('preserves approval lifecycle across %s reset (bootstrap completed: %s)', async (selection, completed, expected) => {
+  const target = fixture(false);
+  const mutate = (...args: string[]) => target.invoke(['state', ...args, '--role', 'dispatcher', '--session', 'operator']);
+  const initialize = () => mutate('initialize', '--value', 'acknowledge-unknown:target');
+  const resume = () => mutate('resume', '--value', 'owner-resume:target', '--text', 'OWNER resumes');
+  const startup = () => target.invoke(['startup', '--ade', 't3']);
+  const store = coreStore(target.config);
+  const pid = 999999999;
+  let stopped = false;
+  const kill = process.kill.bind(process);
+  const observation = vi.spyOn(process, 'kill').mockImplementation((id, signal) => {
+    if (id !== pid) return kill(id, signal);
+    if (stopped) throw Object.assign(new Error('Stopped fixture process'), { code: 'ESRCH' });
+    return true;
+  });
+  try {
+    await initialize();
+    await resume();
+    await mutate('approve-profiles', '--value', JSON.stringify(resolvedRoleProfiles(target.config)), '--text', 'OWNER approves high');
+    if (completed) {
+      registerBinding(target.config, 'dispatcher', 'working-t3', 'verified initial host');
+      reply.thread = id => Response.json({ projection: { thread: projectedThread(id) } });
+      expect(await startup()).toMatchObject({ step: 'scheduling' });
+    }
+    await mutate('guard', '--key', 'fixture', '--value', String(pid), '--text', 'Observed fixture process');
+    stopped = true;
+    await mutate('stop', '--value', 'owner-stop:target', '--text', 'OWNER stops for reset');
+    await mutate('reconcile', '--value', 'external-obligations-reconciled', '--text', 'No external fixture obligations');
+    expect(await mutate('reset', '--key', selection, '--apply', '--value', `destroy:target:${selection}`)).toMatchObject({ applied: true });
+    if (selection === 'all') {
+      expect(await startup()).toMatchObject({ step: 'state' });
+      await initialize();
+    }
+    expect(await startup()).toMatchObject({ step: 'owner-resume' });
+    target.config.profiles.worker.effort = 'xhigh';
+    target.write();
+    await resume();
+    expect(await startup()).toMatchObject({ step: expected });
+    expect(store.read()?.ownerProfiles?.approval?.assignments.dispatcher.effort).toBe('high');
+  } finally {
+    observation.mockRestore();
+    rmSync(store.directory + '.snapshot', { recursive: true, force: true });
     target.remove();
   }
 });

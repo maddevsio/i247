@@ -54,3 +54,9 @@ function bootstrapProfileApprovalRequired(config: FactoryConfig, state: CoreStat
     return receipt?.kind !== 'standalone' || receipt.role !== role;
   });
 }
+
+export function preserveCompletedBootstrap(config: FactoryConfig, state: CoreState) {
+  if (state.ownerProfiles?.required && !bootstrapProfileApprovalRequired(config, state)) {
+    delete state.ownerProfiles.required;
+  }
+}
