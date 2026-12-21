@@ -5,7 +5,7 @@ import { args, data, fixtureFile, verbState } from '../fixtures/task-verb-fixtur
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { sessionBindingKey } from '../../src/config/state/bindings.js';
+import { registerBinding, sessionBindingKey } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import type { FactoryConfig } from '../../src/config/config.js';
@@ -171,9 +171,8 @@ it('binds an observed Orca worker through state CLI and retains its launch ident
     projectId: `github:${verbState.f.config.githubReadiness!.repository}`, terminalHandle: 'terminal',
   });
   try {
-    const chat = { backend: 'orca', sessionId: parent, surface: 'chat' };
-    invoke(['state', 'bind', ...project, ...owner, '--key', parentRole, '--value', parent, '--text', 'Native Orca chat',
-      '--placement', JSON.stringify({ kind: 'standalone', role: parentRole, session: chat })]);
+    registerBinding(readTrackedConfig(fixtureFile.path), parentRole, parent, 'Controlled parent chat fixture',
+      { kind: 'standalone', role: parentRole }, { backend: 'orca', sessionId: parent, surface: 'chat' });
     expect(() => invoke(assign)).toThrow('pending dispatch');
     const session = { backend: 'orca', sessionId: child, surface: 'terminal', launchRef: { id: 'ctx_worker', lookupId: 'task_worker' } } as const;
     bind({ ...placement, kind: 'delegate', session, orca: { workCycle: 1, sha: 'a'.repeat(40), branch: 'refs/heads/worker', checkout: '/worker/worktree' } });
