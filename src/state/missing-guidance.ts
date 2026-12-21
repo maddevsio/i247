@@ -7,13 +7,13 @@ import { stateLocation } from '../config/state/path.js';
 import { findingAreas } from '../findings/local-areas.js';
 import { quote } from '../onboarding/process.js';
 import { threadObservationAreas } from '../sensors/thread-observation/retention.js';
+import { needsVerifiedWriter, writerBootstrap } from '../task/writer-release.js';
 import { observeMissingState } from './missing-observations.js';
 
 type Continuation = { next: string; command?: string; authority?: string };
 type Observations = ReturnType<typeof observeMissingState>;
 
-export function stateCommand(config: FactoryConfig, verb: string) {
-  const launcher = process.env.I247_INVOKED_LAUNCHER;
+export function stateCommand(config: FactoryConfig, verb: string, launcher = process.env.I247_INVOKED_LAUNCHER) {
   return `${launcher ? quote(launcher) : 'i247'} state ${verb}${invocationConfigFlag(config)}`;
 }
 
@@ -29,10 +29,25 @@ function initialization(config: FactoryConfig, obs: Observations, caller?: Calle
   const role = verifiedRole || preferredRole;
   if (!role) return { next: 'Identify the configured operator with config.operational before initializing this installation.' };
   const session = verifiedRole ? caller!.sessionId! : hostGuidance(backend).session;
-  const command = `${stateCommand(config, 'initialize')} --role ${quote(role)} --session ${quote(session)} --value ${quote(`acknowledge-unknown:${config.id}`)}`;
-  return { next: `Initialize state in ${obs.directory.path} using the authorized ${role} session.`,
-    command, authority: verifiedRole ? `Verified current session ${session} for ${role}.`
-      : `Use the configured ${role} operator with config.operational. Obtain ${session} from ${sessionReadback(backend)} and substitute it only if authorized for that role. Use the existing setup authorization.` };
+  const args = `--role ${quote(role)} --session ${quote(session)} --value ${quote(`acknowledge-unknown:${config.id}`)}`;
+  const authority = verifiedRole ? `Verified current session ${session} for ${role}.`
+    : `Use the configured ${role} operator with config.operational. Obtain ${session} from ${sessionReadback(backend)} and substitute it only if authorized for that role. Use the existing setup authorization.`;
+  const next = `Initialize state in ${obs.directory.path} using the authorized ${role} session.`;
+  return { ...initializationCommand(config, args, next), authority };
+}
+
+function initializationCommand(config: FactoryConfig, args: string, next: string): Continuation {
+  if (config.githubReadiness?.testFixture || !needsVerifiedWriter()) {
+    return { next, command: `${stateCommand(config, 'initialize')} ${args}` };
+  }
+  const selector = invocationConfigFlag(config);
+  const { root, launcher, install, alternative } = writerBootstrap(selector);
+  if (launcher) return { next: [next, alternative].filter(Boolean).join('\n'), command: `${stateCommand(config, 'initialize', launcher)} ${args}` };
+  const follow = `Install a verified runtime at ${root}. Then use the installer-reported Launcher to run: state initialize${selector} ${args}`;
+  return {
+    next: [follow, alternative].filter(Boolean).join('\n'),
+    command: install,
+  };
 }
 
 function sessionReadback(backend: Caller['backend'] | undefined) {

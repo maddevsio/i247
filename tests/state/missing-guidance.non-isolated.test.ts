@@ -10,6 +10,8 @@ import { missingStateGuidance, renderMissingState } from '../../src/state/missin
 import { resetState } from '../../src/state/maintenance.js';
 import { mainOutput } from '../fixtures/input/main-output.js';
 import { stateInstallation, stoppedInstallation } from '../fixtures/configuration/state-installation.js';
+import { temporaryDirectory } from '../fixtures/temp-directory.js';
+import * as writer from '../../src/task/writer-release.js';
 
 const observedPath = z.object({ path: z.string(), status: z.string(), reason: z.string().optional(),
   identity: z.object({ status: z.string(), reason: z.string().optional() }).optional(),
@@ -83,10 +85,25 @@ it('exposes an unverifiable recovery path and skipped reads for an unsafe active
   expect((await run()).stdout).toContain(`Checked ${directory}.snapshot — not checked`);
 });
 
+function expectBootstrapRuntime() {
+  const runtime = temporaryDirectory('state-bootstrap-runtime-');
+  vi.stubEnv('I247_RUNTIME', runtime.path);
+  const writerCheck = vi.spyOn(writer, 'needsVerifiedWriter').mockReturnValue(true);
+  onTestFinished(() => {
+    writerCheck.mockRestore();
+    vi.unstubAllEnvs();
+    runtime.remove();
+  });
+  return `I247_RUNTIME='${runtime.path}' bash -s --`;
+}
+
 it('uses native host guidance and makes an interrupted write visible', () => {
+  const installer = expectBootstrapRuntime();
   const s = stateInstallation(), active = join(s.store.directory, 'state.json');
   const caller = { backend: 'orca', sessionId: 'unbound-chat', send: false } as const;
-  expect(missingStateGuidance(s.config, caller).command).toContain("'<actual-Orca-session-id>'");
+  const bootstrap = missingStateGuidance(s.config, caller);
+  expect(bootstrap.command).toContain(installer);
+  expect(bootstrap.next).toContain("'<actual-Orca-session-id>'");
   s.store.initialize();
   const staged = join(s.store.directory, 'interrupted.tmp');
   renameSync(active, staged);
@@ -97,11 +114,34 @@ it('uses native host guidance and makes an interrupted write visible', () => {
 });
 
 it('uses the actual host ID when the authorized role has a matching configuration pin', () => {
+  const installer = expectBootstrapRuntime();
   const s = stateInstallation();
   s.config.scheduling = schedulingSchema.parse({ command: ['t3'], schedules: {}, threads: { coordinator: 'operator-live' } });
   const report = missingStateGuidance(s.config, { backend: 't3', sessionId: 'operator-live' });
   expect(report.authority).toBe('Verified current session operator-live for coordinator.');
-  expect(report.command).toContain("--role 'coordinator' --session 'operator-live'");
+  expect(report.command).toContain(installer);
+  expect(report.next).toContain("--role 'coordinator' --session 'operator-live'");
+});
+
+it('uses the activated package launcher to initialize from an unverified checkout', () => {
+  expectBootstrapRuntime();
+  const runtime = process.env.I247_RUNTIME!;
+  const released = join(runtime, 'release');
+  const launcher = join(runtime, 'bin/i247');
+  const sha = 'a'.repeat(40), digest = 'd'.repeat(64);
+  mkdirSync(join(released, 'bin'), { recursive: true });
+  mkdirSync(join(released, 'dist'));
+  mkdirSync(join(runtime, 'bin'));
+  writeFileSync(join(released, 'bin/i247'), '');
+  writeFileSync(join(released, 'package.json'), JSON.stringify({ name: 'i247', version: '0.2.0' }));
+  writeFileSync(join(released, 'dist/release.json'), JSON.stringify({ sha }));
+  writeFileSync(join(released, '.package-digest'), digest);
+  writeFileSync(join(released, '.package-identity.json'), JSON.stringify({ sha, digest, version: '0.2.0' }));
+  symlinkSync(released, join(runtime, 'current'));
+  symlinkSync(join(released, 'bin/i247'), launcher);
+  const s = stateInstallation();
+  const report = missingStateGuidance(s.config, { backend: 't3', sessionId: 'operator-live' });
+  expect(report.command).toContain(`'${launcher}' state initialize --config '${s.file}' --role 'supervisor'`);
 });
 
 it('retains evidence of a verified installation with an incomplete snapshot manifest', () => {

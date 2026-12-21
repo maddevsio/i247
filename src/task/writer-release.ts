@@ -5,8 +5,10 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installedPackage } from '../runtime/package-provenance.js';
+import { fullSourceSha } from '../runtime/package-pins.js';
 import { runtimeRoot } from '../runtime/verified-runtime.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { quote } from '../onboarding/process.js';
 
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -50,18 +52,53 @@ function cleanPrimary(source: string, branch: string, desiredConfig?: string): b
     && resolve(source, git(source, 'rev-parse', '--git-common-dir')) === join(source, '.git');
 }
 
+function activatedLauncher(root = runtimeRoot()): string | undefined {
+  const launcher = join(root, 'bin/i247');
+  if (existsSync(launcher) && releasedWriter(resolve(dirname(realpathSync(launcher)), '..'))) return launcher;
+}
+
 /** Prefer the activated writer only when its launcher and release evidence are usable. */
 export function trustedLauncher(): string {
-  const launcher = join(runtimeRoot(), 'bin/i247');
-  if (existsSync(launcher) && releasedWriter(resolve(dirname(realpathSync(launcher)), '..'))) return launcher;
+  const activated = activatedLauncher();
+  if (activated) return activated;
   let primary = sourceRoot;
   try { primary = dirname(resolve(sourceRoot, git(sourceRoot, 'rev-parse', '--git-common-dir'))); }
   catch { /* Packaged reads can still name their own launcher without Git. */ }
   return join(primary, 'bin/i247');
 }
 
+export function writerBootstrap(configFlag: string) {
+  const root = runtimeRoot();
+  const launcher = activatedLauncher(root);
+  const install = `curl -fsSL https://github.com/maddevsio/i247/releases/latest/download/install-i247.sh | I247_RUNTIME=${quote(root)} bash -s --${configFlag}`;
+  const pinned = pinnedWriterCommand(root, configFlag);
+  const alternative = pinned
+    ? `If the selected config requires this checkout's exact revision, install its package with:\n${pinned}\nThen retry with ${quote(join(root, 'bin/i247'))}.`
+    : '';
+  return { root, launcher, install, alternative };
+}
+
+function pinnedWriterCommand(root: string, configFlag: string): string | undefined {
+  if (!configFlag || !existsSync(join(sourceRoot, '.git'))) return;
+  try {
+    const sha = git(sourceRoot, 'rev-parse', 'HEAD');
+    if (fullSourceSha.test(sha)) {
+      return `${quote(join(sourceRoot, 'bin/i247'))} update --runtime ${quote(root)}${configFlag} --ref ${sha} --repo ${quote(sourceRoot)}`;
+    }
+  } catch { /* Without an exact source revision, only the published route is available. */ }
+}
+
+export function needsVerifiedWriter(): boolean {
+  return !releasedWriter(sourceRoot);
+}
+
 /** Check the executing source, not the target checkout or caller supplied identity. */
 export function requireReleasedWriter(testFixture: boolean, config: string, scope?: 'desired-config'): void {
   if (testFixture || releasedWriter(sourceRoot, scope === 'desired-config' ? config : undefined)) return;
-  throw new VerbRefusal(`Live writes require a verified release; use ${trustedLauncher()}${configCommandFlag(config)} <command>; checked runtime root ${runtimeRoot()} (override with I247_RUNTIME)`);
+  const configFlag = configCommandFlag(config);
+  const { root, launcher, install, alternative } = writerBootstrap(configFlag);
+  const action = launcher
+    ? `rerun the original command with ${quote(launcher)}${configFlag}`
+    : `install one with:\n${install}\nThen rerun the original command using the reported Launcher and the same arguments.`;
+  throw new VerbRefusal(`Live writes require a verified release (runtime root ${root}); ${[action, alternative].filter(Boolean).join('\n')}`);
 }
