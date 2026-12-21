@@ -1,4 +1,5 @@
 import { quote } from '../../onboarding/process.js';
+import { compatibilityAdvisory } from './startup-compatibility.js';
 
 export function workspaceChatReuseBlock(cli: string, id: string, workspaceId: string) {
   const args = [cli, '<bundled-runtime-client.js>', id, workspaceId];
@@ -10,33 +11,36 @@ const { realpathSync } = require('node:fs');
 const { isAbsolute } = require('node:path');
 
 const [cli, clientPath, id, workspaceId] = process.argv.slice(2);
+${compatibilityAdvisory}
+
 function check(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-function status() {
+function status(advisory) {
   const response = JSON.parse(execFileSync(cli, [
     'status', '--environment', 'local', '--json',
   ], { encoding: 'utf8', timeout: 15000 }));
   const { app, runtime } = response.result ?? {};
-  check(response.ok && app?.running && runtime?.reachable
-    && Number.isSafeInteger(app.pid) && app.pid > 0
-    && runtime.appVersion === '1.4.312' && runtime.runtimeId,
-  'Cannot verify a running, supported local Orca desktop.');
+  if (advisory) adviseCompatibility(runtime?.appVersion);
+  check(response.ok && app?.running && Number.isSafeInteger(app.pid) && app.pid > 0,
+    'Cannot verify a running local Orca Desktop process.');
+  check(runtime?.reachable && runtime.runtimeId, 'Cannot verify a reachable local Orca runtime and its identity.');
   return { pid: app.pid, runtimeId: runtime.runtimeId };
 }
 
 async function main() {
   check(cli && id && workspaceId && clientPath && isAbsolute(clientPath),
     'Expected the Orca CLI, absolute runtime client path, automation ID and workspace ID.');
-  const { pid, runtimeId } = status();
+  const { pid, runtimeId } = status(true);
   const client = realpathSync(clientPath);
   const { RuntimeClient } = require(client);
   const orca = new RuntimeClient(undefined, 15000, null, null);
 
   async function call(method, params) {
     const response = await orca.call(method, params);
-    check(response.ok && response._meta?.runtimeId === runtimeId,
+    check(response.ok, 'Orca refused ' + method + '.');
+    check(response._meta?.runtimeId === runtimeId,
       'The bundled client did not reach the verified Orca runtime.');
     return response.result;
   }
@@ -66,4 +70,8 @@ async function main() {
     reuseSession: saved.reuseSession, enabled: saved.enabled }));
 }
 
-main().catch(error => { console.error(error.message); process.exitCode = 1; });`;
+main().catch(error => {
+  console.error(error.message + ' On this exact Workspace Automation, use Open in → Chat and Reuse session if available.'
+    + ' Preserve the YAML. Keep the automation disabled and verify both saved settings before rerunning startup.');
+  process.exitCode = 1;
+});`;

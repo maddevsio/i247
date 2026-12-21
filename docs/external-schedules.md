@@ -515,8 +515,12 @@ resume. Keep the existing schedule cache for delivery recovery.
 
 Workspace automations for ordinary chats are operator-managed. Follow
 [Orca startup](onboarding.md#start-standalone-roles-in-orca) for the existing
-workspace, exact profile, cadence and setup prompts. On Orca 1.4.311, use
-**Open in → Chat** and **Reuse session**, then read back both settings before
+workspace, exact profile, cadence and setup prompts. The startup Chat + Reuse
+and profile repair blocks expect compatibility with Orca Desktop 1.4.312 and
+newer, subject to runtime checks. A known older version emits a warning on
+stderr and continues. Missing or unrecognized versions also proceed to the
+runtime checks. Use **Open in → Chat** and **Reuse session** on the same
+disabled automation, then read back both settings before
 the discovery run. The automation starts its own chat. After binding, verify
 two working-prompt turns in the same chat, including a natural run. The
 managed native apply path above continues to target an exact existing bot chat.

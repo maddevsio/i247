@@ -1,5 +1,6 @@
 import type { FactoryConfig } from '../../config/config.js';
 import { quote } from '../../onboarding/process.js';
+import { compatibilityAdvisory } from './startup-compatibility.js';
 
 type Target = {
   cli: string; role: string; session: string; workspace: string; timer?: string;
@@ -35,6 +36,8 @@ const fallback = ' Apply the required values in native settings on this exact ex
   + 'If a setting is unavailable, report which capability is missing. Preserve the YAML.'
   + (timer ? ' Keep the timer disabled until startup verifies the stored profile.' : '');
 
+${compatibilityAdvisory}
+
 function check(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -42,15 +45,17 @@ function check(condition, message) {
 function local(args) {
   const response = JSON.parse(execFileSync(cli, [...args, '--environment', 'local', '--json'],
     { encoding: 'utf8', timeout: 15000 }));
-  check(response.ok, 'Orca refused the local read.');
+  check(response.ok, 'Orca refused the local read: ' + args.join(' ') + '.');
   return response;
 }
 
-function status() {
-  const { app, runtime } = local(['status']).result;
-  check(process.platform === 'linux' && app?.running && Number.isSafeInteger(app.pid) && app.pid > 0
-    && runtime?.reachable && runtime.appVersion === '1.4.312' && runtime.runtimeId,
-    'Automatic persistent profile repair requires local Orca Desktop 1.4.312 on Linux.' + fallback);
+function status(advisory) {
+  check(process.platform === 'linux', 'Automatic persistent profile repair requires Linux.');
+  const { app, runtime } = local(['status']).result ?? {};
+  if (advisory) adviseCompatibility(runtime?.appVersion);
+  check(app?.running && Number.isSafeInteger(app.pid) && app.pid > 0,
+    'Cannot verify a running local Orca Desktop process.');
+  check(runtime?.reachable && runtime.runtimeId, 'Cannot verify a reachable local Orca runtime and its identity.');
   return { pid: app.pid, runtimeId: runtime.runtimeId };
 }
 
@@ -64,7 +69,7 @@ function bundled(pid) {
       && typeof mutation.structuredAgentSessionPayloadFingerprint === 'function', 'required native exports are missing');
     return { ...client, ...mutation };
   } catch (error) {
-    throw new Error('The bundled Orca profile repair client is unavailable: ' + error.message + '.' + fallback);
+    throw new Error('The bundled Orca profile repair client is unavailable: ' + error.message + '.');
   }
 }
 
@@ -130,24 +135,24 @@ function workspaceCatalog(runtimeId) {
   try {
     response = local(['agent', 'models', '--agent', provider, '--worktree', 'id:' + workspace]);
   } catch (error) {
-    throw new Error('The Orca workspace catalog is unavailable: ' + error.message + '.' + fallback);
+    throw new Error('The Orca workspace catalog is unavailable: ' + error.message + '.');
   }
-  check(response._meta?.runtimeId === runtimeId, 'The Orca workspace catalog did not confirm the verified runtime.' + fallback);
-  check(response.result?.agent === provider, 'The Orca workspace catalog did not confirm provider ' + provider + '.' + fallback);
+  check(response._meta?.runtimeId === runtimeId, 'The Orca workspace catalog did not confirm the verified runtime.');
+  check(response.result?.agent === provider, 'The Orca workspace catalog did not confirm provider ' + provider + '.');
   return response.result.models;
 }
 
 function verifyOptions(catalog, stored, runtimeId) {
   check(Object.keys(options).every(key => key === 'serviceTier')
     && Object.keys(stored).every(key => Object.hasOwn(desired, key)),
-    'The configured or stored profile has options this repair cannot reconcile.' + fallback);
+    'The configured or stored profile has options this repair cannot reconcile.');
   if (Array.isArray(catalog?.listedModelIds) && catalog.listedModelIds.includes(model) && !missingChoice(catalog.models)) return;
   const missing = missingChoice(workspaceCatalog(runtimeId));
-  check(!missing, 'The Orca workspace catalog did not confirm support for ' + missing + '.' + fallback);
+  check(!missing, 'The Orca workspace catalog did not confirm support for ' + missing + '.');
 }
 
 async function main() {
-  const desktop = status();
+  const desktop = status(true);
   verifyPlan();
   verifyLocalTarget(desktop.runtimeId);
   const { RuntimeClient, createStructuredAgentSessionOperationId, structuredAgentSessionPayloadFingerprint } = bundled(desktop.pid);
@@ -164,9 +169,10 @@ async function main() {
     } catch (error) {
       const unavailable = ['method_not_found', 'capability_unsupported', 'structured_agent_session_unsupported'];
       if (!unavailable.includes(error.code)) throw error;
-      throw new Error('Orca capability ' + method + ' is unavailable: ' + error.message + '.' + fallback);
+      throw new Error('Orca capability ' + method + ' is unavailable: ' + error.message + '.');
     }
-    check(response.ok && response._meta?.runtimeId === desktop.runtimeId, 'The client did not reach the verified Orca runtime.');
+    check(response.ok, 'Orca refused ' + method + '.');
+    check(response._meta?.runtimeId === desktop.runtimeId, 'The client did not reach the verified Orca runtime.');
     return response.result;
   }
 
@@ -197,4 +203,4 @@ async function main() {
   console.log(JSON.stringify({ sessionId: session, provider, ...saved }));
 }
 
-main().catch(error => { console.error(error.message); process.exitCode = 1; });`;
+main().catch(error => { console.error(error.message + fallback); process.exitCode = 1; });`;

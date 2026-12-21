@@ -18,7 +18,11 @@ Supported agent development environments (ADEs) run and coordinate the agents.
 For T3 workflows, install T3 Code and its CLI, grant access to the target checkout,
 and install and authenticate the configured agent providers.
 
-For Orca native-chat guidance, use Orca 1.4.311 with its local runtime running.
+For Orca native-chat guidance, keep the local Orca Desktop runtime running.
+The startup Chat + Reuse and profile repair blocks expect compatibility with
+Orca Desktop 1.4.312 and newer, subject to runtime checks. They warn on stderr
+for a known older version and continue. Missing or unrecognized versions also
+proceed to the runtime checks.
 On Linux, register the Orca IDE CLI as `orca-ide` or set `ORCA_CLI_COMMAND` to
 its executable path. Run `i247 briefing --role <role>` from the native chat
 and use `i247 startup` to inspect launch readiness. Managed placement, messaging
