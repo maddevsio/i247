@@ -121,9 +121,9 @@ it('prints drafts without prompting or writing in fresh and configured checkouts
     let output = '';
     await runInit(cliInput(['init', '--draft'], text => { output += text; }));
     expect(output).toContain('default branch: none observed');
-    const draft = parse(output);
-    expect(draft.delivery.queue).not.toHaveProperty('commitAuthorName');
-    expect(draft.delivery.queue).not.toHaveProperty('commitAuthorEmail');
+    const draft: unknown = parse(output);
+    expect(draft).not.toHaveProperty('delivery.queue.commitAuthorName');
+    expect(draft).not.toHaveProperty('delivery.queue.commitAuthorEmail');
     const config = parseConfig(draft, directory.path);
     expect(config.roles).toHaveProperty('supervisor');
     expect(config.delivery.queue).toMatchObject({

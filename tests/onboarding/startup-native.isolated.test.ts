@@ -100,8 +100,7 @@ it.each([
   expect((await startup(...flags)).next).toContain('install the YAML prompt');
   Object.assign(host.readback, { prompt, precheck: { command: schedulePrecheck(loadConfig(fixture.path), 'tick', orca) } });
   const record = (await startup(...flags)).next;
-  expect(record).toContain(`--role ${role} --session '${session}'`);
-  expect(record).toContain('record the disabled timer');
+  expect(record).toContain(`--role ${role} --session '${session}'${override.length ? ' --override-config-ade' : ''} to record the disabled timer`);
   const receipt = await invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session, ...override], 'text');
   expect(receipt).toContain(`verified Orca workspace timer ${timerId}`);
   expect((await startup(...flags)).next).toContain('enable the verified timer');
