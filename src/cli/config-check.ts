@@ -13,5 +13,14 @@ export function readConfigForCheck(path: string, output: CliContext['output']) {
 }
 
 export function checkLocalConfig(path: string, output: CliContext['output']) {
-  if (readConfigForCheck(path, output)) output({ valid: true, problems: [] }, () => `Config valid: ${path}\n`);
+  const config = readConfigForCheck(path, output);
+  if (!config) return;
+  const { commitAuthorName, commitAuthorEmail } = config.delivery.queue;
+  const result = { valid: true, problems: [] };
+  if (commitAuthorName === 'Example factory' && commitAuthorEmail === 'factory@example.invalid') {
+    const warning = 'delivery.queue: placeholder value; set the merge commit author for this installation';
+    output({ ...result, warnings: [warning] }, () => `Config valid: ${path}\nWarning: ${warning}\n`);
+    return;
+  }
+  output(result, () => `Config valid: ${path}\n`);
 }

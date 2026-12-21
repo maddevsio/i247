@@ -133,8 +133,6 @@ delivery:
     gitTimeout: 30s
     ciPollInterval: 1m
     ciWaitTimeout: 30m
-    commitAuthorName: Example factory
-    commitAuthorEmail: factory@example.invalid
 root: .
 
 # Optional local UTF-8 timer prompt. Create prompts/coordinator-tick.md under

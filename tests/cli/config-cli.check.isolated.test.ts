@@ -13,6 +13,7 @@ import * as schedules from '../../src/schedules/schedule-observations.js';
 import * as labels from '../../src/bootstrap/config-labels.js';
 import * as fields from '../../src/task-fields/driver.js';
 import { scopedConfigFile } from '../fixtures/fixture.js';
+import { testConfigFile } from '../fixtures/config-file.js';
 import * as cli from '../../src/cli/cli.js';
 import { configuration } from '../fixtures/config-fixture.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -55,11 +56,31 @@ const publishedConfigs = fs.readdirSync(examples).filter(name => /\.ya?ml$/.test
 it.each(['tests/fixtures/factory.yaml', 'i247.bootstrap.yaml', ...publishedConfigs])('checks schema-valid controlled/example configuration %s', async path => {
   const output: string[] = [];
   await cli.runCli(['config', 'check', '--config', path, '--format', 'json'], text => output.push(text));
-  expect(JSON.parse(output.join(''))).toEqual({ valid: true, problems: [] });
+  const legacy = ['batch-with-acceptance.yaml', 'project-merge-with-periodic-report.yaml']
+    .some(name => path === paths.join(examples, name));
+  const warning = 'delivery.queue: placeholder value; set the merge commit author for this installation';
+  expect(JSON.parse(output.join(''))).toEqual({
+    valid: true, problems: [], ...(legacy ? { warnings: [warning] } : {}),
+  });
   expect(githubExec).not.toHaveBeenCalled();
   output.length = 0;
   await cli.runCli(['config', 'check', '--config', path], text => output.push(text));
   expect(output.join('')).toContain('Config valid:');
+  if (legacy) expect(output.join('')).toContain(`Warning: ${warning}`);
+});
+
+it.each([
+  ['Example factory', 'owner@example.org'],
+  ['Repository owner', 'factory@example.invalid'],
+  ['Repository owner', 'owner@example.org'],
+])('accepts configured author %s <%s> without the legacy-pair warning', async (commitAuthorName, commitAuthorEmail) => {
+  const { path } = testConfigFile();
+  const config = readTrackedConfig(path);
+  Object.assign(config.delivery.queue, { commitAuthorName, commitAuthorEmail });
+  fs.writeFileSync(path, JSON.stringify(config));
+  const output = vi.fn();
+  await cli.runCli(['config', 'check', '--config', path, '--format', 'json'], output);
+  expect(output).toHaveBeenCalledWith(JSON.stringify({ valid: true, problems: [] }, null, 2) + '\n');
 });
 
 it('keeps unexpected filesystem failures diagnostic', () => {

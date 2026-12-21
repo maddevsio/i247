@@ -1,5 +1,10 @@
 # Runtime installation and verification
 
+The runtime baseline is Node.js 22.13 or newer in the Node 22 series. CI
+uses Node 22, including the packaged CLI and timer precheck smoke tests.
+A targeted SQLite warning replay on Node.js 25.2.1 leaves the Node 22
+baseline unchanged.
+
 Follow the [live-runtime decision](adr/active/verified-live-runtime.md).
 From the i247 checkout, `i247 install-from-source --config PATH --runtime PATH --ref REF`
 or `make install-from-source CONFIG=… RUNTIME=… REF=…` resolves a commit, clones it into a unique

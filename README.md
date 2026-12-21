@@ -10,7 +10,7 @@ Supported agent development environments (ADEs) run and coordinate the agents.
 
 ## Prerequisites
 
-- Node.js 22.13 or newer and npm.
+- Node.js 22.13 or newer and npm. See the [tested runtime range](docs/runtime.md).
 - Git 2.36 or newer and GNU Make 3.81 or newer (`gmake` on macOS if needed).
 - GitHub CLI (`gh`) 2.45.0 or newer, authenticated for the target repository.
 - Required CI in the target repository. [Manual CI contract](docs/manual-ci.md)
