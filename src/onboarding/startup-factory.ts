@@ -3,6 +3,7 @@ import { standaloneStep, legacySchedulerGuidance } from '../ade/t3/startup-guida
 import { coreStore } from '../config/state/core-store.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import type { FactoryConfig } from '../config/config.js';
+import { verifyOrcaStandaloneBinding } from '../ade/orca/standalone-binding.js';
 import { verifyOrcaChat } from '../ade/orca/placement.js';
 import { observeT3ThreadLifecycle } from '../ade/t3/thread-projection.js';
 import { startupOwnerProfiles } from './startup-owner-profiles.js';
@@ -67,7 +68,11 @@ async function graphStartup(config: FactoryConfig, selector: string, installatio
     if (binding.mismatch || binding.registered?.status === 'stale') return step('binding-correction',
       `Binding for ${role} is stale or disagrees with its explicit pin; preserve active work and reconcile the observed session before continuing.`, `i247 state status ${selector}`);
     if (binding.session?.backend === 'orca') {
-      try { verifyOrcaChat(binding.session); }
+      try {
+        if (config.profiles[config.roles[role].profile].provider === 'claude') {
+          verifyOrcaStandaloneBinding(config, role, binding.session);
+        } else verifyOrcaChat(binding.session);
+      }
       catch { return orcaChatRecovery(role, selector); }
       continue;
     }

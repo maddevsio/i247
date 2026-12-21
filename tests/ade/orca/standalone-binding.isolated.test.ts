@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { loadConfig } from '../../../src/config/file.js';
-import { chatProfile, configure, fixture, host, invoke, profile, role, session, startup, updateStartupConfig, workspace } from '../../fixtures/onboarding/startup-native.js';
+import { caller, chatProfile, configure, fixture, host, invoke, profile, role, session, startup, updateStartupConfig, workspace } from '../../fixtures/onboarding/startup-native.js';
 
 type ChatObservation = { backend: string; sessionId: string; surface: string };
 
@@ -102,4 +102,27 @@ it('keeps the startup refusal for a Claude Chat + Reuse timer', async () => {
   const result = await startup('--ade', 'orca');
   expect(result.orcaPlan?.roles[0]?.binding).toBe(false);
   expect(result.next).toContain('Unsupported route: the Orca Workspace Automation Chat + Reuse timer');
+});
+
+it('reads a bound Claude chat from verified T3 startup and recovers when the Orca observation differs', async () => {
+  const { bind, store } = setup();
+  updateStartupConfig(config => {
+    config.roles.observer = config.roles[role];
+    config.topology.actors.observer = { placement: 'standalone' };
+    config.scheduling!.threads = { observer: 'observed-t3-peer' };
+  });
+  saveProfile(claude.model);
+  await bind();
+  expect((await startup('--ade', 'orca')).orcaPlan?.roles[0]?.binding).toBe(true);
+
+  caller('t3');
+  expect(await startup()).toMatchObject({ selectedADE: 't3', step: 'schedules' });
+  const registered = store.read()?.bindings[role];
+
+  observeAgent('codex');
+  expect(await startup()).toMatchObject({ selectedADE: 't3', step: 'chat-observation' });
+  observeAgent('claude');
+  observeWorkspace(join(fixture.root, 'foreign'), '/foreign/.git');
+  expect(await startup()).toMatchObject({ selectedADE: 't3', step: 'chat-observation' });
+  expect(store.read()?.bindings[role]).toEqual(registered);
 });
