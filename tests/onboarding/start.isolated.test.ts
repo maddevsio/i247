@@ -242,10 +242,10 @@ it('shows missing-state observations before the exact T3 continuation without wr
     const checked = text.indexOf(`Checked ${directory}/state.json — not found`);
     expect(checked).toBeGreaterThan(-1);
     expect(text.indexOf('Next: Install a verified runtime at /test runtime')).toBeGreaterThan(checked);
+    expect(text).toContain(`state initialize --config '${fixture.path}' --role 'dispatcher' --session '<actual-T3-thread-id>' --value 'acknowledge-unknown:target'`);
     expect(JSON.parse(await run('--format', 'json'))).toMatchObject({
       step: 'state', state: { config: fixture.path, directory: { path: directory, status: 'found', reason: 'empty' },
-        next: expect.stringContaining(`state initialize --config '${fixture.path}' --role 'dispatcher' --session '<actual-T3-thread-id>' --value 'acknowledge-unknown:target'`),
-        command: expect.stringContaining(`I247_RUNTIME='/test runtime' bash -s -- --config '${fixture.path}'`) },
+        command: `curl -fsSL https://github.com/maddevsio/i247/releases/latest/download/install-i247.sh | I247_RUNTIME='/test runtime' bash -s -- --config '${fixture.path}'` },
     });
     expect(files.readdirSync(directory)).toEqual([]);
   } finally { fixture.remove(); }
