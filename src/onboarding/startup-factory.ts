@@ -5,6 +5,7 @@ import { resolveBinding } from '../config/state/bindings.js';
 import type { FactoryConfig } from '../config/config.js';
 import { verifyOrcaChat } from '../ade/orca/placement.js';
 import { observeT3ThreadLifecycle } from '../ade/t3/thread-projection.js';
+import { startupOwnerProfiles } from './startup-owner-profiles.js';
 import { probe, quote } from './process.js';
 import { bootstrapFileMetadata } from './bootstrap-transport.js';
 import { step, type StartupStep } from './start.js';
@@ -48,7 +49,7 @@ export function startupAdmission(config: FactoryConfig, caller?: Caller, backend
   catch { return missingStateStep(config, caller, backend); }
   if (state?.lifecycle !== 'initialized') return missingStateStep(config, caller, backend);
   if (state.recovery.hold || state.stop?.active || state.maintenance || state.relocation || state.restoration) return step('owner-resume', 'Initialization/recovery or STOP remains on hold until an explicit OWNER instruction is recorded; no process/session restart is inferred.', stateCommand(config, 'status'));
-  return state.installation.id;
+  return startupOwnerProfiles(config, state.ownerProfiles) ?? state.installation.id;
 }
 
 function missingStateStep(config: FactoryConfig, caller?: Caller, backend?: Caller['backend']) {

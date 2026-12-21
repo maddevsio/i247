@@ -1,3 +1,4 @@
+import './mocks.js';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { parseConfig } from '../../../src/config/config.js';
@@ -14,9 +15,6 @@ import { taskFieldsDriver } from '../../../src/task-fields/driver.js';
 import { check, fixture, github, providerQuotas, sha, trunk, priority, directory, dev } from './fixture.js';
 
 vi.mock('../../../src/ade/orca/executable.js', () => ({ orcaExecutable: () => 'controlled-orca' }));
-vi.mock('../../../src/github/process.js', () => ({ githubExec: vi.fn() }));
-vi.mock('../../../src/capacity/native.js', () => ({ builtinCapacity: vi.fn() }));
-vi.mock('../../../src/capacity/codex-account.js', () => ({ observeCodexAccount: vi.fn() }));
 
 it.each(['delivery: [', 'delivery:\n  targetBranch: [dev]'])('stops before external calls for invalid local input', async source => {
   const input = source.endsWith('[dev]') ? JSON.stringify({ ...fixture(), delivery: { targetBranch: ['dev'] } }) : source;
@@ -47,7 +45,7 @@ it('confirms configured branch, labels and Priority while Codex quota is unknown
   expect(text).toContain(`Labels confirmed: ${configuredLabels(config).size}\n`);
   expect(text).toContain('Priority options confirmed: 1\n');
   expect(text).not.toMatch(/label_confirmed|priority_confirmed/);
-  expect(text).toContain('  Provider: codex. Model: model. Model catalog: confirmed.\n');
+  expect(text).toContain('  Provider: codex. Model: model. Model catalog: confirmed. OWNER profile approval: unrecorded.\n');
   expect(text.match(/roles\.supervisor\.profile/g)).toEqual(['roles.supervisor.profile']);
   expect(text).toContain('  Quota unknown: timeout.\n');
   expect(text).not.toContain('%');
@@ -80,7 +78,7 @@ it('includes available Priority options, missing labels and branch proposal with
   expect(text.match(/Available options: Urgent/g)).toEqual(['Available options: Urgent']);
   expect(text).toContain([
     'roles.supervisor.profile (chosen): incompatible · account_disabled',
-    '  Provider: claude. Model: model. Model catalog: unknown.',
+    '  Provider: claude. Model: model. Model catalog: unknown. OWNER profile approval: unrecorded.',
     '  Quota unknown.',
     '',
   ].join('\n'));

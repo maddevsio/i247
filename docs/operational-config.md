@@ -34,6 +34,26 @@ session-owner reconciliation/replacement. No process or session restarts automat
 An announcement is not consumption. Delivery-queue consumption is recorded only
 at the real queue boundary; unavailable evidence stays unknown.
 
+## Owner approval of initial role profiles
+
+On a new installation, use `i247 setup` to show the owner the resolved provider,
+model, effort and options for each role. After initializing installation state,
+use the `i247 state approve-profiles` command printed in the setup plan to record
+the owner's explicit instruction. The command requires the same role and session
+authorization as `state resume`. A general resume instruction opens admission
+but does not approve role profiles.
+
+Startup withholds role launch and reconciliation offers while approval is
+pending or while the configured assignments differ from the approved map. If
+the host requires a change during bootstrap, show the owner the approved and
+proposed profiles and record the decision before launching. Unrelated YAML
+changes do not affect the approval.
+
+Existing installations can keep working without an approval record. To record
+approval voluntarily, use the command in the `ownerProfiles` object from
+`i247 setup --format json`. The `config check --bindings` report shows technical
+availability and recorded owner approval separately.
+
 ## Managed directory
 
 `state.directory` defaults to `.i247` under the primary checkout root. Linked Git

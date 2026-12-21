@@ -42,6 +42,8 @@ it('holds a portable timer on missing or contradictory host readback', async () 
 
 it('finds a regular role chat by its exact discovery prompt without provisioning a disabled timer', async () => {
   configure('ade', false);
+  host.launchHelp = '--surface --model --effort';
+  host.models = { agent: profile.provider, models: [{ id: profile.model, efforts: [{ value: profile.effort }] }] };
   caller('orca');
   host.orcaAgents = { truncated: true, agents: [] };
   expect((await startup()).next).toContain('complete Orca chat inventory');

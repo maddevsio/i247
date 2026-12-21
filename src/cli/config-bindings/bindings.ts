@@ -21,6 +21,7 @@ export type Binding = {
   model?: string;
   catalogStatus?: 'confirmed' | 'missing' | 'unknown';
   required?: false;
+  ownerApproval?: 'approved' | 'changed' | 'pending' | 'unrecorded';
 };
 
 const invalidBindings = 2;
@@ -82,7 +83,7 @@ function renderBinding(row: Binding): string {
   if (row.kind === 'branch') selection = `${row.resolvedBranch ?? value}, ${row.source}`;
   if (row.source === 'built-in') selection = `${value}, built-in`;
   const summary = `${path} (${selection}): ${status} · ${reason}`;
-  const detail = bindingDetail(row);
+  const detail = [bindingDetail(row), row.ownerApproval && `OWNER profile approval: ${row.ownerApproval}.`].filter(Boolean).join(' ');
   return detail ? `${summary}\n  ${detail}` : summary;
 }
 

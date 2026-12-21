@@ -30,14 +30,24 @@ export function verifyPackagedStartup(execute, binary, target, fakeBin) {
   writeFileSync(config, JSON.stringify({
     id: 'startup-smoke', version: 1, root: '.', context: {}, state: { directory: join(workspace, 'state') },
     profiles: { native: { provider: 'codex', model: 'gpt-6.2-sol', effort: 'low', options: { serviceTier: 'priority' } } },
-    roles: { supervisor: { profile: 'native', permissions: [] }, coordinator: { profile: 'native', permissions: [] } },
+    roles: { supervisor: { profile: 'native', permissions: [] }, coordinator: { profile: 'native', permissions: ['config.operational'] } },
     topology: { entrypoint: 'supervisor', actors: { supervisor: { placement: 'standalone' }, coordinator: { placement: 'standalone' } } },
     scheduling: { command: ['t3'], schedules: { work: { enabled: true, owner: 'coordinator', audience: ['coordinator'], backend: 'ade',
       timing: { kind: 'interval', interval: '5m' }, contents: { kind: 'prompt', prompt: 'Read the board.' } } } },
+    githubReadiness: { repository: 'outside/target', bodyWriter: 'publisher', requiredChecks: ['check'], testFixture: true },
   }));
   const dist = join(dirname(realpathSync(binary)), '../dist');
   const installation = execute(process.execPath, ['--input-type=module', '-e', initializeState(pathToFileURL(dist + '/').href), config], workspace, env).trim();
   const args = ['startup', '--config', config, '--ade', 'orca', '--format', 'json'];
+  const pending = JSON.parse(execute(binary, args, workspace, env));
+  if (pending.step !== 'owner-profiles' || pending.hostAction || pending.orcaPlan || !pending.prompt?.includes('approve')) {
+    throw new Error(`Packaged startup bypassed initial profile approval: ${JSON.stringify(pending)}`);
+  }
+  const profile = JSON.parse(readFileSync(config, 'utf8')).profiles.native;
+  execute(binary, ['state', 'approve-profiles', '--config', config, '--role', 'coordinator', '--session', 'controlled-operator',
+    '--value', JSON.stringify({ coordinator: profile, supervisor: profile }), '--text', 'OWNER explicitly approves the packaged startup profiles'],
+  workspace, env);
+  writeFileSync(trace, '');
   const report = JSON.parse(execute(binary, args, workspace, env));
   const [ordinary, timed] = report.orcaPlan?.roles ?? [];
   if (report.planningHost?.caller.backend !== null || ordinary?.role !== 'supervisor' || ordinary.action !== 'launch'
