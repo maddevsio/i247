@@ -1,3 +1,4 @@
+import { orcaCheckoutSchema, sessionSchema } from '../model/session.js';
 import { taskMetadataText as text } from '../model/task-metadata-text.js';
 import { sha256DigestSchema } from '../model/sha256-digest.js';
 import { githubNumberSchema } from '../model/github-number.js';
@@ -37,7 +38,11 @@ export const progressSchema = z.strictObject({ notes: z.string().optional(), acE
 const storedProgressSchema = progressSchema.loose().extend({
   outcomes: z.array(storedResultSchema).max(publicationLimits.outcomeLimit).optional(),
 });
-const assignmentSchema = z.looseObject({ id: text, owner: text, role: text, sessionId: text, workCycle: z.int().positive(),
+const bindingSchema = z.union([
+  z.looseObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }),
+  z.looseObject({ session: sessionSchema, link: z.string().startsWith('orca-session://'), reference }),
+]);
+const assignmentSchema = z.looseObject({ id: text, owner: text, role: text, sessionId: text, session: sessionSchema.optional(), orcaCheckout: orcaCheckoutSchema.optional(), workCycle: z.int().positive(),
   scope: assignmentScope, reference, at: z.iso.datetime(), active: z.boolean() });
 export const checkpointFactsSchema = z.strictObject({ input: text, output: text, resources: checkpointResources,
   checkpointDue: z.iso.datetime().nullable(), wait: text.nullable(), next: text.nullable() });
@@ -54,9 +59,9 @@ export const triageSchema = z.looseObject({ requestId: z.string(), assignmentId:
 export const bodyStateSchema = z.looseObject({ schemaVersion: z.int().positive(), version: z.int().positive(), issue: reference, updatedAt: z.iso.datetime(),
   requirements: requirementsSchema, assignment: assignmentSchema.nullable(), decisionAssignments: z.array(assignmentSchema).max(historyLimits.activeDecisionAssignmentLimit),
   assignmentHistory: z.array(z.looseObject({ assignment: assignmentSchema,
-    binding: z.looseObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable().optional(),
+    binding: bindingSchema.nullable().optional(),
     progress: storedProgressSchema.nullable().optional(), execution: executionSchema.nullable().optional(), checkoutReleasedAt: z.iso.datetime().optional(), disposition: z.enum(['stopped', 'completed']), reason: text, reference, at: z.iso.datetime() })).max(historyLimits.assignmentHistoryLimit).optional(),
-  binding: z.looseObject({ threadId: text, link: z.string().startsWith('t3-thread://'), reference }).nullable(), progress: storedProgressSchema.nullable(),
+  binding: bindingSchema.nullable(), progress: storedProgressSchema.nullable(),
   execution: executionSchema.nullable().optional(), triage: triageSchema.optional(),
   deliveryVerification: z.looseObject({ pr: githubNumberSchema, head: sha, expectedBase: sha.nullable(), testedMerge: sha.nullable(),
     testedTree: sha.nullable().optional(), actualTree: sha.nullable().optional(), mergeCommit: sha.nullable(), actualParent: sha.nullable(), status: z.enum(['pending', 'matched', 'mismatch', 'unknown']), warning: text.nullable(), at: z.iso.datetime() }).optional(),

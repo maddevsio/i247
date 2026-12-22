@@ -1,59 +1,204 @@
-import { configCommandFlag } from '../config/source.js';
+import { orcaDiagnostics, orcaRuntimeReady, orcaStartupRetry, renderOrcaReport } from '../ade/orca/startup-guidance.js';
+import { callerGuidance } from '../ade/guidance.js';
+import { observeLocalOrca, resolveCaller, type Caller } from '../ade/caller.js';
+import { observeLocalT3, t3StartupPrerequisite, t3TargetMismatch, type T3StandaloneLaunch } from '../ade/t3/startup-guidance.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { configCommandFlag, selectedConfigSource } from '../config/source.js';
+import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { discoverConfig } from '../config/discovery.js';
 import { inspectConfig } from './config-inspection.js';
 import type { CliContext } from '../cli/input.js';
-import { cliCommand } from '../runtime/cli-command.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
 import { launcherSha } from '../runtime/launcher-version.js';
 import { probe } from './process.js';
-import { startupFactory } from './startup-factory.js';
-import { startupScheduleReport, targetedScheduleReport } from './startup-schedules.js';
+import { startupAdmission, startupFactory } from './startup-factory.js';
+import { startupScheduleReport, targetedScheduleReport } from '../ade/t3/startup-schedules.js';
+import { startupOrca, type OrcaStartupReport } from '../ade/orca/startup.js';
+import { nativeStartup, projectConfigADE } from './startup-native.js';
+import { renderMissingState, type missingStateGuidance } from '../state/missing-guidance.js';
 import type { FactoryConfig } from '../config/config.js';
 
+type Backend = NonNullable<Caller['backend']>;
+type PlanningHost = { backend: Backend; runtime: 'ready' | 'unknown'; caller: Caller;
+  observation: string; config: string; installation?: string; environmentId?: string };
 export interface StartupStep {
+  state?: ReturnType<typeof missingStateGuidance>;
   step: string; checked: string; next: string; prompt?: string;
-  hostAction?: { tool: 't3_thread_launch'; role: string; profile: FactoryConfig['profiles'][string];
-    clientRequestId: string; bindingKey: string; root: string };
+  orca?: { runtime: 'ready' | 'unknown'; caller: 'unverified' | 't3' | 'orca'; observation: string; config: string };
+  planningHost?: PlanningHost;
+  orcaPlan?: OrcaStartupReport;
+  forcedADE?: Backend;
+  selectedADE?: Backend;
+  selectedConfig?: string | null;
+  nativeSchedules?: ReturnType<typeof plannedSchedules>;
+  retry?: string;
+  mismatch?: { id: string; declaredBackend: Backend; selectedADE: Backend; audience: string[] };
+  disabledSchedules?: { id: string; backend: Backend; audience: string[] }[];
+  hostAction?: T3StandaloneLaunch;
 }
 export const step = (name: string, checked: string, next: string): StartupStep => ({ step: name, checked, next });
 
 /** Stop at the first missing prerequisite; never perform the suggested action. */
-export async function inspectStartup(path?: string): Promise<StartupStep> {
-  const prerequisite = startupPrerequisite();
+export async function inspectStartup(path?: string, caller = resolveCaller(), command = 'diagnostics'): Promise<StartupStep> {
+  if (caller.backend === null && caller.reason) return callerGuidance(caller, configCommandFlag(path)).retry(command);
+  const prerequisite = startupPrerequisite(caller, command);
   if (prerequisite) return prerequisite;
-  if (!path || !existsSync(path)) return step('config', 'No target i247.yaml exists. init detects repository facts and asks before writing.', 'i247 init');
-  const inspection = inspectConfig(path);
-  if (!inspection.config) return step('config-check', inspection.problem!, inspection.next!);
-  const config = inspection.config;
-  const project = config;
-  if (!project.githubReadiness) return step('readiness', 'No repository CI/publication contract is configured; reconcile githubReadiness in i247.yaml.', `i247 config reference`);
-  const selector = configCommandFlag(path).trimStart();
-  try {
-    const driver = taskFieldsDriver(project);
-    const catalog = driver.catalog(project.githubReadiness.repository);
-    for (const [, option] of Object.entries(driver.priorityOptions(project.priorities))) driver.option(catalog, option);
-  } catch (error) { return step('task-fields', `Task fields or priority mappings are unavailable for tasks.driver: ${project.tasks.driver}. Use labels with configured mappings for personal repositories, or native where GitHub supports native fields. ${String(error)}`, `i247 config check ${selector}`); }
-  return startupFactory(config, selector);
+  const target = startupConfig(path, command);
+  return 'step' in target ? target : planStartup(target.config, target.selector, caller, command);
 }
 
-export async function runStart({ values, output }: CliContext) {
+function startupConfig(path: string | undefined, command: string) {
+  if (!path || !existsSync(path)) return command === 'startup'
+    ? step('config', 'The selected configuration is missing.', `i247 setup${configCommandFlag(path)}`)
+    : step('config', 'No target i247.yaml exists. init detects repository facts and asks before writing.', 'i247 init');
+  const inspection = inspectConfig(path);
+  if (!inspection.config) return step('config-check', inspection.problem!,
+    command === 'startup' ? `i247 setup${configCommandFlag(path)}` : inspection.next!);
+  return { config: inspection.config, selector: configCommandFlag(path).trimStart() };
+}
+
+function startupContract(config: FactoryConfig, selector: string) {
+  if (!config.githubReadiness) return step('readiness', 'No repository CI/publication contract is configured; reconcile githubReadiness in i247.yaml.', `i247 config reference`);
+  try {
+    const driver = taskFieldsDriver(config);
+    const catalog = driver.catalog(config.githubReadiness.repository);
+    for (const [, option] of Object.entries(driver.priorityOptions(config.priorities))) driver.option(catalog, option);
+  } catch (error) { return step('task-fields', `Task fields or priority mappings are unavailable for tasks.driver: ${config.tasks.driver}. Use labels with configured mappings for personal repositories, or native where GitHub supports native fields. ${String(error)}`, `i247 config check ${selector}`); }
+}
+
+async function planStartup(config: FactoryConfig, selector: string, caller: Caller, command: string) {
+  if (command === 'startup' && caller.backend) {
+    return planNative(config, selector, caller.backend, () => {
+      const contract = startupContract(config, selector);
+      return contract ?? (caller.backend === 'orca' ? inspectOrca(config, selector, caller) : startupFactory(config, selector, caller));
+    });
+  }
+  const contract = startupContract(config, selector);
+  if (contract) return contract;
+  if (caller.backend === 'orca') {
+    const admission = startupAdmission(config, caller);
+    return typeof admission !== 'string' && admission.step === 'state' ? admission : orcaDiagnostics(selector);
+  }
+  if (command === 'startup' && caller.backend !== 't3') return inspectUnlaunchedStartup(config, selector, caller);
+  return startupFactory(config, selector, caller);
+}
+
+function inspectUnlaunchedStartup(config: FactoryConfig, selector: string, caller: Caller) {
+  const admission = startupAdmission(config, caller);
+  if (typeof admission !== 'string') return admission;
+  return callerGuidance(caller, ` ${selector}`).planning;
+}
+
+async function planNative(config: FactoryConfig, selector: string, backend: Backend, plan: () => StartupStep | Promise<StartupStep>,
+  original = config, forced = false) {
+  const { disabled, refusal } = nativeStartup(config, backend, selector, forced);
+  return { ...(refusal ?? await plan()), selectedADE: backend, selectedConfig: selectedConfigSource(config, 'invocation'),
+    ...(disabled.length && { disabledSchedules: disabled }), ...(!refusal && { nativeSchedules: plannedSchedules(config, original, backend) }) };
+}
+
+function plannedSchedules(config: FactoryConfig, original: FactoryConfig, backend: Backend) {
+  return Object.entries(config.scheduling?.schedules ?? {}).map(([id, schedule]) => ({
+    id, owner: schedule.owner, audience: schedule.audience, enabled: schedule.enabled,
+    declaredBackend: original.scheduling!.schedules[id].backend, effectiveBackend: schedule.backend === 'ade' ? backend : schedule.backend,
+  }));
+}
+
+async function inspectOrca(config: FactoryConfig, selector: string, caller: Caller) {
+  const admission = startupAdmission(config, caller);
+  if (typeof admission !== 'string') return admission;
+  const host = observeLocalOrca();
+  return host.command ? startupOrca(config, selector, admission, host.command, caller)
+    : orcaStartupRetry(host.reason!, selector);
+}
+
+async function explicitStartup(path: string, backend: Backend, caller: Caller, override: boolean): Promise<StartupStep> {
+  const host = backend === 'orca' ? observeExplicitOrca() : await observeLocalT3();
+  const planningHost: PlanningHost = { backend, runtime: host.ready ? 'ready' : 'unknown',
+    caller, config: path, observation: host.reason ?? orcaRuntimeReady,
+    ...'environmentId' in host && { environmentId: host.environmentId } };
+  const orcaEvidence = backend === 'orca' ? { orca: { runtime: planningHost.runtime, caller: caller.backend ?? 'unverified' as const,
+    config: path, observation: planningHost.observation } } : {};
+  return { ...await planExplicitTarget(path, planningHost, 'command' in host ? host.command : undefined, override),
+    ...orcaEvidence, planningHost, ...(override && { forcedADE: backend,
+      retry: `i247 startup${configCommandFlag(path)} --ade ${backend} --override-config-ade` }) };
+}
+
+function observeExplicitOrca() {
+  const host = observeLocalOrca();
+  return { ...host, ready: Boolean(host.command) };
+}
+
+async function planExplicitTarget(path: string, host: PlanningHost, orca: string | undefined,
+  override: boolean) {
+  const target = startupConfig(path, 'startup');
+  if ('step' in target) return target;
+  const admission = startupAdmission(target.config, host.caller, host.backend);
+  if (typeof admission !== 'string') return admission;
+  host.installation = admission;
+  if (host.runtime !== 'ready') return step('ade-runtime', host.observation, `i247 startup --ade ${host.backend} ${target.selector}${override ? ' --override-config-ade' : ''}`);
+  const original = target.config;
+  if (override) {
+    try { target.config = projectConfigADE(target.config, host.backend); }
+    catch (error) { return step('ade-override-conflict', String(error), `Inspect the selected config with i247 config check ${target.selector}.`); }
+  }
+  return planNative(target.config, target.selector, host.backend, () => planReadyHost(target, host, admission, orca, override), original, override);
+}
+
+function planReadyHost(
+  target: { config: FactoryConfig; selector: string }, host: PlanningHost, admission: string, orca: string | undefined,
+  override: boolean,
+) {
+  if (orca) return startupOrca(target.config, target.selector, admission, orca, host.caller, { override, explicit: true });
+  const expected = target.config.t3?.environmentId;
+  if (expected && expected !== host.environmentId) {
+    return t3TargetMismatch(expected, host.environmentId, target.selector);
+  }
+  return startupContract(target.config, target.selector) ?? startupFactory(target.config, target.selector, host.caller, host.backend);
+}
+
+export async function runStart({ command, values, output }: CliContext) {
   const path = values.config ?? discoverConfig();
   if (values.id) return targetedScheduleReport(path, values.id, output);
-  const result = await inspectStartup(path);
+  const requested = values.ade as Backend | undefined;
+  const override = values['override-config-ade'] === true;
+  if (override && !requested) throw new VerbRefusal('--override-config-ade requires explicit --ade t3 or --ade orca.');
+  const caller = resolveCaller();
+  const result = requested ? await explicitStartup(resolve(path ?? 'i247.yaml'), requested, caller, override)
+    : await inspectStartup(path, caller, command);
   if (path && ['schedules', 'done'].includes(result.step)) return startupScheduleReport(path, result, output);
   renderStartup(result, output);
 }
 
-export function renderStartup(result: StartupStep, output: CliContext['output']) {
-  output(result, () => `checked: ${result.checked}\nstep: ${result.step}\nnext: ${result.next}\n${result.hostAction ? `host-action: ${JSON.stringify(result.hostAction)}\n` : ''}${result.prompt ? `prompt:\n${result.prompt}\n` : ''}`);
+export function renderPlanningHost(result: StartupStep) {
+  const host = result.planningHost;
+  if (!host) return result.selectedADE ? `config: ${result.selectedConfig}\nade: ${result.selectedADE}\n` : '';
+  return `config: ${host.config}\nade: ${host.backend}${result.forcedADE ? ' (configuration override)' : ''}\nruntime: ${host.runtime} — ${host.observation}\ncaller: ${host.caller.backend ?? 'unverified'}\ncaller evidence: ${JSON.stringify(host.caller)}\ninstallation: ${host.installation ?? 'unverified'}\n`;
 }
 
-function startupPrerequisite(): StartupStep | undefined {
+export function renderStartup(result: StartupStep, output: CliContext['output']) {
+  const host = renderPlanningHost(result) + renderScheduleRoutes(result);
+  const continuation = result.state ? renderMissingState(result.state) : `next: ${result.next}`;
+  output(result, () => `${host}checked: ${result.checked}\nstep: ${result.step}\n${continuation}\n${renderStartupRetry(result)}${result.orcaPlan ? renderOrcaReport(result.orcaPlan, result.next) : ''}${result.hostAction ? `host-action: ${JSON.stringify(result.hostAction)}\n` : ''}${result.prompt ? `prompt:\n${result.prompt}\n` : ''}`);
+}
+
+export function renderStartupRetry(result: StartupStep) {
+  return result.retry ? `recheck: ${result.retry}\n` : '';
+}
+
+export function renderScheduleRoutes(result: StartupStep) {
+  const disabled = (result.disabledSchedules ?? []).map(row => `${row.id}: disabled · ${row.backend} · audience ${row.audience.join(', ')}\n`);
+  const routes = (result.nativeSchedules ?? []).filter(row => row.declaredBackend !== row.effectiveBackend)
+    .map(row => `${row.id}: ${row.declaredBackend} → ${row.effectiveBackend} · audience ${row.audience.join(', ')}\n`);
+  return [...disabled, ...routes].join('');
+}
+
+function startupPrerequisite(caller: Caller, command: string): StartupStep | undefined {
   if (!probe('node', ['--version'])?.match(/^v(?:22\.(?:1[3-9]|[2-9]\d)|2[3-9]\.|[3-9]\d\.)/)) return step('node', 'Node.js >=22.13 is required by the installed runtime.', 'node --version');
   if (probe('gh', ['auth', 'status']) === undefined) return step('github', 'GitHub CLI authentication is unavailable.', 'gh auth login');
-  const t3 = cliCommand(['t3']);
-  if (probe(t3[0], ['--version']) === undefined) return step('t3', 'T3 CLI is unavailable; install T3 Code and its CLI.', 't3 install');
+  const legacyPrerequisite = t3StartupPrerequisite(caller, command);
+  if (legacyPrerequisite) return legacyPrerequisite;
+  if (command === 'startup') return undefined;
   if (launcherSha(args => probe('i247', args)) === undefined) return step('launcher', 'Installed i247 launcher was not found on PATH. Run this from the i247 source checkout.', 'make install');
   return undefined;
 }

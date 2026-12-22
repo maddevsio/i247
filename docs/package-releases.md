@@ -48,15 +48,53 @@ The publisher recognizes a merged internal `release/*` PR with a change to
 uses that commit throughout packaging and publication. A later push to
 `main` does not change the selected SHA.
 
-Run `make package-check` to validate the publish selection from a clean checkout
-before installing dependencies or compiling. To validate an existing tarball,
-run `make package-check ARCHIVE=/path/to/i247.tgz` from the matching revision
-with the matching clean `dist/` (including its release stamp) and lockfile-resolved
-production dependencies installed. Release CI stages a clean compilation and
-production install and checks the tarball against both before uploading.
-The runtime build compiles `src/`. Repository tooling under `tools/` stays
-out of the build and archive. The archived README links to excluded repository
-files at the packaged source SHA.
+## Verify a downloaded archive
+
+Keep the downloaded release assets outside a fresh source checkout. Verify the
+release manifest against the trusted release identity and check the archive
+digest against the manifest. Use the full source SHA from the verified manifest
+and Node.js 22 to run these commands from the checkout.
+
+```sh
+assets=/absolute/path/to/release-assets
+source_sha=$(node -p 'require(process.argv[1]).sha' "$assets/release.json")
+git checkout --detach "$source_sha"
+make package-check
+make dependencies
+node scripts/build/build.mjs --package
+make package-check ARCHIVE="$assets/i247.tgz"
+```
+
+The first `make package-check` checks the source publish rules and file selection
+before dependencies or `dist/` exist. `make dependencies` installs the locked
+checkout dependencies needed to compile. The package build creates
+`dist/release.json` alongside the compiled output. The final check uses those
+locally built files to determine the expected archive inventory, rejects
+unexpected or missing members and checks the packaged README links. Leave the
+downloaded archive outside the checkout throughout verification.
+
+On Linux with Node.js 22, the published v0.1.3 archive passed the sequence
+above at its manifest source SHA `860e2d167320cefe3abfac63a296b603d917e7c4`.
+In the same checkout, `make build` exited 0, but running
+`make package-check ARCHIVE="$assets/i247.tgz"` immediately after the ordinary
+build exited 2 with `Error: Expected regular package file: dist/release.json`.
+The ordinary build leaves that release stamp to the package build.
+
+Release CI installs build dependencies in the source checkout, compiles
+`src/` into a clean packaging directory, writes the release stamp and checks
+the archive before upload. Repository tooling under `tools/` stays outside
+the build and archive. The archived README links to excluded repository files
+at the packaged source SHA. The archive ships `package-lock.json` and the
+policy rejects bundled `node_modules`. The target installer runs
+`npm ci --omit=dev --ignore-scripts` in the staged candidate before activation.
+Launcher smoke testing primes the npm cache for the pinned production
+dependencies, then installs the tarball offline with
+`npm install --offline --ignore-scripts --omit=dev` into a temporary consumer
+prefix. See [#1088](https://github.com/maddevsio/i247/issues/1088) for the
+package checks and [#1094](https://github.com/maddevsio/i247/issues/1094) for
+the thin archive and installer.
+
+## Published assets
 
 The release at tag `vX.Y.Z` publishes four assets:
 
@@ -70,9 +108,7 @@ The release at tag `vX.Y.Z` publishes four assets:
 Lookup by version uses the exact version tag. Lookup by SHA enumerates
 published releases and matches the full SHA on the first line of the release
 body (`Source SHA: <sha>`). Both lookups can verify `release.json` against
-the tag target and use the installer digest to verify the target installer. The
-installer verifies the package and installs its locked production dependencies
-in the staging directory. The archive contains no `node_modules`.
+the tag target and use the installer digest to verify the target installer.
 Published release retries return the existing release for the same version
 and SHA. A reserved version at a different SHA fails with the conflicting
 SHA. The workflow preserves the existing tag and release in that case.

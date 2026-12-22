@@ -3,6 +3,20 @@
   "sourceEntryPoints": ["main.ts"],
   "binaryEntryPoints": ["i247", "i247.mjs"],
   "retainedSourcePaths": ["ci/ci-identity.ts", "ci/ci-runner-main.ts"],
+  "relocatedSourcePaths": {
+    "ade/orca-messaging.ts": "ade/orca/messaging.ts",
+    "ade/orca-placement.ts": "ade/orca/placement.ts",
+    "runtime/t3-digest-delivery.ts": "ade/t3/digest-delivery.ts",
+    "runtime/t3-observe-cli.ts": "commands/observe-orchestration/observe.ts",
+    "runtime/t3-observe.ts": "ade/t3/observe.ts",
+    "runtime/t3-thread.ts": "ade/t3/thread.ts",
+    "schedules/orca-schedule-host.ts": "ade/orca/schedule-host.ts",
+    "schedules/orca-schedule.ts": "ade/orca/schedule.ts",
+    "schedules/schedule-orca-digest.ts": "ade/orca/digest-delivery.ts",
+    "schedules/t3-schedule-cli.ts": "schedules/schedule-apply.ts",
+    "schedules/t3-schedule-plan.ts": "ade/t3/schedule-plan.ts",
+    "schedules/t3-schedule-reconcile.ts": "ade/t3/schedule-reconcile.ts"
+  },
   "migrations": {
     "state/work-migrations": {
       "pattern": "^[0-9]{4}-[a-z][a-z0-9-]*\\.ts$",

@@ -69,7 +69,7 @@ it('validates a conditional CI proposal with the policy-required aggregate', asy
     needs: [changes, backend, frontend]
 `);
     let guidance = '';
-    await runCli(['hello'], text => { guidance += text; });
+    await runCli(['setup'], text => { guidance += text; });
     expect(guidance).toContain('verify that it fails when a selected required job fails');
     expect(existsSync('i247.yaml')).toBe(false);
     const draft = renderInitialConfig(directory.path);

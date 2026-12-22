@@ -2,17 +2,19 @@ import type { stateContext } from '../config/state/context.js';
 import type { directoryHealth } from './directory-health.js';
 import type { restoreState } from './recovery.js';
 import type { relocateState } from './relocation.js';
+import { renderMissingState, type missingStateGuidance } from './missing-guidance.js';
 
-type Health = ReturnType<typeof directoryHealth> & { operational: ReturnType<typeof stateContext> };
+type Health = Pick<ReturnType<typeof directoryHealth>, 'valid' | 'count' | 'directory' | 'violations' | 'initialized'> & { operational: ReturnType<typeof stateContext>; missingState?: ReturnType<typeof missingStateGuidance>; next?: string };
 
-export function renderStateHealth(command: string, { valid, count, directory, violations, initialized, operational }: Health) {
+export function renderStateHealth(command: string, { valid, count, directory, violations, initialized, operational, missingState, next }: Health) {
   const summary = `State ${command}: ${valid ? 'OK' : 'FAILED'} · ${count} ${count === 1 ? 'file' : 'files'} checked`;
-  const details = command === 'status' ? [`Directory: ${directory} · ${initialized ? 'initialized' : 'uninitialized'}`, ...operationalStatus(operational)] : [];
-  return [summary, ...details, ...violations];
+  if (command !== 'status') return [summary, ...violations];
+  const details = [summary, ...violations, `Directory: ${directory} · ${initialized ? 'initialized' : 'uninitialized'}`];
+  if (operational.recovery) return [...details, ...operationalStatus(operational), next && `Next: ${next}`];
+  return [...details, `Operational state: ${operational.status}`, renderMissingState(missingState!)];
 }
 
-function operationalStatus(operational: Health['operational']) {
-  if (!operational.recovery) return [`Operational state: ${operational.status}`, operational.next];
+function operationalStatus(operational: Extract<Health['operational'], { recovery: unknown }>) {
   return [
     `OWNER STOP: ${stopLabel(operational.stop?.active)} · recovery: ${operational.recovery.status}${operational.recovery.hold ? ' (hold)' : ''}`,
     `Pending obligations: ${operational.pending.length} · handovers: ${operational.handovers}`,

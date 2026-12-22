@@ -2,19 +2,18 @@
 
 ```mermaid
 flowchart LR
-    Owner["People · product direction and authority"] --> T3["T3 Code · role threads, worktrees and wake-ups"]
-    T3 -->|"Roles call CLI and read results"| I["i247 · project configuration, plugins, sensors and CLI"]
+    Owner["People · product direction and authority"] --> ADE["Selected ADE · sessions, placement, execution, messaging and wake-ups"]
+    ADE -->|"Roles call CLI and read results"| I["i247 · project configuration, roles, workflows, dynamic rules, sensors, plugins and CLI"]
     I -->|"Observe and publish"| G["GitHub · issues, PRs, Actions and merges"]
     I -->|"Record local state"| S["Installation · assignments, evidence bindings, STOP and recovery"]
-    I -->|"Observe threads and send configured digests"| T3
+    I -->|"Observe sessions and request supported operations"| ADE
 ```
 
-i247 provides the portable configuration, plugins, sensors and CLI tools that
-work with T3 Code to run a 24/7 agent factory. T3 Code hosts the role threads.
-Each role reads its i247 briefing and uses the configured task stages and
-observed status to decide its next action within its authority. The coordinator
-advances the task and delegates specialists from its own thread.
-[Principles and roles](principles.md) · [T3 Code responsibilities](adr/active/complement-t3-code.md)
+i247 supplies project configuration, roles, workflows, dynamic rules, sensors,
+plugins and transition checks. The selected ADE supplies sessions, placement,
+execution, messaging and wake-ups. Each role reads its i247 briefing and uses
+the configured task stages and observed status to act within its authority.
+[Principles and roles](principles.md) · [ADE responsibilities](adr/active/support-multiple-ade-backends.md)
 
 ## One task from READY to delivery
 
@@ -75,8 +74,9 @@ Publication observes the external effect to confirm the write.
 | Owner | Responsibilities and source of truth | Where to look |
 | --- | --- | --- |
 | Human owner and supervisor | The human sets direction and delegates authority. The supervisor resolves scope and priority within that delegation. Approved requirements belong in the GitHub issue. | [Roles](principles.md#roles) |
-| Coordinator and specialists | The coordinator assigns and routes work and performs authorized delivery. Specialists publish their own results and independent decisions. T3 holds execution, conversations and actual thread identities. | [Coordinator entry](coordinator-entry.md) · [Worker protocol](worker-protocol.md) |
-| i247 | The selected configuration defines desired roles, permissions, stages, CI and schedules. The CLI validates transitions and publishes evidence. Sensors provide bounded observations and report missing facts as unknown. | [Configuration](configuration.md) · [CLI reference](interfaces.md) |
+| Coordinator and specialists | The coordinator assigns and routes work and performs authorized delivery. Specialists publish their own results and independent decisions. | [Coordinator entry](coordinator-entry.md) · [Worker protocol](worker-protocol.md) |
+| Selected ADE | Sessions, placement, execution, messaging and wake-ups. Existing T3 bindings identify T3 destinations. | [ADE responsibilities](adr/active/support-multiple-ade-backends.md) |
+| i247 | The selected configuration defines desired roles, permissions, stages, CI and schedules. i247 supplies dynamic rules, sensors and plugins. The CLI validates transitions and publishes evidence. Sensors provide bounded observations and report missing facts as unknown. | [Configuration](configuration.md) · [CLI reference](interfaces.md) |
 | GitHub | Issue descriptions hold current requirements, with labels and native fields for admission. The issue timeline shows confirmed events. PRs hold changes and evidence, including independent decision text. PR refs and Actions supply revision and check evidence. GitHub records merge and issue closure. | [Issue events](issue-protocol-comments.md) · [Exact-candidate CI](adr/active/exact-candidate-ci.md) |
 | Installation-local state | The installation retains active assignments and execution, the accepted requirements digest, and the exact candidate and decision bindings. It also keeps verified delivery facts, pending command receipts, STOP, role bindings and schedule receipts. | [Installation state](operational-config.md) · [Schedules](external-schedules.md) |
 
@@ -109,7 +109,8 @@ Publication observes the external effect to confirm the write.
 | --- | --- |
 | Project configuration and CLI registration | [`src/config/`](../src/config) · [`src/commands/`](../src/commands) |
 | Task and publication rules | [`src/task/`](../src/task) · [`src/publication/`](../src/publication) |
-| T3 transport and sensors | [`src/t3/`](../src/t3) · [`src/sensors/`](../src/sensors) |
+| T3 and Orca host adapters, including native timers | [`src/ade/t3/`](../src/ade/t3) · [`src/ade/orca/`](../src/ade/orca) |
+| Shared scheduling and sensors | [`src/schedules/`](../src/schedules) · [`src/sensors/`](../src/sensors) |
 | Runtime installation and verification | [`src/runtime/`](../src/runtime) · [Verification guide](verification.md) |
 
 See the [architecture decision catalog](adr/README.md) for the decisions behind

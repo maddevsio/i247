@@ -115,7 +115,7 @@ it('keeps JSON complete and serves indexed sections without changing startup dat
   const run = async (...extra: string[]) => { await runCli([...args, ...extra], value => output.push(value)); return output.pop()!; };
   const source = await run('--format', 'json');
   const context = readStartupBriefing(source);
-  expect(context).toMatchObject(JSON.parse(startupContext(readTrackedConfig(fixture.path), 'implementer', 'example', fixture.path)));
+  expect(context).toMatchObject(JSON.parse(startupContext(readTrackedConfig(fixture.path), 'implementer', 'example', fixture.path, undefined, true, { backend: null, sessionId: null })));
   expect(context).not.toHaveProperty('workingRules');
   budget(await run());
   expect(JSON.parse(await run('--section', 'commands'))).toEqual(context.commands);

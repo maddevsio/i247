@@ -1,3 +1,4 @@
+import { loadSqlite } from '../runtime/sqlite.js';
 import { defaultPolicy } from '../config/policy.js';
 import { lstatSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -17,17 +18,6 @@ const legacyCredentialsSchema = z.object({ 'opencode-go': authKey });
 const storedCredentialValueSchema = z.string();
 const storedCredentialSchema = z.object({ type: z.literal('key'), key: quotaToken });
 
-function sqlite(): typeof import('node:sqlite') {
-  const emitWarning = process.emitWarning;
-  // Load synchronously so the filter cannot span unrelated asynchronous work.
-  process.emitWarning = (...args: unknown[]) => {
-    if (args[0] === 'SQLite is an experimental feature and might change at any time' && args[1] === 'ExperimentalWarning') return;
-    Reflect.apply(emitWarning, process, args);
-  };
-  try { return process.getBuiltinModule('node:sqlite') as typeof import('node:sqlite'); }
-  finally { process.emitWarning = emitWarning; }
-}
-
 async function keyFromStore(): Promise<string> {
   const configured = process.env.XDG_DATA_HOME;
   const directory = join(configured && isAbsolute(configured) ? configured : join(homedir(), '.local', 'share'), 'opencode');
@@ -40,7 +30,7 @@ async function keyFromStore(): Promise<string> {
     return legacyCredentialsSchema.parse(readQuotaJson(join(directory, 'auth.json')))['opencode-go'].key;
   }
   if (!info.isFile()) throw new QuotaFailure('credentials_unavailable');
-  const { DatabaseSync } = sqlite();
+  const { DatabaseSync } = loadSqlite();
   const database = new DatabaseSync(path, { readOnly: true });
   try {
     database.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=1000');

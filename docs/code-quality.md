@@ -128,7 +128,7 @@ file, and limits each source and test directory to 64 immediate files. A source 
 containing directory's prefix, so the board action lives at `src/board/action.ts`.
 The published manual CI verifier at `src/ci/ci-identity.ts` and the hosted
 workflow entry point at `src/ci/ci-runner-main.ts` retain their established paths.
-T3 RPC, transport, read-session and projection adapters live in `src/t3/`.
+T3 and Orca host and native schedule adapters live in `src/ade/t3/` and `src/ade/orca/`. Shared schedule apply routing and prior-backend retirement checks live in `src/schedules/`.
 
 Tests mirror source paths. For example, `tests/board/pagination.isolated.test.ts`
 owns `src/board/pagination.ts`, and `pagination.error.isolated.test.ts` would name a

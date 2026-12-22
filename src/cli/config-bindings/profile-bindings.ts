@@ -1,11 +1,19 @@
+import { resolveBinding } from '../../config/state/bindings.js';
+import { resolveCaller } from '../../ade/caller.js';
+import { observeOrcaAgentInventory } from '../../ade/orca/agent-inventory.js';
+import { unobservedProvider } from './unobserved-provider.js';
+import { orcaStandaloneProfileProblem } from '../../ade/orca/standalone-profile.js';
 import { withReadOnlyCapacity } from '../../capacity/observation-mode.js';
 import { builtinCapacity } from '../../capacity/native.js';
 import type { ProductQuota } from '../../capacity/quota.js';
 import { observeCodexAccount } from '../../capacity/codex-account.js';
+import { profileApprovalPlan, readProfileApprovalState } from '../../state/owner-profiles.js';
+import type { CoreState } from '../../config/state/schema.js';
 import type { Binding } from './bindings.js';
 import type { FactoryConfig } from '../../config/config.js';
 
 export async function profileBindings(config: FactoryConfig): Promise<Binding[]> {
+  const orca = resolveCaller().backend === 'orca';
   const roles = Object.entries(config.roles);
   const profiles = roles.flatMap(([, role]) => [role.profile, ...(role.candidates ?? [])]);
   const providers = new Set(profiles.map(profile => config.profiles[profile].provider));
@@ -13,21 +21,32 @@ export async function profileBindings(config: FactoryConfig): Promise<Binding[]>
     withReadOnlyCapacity(() => builtinCapacity(config.policy.capacityHistoryMs, providers)),
     providers.has('codex') ? observeCodexAccount() : undefined,
   ]);
+  const observed = new Set(['codex', ...snapshot.products.map(entry => entry.product)]);
+  const unobserved = [...providers].filter(provider => !observed.has(provider));
+  const inventory = orca && unobserved.length ? observeOrcaAgentInventory() : undefined;
+  const observations = new Map(unobserved.map(provider => [provider, unobservedProvider(provider, inventory)]));
+  const state = readProfileApprovalState(config);
+  const record = state?.ownerProfiles;
+  const plan = profileApprovalPlan(config, state);
+  const changed = new Set(plan.changes.map(row => row.role));
   return roles.flatMap(([role, definition]) => [
-    ...observeProfile(config, `roles.${role}.profile`, definition.profile, snapshot.products, codex),
+    ...applyRouteProblem(observeProfile(config, `roles.${role}.profile`, definition.profile, snapshot.products, codex, observations),
+      orca ? orcaRouteProblem(config, role) : undefined)
+      .map(row => row.kind === 'profile' ? { ...row, ownerApproval: approvalStatus(record, changed.has(role), plan.required) } : row),
     ...(definition.candidates ?? []).flatMap((value, index) =>
-      observeProfile(config, `roles.${role}.candidates[${index}]`, value, snapshot.products, codex)
+      observeProfile(config, `roles.${role}.candidates[${index}]`, value, snapshot.products, codex, observations)
         .map(row => ({ ...row, required: false as const }))),
   ]);
 }
 
 function observeProfile(config: FactoryConfig, path: string, value: string, products: ProductQuota[],
-  codex: Awaited<ReturnType<typeof observeCodexAccount>> | undefined): Binding[] {
+  codex: Awaited<ReturnType<typeof observeCodexAccount>> | undefined,
+  observations: ReadonlyMap<string, ReturnType<typeof unobservedProvider>>): Binding[] {
   const { provider, model } = config.profiles[value];
   const quota = products.find(entry => entry.product === provider)?.quota;
   const row = { kind: 'profile', path, value, provider, model } as const;
   const profile = provider === 'codex' ? codexProfile(row, codex!) : {
-    ...row, ...accountFromQuota(quota), catalogStatus: 'unknown' as const,
+    ...row, ...(observations.get(provider) ?? accountFromQuota(quota)), catalogStatus: 'unknown' as const,
   };
   return [profile, quotaBinding(path, value, quota)];
 }
@@ -64,4 +83,21 @@ function quotaBinding(path: string, value: string, quota: ProductQuota['quota'] 
   }
   const remainingPercent = Math.min(...remaining);
   return { ...row, status: 'confirmed', reason: remainingPercent === 0 ? 'quota_exhausted' : 'quota_observed', remainingPercent };
+}
+
+function applyRouteProblem([profile, quota]: Binding[], detail: string | undefined): Binding[] {
+  if (!detail) return [profile, quota];
+  return [{ ...profile, status: 'incompatible', reason: 'orca_standalone_route_unsupported',
+    detail: profile.detail ? `${detail} ${profile.detail}` : detail }, quota];
+}
+
+function orcaRouteProblem(config: FactoryConfig, role: string) {
+  if (config.topology.actors[role].placement !== 'standalone') return;
+  const problem = orcaStandaloneProfileProblem(config, role);
+  if (problem && resolveBinding(config, role).session?.backend !== 't3') return problem;
+}
+
+function approvalStatus(record: CoreState['ownerProfiles'], changed: boolean, required: boolean): Binding['ownerApproval'] {
+  if (record?.approval) return changed ? 'changed' : 'approved';
+  return required ? 'pending' : 'unrecorded';
 }

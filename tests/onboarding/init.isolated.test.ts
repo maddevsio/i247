@@ -121,7 +121,14 @@ it('prints drafts without prompting or writing in fresh and configured checkouts
     let output = '';
     await runInit(cliInput(['init', '--draft'], text => { output += text; }));
     expect(output).toContain('default branch: none observed');
-    expect(parseConfig(parse(output), directory.path).roles).toHaveProperty('supervisor');
+    const draft: unknown = parse(output);
+    expect(draft).not.toHaveProperty('delivery.queue.commitAuthorName');
+    expect(draft).not.toHaveProperty('delivery.queue.commitAuthorEmail');
+    const config = parseConfig(draft, directory.path);
+    expect(config.roles).toHaveProperty('supervisor');
+    expect(config.delivery.queue).toMatchObject({
+      commitAuthorName: 'Project 24-7 factory', commitAuthorEmail: 'factory@i247.invalid',
+    });
     expect(existsSync('i247.yaml')).toBe(false);
     const existing = Buffer.from('# Existing settings\r\nid: existing\r\n');
     writeFileSync('i247.yaml', existing);

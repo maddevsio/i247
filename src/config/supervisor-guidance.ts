@@ -10,7 +10,7 @@ export const supervisorGuidance = {
   startup: {
     start: 'Read i247 briefing --role supervisor --section startup on first start, then i247 handover read for resume state, and check fresh coordinator evidence; reuse a fresh board when it already covers the facts.',
     recovery: 'If the handover log is missing, recover facts from the board and coordinator; never invent state.',
-    tick: 'On each T3 supervision tick start from the fresh briefing, handover and new coordinator evidence; reuse a fresh board and target uncertain facts (owners, stalled work, CI/review/acceptance blockers, findings and configured owner rules) instead of repeating a full-board pass. Age or return counts trigger a targeted investigation even while the owner is busy. Act on scheduler capacity digests. Route actions through the coordinator; record facts and next triggers in the handover log.',
+    tick: 'On each supervision tick start from the fresh briefing, handover and new coordinator evidence; reuse a fresh board and target uncertain facts (owners, stalled work, CI/review/acceptance blockers, findings and configured owner rules) instead of repeating a full-board pass. Age or return counts trigger a targeted investigation even while the owner is busy. Act on scheduler capacity digests. Route actions through the coordinator; record facts and next triggers in the handover log.',
   },
   closedLoop: {
     checklist: 'fresh briefing/handover/coordinator facts; useful external-project outcome; target age/returns; one correction; verify sent, consumed, effective; maintain findings by evidence/recurrence; report WHAT IS HAPPENING and WHAT TO DO, systemic only if warranted.',
@@ -19,14 +19,14 @@ export const supervisorGuidance = {
   },
   preflight: `After changes to briefing, AGENTS.md, role context or workflow config, and during cold-start benches, have the coordinator launch one fresh agent per configured role with i247 briefing --role X --config <factory-config> --issue N --dry-run. Do not let it act. Run i247 briefing --role X --config <factory-config> --issue N --check-plan checklist.md and file checklists, reports and findings on the task issue. See ${productDocumentationUrl('docs/preflight.md')}.`,
   loadCheck: {
-    cadence: 'Configured i247 sensor schedules deliver periodic load digests; configured T3 schedules own model wake-ups. Use observed schedule status and act on digests rather than polling load on ticks.',
+    cadence: 'Configured i247 sensor schedules deliver periodic load digests; configured native schedules own model wake-ups. Use observed schedule status and act on digests rather than polling load on ticks.',
     coordinator: 'Check coordinator turn rate since the previous load check.',
     conflicts: "Check conflict hotspots and top files with git show --remerge-diff --name-only over the last day's merges.",
     ci: 'Check CI step times from the latest green main run and the slowest test files.',
     record: 'Record the result through i247 handover record, append saturation facts to the current project finding located through board/finding discovery, and send the owner one reminder line.',
   },
   findings: {
-    command: 'Use i247 finding --help, then i247 finding --role supervisor --session <actual-T3-thread-id> --operation list. The board and finding CLI read the same local registry; writes require finding.write.',
+    command: 'Use i247 finding --help, then i247 finding --role supervisor --session <actual-session-id> --operation list. The board and finding CLI read the same local registry; writes require finding.write.',
     input: 'Use the same configuration as this briefing. Create a finding with --operation create --class <configured-class> --title <title> --text <evidence>; every write requires evidence.',
     observations: 'Use --operation observe --text <evidence> for an observation, optionally --finding-ids <IDs> to link findings. Classification and time stay unknown unless explicitly supplied; an observation is not automatically an actionable finding.',
     rows: 'Inspect with --operation show --id <ID>. Edit explicit fields with --operation update --id <ID> --text <evidence>; --fixed-by <references> links fixes. Select stable local IDs from current evidence.',

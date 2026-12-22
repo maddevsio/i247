@@ -9,6 +9,8 @@ import * as bootstrapOwner from '../../src/bootstrap/bootstrap.js';
 import * as configOwner from '../../src/config/file.js';
 import { testBootstrapTargets, handoffTransport } from '../fixtures/bootstrap-fixture.js';
 
+import { prepareOnboardingGit } from '../fixtures/onboarding/startup.js';
+
 const commandTextSchema = z.string();
 const helpCommandSchema = z.object({ command: commandTextSchema });
 const briefingPlanSchema = z.object({
@@ -45,6 +47,7 @@ function installationRoots(alphaName: string, betaName: string, organizations = 
   const roots = { alpha: join(base, alphaName), beta: join(base, betaName) };
   for (const id of ['alpha', 'beta'] as const) {
     mkdirSync(roots[id]);
+    prepareOnboardingGit(join(base, 'targets', id));
     const config = readFileSync(targetConfigs[id], 'utf8').replaceAll(`example/${id}`, `${organizations[id]}/${id}`);
     writeFileSync(join(roots[id], 'i247.yaml'), config);
   }
@@ -102,7 +105,7 @@ it('replays command-help and onboarding commands against the selected Alpha conf
     const hello = onboardingSchema.parse(JSON.parse(run(alpha, ['hello', '--input', 'hello.json', '--format', 'json'])));
     transport.reset();
     const diagnostics = diagnosticsSchema.parse(JSON.parse(run(beta, [...replay(hello.next), '--format', 'json'])));
-    expect(diagnostics.step).toBe('task-fields');
+    expect(diagnostics.step, JSON.stringify({ hello, diagnostics })).toBe('task-fields');
     expect(transport.calls()).toContain('"owner":"alpha-org"');
     expect(transport.calls()).not.toContain('beta-org');
     const relativeDiagnostics = diagnosticsSchema.parse(JSON.parse(run(alpha, ['diagnostics', ...explicit, '--format', 'json'])));
@@ -118,7 +121,8 @@ it('replays command-help and onboarding commands against the selected Alpha conf
 
     writeFileSync(selected, 'invalid: config');
     const invalid = onboardingSchema.parse(JSON.parse(run(alpha, ['hello', ...explicit, '--format', 'json'])));
-    const checked = spawnSync(binary, [...replay(invalid.next), '--format', 'json'], {
+    const setup = onboardingSchema.parse(JSON.parse(run(beta, [...replay(invalid.next), '--format', 'json'])));
+    const checked = spawnSync(binary, [...replay(setup.next), '--format', 'json'], {
       cwd: beta, env: transport.env, encoding: 'utf8', timeout: 15000,
     });
     expect(checked.status).toBe(2);

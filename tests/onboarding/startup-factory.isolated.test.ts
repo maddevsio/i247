@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import * as YAML from 'yaml';
 import * as files from 'node:fs';
 import { join } from 'node:path';
-import { startupFixture, startupProbe, withStartupFixture } from '../fixtures/onboarding/startup.js';
+import { installOrcaFixture, startupFixture, startupProbe, withStartupFixture } from '../fixtures/onboarding/startup.js';
 import { probe } from '../../src/onboarding/process.js';
 import { bootstrapFileMetadata } from '../../src/onboarding/bootstrap-transport.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
@@ -104,9 +104,9 @@ it('requires managed state and recovers actual routing without a GitHub handover
   ready();
   const missing = startupFixture(false);
   try {
-    expect(await startupFactory(missing.config, 'selector')).toMatchObject({ step: 'state', next: 'i247 state status selector' });
+    expect(await startupFactory(missing.config, 'selector')).toMatchObject({ step: 'state', next: 'Identify the configured operator with config.operational before initializing this installation.' });
     coreStore(missing.config).initialize();
-    expect(await startupFactory(missing.config, 'selector')).toMatchObject({ step: 'owner-resume', next: 'i247 state status selector' });
+    expect(await startupFactory(missing.config, 'selector')).toMatchObject({ step: 'owner-resume', next: 'i247 state status' });
   }
   finally { missing.remove(); }
   await withStartupFixture(async fixture => {
@@ -174,13 +174,16 @@ it.each(['observer', 'planner'])('plans the configured %s entrypoint with exact 
   ready();
   await withStartupFixture(async fixture => {
     graph(fixture, entrypoint);
+    fixture.config.roles.planner.permissions.push('task.assign');
     const before = coreStore(fixture.config).read();
     const result = await startupFactory(fixture.config, 'selector');
     expect(result).toMatchObject({ step: 'standalone-launch', hostAction: {
       tool: 't3_thread_launch', role: entrypoint, bindingKey: entrypoint, root: fixture.root,
       profile: fixture.config.profiles.worker,
     } });
-    expect(result.prompt).toContain('Delegate specialists only for assigned work');
+    const launch = 'Launch task-scoped roles as T3 delegates only for assigned work';
+    if (entrypoint === 'planner') expect(result.prompt).toContain(launch);
+    else expect(result.prompt).not.toContain(launch);
     expect(result.prompt).toContain('after a host receipt');
     expect(await startupFactory(fixture.config, 'selector')).toEqual(result);
     expect(coreStore(fixture.config).read()).toEqual(before);
@@ -278,4 +281,23 @@ it('does not report declared T3 wakeups as installed timers without actual obser
   }), async fixture => {
     expect(await startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'schedules', checked: asymmetric.stringContaining('not an installed timer') });
   });
+});
+
+
+it('preserves and reads a mixed topology’s already bound Orca chat from T3 startup', async () => {
+  observeGraph();
+  try {
+    await withStartupFixture(async fixture => {
+      const cli = installOrcaFixture(fixture.root);
+      const baseline = vi.mocked(probe).getMockImplementation()!;
+      vi.mocked(probe).mockImplementation((command, ...args) => command === cli ? undefined : baseline(command, ...args));
+      registerBinding(fixture.config, 'dispatcher', 'orca-chat', 'observed chat', undefined,
+        { backend: 'orca', surface: 'chat', sessionId: 'orca-chat' });
+      expect(await startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'chat-observation', checked: 'Recorded Orca chat for dispatcher is unverified; preserve the binding and inspect the actual chat.', next: 'i247 startup --ade orca selector' });
+      const chat = { kind: 'chat', orcaSessionId: 'orca-chat', places: [{ kind: 'chat', agent: 'codex', hostId: 'local' }] };
+      vi.mocked(probe).mockImplementation((command, ...args) => command === cli
+        ? JSON.stringify({ ok: true, result: chat }) : baseline(command, ...args));
+      expect(await startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'scheduling' });
+    });
+  } finally { vi.unstubAllEnvs(); }
 });

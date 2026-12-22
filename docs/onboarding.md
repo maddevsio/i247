@@ -33,22 +33,33 @@ gh workflow list
 i247 hello
 ```
 
+`i247 hello` selects the target config and prints the next command.
+`i247 setup` guides project preparation and validation.
+`i247 startup` inspects roles and schedules and shows the next launch step.
+All three accept `--config PATH` and report guidance without applying it.
+
 Read the target README, scoped agent instructions, existing quality commands,
 workflow inputs and repository rules. Preserve the target's labels, instructions
 and delivery convention. In a scratch checkout, prepare only the needed changes
 for the [task template](../.github/ISSUE_TEMPLATE/task.md), context and real
 quality gate. Include any configuration changes from the next step in the proposal.
 
-Check that the default branch requires PRs and the target's real CI gate.
+GitHub Free private repositories can return HTTP 403 when you check branch
+protection. Setup can continue in that case. i247 still requires its guarded
+delivery checks for merges it performs. Enforcement for direct pushes and
+merges through other paths depends on GitHub repository settings.
+
+Where branch protection is available, check that the default branch requires
+PRs and the target's real CI gate.
 For conditional jobs, verify that the required aggregate check fails when a
 selected required job fails. Use the actual aggregate check name in
 `requiredChecks` and `ciSource.requiredJobs`.
 The [manual CI contract](manual-ci.md) specifies dispatch inputs, the identity
 check and the evidence that i247 reads. If exact-candidate support is missing,
-use the [factory workflow](../.github/workflows/check.yml) as a reference for a
-minimal adapter that preserves existing triggers, jobs and quality commands.
+start with the [shipped target workflow](../examples/ci/check.yml) and adapt it
+to preserve existing triggers, jobs and quality commands.
 
-Run `i247 hello --format json` before the first write. The `localState`
+Run `i247 setup --format json` before the first write. The `localState`
 report lists configured state paths and flags missing ignore rules and tracked
 files. External paths have no suggested ignore pattern. Directory-only patterns
 such as `/.i247/` apply before the directory exists. Keep valid rules and include any missing patterns in the proposed
@@ -94,7 +105,7 @@ For a missing named branch, include the default-branch SHA returned as
 `suggestedBase.sha`. For a material blocker, state what you tried, what is ready
 and which decision is needed. Ask once for approval of the complete plan,
 allowing the owner to override selections. After approval, apply the agreed
-configuration and GitHub writes, then rerun `i247 config check --bindings` on the
+configuration and approved branch writes, then rerun `i247 config check --bindings` on the
 resulting installation and report the outcome. If the existing setup passes
 verification as-is, report the result and skip the PR.
 
@@ -105,27 +116,34 @@ before workers start.
 
 ## 4. Set up the T3 role threads
 
-Use a T3 project rooted at the target checkout. Run `i247 diagnostics` and use
+From a verified T3 chat rooted at the target checkout, run `i247 startup` and use
 its prompts for the standalone role threads, including the supervisor and
 coordinator in the generated topology. Use the configured profiles and bind each
 actual T3 session as directed. Then run the [startup briefing](coordinator-entry.md)
 in each role. The coordinator launches and registers task-scoped delegates as
-work is admitted.
+work is admitted. In either host, start with `i247 startup --config PATH` so
+the CLI can read the caller. From a plain shell, use `--ade t3` or
+`--ade orca` to select a local planning backend explicitly. Startup checks
+live host readiness, reports caller evidence separately, and applies
+installation holds before offering launch guidance.
 
-If diagnostics reports uninitialized state or an admission hold, follow the
+If startup reports uninitialized state or an admission hold, follow the
 [installation state and OWNER resume procedure](operational-config.md) before
-launching roles. Repeat diagnostics to observe the bindings and schedules. Follow its apply hint
+launching roles. Repeat startup to observe the bindings and schedules. Follow its apply hint
 to reuse a matching T3 schedule, enable a paused match or create a missing task.
 Resolve drift by the existing schedule ID. Run `i247 schedule loop` in a dedicated
 terminal or service when the installation declares enabled i247 sensor schedules.
 [Schedule setup and readback](external-schedules.md#inventory-actual-receipts-and-t3-wake-ups)
 
-Once the coordinator session is bound and authorized, use it to provision the
-configured labels. Substitute its actual thread ID for the example:
+After binding the authorized coordinator session and before the first task,
+provision the configured labels from the verified launcher. Use the selected
+config, the coordinator role with `github.update`, and its actual session ID:
 
 ```sh
-i247 config labels --role coordinator --session ACTUAL_COORDINATOR_THREAD
+i247 config labels --config PATH --role ROLE --session ACTUAL_SESSION
 ```
+
+Rerun `i247 config check --config PATH --bindings` to confirm the labels.
 
 ## 5. Create the first approved task
 
@@ -260,3 +278,52 @@ ready, waiting and backlog labels retain their meaning. Use `task-new` and
 Dependencies and hierarchy live in the issue's managed metadata, with issue
 identities retained and dependency closure reobserved before admission. Preserve
 that managed block when editing requirements. No native types or fields are queried.
+
+## Start standalone roles in Orca
+
+Run `i247 startup --config PATH` through the installed launcher from a live
+Orca chat. Use `--ade orca` when explicitly planning from another caller.
+The selected YAML supplies role topology, profiles and schedules. Startup
+reads local workspaces, chats and installation bindings. Follow its guidance
+to open or verify an ordinary Chat for each role without an enabled portable
+work prompt. Keep the same config and explicit ADE when retrying.
+
+An enabled `backend: ade` prompt uses a Workspace Automation in Orca.
+Start with a disabled automation and the discovery prompt. Verify **Open in
+→ Chat** and **Reuse session** on the saved automation before using **Run
+now**. Inspect the same automation and run history if the result is lost.
+Startup verifies the exact reuse chat and its profile before offering the
+standalone `state bind` command. Follow the printed first-turn and counterpart
+handoffs before installing the YAML prompt and enabling the verified timer.
+
+Configured i247 digests keep their i247 route. Explicit Orca bot timers use
+`schedule apply` with the verified bot chat binding. Use
+`i247 startup --config PATH --ade orca --override-config-ade` only when
+explicitly choosing to transfer supported hard backend bindings for this
+invocation. Startup planning reads host state and prints actions for the
+authorized operator.
+
+## Prepare a local Orca pilot
+
+The live comparison used Orca Desktop 1.4.311, local Codex chats and
+the project's configured GitHub App. Register the Orca IDE CLI in Desktop
+settings. On Linux use `orca-ide`. Check `orca-ide status --environment local
+--json` and confirm the advertised caller is the intended live native chat.
+Register each existing standalone role chat with the Orca placement input in
+[ADE session bindings](interfaces.md#ade-session-bindings).
+
+Before managed pilot writes, follow the supervising owner's approved scope.
+Install the exact candidate with `i247 install-from-source` into a dedicated
+runtime root and select it in each actual pilot shell. Verify the effective
+config, launcher SHA, installation state, worktree and GitHub App identity.
+Verify branch push identity separately. Retain both ADEs' issue and PR links,
+exact tested SHA, Actions run, independent decisions and guarded delivery
+receipts.
+
+Both pilots completed the guarded workflow and delivery using the GitHub App.
+[Orca issue #1111](https://github.com/maddevsio/i247/issues/1111) ·
+[Orca PR #1114](https://github.com/maddevsio/i247/pull/1114) ·
+[T3 issue #1112](https://github.com/maddevsio/i247/issues/1112) ·
+[T3 PR #1115](https://github.com/maddevsio/i247/pull/1115).
+See [Orca placement and messaging](coordinator-entry.md#orca-placement-and-messaging)
+for the observed chat and terminal results.

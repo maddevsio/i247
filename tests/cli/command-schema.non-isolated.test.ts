@@ -14,7 +14,7 @@ const emittedImplementationSchema = z.fromJSONSchema(schemaDocument('task-impl')
 const emittedCommandInputs = new Map<string, z.ZodType>();
 for (const { name } of commandCatalog) emittedCommandInputs.set(name, z.fromJSONSchema(schemaDocument(name).input));
 
-const selectorSamples: Record<string, string> = { issues: '12,34', mode: 'head', action: 'keep', lane: 'candidate', to: 'owner', operation: 'list', entity: 'finding', status: 'open', classification: 'unknown', 'observed-at': '2026-11-17T17:00:00.000Z', 'min-age-hours': '1', 'stale-hours': '24', 'recent-hours': '24', override: 'interval=30s' };
+const selectorSamples: Record<string, string> = { issues: '12,34', mode: 'head', ade: 'orca', action: 'keep', lane: 'candidate', to: 'owner', operation: 'list', entity: 'finding', status: 'open', classification: 'unknown', 'observed-at': '2026-11-17T17:00:00.000Z', 'min-age-hours': '1', 'stale-hours': '24', 'recent-hours': '24', override: 'interval=30s' };
 
 it.each(commandCatalog)('uses one schema for both request modes of $name', async entry => {
   const fixtureFile = fixtureConfigFile();
@@ -27,7 +27,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', async
     const selectors: Record<string, string | boolean> = entry.name === 'update' ? { ...selectorSamples, check: false } : selectorSamples;
     const sample = Object.fromEntries(Object.entries(commandFields(entry.name)).map(([key, schema]) => {
       let value: boolean | string = selectors[key] ?? 'example';
-      if (key === 'rollback' || key === 'draft') value = false;
+      if (['rollback', 'draft', 'override-config-ade'].includes(key)) value = false;
       else if (key === 'command') value = subcommand;
       else if (['id', 'replacement-id'].includes(key)) value = '0007';
       else if (key === 'config') value = fixtureFile.path;

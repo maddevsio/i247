@@ -33,7 +33,7 @@ Baseline: c48034b. Each row identifies an original line containing the old name;
 | `docs/adr/active/no-prose-sequencing.md:8` | (a) |
 | `docs/adr/active/requirements-through-task-edit.md:8` | (a) |
 | `docs/adr/active/explain-tool-authorship.md:8` | (a) |
-| `docs/adr/active/complement-t3-code.md:8` | (a) |
+| `docs/adr/archived/complement-t3-code.md:9` | (a) |
 | `docs/adr/active/supervisor-role.md:8` | (a) |
 | `docs/adr/active/tdd-without-absurdity.md:8` | (a) |
 | `docs/adr/active/owned-exact-revision-evidence.md:8` | (a) |

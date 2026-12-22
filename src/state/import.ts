@@ -3,11 +3,12 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { coreStore } from '../config/state/core-store.js';
-import { coreStateSchema, type CoreState } from '../config/state/schema.js';
+import { coreStateSchema, legacyBindingRecords, type CoreState } from '../config/state/schema.js';
 import { safePath } from '../config/state/path.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
-const importSchema = coreStateSchema.pick({ bindings: true, pending: true, stop: true, handovers: true, application: true, guards: true }).partial().extend({
+const importSchema = coreStateSchema.pick({ pending: true, stop: true, handovers: true, application: true, guards: true }).partial().extend({
+  bindings: legacyBindingRecords.optional(),
   acknowledgeUnknown: z.literal(true).optional(),
   schemaVersion: z.literal(1), project: z.string().min(1), observedAt: z.iso.datetime(), source: z.string().trim().min(1),
 });

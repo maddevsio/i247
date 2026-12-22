@@ -56,11 +56,20 @@ delivery. ShellCheck is disabled; this step checks workflow validity only.
 CI always installs locked dependencies and runs the full gate. Structured
 [results](ci-brief.md) and [cache behavior](npm-cache.md) explain diagnostics.
 
-When onboarding, use the [shipped workflow](../.github/workflows/check.yml)
-for runner selection, the CI_RUNS_ON fallback, job/step timeouts and artifact
-retention. Choose available runner labels for the target repository, and configure
-its workflow and required checks. See the [README installation note](../README.md)
-for this repository's runner choice.
+## Install the target workflow
+
+For a target without compatible CI, copy the [exact-candidate workflow example](../examples/ci/check.yml)
+to `.github/workflows/check.yml` using the [owner-led repository preparation route](onboarding.md#3-write-and-validate-project-configuration).
+Set the push branch to the target's default branch and configure `check` as the
+required job in `ciSource.requiredJobs` and the repository's required checks.
+The example uses one GitHub-hosted runner for both dispatch lanes.
+
+Keep the dispatch inputs, run title, identity step name, input mappings and exact
+checkout logic intact. Keep identity verification before the target gate and let
+either failure fail the job. The target owns the workflow filename (which must
+match its CI configuration), push branches, runner, timeouts, language setup
+and gate command (initially `make check`). Update the verifier pin only to a
+reviewed full i247 revision that implements the same contract.
 
 Native run/job timeouts appear in ci-status as failure reason `timed_out`, with
 the existing exact-run retry command. Inspect the timeout before explicitly
@@ -96,7 +105,7 @@ node --experimental-strip-types --input-type=module -e '
 ' "$RUNNER_TEMP/i247/src/ci/ci-identity.ts" "$(git rev-parse HEAD)"
 ```
 
-Use the [factory workflow's job environment and identity step name](../.github/workflows/check.yml)
+Use the [example workflow's job environment and identity step name](../examples/ci/check.yml)
 to map inputs and pass a read token with access to the PR. For merge-result
 mode, fetch and check out `expected_merge` with its parents. The verifier
 checks the full SHAs, the PR head and ref, the ordered merge parents and the

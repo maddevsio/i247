@@ -1,0 +1,108 @@
+name: Check
+# Push titles omit the SHA; the Actions list already shows the commit.
+run-name: "${{ format('{0}{1}', inputs.candidate_batch && format('Batch PR {0} · merge {1} · base {2} · Checks', inputs.candidate_batch, inputs.candidate_short_sha, inputs.base_short_sha) || inputs.expected_merge && format('PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.merge_short_sha, inputs.candidate_short_sha, inputs.base_short_sha) || inputs.candidate_short_sha && format('{0} · {1} · Checks', inputs.candidate_pr && format('PR #{0}', inputs.candidate_pr) || github.ref_name, inputs.candidate_short_sha) || format('{0} · Checks', github.ref_name), inputs.runner_lane == 'candidate' && ' · delivery' || inputs.candidate_pr && ' · ordinary' || '') }}"
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      runner_lane:
+        description: CI lane requested by i247
+        type: choice
+        options: [ordinary, candidate]
+        default: ordinary
+        required: false
+      candidate_batch:
+        description: Batch member PR references in merge order, for example #682 #678 #684
+        type: string
+        required: false
+      merge_short_sha:
+        description: Generated from expected_merge by ci-dispatch
+        type: string
+        required: false
+      base_short_sha:
+        description: Generated from expected_base by ci-dispatch
+        type: string
+        required: false
+      expected_merge:
+        description: Exact generated merge SHA, when using merge-result
+        type: string
+        required: false
+      expected_base:
+        description: Exact base used to generate the merge
+        type: string
+        required: false
+      expected_sha:
+        description: Exact locally checked candidate SHA
+        required: true
+        type: string
+      candidate_short_sha:
+        description: Generated from expected_sha by ci-status/pr-check
+        required: true
+        type: string
+      candidate_ref:
+        description: Generated candidate ref (validated against actual run)
+        required: true
+        type: string
+      candidate_pr:
+        description: Actual PR number if available (validated against GitHub)
+        required: false
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  RUNNER_LANE: ${{ inputs.runner_lane }}
+  MERGE_SHORT_SHA: ${{ inputs.merge_short_sha }}
+  BASE_SHORT_SHA: ${{ inputs.base_short_sha }}
+  EXPECTED_MERGE: ${{ inputs.expected_merge }}
+  EXPECTED_BASE: ${{ inputs.expected_base }}
+  EXPECTED_SHA: ${{ inputs.expected_sha }}
+  CANDIDATE_SHORT_SHA: ${{ inputs.candidate_short_sha }}
+  CANDIDATE_REF: ${{ inputs.candidate_ref }}
+  CANDIDATE_PR: ${{ inputs.candidate_pr }}
+  CANDIDATE_BATCH: ${{ inputs.candidate_batch }}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out candidate source
+        uses: actions/checkout@v4
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}
+          fetch-depth: 0
+      - name: Fetch exact merge result
+        if: inputs.expected_merge != ''
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_MERGE" =~ ^[a-f0-9]{40}$ ]]
+          git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"
+          git checkout --detach "$EXPECTED_MERGE"
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        timeout-minutes: 5
+        with:
+          node-version: '22'
+      - name: "${{ inputs.candidate_batch && format('Verify candidate identity · Batch PR {0}', inputs.candidate_batch) || inputs.expected_merge && format('Verify candidate identity · PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base) || 'Verify candidate identity' }}"
+        timeout-minutes: 5
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          verifier_dir=$(mktemp -d "$RUNNER_TEMP/i247.XXXXXX")
+          git -C "$verifier_dir" init --quiet
+          git -C "$verifier_dir" fetch --depth=1 https://github.com/maddevsio/i247.git 365a284220f0f30b291176b52369e67a31e55b43
+          git -C "$verifier_dir" checkout --quiet --detach FETCH_HEAD
+          node --experimental-strip-types --input-type=module -e '
+            import { pathToFileURL } from "node:url";
+            const { verifyCandidate } = await import(pathToFileURL(process.argv[1]).href);
+            verifyCandidate(process.env, process.argv[2]);
+          ' "$verifier_dir/src/ci/ci-identity.ts" "$(git rev-parse HEAD)"
+      - name: Run target quality gate
+        run: make check

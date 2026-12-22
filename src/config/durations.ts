@@ -16,6 +16,7 @@ const fields = [
   ['githubReadiness', { progressLimitMs: milliseconds }],
   ['capacity.throttle.providers.*.windows[]', { windowMinutes: minutes }],
   ['verification.*', { timeoutMs: milliseconds }],
+  ['scheduling.schedules.*.timing', { intervalSeconds: millisecondsPerSecond }],
   ['scheduling.schedules.*', { digestBudgetMs: milliseconds }],
   ['sensors.*', { timeoutMs: milliseconds, waitingMinutes: minutes, windowDays: days, historyDays: days }],
   ['sensors.*.briefing', { timeoutMs: milliseconds }],
@@ -23,18 +24,32 @@ const fields = [
 ] as const;
 
 function durationName(internal: string) {
-  return internal.replace(/(?:Ms|Minutes|Hours|Days)$/, '');
+  return internal.replace(/(?:Ms|Minutes|Hours|Days|Seconds)$/, '');
 }
 
 /** Map the schema's legacy numeric paths to their YAML duration spellings. */
 export function durationReferencePaths() {
   return fields.flatMap(([path, keys]) => Object.keys(keys).map(key => ({
     legacy: `${path}.${key}`, readable: `${path}.${durationName(key)}`,
-  })));
+  }))).concat({ legacy: 'scheduling.schedules.*.timing.intervalSeconds', readable: 'scheduling.schedules.*.interval' });
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' ? value as Record<string, unknown> : undefined;
+}
+
+function normalizeScheduleIntervals(value: unknown) {
+  const schedules = record(record(record(value)?.scheduling)?.schedules);
+  for (const [id, entry] of Object.entries(schedules ?? {})) {
+    const schedule = record(entry);
+    if (!schedule || !Object.hasOwn(schedule, 'interval')) continue;
+    const field = `scheduling.schedules.${id}.interval`;
+    if (Object.hasOwn(schedule, 'timing')) configProblem(field, 'Conflicting schedule timing fields', 'Specify interval or timing', '15m');
+    const duration = durationMilliseconds(schedule.interval);
+    if (!duration) configProblem(field, 'Invalid duration', 'Use a positive interval with s, m, h or d', '15m');
+    schedule.timing = { kind: 'interval', intervalSeconds: duration / millisecondsPerSecond };
+    delete schedule.interval;
+  }
 }
 
 function normalize(value: unknown, parts: string[], path: string, durations: Record<string, number>) {
@@ -66,12 +81,16 @@ function normalize(value: unknown, parts: string[], path: string, durations: Rec
 export function normalizeConfigDurations(input: unknown) {
   const normalized = structuredClone(input);
   for (const [path, durations] of fields) normalize(normalized, path.replaceAll('[]', '.*').split('.'), '', durations);
+  normalizeScheduleIntervals(normalized);
   return normalized;
 }
 
 /** Parse a positive, exactly representable duration for a YAML setting. */
 export function durationMilliseconds(value: unknown) {
-  const match = typeof value === 'string' && /^([1-9][0-9]*)(ms|[smhd])$/.exec(value);
-  const duration = match ? Number(match[1]) * units[match[2] as keyof typeof units] : 0;
+  if (typeof value !== 'string' || !/^(?:[1-9][0-9]*(?:ms|[smhd]))+$/.test(value)) return 0;
+  let duration = 0;
+  for (const [, count, unit] of value.matchAll(/([1-9][0-9]*)(ms|[smhd])/g)) {
+    duration += Number(count) * units[unit as keyof typeof units];
+  }
   return Number.isSafeInteger(duration) ? duration : 0;
 }

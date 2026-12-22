@@ -1,7 +1,11 @@
+import { verifyOrcaPlacement } from '../ade/orca/placement.js';
+import { verifyOrcaStandaloneBinding } from '../ade/orca/standalone-binding.js';
+import { normalizeSession } from '../model/session.js';
 import { threadObservationAreas } from '../sensors/thread-observation/retention.js';
 import { findingAreas } from '../findings/local-areas.js';
 import { stateContext } from '../config/state/context.js';
 import { workReceipts } from './work-receipts.js';
+import { recordProfileApproval } from './owner-profiles.js';
 import { resumeOwnerStop, setOwnerStop } from './resume.js';
 import { importStateRecords } from './import.js';
 import { reconcileExternal, resolveObligation } from './reconciliation.js';
@@ -19,19 +23,43 @@ import { directoryHealth } from './directory-health.js';
 import { cleanState, resetState } from './maintenance.js';
 import { registerBinding, resolveBinding } from '../config/state/bindings.js';
 import { exportState, restoreState } from './recovery.js';
-import { bindingPlacementSchema } from '../config/state/schema.js';
+import { bindingReceiptSchema } from '../config/state/schema.js';
+import { holdGuidance, missingStateGuidance, stateCommand } from './missing-guidance.js';
+import { resolveCaller } from '../ade/caller.js';
 import { renderStateHealth, renderStateRestore, renderStateRelocation } from './text.js';
 
 type Values = CliContext['values'];
 
 function inspectState(config: FactoryConfig, command: string) {
-  const health = directoryHealth(config, [...findingAreas(), ...threadObservationAreas()]);
+  const operational = stateContext(config);
+  const missingState = !operational.recovery ? missingStateGuidance(config, command === 'status' ? resolveCaller() : undefined) : undefined;
+  const health = inspectHealth(config, missingState);
   if (command === 'check' && !health.valid) process.exitCode = 2;
-  return { ...health, operational: stateContext(config), bindings: ['supervision', 'delivery-authority', ...Object.keys(config.roles)].map(key => resolveBinding(config, key)),
+  const keys = new Set(['supervision', 'delivery-authority', ...Object.keys(config.roles), ...registeredOrcaKeys(config)]);
+  const status = command === 'status';
+  const next = status && operational.recovery ? holdGuidance(operational) : undefined;
+  return { ...health, operational: status && missingState ? { status: operational.status, next: missingState.next } : operational,
+    missingState: status ? missingState : undefined, next, bindings: [...keys].map(key => resolveBinding(config, key)),
     inventory: { core: 'state.json: identity, adoption, bindings, STOP, pending and bounded handovers',
       legacyApplication: '.state/config-application: retained migration sources; state.json is the sole application writer',
       runtimeRemaining: '.state delivery queue, publication journals, throttling and schedule receipts: not yet migrated',
       disposable: 'dist, coverage, node_modules, capacity cache: not installation truth', external: 'GitHub task/PR BODY, checks and reviews remain canonical' } };
+}
+
+function inspectHealth(config: FactoryConfig, missing: ReturnType<typeof missingStateGuidance> | undefined) {
+  const areas = [...findingAreas(), ...threadObservationAreas()];
+  if (!missing) return directoryHealth(config, areas);
+  try { return directoryHealth(config, areas); }
+  catch (error) {
+    return { directory: missing.directory.path, count: 0, initialized: false, valid: false, violations: [String(error)] };
+  }
+}
+
+function registeredOrcaKeys(config: FactoryConfig) {
+  try {
+    const bindings = coreStore(config).read()?.bindings ?? {};
+    return Object.keys(bindings).filter(key => normalizeSession(bindings[key]).backend === 'orca');
+  } catch { return []; }
 }
 
 function initializeState(config: FactoryConfig, values: Values) {
@@ -46,9 +74,10 @@ function bindingPlacement(input: unknown) {
     try { input = JSON.parse(input); }
     catch { throw new VerbRefusal('Invalid placement receipt JSON; supply the actual host placement observation'); }
   }
-  const result = bindingPlacementSchema.safeParse(input);
+  const result = bindingReceiptSchema.safeParse(input);
   if (!result.success) throw new VerbRefusal(`Invalid placement receipt: ${result.error.issues.map(issue => issue.path.join('.')).join(', ')}; inspect state --schema`);
-  return result.data;
+  const { session, ...placement } = result.data;
+  return { placement, session };
 }
 
 function stateOperation(config: FactoryConfig, command: string, values: Values, output: CliContext['output']) {
@@ -60,7 +89,7 @@ function stateOperation(config: FactoryConfig, command: string, values: Values, 
     status: inspect, check: inspect,
     initialize: () => emit(initializeState(config, values), row => [
       `State initialize: ${row.initialized ? 'initialized' : 'already initialized'} · ${row.state.installation.directory}`,
-      ...row.loss ? [row.loss] : [],
+      row.loss, `Next: ${stateCommand(config, 'status')} to inspect any remaining reconciliation hold.`,
     ]),
     clean: () => emit(cleanState(config, apply, areas()), row => [
       `State clean: ${row.applied ? 'applied' : 'preview'} · ${row.selected.length} selected · ${row.removed.length} removed · ${row.preserved.length} preserved`,
@@ -70,14 +99,24 @@ function stateOperation(config: FactoryConfig, command: string, values: Values, 
       `State reset: ${row.applied ? 'applied' : 'preview'} · ${row.selection}`,
       `Snapshot: ${row.snapshot}`, `Pending obligations: ${row.pending.length}`, row.losses, row.snapshotRetention,
     ]),
-    bind: () => emit(registerBinding(config, key, value, source, bindingPlacement(values.placement)), row => [
-      `State bind: ${row.key} → ${row.registered.threadId}${row.pinned ? ' · configuration pin remains authoritative' : ''}`,
-    ]),
+    bind: () => {
+      const receipt = bindingPlacement(values.placement);
+      if (receipt?.session?.backend === 'orca') {
+        if (receipt.placement.kind === 'standalone') verifyOrcaStandaloneBinding(config, receipt.placement.role, receipt.session);
+        else verifyOrcaPlacement(receipt.placement, receipt.session);
+      }
+      return emit(registerBinding(config, key, value, source, receipt?.placement, receipt?.session), row => [
+      `State bind: ${row.key} → ${normalizeSession(row.registered).sessionId}${row.pinned ? ' · configuration pin remains authoritative' : ''}`,
+      ]);
+    },
     stop: () => emit(setOwnerStop(config, value, source), row => [
       `State stop: OWNER STOP recorded · ${row.obligations.length} pending obligations · processes and sessions unchanged`,
     ]),
     resume: () => emit(resumeOwnerStop(config, value, source), row => [
       `State resume: OWNER resume recorded · ${row.obligations.length} pending obligations · processes and sessions unchanged`,
+    ]),
+    'approve-profiles': () => emit(recordProfileApproval(config, value, source), row => [
+      `State approve-profiles: OWNER role profile approval recorded at ${row.recordedAt}`,
     ]),
     reconcile: () => key
       ? emit(resolveObligation(config, key, value, source), row => [

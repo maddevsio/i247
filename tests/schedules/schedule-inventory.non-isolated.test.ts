@@ -41,3 +41,16 @@ it('rejects another installation/project and keeps missing core facts unknown', 
   expect(result.available).toBe(false);
   expect(result.schedules[0]).toMatchObject({ expected: 'unknown', observations: [] });
 });
+
+it('uses established native routing for portable timers and keeps local digest procedures', () => {
+  const s = initializedInstallation();
+  const { digest, wakeup } = schedulePair('supervisor', ['coordinator'], 'threshold');
+  const timer = { ...wakeup, backend: 'ade', contents: { kind: 'prompt', prompt: 'Read the current state.' } };
+  const context = { core: s.store.read()!, bindings: {}, observations: [], availability: 'observed' as const };
+  const inventory = (planningBackend?: 't3' | 'orca') => scheduleInventory(s.config, { timer, digest }, { ...context, planningBackend }).schedules;
+  expect(inventory()[0]).toMatchObject({ effectiveBackend: null, procedure: { steps: [expect.stringContaining('selected ADE')] } });
+  expect(inventory('t3')[0].procedure.steps.join(' ')).toContain('schedule_task');
+  const [orca, local] = inventory('orca');
+  expect(orca.procedure.steps.join(' ')).toContain('Workspace Automation with Chat + Reuse');
+  expect(local.procedure.steps.join(' ')).toContain('i247 schedule run/loop');
+});

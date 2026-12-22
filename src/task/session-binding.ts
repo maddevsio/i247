@@ -11,7 +11,7 @@ export function recordStartedSession(config: FactoryConfig, actor: Actor, issue:
     const key = config.topology.actors?.[actor.role]?.placement === 'delegate'
       ? sessionBindingKey(actor.role, actor.sessionId, issue) : `role-session:${actor.role}:${actor.sessionId}`;
     state.recovery = { hold: state.recovery.hold, status: 'unknown', source: `Verified new task-start ${issue}:${requestId}; external work requires fresh reconciliation`, at: null };
-    state.bindings[key] = { ...observed, threadId: actor.sessionId, source: `task-start:${issue}:${requestId}`, observedAt: new Date().toISOString(), status: 'registered' };
+    state.bindings[key] = { ...(observed ?? { threadId: actor.sessionId }), source: `task-start:${issue}:${requestId}`, observedAt: new Date().toISOString(), status: 'registered' };
     save(state);
     return { status: 'registered', key, authority: 'External verified assignment; routing registry grants no authority' };
   });

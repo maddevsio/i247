@@ -1,5 +1,8 @@
+import { resolvedRoleProfiles } from '../state/owner-profiles.js';
+import { resolveCaller } from '../ade/caller.js';
+import { orcaStandaloneProfileProblem } from '../ade/orca/standalone-profile.js';
 import { z } from 'zod';
-import { parseConfig } from '../config/config.js';
+import { parseConfig, type FactoryConfig } from '../config/config.js';
 import type { CliContext } from '../cli/input.js';
 import { parse, parseDocument } from 'yaml';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -32,7 +35,7 @@ function repositoryFacts(root: string) {
 }
 
 /** Render from the maintained example, preserving its field explanations. */
-export function renderInitialConfig(root: string) {
+export function renderInitialConfig(root: string, orcaDraft = false) {
   const facts = repositoryFacts(root);
   const id = facts.nameWithOwner.split('/')[1].toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^[^a-z]+/, 'project-');
   const doc = parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8'));
@@ -54,7 +57,7 @@ export function renderInitialConfig(root: string) {
   doc.setIn([...prefix, 'githubReadiness', 'ciSource'], { repository: facts.nameWithOwner, workflow: facts.workflow, requiredJobs: facts.jobs });
   const interval = { kind: 'interval', intervalSeconds: 300 };
   const tick = (role: string, action: string) => ({
-    backend: 't3', owner: role, audience: [role], timing: interval,
+    backend: orcaDraft ? 'ade' : 't3', owner: role, audience: [role], timing: interval,
     contents: { kind: 'prompt', prompt: `Run one i247 ${role} pass for ${facts.nameWithOwner}. Read the role briefing from the project checkout and use the current handover and new events. ${action} If no action is ready, end the turn.` },
   });
   const supervisor = standard.topology.entrypoint;
@@ -66,8 +69,15 @@ export function renderInitialConfig(root: string) {
   doc.setIn([...prefix, 'sensors'], { flow: { audience: [coordinator], thresholds: [{ path: 'readyWaiting', above: 0 }] } });
   for (const role of Object.keys(standard.roles)) doc.deleteIn(['roles', role, 'context']);
   doc.commentBefore = ` Generated for ${facts.nameWithOwner}; default branch: ${facts.defaultBranch}; source language: ${facts.primaryLanguage?.name ?? 'unknown'}.\n Artifact language defaults to en; edit language and provider profiles for your team.\n Review detected CI job names and the manual CI identity contract before bootstrap.\n No delivery authority or actual T3 thread identity is inferred.`;
-  parseConfig(doc.toJS(), root);
-  return { id, text: String(doc) };
+  const config = parseConfig(doc.toJS(), root);
+  doc.commentBefore += orcaDraftHeader(config, [supervisor, coordinator], orcaDraft);
+  return { id, text: String(doc), roleProfiles: resolvedRoleProfiles(config) };
+}
+
+function orcaDraftHeader(config: FactoryConfig, roles: string[], orcaDraft: boolean) {
+  if (!orcaDraft) return '';
+  const problems = roles.map(role => orcaStandaloneProfileProblem(config, role)).filter(Boolean);
+  return ['\n Generated for the verified Orca ADE. Role profiles are proposals.', ...problems].join('\n ');
 }
 
 export async function runInit({ values, output }: CliContext) {
@@ -75,9 +85,10 @@ export async function runInit({ values, output }: CliContext) {
   const path = resolve('i247.yaml');
   if (values.config && resolve(values.config) !== path) throw new VerbRefusal('init writes only the target root i247.yaml; run from the target root without --config');
   if (!values.draft && existsSync(path)) throw new VerbRefusal(`Refusing to overwrite ${path}; inspect it with i247 config check`);
-  const generated = renderInitialConfig(process.cwd());
+  const generated = renderInitialConfig(process.cwd(), Boolean(values.draft) && resolveCaller().backend === 'orca');
   if (values.draft) {
-    output({ project: generated.id, draft: generated.text }, () => generated.text);
+    const draft = `# Proposed role profiles awaiting explicit OWNER approval before startup.\n# Role profiles: ${JSON.stringify(generated.roleProfiles)}\n${generated.text}`;
+    output({ project: generated.id, draft, roleProfiles: generated.roleProfiles, ownerProfileApproval: 'pending' }, () => draft);
     return;
   }
   if (!values.defaults) {

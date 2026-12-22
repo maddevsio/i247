@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { FactoryConfig } from '../config/config.js';
 import type { ScheduleDeclaration } from '../config/schedule-config.js';
 
-type Inputs = Pick<FactoryConfig, 'scheduling' | 'sensors' | 'context' | 'language' | 'roles' | 'capacity' | 'policy'>;
+type Inputs = Pick<FactoryConfig, 'scheduling' | 'sensors' | 'context' | 'language' | 'roles' | 'capacity' | 'policy' | 'profiles'>;
 
 function sensorInputs(settings: NonNullable<Inputs['sensors']>[string] | undefined) {
   if (!settings) return null;
@@ -26,11 +26,17 @@ function i247Inputs(config: Inputs, entry: Extract<ScheduleDeclaration, { backen
   };
 }
 
+function scheduleInputs(config: Inputs, entry: ScheduleDeclaration, contextInput: string | undefined) {
+  if (entry.backend === 'i247') return i247Inputs(config, entry);
+  if (entry.backend === 'ade') return config.profiles[config.roles[entry.audience[0]].profile];
+  return contextInput;
+}
+
 /** Revision of the declared work and delivery inputs. Actual bindings are checked separately. */
 export function effectiveScheduleRevision(config: Inputs, entry: ScheduleDeclaration) {
   const { backend, owner, audience, timing, enabled, contents } = entry;
   const contextInput = contents.kind === 'context' ? config.context[contents.reference] : undefined;
-  const inputs = backend === 'i247' ? i247Inputs(config, entry) : contextInput;
+  const inputs = scheduleInputs(config, entry, contextInput);
   const mode = backend === 'i247' ? entry.steerWhen ?? entry.delivery : undefined;
   return createHash('sha256').update(JSON.stringify({ backend, owner, audience, timing, enabled, contents, inputs,
     delivery: mode === 'queue' ? undefined : mode })).digest('hex');

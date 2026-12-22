@@ -1,42 +1,57 @@
-import { configCommandFlag } from '../config/source.js';
+import { callerGuidance } from '../ade/guidance.js';
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { discoverConfig } from '../config/discovery.js';
-import { inspectConfig } from './config-inspection.js';
-import { inspectLocalState, renderLocalState } from './local-state.js';
+import { dirname, resolve } from 'node:path';
+import { resolveCaller, type Caller } from '../ade/caller.js';
 import type { CliContext } from '../cli/input.js';
+import { discoverConfig } from '../config/discovery.js';
+import type { FactoryConfig } from '../config/config.js';
+import { configCommandFlag } from '../config/source.js';
+import { inspectConfig } from './config-inspection.js';
+import { quote } from './process.js';
+import { inspectLocalState } from './local-state.js';
 
-/** Offer an actionable setup route without changing the target or launching agents. */
-export function runHello({ values, output }: CliContext) {
-  const path = values.config ?? discoverConfig() ?? join(process.cwd(), 'i247.yaml');
-  const exists = existsSync(path);
-  const inspection = exists ? inspectConfig(path, true) : undefined;
-  const localState = inspectHelloState(path, inspection);
-  const selector = configCommandFlag(exists ? path : undefined);
-  const next = exists ? inspection?.next ?? `i247 diagnostics${selector}` : 'i247 init --draft';
-  const checked = inspection?.problem;
-  const steps = [
-    'From the target root, observe the GitHub default branch and read the available README, product context and existing build and test commands. Reuse the commands that enforce the project’s quality gate.',
-    'Read existing AGENTS.md, CLAUDE.md and scoped agent instructions. Preserve them and resolve material policy conflicts with the OWNER before launch, including restrictions on assigned pushes, publication or guarded merges.',
-    'Inspect CI workflow inputs, job dependencies and repository rules for required checks and delivery. If policy requires an aggregate check for conditional jobs, verify that it fails when a selected required job fails and use its actual check name.',
-    'Verify exact-candidate dispatch inputs and SHA validation against the manual CI contract. If support is missing, prepare the smallest compatible workflow patch and preserve existing triggers and jobs.',
-    exists ? `Inspect and reuse valid settings in ${path}.` : 'Run i247 init --draft from the target root to get a read-only draft with the bootstrap roles. Keep candidate files in scratch space and preserve target-relative paths.',
-    'Treat init’s workflow and job list as suggestions. Compare ciSource.requiredJobs and requiredChecks with the verified gate. Check the task driver and existing labels, preserve project-owned labels, and propose namespaced labels for separate i247 state if needed.',
-    'Read profile candidates from the current host catalog (T3 orchestrator_capabilities). Preserve the required roles, role policy and independent execution and review. For an existing config, check current assignments first and put any proposed reassignment in the draft.',
-    `Run i247 config check${selector} --bindings --format json on the selected configuration. For a draft, pass --config with the draft path and preserve path resolution. Use profile bindings to verify authorized candidates, since catalog presence alone cannot establish account access. Choose a confirmed alternative for an unavailable profile where policy permits, then recheck the edited draft. Keep unknown quota as a caveat and continue checking profiles even when the repository has no commits.`,
-    'From the binding report, propose creating missing labels and a missing named branch from the observed suggestedBase SHA. If branch creation requires a first commit and no approved source is available, report that decision while completing the other checks. Run the target’s real quality commands where available.',
-    'If thread context observation is needed, identify and verify the local T3 telemetry database, then configure sensors.thread-observation.threadObservation.contextSourcePath for that installation; do not copy another host path.',
-    'Work through reversible setup in a scratch checkout. For a refusal, reproduce it and look for a supported equivalent or minimal adapter. Continue the unaffected work. Distinguish missing evidence or permissions from a confirmed incompatibility.',
-    "Review the local i247 state report before the first write. Preserve existing ignore rules that cover the reported directories and nested files. Include any missing root-anchored patterns in the proposed bootstrap diff and rerun hello. Inspect tracked files before proposing any cleanup.",
-    'For a material blocker, report what you checked, the actual refusal or missing contract, what still works and the smallest supported remedy. Ask the OWNER only for a material choice or policy conflict.',
-    'If writes are needed, show the OWNER the complete draft, proposed diff or file-by-file preview, profile choices, caveats and pending writes. Ask once for approval of the combined plan and allow corrections. Only after confirmation apply the agreed config, create the approved branches at the agreed SHA and create the approved labels, and open the bootstrap PR if needed. If the existing setup passes verification as-is, report the result and skip the PR.',
-    'The OWNER decides bootstrap PR merge, scope admission and agent launch; do not infer approval.',
-    `After applying the plan, rerun i247 config check${selector} --bindings on the resulting configuration and report verified bindings and outstanding caveats. Then run i247 diagnostics${selector} for readiness. A trial agent launch requires separate authorization.`,
-  ];
-  output({ steps, next, localState, ...(checked ? { checked } : {}) }, () => `${checked ? `checked: ${checked}\n` : ''}${renderLocalState(localState)}${steps.map((line, index) => `${index + 1}. ${line}`).join('\n')}\nnext: ${next}\n`);
+interface OnboardingInspection {
+  caller: Caller;
+  path: string;
+  exists: boolean;
+  inspection?: ReturnType<typeof inspectConfig>;
+  localState: ReturnType<typeof inspectLocalState>;
+  issue?: string;
+  gitCheck?: string;
+  route: 'setup' | 'startup';
 }
 
-function inspectHelloState(path: string, inspection: ReturnType<typeof inspectConfig> | undefined) {
+export function inspectOnboarding(selected?: string): OnboardingInspection {
+  const caller = resolveCaller();
+  const path = resolve(selected ?? discoverConfig() ?? 'i247.yaml');
+  const exists = existsSync(path);
+  const inspection = exists ? inspectConfig(path) : undefined;
   const config = inspection?.config ?? inspection?.tracked;
-  return !inspection || config ? inspectLocalState(path, dirname(resolve(path)), config) : [];
+  const localState = !inspection || config ? inspectLocalState(path, dirname(path), config) : [];
+  const unavailable = localState.find(entry => entry.status === 'unavailable');
+  const gitCheck = unavailable && `git -C ${quote(unavailable.root)} rev-parse --show-toplevel`;
+  const issue = inspection?.problem ?? preparationIssue(exists, config, localState, gitCheck);
+  return { caller, path, exists, inspection, localState, issue, gitCheck, route: issue ? 'setup' : 'startup' };
+}
+
+function preparationIssue(exists: boolean, config: FactoryConfig | undefined, localState: OnboardingInspection['localState'], gitCheck?: string) {
+  if (!exists) return 'The selected configuration is missing.';
+  if (!config?.githubReadiness) return 'The repository and quality-gate contract is missing.';
+  if (gitCheck) return 'Git ignore evidence is unknown. Verify the Git checkout before proposing ignore changes.';
+  if (localState.some(entry => ['missing', 'tracked'].includes(entry.status))) return 'Local state has missing ignore rules or tracked files.';
+  return undefined;
+}
+
+/** Route preparation and startup independently of role bindings or timer receipts. */
+export function runHello({ values, output }: CliContext) {
+  const { caller, path, localState, issue, gitCheck, route } = inspectOnboarding(values.config);
+  const selector = configCommandFlag(path);
+  const next = `i247 ${route}${selector}`;
+  const guidance = callerGuidance(caller, selector);
+  const fallback = route === 'startup' ? guidance.fallback : undefined;
+  const checked = issue ?? 'Configuration is usable. Startup checks roles, schedules and any holds.';
+  const ade = guidance.observation;
+  const followUp = gitCheck ? [`Git ignore evidence is unknown. Run ${gitCheck} before proposing ignore changes.`] : [];
+  output({ route, config: path, ade: caller.backend, adeObservation: ade, checked, next, ...fallback && { fallback }, localState, steps: [checked, ...followUp] },
+    () => `config: ${path}\nade: ${ade}\nchecked: ${[checked, ...followUp].join('\n')}\nnext: ${next}\n${fallback ? `${fallback.label}: ${fallback.command}\n` : ''}`);
 }

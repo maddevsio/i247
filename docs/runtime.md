@@ -1,5 +1,10 @@
 # Runtime installation and verification
 
+The runtime baseline is Node.js 22.13 or newer in the Node 22 series. CI
+uses Node 22, including the packaged CLI and timer precheck smoke tests.
+A targeted SQLite warning replay on Node.js 25.2.1 leaves the Node 22
+baseline unchanged.
+
 Follow the [live-runtime decision](adr/active/verified-live-runtime.md).
 From the i247 checkout, `i247 install-from-source --config PATH --runtime PATH --ref REF`
 or `make install-from-source CONFIG=… RUNTIME=… REF=…` resolves a commit, clones it into a unique
@@ -99,10 +104,13 @@ make install-from-source CONFIG="$config" RUNTIME="$runtime" REF="$sha"
 "$runtime/bin/i247" --config "$config" briefing --role coordinator
 ```
 
-Without an explicit runtime path, the CLI honors `I247_RUNTIME` and otherwise
-uses the launcher installation or the default runtime location
-(`~/.local/share/i247/runtime`). Choose a separate source runtime when preparing
-a writer for [release CI](package-releases.md#exact-ci-before-merging).
+Without an explicit runtime path, the CLI uses `I247_RUNTIME` when set, then
+the installation associated with the verified launcher when it can identify one.
+Otherwise, it defaults to `~/.local/share/project-24-7/runtime` if the legacy
+`~/.local/share/project-24-7` directory exists, even if both storage directories
+exist. Fresh installations without the legacy directory default to
+`~/.local/share/i247/runtime`. Choose a separate source runtime when preparing a
+writer for [release CI](package-releases.md#exact-ci-before-merging).
 
 ## Existing installations
 
@@ -173,7 +181,14 @@ i247 update --runtime /path/to/client --config /path/to/factory.yaml --artifact 
 i247 rollback --runtime /path/to/client
 ```
 
-For package activation from source, the client checks out the exact pinned commit in a temporary
+For a first write from a source launcher, follow the printed package installer
+command. It selects the runtime root and target configuration. Retry the
+authorized operation using the path printed as `Launcher:`.
+
+When the selected configuration needs an unpublished revision, a source checkout
+also prints a package activation command pinned to its exact commit. Run it from
+a trusted i247 checkout, then retry the authorized operation with the launcher
+under that runtime root. The client checks out the exact commit in a temporary
 checkout and runs that revision’s package installer. Older revisions without the entry point use
 the legacy npm pack path. Use `--repo` to select a trusted
 repository explicitly. With no `--repo`, the current directory supplies the

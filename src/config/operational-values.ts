@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { parse } from 'yaml';
 import { configSchema, type FactoryConfig } from './config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
+import { materializeScheduling } from './schedule-config.js';
 
 type Field = { operational?: boolean; properties?: Record<string, Field>; additionalProperties?: Field };
 
@@ -38,7 +39,8 @@ export function applyOperational(config: FactoryConfig, project: string, values:
   }
   const parsed = configSchema.safeParse(changed);
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, changed);
-  return copyConfigSource(config, githubIdentity ? { ...parsed.data, githubIdentity } : parsed.data);
+  const result = { ...parsed.data, scheduling: materializeScheduling(config.root, parsed.data.scheduling) };
+  return copyConfigSource(config, githubIdentity ? { ...result, githubIdentity } : result);
 }
 
 /** YAML input errors are refusals, without parser excerpts or subprocess data. */

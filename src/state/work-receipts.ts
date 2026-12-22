@@ -1,7 +1,7 @@
 import { constants, closeSync, existsSync, lstatSync, linkSync, openSync, rmSync } from 'node:fs';
 import { dirname, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
+import { loadSqlite } from '../runtime/sqlite.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { requireStoppedWriters } from '../config/state/admission.js';
@@ -39,7 +39,7 @@ const candidateQuery = `
 `;
 
 function openDatabase(path: string, readOnly: boolean) {
-  const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
+  const { DatabaseSync } = loadSqlite();
   return new DatabaseSync(path, { readOnly });
 }
 

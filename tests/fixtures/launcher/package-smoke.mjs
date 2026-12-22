@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { publishedNotes } from '../../../tools/release/notes.ts';
 import { verifyInstaller, verifyPublishedUpdate } from './release-installer.mjs';
+import { verifyPackagedStartup } from './startup-smoke.mjs';
 
 const root = process.cwd();
 const temp = mkdtempSync(join(tmpdir(), 'i247-package-'));
@@ -50,7 +51,18 @@ esac
 `, { mode: 0o755 });
   process.env.PATH = `${fakeBin}:${process.env.PATH}`;
   execute('git', ['init', '-q'], target);
-  if (!execute(binary, ['hello'], target).includes('i247 init --draft')) throw new Error('Installed hello did not offer project setup');
+  for (const flag of ['help', '--help']) {
+    const help = execute(binary, [flag], target).split('\n');
+    if (!help[1].includes('Run i247 hello')) throw new Error('Installed help did not lead with hello');
+  }
+  const hello = JSON.parse(execute(binary, ['hello', '--format', 'json'], target));
+  if (hello.route !== 'setup' || !hello.next.includes('i247 setup')) throw new Error('Installed hello did not offer setup');
+  if (!execute(binary, ['setup', '--config', hello.config], target).includes('i247 init --draft')) throw new Error('Installed setup did not offer a draft');
+  for (const verb of ['setup', 'startup']) {
+    JSON.parse(execute(binary, [verb, '--schema'], target));
+    if (!execute(binary, [verb, '--help'], target).startsWith(`i247 ${verb}`)) throw new Error(`Missing help for ${verb}`);
+  }
+  verifyPackagedStartup(execute, binary, target, fakeBin);
   if (!execute(binary, ['init', '--draft'], target).includes('outside/target')) throw new Error('Installed init draft did not resolve the target');
   execute(binary, ['init', '--defaults'], target);
   const nested = join(target, 'nested'); mkdirSync(nested);

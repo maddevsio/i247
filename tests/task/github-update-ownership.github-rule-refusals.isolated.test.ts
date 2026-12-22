@@ -6,6 +6,7 @@ import * as worker from '../../src/task/github-update-progress.js';
 import { decisionOperation } from '../../src/task/github-update-decision.js';
 import type { Decision, Update } from '../../src/task/github-update-input.js';
 import { VerbRefusal } from '../../src/model/verb-refusal.js';
+import { requireDecisionAssignment } from '../../src/task/github-decision-assignment.js';
 
 function refusal(run: () => unknown, message: string) {
   expect(run).toThrow(VerbRefusal);
@@ -96,4 +97,19 @@ it('refuses each decision rule with recovery guidance', () => {
   refusal(apply({ ...base('link', 'link-comment'), decisionId: 'old', reference: state.issue } as Decision, { ...state, decisions: [record] }), 'Current owned decision');
   policy.decisions = { acceptance: { roles: ['acceptor'], criterion: 'SCOPE', marker: 'Accept', verdicts: { positive: 'accept', negative: 'reject' }, required: 'all', kind: 'human', guidance: 'product', humanHandoff: false } };
   refusal(apply(input), 'Human decisions are reserved');
+});
+
+
+it('requires an exact published candidate for Orca decisions even without workflow prerequisites', () => {
+  const config = { ...settings(), workflow: undefined };
+  const state = canonicalState();
+  expect(requireDecisionAssignment(config, state, 'review')).toBeUndefined();
+  expect(() => requireDecisionAssignment(config, state, 'review', true)).toThrow('Current task-impl');
+  const published = canonicalState();
+  published.progress = { ...result().progress, outcomes: undefined, at: bodyTime, operationId: 'result' };
+  published.requests = [{
+    id: 'result', digest: 'a'.repeat(64),
+    publication: { pr: 17, sha: candidateSha, workCycle: 1, status: 'pending', error: null },
+  }];
+  expect(requireDecisionAssignment(config, published, 'review', true)).toBe(candidateSha);
 });

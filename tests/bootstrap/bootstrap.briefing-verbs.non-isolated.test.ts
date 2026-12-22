@@ -25,7 +25,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
         expect(output).toContain('outgoing agent runs i247 handover record');
         expect(output).toContain('Successor reads briefing, then i247 handover read');
       }
-      else expect(output).toContain('Questions go to your coordinator via t3_thread_send (thread named in your assignment); never ask the user.');
+      else expect(output).toContain('Questions go to your coordinator using the session named in your assignment; never ask the user.');
     }
     if (['implementer', 'reviewer', 'acceptor'].includes(role)) {
       for (const output of [source, renderBriefing(source)]) {
@@ -41,7 +41,7 @@ it('advertises read commands and only permitted role verbs in both briefing form
       if (role === 'coordinator') expect(output).toContain('message every agent of the task: delivered — run task-cleanup and finish');
       else {
         expect(readStartupBriefing(source).cleanup).toMatch(/^After the task is delivered: i247 task-cleanup/);
-        expect(output).toContain(`--role ${role} --session <actual-T3-thread-id> --issue N`);
+        expect(output).toContain(`--role ${role} --session <actual-session-id> --issue N`);
       }
       if (!context.decisionGuidance || output === source) {
         expect(output).toContain('pr-status-update, pr-check and task-deliver require explicit trusted ROLE and SESSION');
@@ -114,7 +114,8 @@ it('keeps command grants and supervisor sections with renamed roles and explicit
     const actual = readStartupBriefing(startupContext(renamed, after, 'example'));
     expect(actual.commands).toEqual(expected.commands);
     expect(actual.supervision).toEqual(JSON.parse(JSON.stringify(expected.supervision).replaceAll('--role supervisor', `--role ${after}`)));
-    expect(actual.communicationRules).toEqual(expected.communicationRules);
+    expect(actual.communicationRules).toEqual(expected.communicationRules.map(rule => rule.id === 'relay'
+      ? { ...rule, text: rule.text.replace('recipient for coordinator', 'recipient for dispatcher') } : rule));
     if (before === 'supervisor') {
       expect(actual.supervision?.startup.start).toContain(`--role ${after}`);
       expect(actual.supervision?.findings.command).toContain(`--role ${after}`);

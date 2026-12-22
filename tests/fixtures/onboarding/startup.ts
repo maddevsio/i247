@@ -1,13 +1,21 @@
 import { resumeOwnerStop } from '../../../src/state/resume.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { vi } from 'vitest';
 import { stringify } from 'yaml';
 import { parseConfig } from '../../../src/config/config.js';
 import { temporaryDirectory } from '../temp-directory.js';
 
+export function prepareOnboardingGit(root: string) {
+  execFileSync('git', ['init', '--quiet', root]);
+  writeFileSync(join(root, '.gitignore'), '/.state/\n/.i247/\n/.i247.snapshot/\n/.i247.recovery-original/\n');
+}
+
 export function startupFixture(initialized = true) {
   const directory = temporaryDirectory('startup-');
+  prepareOnboardingGit(directory.path);
   const state = temporaryDirectory('startup-state-');
   const input = {
     version: 1, state: { directory: state.path },
@@ -19,7 +27,15 @@ export function startupFixture(initialized = true) {
   const path = join(directory.path, 'i247.yaml');
   writeFileSync(path, stringify(input));
   const config = parseConfig(input, directory.path);
-  if (initialized) { coreStore(config).initialize(); resumeOwnerStop(config, 'owner-resume:target', 'Explicit fixture OWNER approval'); }
+  if (initialized) {
+    const store = coreStore(config);
+    store.initialize();
+    store.update((state, save) => {
+      delete state!.ownerProfiles;
+      save(state!);
+    });
+    resumeOwnerStop(config, 'owner-resume:target', 'Explicit fixture OWNER approval');
+  }
   return { ...directory, remove: () => { directory.remove(); state.remove(); }, path, root: directory.path, config };
 }
 
@@ -36,4 +52,11 @@ export function startupProbe(defaultBranch: string) {
     if (args.includes('defaultBranchRef')) return JSON.stringify({ defaultBranchRef: { name: defaultBranch } });
     return 'available';
   };
+}
+
+export function installOrcaFixture(root: string) {
+  const exe = join(root, 'orca-ide');
+  writeFileSync(exe, '', { mode: 0o700 });
+  vi.stubEnv('ORCA_CLI_COMMAND', exe);
+  return exe;
 }

@@ -133,7 +133,7 @@ function executionEvidence(facts: TaskObservation, assigned: TaskRecord, assignm
   const binding = related.findLast(item => item.record.kind === 'binding-receipt');
   const reported = related.findLast(item => item.record.kind === 'worker-progress');
   const requirementSource = reconciled!;
-  const common = { ...baseline, owner: assignment.owner, ownerRole: assignment.role, threadId: binding?.record.kind === 'binding-receipt' ? binding.record.threadId : null, cycle: assignment.workCycle,
+  const common = { ...baseline, owner: assignment.owner, ownerRole: assignment.role, threadId: binding?.record.kind === 'binding-receipt' && typeof binding.record.threadId === 'string' ? binding.record.threadId : null, cycle: assignment.workCycle,
     thread: binding?.record.kind === 'binding-receipt' ? binding.record.link : baseline.thread,
     reported: executionReport(reported, observed, expected),
     sourceTimestamp: requirementSource.timestamp,

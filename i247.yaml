@@ -291,7 +291,7 @@ scheduling:
           - delivery-waste
         condition: changed
     crd-tick:
-      backend: t3
+      backend: ade
       owner: coordinator
       enabled: true
       audience: [coordinator]

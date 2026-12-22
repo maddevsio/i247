@@ -1,22 +1,32 @@
 # Изделие 247
 
-[![Line coverage unavailable](https://github.com/maddevsio/i247/blob/coverage-report/coverage.svg?raw=true)](https://github.com/maddevsio/i247/blob/coverage-report/README.md)
+[![Downloads](https://img.shields.io/github/downloads/maddevsio/i247/total?label=Downloads&color=0074a6)](https://github.com/maddevsio/i247/releases)
+[![Coverage](https://github.com/maddevsio/i247/blob/coverage-report/coverage.svg?raw=true)](https://github.com/maddevsio/i247/blob/coverage-report/README.md)
 [![Check on main](https://github.com/maddevsio/i247/actions/workflows/check.yml/badge.svg?branch=main&event=push)](https://github.com/maddevsio/i247/actions/workflows/check.yml?query=branch%3Amain+event%3Apush)
 
-**Изделие 247** (*Izdeliye 247*, “Product No. 247”) provides portable
-configuration, plugins, sensors and CLI tools that work with T3 Code to run a
-24/7 agent factory. Together they turn approved GitHub issues into pull requests
-with tests, independent review and product acceptance. People set direction
-while agents carry the work through a visible, repeatable process.
+**Изделие 247** (*Izdeliye 247*, “Product No. 247”) provides portable project configuration, dynamic rules, sensors, plugins and CLI tools for running a 24/7 agent factory. People set direction, and agents follow a shared workflow that turns approved GitHub issues into tested pull requests with independent review and product acceptance.
+
+Supported agent development environments (ADEs) run and coordinate the agents.
 
 ## Prerequisites
 
-- Node.js 22.13 or newer and npm.
+- Node.js 22.13 or newer and npm. See the [tested runtime range](docs/runtime.md).
 - Git 2.36 or newer and GNU Make 3.81 or newer (`gmake` on macOS if needed).
 - GitHub CLI (`gh`) 2.45.0 or newer, authenticated for the target repository.
-- T3 Code with access to the target checkout and the configured agent providers
-  installed and authenticated.
 - Required CI in the target repository. [Manual CI contract](docs/manual-ci.md)
+
+For T3 workflows, install T3 Code and its CLI, grant access to the target checkout,
+and install and authenticate the configured agent providers.
+
+For Orca native-chat guidance, keep the local Orca Desktop runtime running.
+The startup Chat + Reuse and profile repair blocks expect compatibility with
+Orca Desktop 1.4.312 and newer, subject to runtime checks. They warn on stderr
+for a known older version and continue. Missing or unrecognized versions also
+proceed to the runtime checks.
+On Linux, register the Orca IDE CLI as `orca-ide` or set `ORCA_CLI_COMMAND` to
+its executable path. Run `i247 briefing --role <role>` from the native chat
+and use `i247 startup` to inspect launch readiness. Managed placement, messaging
+and schedules use the existing T3 workflows.
 
 Linux and macOS are supported natively. Use WSL on Windows.
 
@@ -29,7 +39,7 @@ curl -fsSL https://github.com/maddevsio/i247/releases/latest/download/install-i2
 ### Install a specific version
 
 ```sh
-curl -fsSL https://github.com/maddevsio/i247/releases/download/v0.1.1/install-i247.sh | bash
+curl -fsSL https://github.com/maddevsio/i247/releases/download/v0.1.3/install-i247.sh | bash
 ```
 
 Add the reported launcher directory to your PATH, then run `i247 hello` in your project.
@@ -66,7 +76,10 @@ repository you want i247 to manage. Run:
 i247 hello
 ```
 
-Follow the next action it prints. Use `i247 diagnostics` to check readiness.
+Follow the next action it prints. Use `i247 setup` to prepare and validate a
+project. Use `i247 startup` to inspect configured roles, schedules and holds.
+Pass `--config PATH` to select a specific installation. Both commands report
+guidance without applying changes or launching roles.
 The onboarding guide takes one approved issue through assignment,
 independent review, exact-candidate CI and verified delivery.
 [Quick start](docs/start.md) · [Operator onboarding](docs/onboarding.md)

@@ -1,7 +1,7 @@
 import { readContextSnapshot } from './context-reader.js';
 import { execFile } from 'node:child_process';
 import { cliCommand, nodeEnvironment } from '../../runtime/cli-command.js';
-import { observeT3Queue } from '../../runtime/t3-observe.js';
+import { observeT3Queue } from '../../ade/t3/observe.js';
 import { observationInput, type ObservationInput } from './input.js';
 import { projectThreadObservation } from './observation.js';
 

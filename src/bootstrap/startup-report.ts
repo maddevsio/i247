@@ -45,7 +45,7 @@ function verifyPlacement(config: FactoryConfig, role: string, session: string, i
     return;
   }
   const binding = resolveBinding(config, role);
-  if (binding.mismatch || binding.registered?.status !== 'registered' || binding.registered.threadId !== session) {
+  if (binding.mismatch || binding.registered?.status !== 'registered' || binding.session?.sessionId !== session) {
     throw new VerbRefusal('Startup report requires the current registered role session');
   }
 }

@@ -3,6 +3,7 @@ import type { FactoryConfig } from '../../config/config.js';
 import * as application from '../../config/application.js';
 import * as applicationState from '../../config/application-store.js';
 import * as notifications from '../../notifications/config-change.js';
+import { claimOrcaNotice, observeOrcaNotice } from '../../notifications/orca-config-change.js';
 import { adoptionReport } from '../../config/state/config-adoption.js';
 import type { CliContext } from '../input.js';
 import { scheduleStatus } from '../../schedules/schedule-observations.js';
@@ -18,12 +19,15 @@ export function applyConfig({ values, output }: CliContext, config: FactoryConfi
     return;
   }
   const store = applicationState.applicationStore(config);
-  const result = store.update((previous, save) => {
+  const state = store.update((previous, save) => {
     const state = application.reconcileApplication(config, previous);
     save(state);
     notifications.announceConfiguration(config, id, state, save);
-    return { ...application.applicationReport(id, state), adoption: adoptionReport(config), schedules: scheduleStatus(config) };
+    claimOrcaNotice(id, state, save);
+    return state;
   });
+  const observed = observeOrcaNotice(store, state);
+  const result = { ...application.applicationReport(id, observed), adoption: adoptionReport(config), schedules: scheduleStatus(config) };
   output(result, () => application.renderApplication(result) + renderScheduleHealth(result.schedules) + '\n');
 }
 

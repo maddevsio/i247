@@ -2,6 +2,7 @@ import type { CliContext } from '../input.js';
 import { readConfigForCheck } from '../config-check.js';
 import type { FactoryConfig } from '../../config/config.js';
 import { githubBindings } from './github-bindings.js';
+import { labelProvisioning } from './label-provisioning.js';
 import { profileBindings } from './profile-bindings.js';
 
 export type Binding = {
@@ -20,6 +21,7 @@ export type Binding = {
   model?: string;
   catalogStatus?: 'confirmed' | 'missing' | 'unknown';
   required?: false;
+  ownerApproval?: 'approved' | 'changed' | 'pending' | 'unrecorded';
 };
 
 const invalidBindings = 2;
@@ -48,9 +50,11 @@ export async function reportBindings(path: string, output: CliContext['output'])
   const config = readConfigForCheck(path, output);
   if (!config) return;
   const { exitCode, ...report } = await checkBindings(config);
-  output(report, () => [
+  const provisioning = labelProvisioning(config, path, report.bindings);
+  output({ ...report, ...provisioning?.json }, () => [
     `Config bindings: ${path}`,
     ...renderBindings(report.bindings),
+    ...(provisioning?.lines ?? []),
   ].join('\n') + '\n');
   if (exitCode !== 0) process.exitCode = exitCode;
 }
@@ -75,11 +79,11 @@ function renderBindings(bindings: Binding[]): string[] {
 
 function renderBinding(row: Binding): string {
   const { path, value, status, reason } = row;
-  const selection = row.kind === 'branch'
-    ? `${row.resolvedBranch ?? value}, ${row.source}`
-    : value;
+  let selection = value;
+  if (row.kind === 'branch') selection = `${row.resolvedBranch ?? value}, ${row.source}`;
+  if (row.source === 'built-in') selection = `${value}, built-in`;
   const summary = `${path} (${selection}): ${status} · ${reason}`;
-  const detail = bindingDetail(row);
+  const detail = [bindingDetail(row), row.ownerApproval && `OWNER profile approval: ${row.ownerApproval}.`].filter(Boolean).join(' ');
   return detail ? `${summary}\n  ${detail}` : summary;
 }
 
@@ -88,6 +92,7 @@ function bindingDetail(row: Binding): string | undefined {
     return `Create from ${row.suggestedBase.branch} at ${row.suggestedBase.sha}.`;
   }
   if (row.kind === 'profile') {
+    if (row.detail) return row.detail;
     return `Provider: ${row.provider}. Model: ${row.model}. Model catalog: ${row.catalogStatus}.`;
   }
   if (row.options) return `Available options: ${row.options.join(', ')}`;

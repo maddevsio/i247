@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { createRequire } from 'node:module';
+import { loadSqlite } from '../../runtime/sqlite.js';
 import { z } from 'zod';
 import { observationInput, type ObservationInput } from './input.js';
 
@@ -69,7 +69,7 @@ function snapshot(db: DatabaseSync, threadId: string): ObservationInput['context
 export function readContextSnapshot(path: string, threadId: string) {
   let db: DatabaseSync | undefined;
   try {
-    const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
+    const { DatabaseSync } = loadSqlite();
     db = new DatabaseSync(path, { readOnly: true });
     db.exec('PRAGMA query_only=ON; BEGIN');
     return { context: snapshot(db, threadId), reason: 'Provider last-reported occupancy; compaction/live occupancy unproven' };

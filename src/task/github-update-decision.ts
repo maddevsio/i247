@@ -1,3 +1,4 @@
+import { verifyOrcaWorkerWrite } from './orca-assignment.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { sha } from './github-update-input.js';
 import { z } from 'zod';
@@ -46,6 +47,7 @@ function recordDecision(config: FactoryConfig, actor: Actor, input: Extract<Deci
   const assigned = independentDecisionAssignment(settings, state, input, actor);
   const head = observations?.candidate?.pull ?? decisionPullSchema.parse(github(`repos/${settings.repository}/pulls/${input.pr}`));
   if (head.head.sha !== input.sha) throw new VerbRefusal('Decision SHA differs from actual PR head; next: Read task-status and reconcile the owned decision assignment and PR head before retrying');
+  verifyOrcaWorkerWrite(config, actor, input.issue, assigned, process.cwd(), settings.repository, input.sha);
   requireEarlierDecisions(settings, state, input.purpose, input.sha, head.base?.sha);
   if (settings.allowSharedDecisionAgent === false && state.decisions.some(d => d.sessionId === actor.sessionId && d.purpose !== input.purpose && d.sha === input.sha)) throw new VerbRefusal('Project requires separate agents for different decision purposes on the same candidate');
   state.decisions.push({ id: input.requestId, assignmentId: assigned.id, purpose: input.purpose, role: actor.role, sessionId: actor.sessionId,

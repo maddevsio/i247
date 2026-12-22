@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { coreStore } from '../../src/config/state/core-store.js';
@@ -10,7 +10,18 @@ import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import { withDeliveryMarker } from '../../src/delivery/marker.js';
 import { recordDisplacedRun } from '../../src/ci/priority-retry.js';
 import { deliveryStep } from '../../src/delivery/step-log.js';
+import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
+
+async function expectIncompleteSetup(path: string, root: string) {
+  writeFileSync(path, stringify({ ...configuration(), root, context: {}, state: { directory: '.i247' } }));
+  let route = '';
+  await runCli(['hello', '--config', path, '--format', 'json'], text => { route += text; });
+  unlinkSync(path);
+  expect(JSON.parse(route)).toMatchObject({
+    route: 'setup', checked: 'Local state has missing ignore rules or tracked files.',
+  });
+}
 
 it('reports ignore coverage before initial writes and catches tracked descendants', async () => {
   const temp = temporaryDirectory('local-ignore-');
@@ -22,7 +33,7 @@ it('reports ignore coverage before initial writes and catches tracked descendant
     writeFileSync(join(root, '.gitignore'), '/.i247/\n/.state/\n');
     git('add', '.gitignore');
     let result = '';
-    await runCli(['hello', '--config', path, '--format', 'json'], text => { result += text; });
+    await runCli(['setup', '--config', path, '--format', 'json'], text => { result += text; });
     expect(JSON.parse(result)).toMatchObject({ localState: [
       { path: '.i247', status: 'ignored' },
       { path: '.i247.snapshot', status: 'missing', pattern: '/.i247.snapshot' },
@@ -30,12 +41,13 @@ it('reports ignore coverage before initial writes and catches tracked descendant
       { path: '.state', status: 'ignored' },
     ] });
     let human = '';
-    await runCli(['hello', '--config', path], text => { human += text; });
+    await runCli(['setup', '--config', path], text => { human += text; });
     expect(human).toContain('missing; suggested ignore pattern: /.i247.snapshot');
     expect(existsSync(join(root, '.i247'))).toBe(false);
     expect(existsSync(join(root, '.state'))).toBe(false);
     expect(git('ls-files')).toBe('.gitignore\n');
     expect(git('ls-files', '--others', '--exclude-standard')).toBe('');
+    await expectIncompleteSetup(path, root);
     const config = { ...configuration(), root };
     coreStore(config).initialize();
     scheduleStore(root).save({});

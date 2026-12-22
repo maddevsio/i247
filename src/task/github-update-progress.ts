@@ -1,3 +1,4 @@
+import { verifyOrcaWorkerWrite } from './orca-assignment.js';
 import { bindTaskCheckout } from './checkout.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
@@ -21,6 +22,7 @@ export function applyWorkerUpdate(config: FactoryConfig, actor: Actor, input: Up
   authorize(config, actor, 'work.submit');
 
   const assignment = owned(state, actor);
+  if (input.action === 'start') verifyOrcaWorkerWrite(config, actor, input.issue, assignment, checkout, settings.repository);
   bindTaskCheckout(settings.repository, input.issue, assignment.id, actor, checkout, undefined);
   if (input.action === 'checkpoint' || input.action === 'start') checkpointUpdate(actor, input, state, now);
   else if (input.action === 'progress') resultUpdate(actor, input, state, settings, now);

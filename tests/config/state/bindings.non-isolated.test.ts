@@ -119,3 +119,11 @@ it('preserves existing channel records and deliberate pins while observing place
   absent.config.topology.actors = { implementer: { placement: 'delegate', parent: 'coordinator' } };
   expect(() => requireSessionPlacement(absent.config, { role: 'implementer', sessionId: 'unknown' }, '749')).toThrow('Missing current delegate placement receipt');
 });
+
+
+it('requires matching explicit role placement for a native Orca session', () => {
+  const { config } = graph();
+  const session = { backend: 'orca', sessionId: 'native', surface: 'chat' } as const;
+  expect(() => registerBinding(config, 'channel', 'different', 'Native observation', undefined, session)).toThrow('match --value');
+  expect(() => registerBinding(config, 'channel', 'native', 'Native observation', undefined, session)).toThrow('explicit role placement');
+});

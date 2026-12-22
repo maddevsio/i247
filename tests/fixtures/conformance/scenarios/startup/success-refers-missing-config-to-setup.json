@@ -1,0 +1,37 @@
+{
+  "verb": "startup",
+  "kind": "success",
+  "name": "returns a missing explicit config to setup",
+  "args": [
+    "--config",
+    "target config.yaml",
+    "--format",
+    "json"
+  ],
+  "processes": {
+    "node": [
+      {
+        "args": [
+          "--version"
+        ],
+        "stdout": "v22.13.0"
+      }
+    ]
+  },
+  "transport": [
+    {
+      "args": [
+        "auth",
+        "status"
+      ],
+      "stdout": "Authenticated fixture"
+    }
+  ],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "step": "config",
+      "next": "i247 setup --config '$ROOT/target config.yaml'"
+    }
+  }
+}

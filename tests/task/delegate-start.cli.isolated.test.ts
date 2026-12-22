@@ -1,12 +1,15 @@
+import * as orca from '../../src/ade/orca/placement.js';
+import type { Session } from '../../src/model/session.js';
+import type { BindingPlacement } from '../../src/config/state/schema.js';
 import { args, data, fixtureFile, verbState } from '../fixtures/task-verb-fixture.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { sessionBindingKey } from '../../src/config/state/bindings.js';
+import { registerBinding, sessionBindingKey } from '../../src/config/state/bindings.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import type { FactoryConfig } from '../../src/config/config.js';
-import * as host from '../../src/runtime/t3-thread.js';
+import * as host from '../../src/ade/t3/thread.js';
 import { checkpointState } from '../fixtures/github-fixture.js';
 import { runTaskVerb } from '../../src/task/verbs.js';
 import { runSynchronousCli } from '../fixtures/input/synchronous-cli.js';
@@ -18,7 +21,7 @@ const owner = ['--role', parentRole, '--session', parent];
 const assign = ['task-assign', ...project, ...owner, '--issue', task, '--target-role', role, '--target-session', child];
 const status = ['task-status', ...project, '--issue', task];
 const start = ['task-start', ...args, '--checkout', '/worker/worktree'];
-const placement = { kind: 'delegate', role, parentRole, parentThreadId: parent, task };
+const placement = { kind: 'delegate', role, parentRole, parentThreadId: parent, task } as const;
 
 const startProjectionSchema = z.looseObject({
   state: z.string(), phase: z.string(), reason: z.string(), next: z.string(), nextCommand: z.string().nullable(),
@@ -57,7 +60,7 @@ function hostThread(thread: object | Error) {
   });
 }
 
-function bind(observed: typeof placement, receiptKey = key) {
+function bind(observed: BindingPlacement & { session?: Session }, receiptKey = key) {
   return invoke(['state', 'bind', ...project, ...owner, '--key', receiptKey, '--value', child, '--text', 'Controlled T3 host receipt', '--placement', JSON.stringify(observed)]);
 }
 
@@ -159,4 +162,26 @@ it('routes confirmed placement to an operational writer when the parent lacks th
   prepare(config => { config.roles[parentRole].permissions = config.roles[parentRole].permissions.filter(permission => permission !== 'config.operational'); });
   hostThread({ threadId: child, parentThreadId: parent, relationshipToParent: 'subagent' });
   expect(assignmentReceiptSchema.parse(invoke(assign)).start).toMatchObject({ state: 'blocked', nextCommand: null, next: expect.stringContaining('role with config.operational') as unknown });
+});
+
+
+it('binds an observed Orca worker through state CLI and retains its launch identity in canonical assignment', () => {
+  const store = prepare();
+  const observe = vi.spyOn(orca, 'verifyOrcaPlacement').mockReturnValue({
+    projectId: `github:${verbState.f.config.githubReadiness!.repository}`, terminalHandle: 'terminal',
+  });
+  try {
+    registerBinding(readTrackedConfig(fixtureFile.path), parentRole, parent, 'Controlled parent chat fixture',
+      { kind: 'standalone', role: parentRole }, { backend: 'orca', sessionId: parent, surface: 'chat' });
+    expect(() => invoke(assign)).toThrow('pending dispatch');
+    const session = { backend: 'orca', sessionId: child, surface: 'terminal', launchRef: { id: 'ctx_worker', lookupId: 'task_worker' } } as const;
+    bind({ ...placement, kind: 'delegate', session, orca: { workCycle: 1, sha: 'a'.repeat(40), branch: 'refs/heads/worker', checkout: '/worker/worktree' } });
+    expect(invoke(['state', 'status', ...project])).toHaveProperty('bindings', expect.arrayContaining([
+      expect.objectContaining({ key, session }),
+    ]));
+    invoke(assign);
+    expect(invoke(status)).toMatchObject({ assignment: { session, workCycle: 1 }, state: 'ready' });
+    store.update((state, save) => { state!.bindings[key].status = 'stale'; save(state!); });
+    expect(invoke(status)).toMatchObject({ state: 'blocked', next: expect.stringContaining('existing Orca task and dispatch') as unknown, nextCommand: null });
+  } finally { observe.mockRestore(); }
 });

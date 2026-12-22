@@ -97,7 +97,7 @@ it('shares execution schemas, rejects forbidden/inherited identities and keeps c
     expect(()=>startupContext(config,'reviewer',role)).toThrow('Unknown project');
   }
   expect(commandHelp(config,'coordinator','task-update','example','i247.yaml').schema).toHaveProperty('input');
-  expect(commandHelp(config,'reviewer','task-decision','example','i247.yaml').command).toContain('--session <actual-T3-thread-id>');
+  expect(commandHelp(config,'reviewer','task-decision','example','i247.yaml').command).toContain('--session <actual-session-id>');
   expect(()=>commandHelp(config,'reviewer','task-update','example','i247.yaml')).toThrow('unavailable');
   expect(commandHelp(config,'reviewer','pr-status','example','i247.yaml').schema).toHaveProperty('input');
   const inventoryHelp = commandHelp(config, 'reviewer', 'github-inventory', 'example', 'i247.yaml');
@@ -135,7 +135,7 @@ it('briefs example and notetaker implementers on one project-neutral local and e
 
 it('shows graph-owned delegate profiles to the coordinating parent in text and JSON', () => {
   const config = configuration();
-  const source = startupContext(config, 'coordinator', 'example');
+  const source = startupContext(config, 'coordinator', 'example', undefined, undefined, false, { backend: 't3', sessionId: 'test-caller' });
   const launch = readStartupBriefing(source).launch;
   const rendered = renderBriefing(source);
   expect(launch).toHaveLength(3);
@@ -182,7 +182,7 @@ it.each(['factory', 'two-target'])('configures an independent supervisor profile
 });
 
 it('requires a stable delegate clientRequestId matching the full assignment alias in JSON and text briefing', () => {
-  const source = startupContext(configuration(), 'coordinator', 'example');
+  const source = startupContext(configuration(), 'coordinator', 'example', undefined, undefined, false, { backend: 't3', sessionId: 'test-caller' });
   const guidance = readStartupBriefing(source).threadTitles;
   expect(guidance).toContain('--issue N --next-alias <role>');
   expect(guidance.indexOf('task-status')).toBeLessThan(guidance.indexOf('delegate_task'));

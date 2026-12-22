@@ -1,3 +1,6 @@
+import { statusDetails, statusPlans } from '../ade/schedule-guidance.js';
+import { admitPortableOrca } from '../ade/orca/portable-schedule.js';
+import { admitOrcaSchedule } from '../ade/orca/schedule.js';
 import { renderSensorDiagnostics } from '../sensors/sensor-diagnostics.js';
 import { loadConfig } from '../config/file.js';
 import type { CliContext } from '../cli/input.js';
@@ -8,21 +11,21 @@ import { readFileSync } from 'node:fs';
 import { bindScheduleObservation, scheduleStatus } from './schedule-observations.js';
 import { renderScheduleHealth, renderSchedulerBlock } from './schedule-health.js';
 import { requireReleasedWriter } from '../task/writer-release.js';
-import { applyT3ScheduleCli } from './t3-schedule-cli.js';
+import { applyScheduleCli } from './schedule-apply.js';
 import type { FactoryConfig } from '../config/config.js';
 
 const schedulePositionals = 2;
 
 function renderStatus(result: ReturnType<typeof scheduleStatus>) {
-  const plans = result.schedules.filter(row => row.desired.backend === 't3').map(row =>
-    `${row.id}: owner ${row.desired.owner}; audience ${row.desired.audience.join(', ')}; expected ${row.expected}\nmodel input: ${row.procedure.modelInput}\n${row.procedure.steps.join('\n')}`);
-  const context = plans.length ? [`installation: ${result.installationId ?? 'unknown'}; desired revision: ${result.desiredRevision ?? 'unknown'}`] : [];
+  const { plans, context } = statusPlans(result);
   const observed = result.loop.observation;
   const runtime = observed ? [`i247 schedule loop PID ${observed.pid} · running SHA ${observed.sha ?? 'unknown'}`,
     ...(observed.firstSuccess ? [`First successful pass at ${observed.firstSuccess}`] : [])] : [];
   const failure = observed?.failure;
   const pass = failure ? [`i247 Scheduler pass failed ${failure.count} consecutive time(s) · ${failure.at} · ${failure.reason}`] : [];
-  return [renderScheduleHealth(result), ...runtime, ...pass, ...context, ...plans, ...(plans.length ? [result.hint] : [])].filter(Boolean).join('\n') + '\n';
+  const native = result.schedules.filter(row => row.desired.backend === 'ade').flatMap(row =>
+    row.observations.map(observed => `${row.id}: ${observed.backend} timer ${observed.schedulerId} · observed ${observed.observedAt}`));
+  return [renderScheduleHealth(result), ...native, ...runtime, ...pass, ...context, ...plans, ...(plans.length ? [result.hint] : [])].filter(Boolean).join('\n') + '\n';
 }
 
 function bindFromFile(config: FactoryConfig, values: CliContext['values']) {
@@ -35,12 +38,13 @@ function bindFromFile(config: FactoryConfig, values: CliContext['values']) {
 }
 
 function previewOptions(command: string, values: CliContext['values']) {
+  if (values['override-config-ade'] && command !== 'apply') throw new VerbRefusal('--override-config-ade is available only with schedule apply.');
   const focused = command === 'run' && values['dry-run'] && values.id;
   if ((values.force || values.diagnostics || values.override !== undefined) && !focused) {
     throw new VerbRefusal('--force, --diagnostics and --override require schedule run --id with --dry-run');
   }
   if (!focused) {
-    if (values.id && command !== 'apply') throw new VerbRefusal('--id requires schedule apply or schedule run --dry-run');
+    if (values.id && !['apply', 'admit'].includes(command)) throw new VerbRefusal('--id requires schedule apply or schedule run --dry-run');
     return;
   }
   return { id: focused, force: values.force === true, diagnostics: values.diagnostics === true,
@@ -78,11 +82,27 @@ function runLoopCli(config: FactoryConfig, project: string, values: CliContext['
     tick, values['dry-run'] === true, values.config, brief && (active => output(null, () => brief(active))));
 }
 
+function reportStatus(config: FactoryConfig, output: CliContext['output']) {
+  const result = scheduleStatus(config);
+  const { projected, renderDetails } = statusDetails(config, result);
+  output(projected, () => renderStatus(result) + renderDetails());
+}
+
+function admitFromCli(config: FactoryConfig, values: CliContext['values']) {
+  if (!values.id || values['input-file'] || values['dry-run'] || values['tick-seconds'] || values.project !== config.id) {
+    throw new VerbRefusal('schedule admit requires the selected installation and schedule ID');
+  }
+  if (!admitPortableOrca(config, values.id)) return admitOrcaSchedule(config, values.id);
+}
+
 export async function runScheduleCli({ values, positionals, output }: CliContext) {
-  if (!values.config || !values.project || positionals.length !== schedulePositionals || !['run', 'loop', 'status', 'bind', 'apply'].includes(positionals[1])) throw new VerbRefusal('schedule run|loop|status|bind|apply requires config and project');
+  if (!values.config || !values.project || positionals.length !== schedulePositionals || !['run', 'loop', 'status', 'bind', 'apply', 'admit'].includes(positionals[1])) throw new VerbRefusal('schedule run|loop|status|bind|apply requires config and project');
   const preview = previewOptions(positionals[1], values);
   const config = loadConfig(values.config);
-  if (positionals[1] === 'apply') return applyT3ScheduleCli(config, values, output);
+  if (positionals[1] === 'admit') {
+    return admitFromCli(config, values);
+  }
+  if (positionals[1] === 'apply') return applyScheduleCli(config, values, output);
   if (positionals[1] === 'bind') {
     const result = bindFromFile(config, values);
     output(result, () => `schedule receipt ${result.changed ? 'recorded' : 'unchanged'}; no timer was created, enabled or restarted\n`);
@@ -91,8 +111,7 @@ export async function runScheduleCli({ values, positionals, output }: CliContext
   if (values['input-file']) throw new VerbRefusal('--input-file requires schedule bind');
   if (positionals[1] === 'status') {
     if (values['tick-seconds'] || values['dry-run']) throw new VerbRefusal('schedule status observes only; no loop or execution options');
-    const result = scheduleStatus(config);
-    output(result, () => renderStatus(result));
+    reportStatus(config, output);
     return;
   }
   if (positionals[1] === 'loop') return runLoopCli(config, values.project, values, output);

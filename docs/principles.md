@@ -1,7 +1,7 @@
 # Изделие 247 (*Izdeliye 247*, "Product No. 247") principles
 
 The [Architecture decision catalog](adr/README.md) records the factory's decisions:
-[T3 and factory responsibilities](adr/active/complement-t3-code.md),
+[ADE and factory responsibilities](adr/active/support-multiple-ade-backends.md),
 [verification](adr/active/one-verification-command.md),
 [tool-enforced quality](adr/active/tool-enforced-structure.md) and
 [owned evidence and recovery](adr/active/owned-exact-revision-evidence.md).
@@ -125,8 +125,10 @@ Transport cancellation is tracked separately; the briefing points to the
 
 ## Scope boundaries
 
-GitHub issues and explicit manual reconciliation define approved scope. T3 owns
-agent execution and tick wake-ups; external timers and the foreground scheduler
+GitHub issues and explicit manual reconciliation define approved scope. The
+selected ADE supplies sessions, placement, execution, messaging and wake-ups.
+i247 supplies project configuration, roles, workflows, dynamic rules, sensors,
+plugins and transition checks. External timers and the foreground scheduler
 run sensor passes and deliver digests as scoped by
 [#441](https://github.com/maddevsio/i247/issues/441). The [quota candidate decision](adr/active/provider-quota-worker-candidates.md)
 records the shipped worker fallback. Further source integrations, model routing

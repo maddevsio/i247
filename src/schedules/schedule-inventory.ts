@@ -1,5 +1,6 @@
+import { nativeScheduleSteps } from '../ade/guidance.js';
 import { isDeepStrictEqual } from 'node:util';
-import type { ScheduleDeclaration } from '../config/schedule-config.js';
+import { orcaIntervalCron, transferSchedule, type ScheduleDeclaration } from '../config/schedule-config.js';
 import { resolveScheduleDeclarations } from '../config/validation.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { CoreState } from '../config/state/schema.js';
@@ -15,8 +16,9 @@ export type ScheduleInventoryContext = Readonly<{
   bindings: Readonly<Record<string, Binding>>;
   observations: readonly ScheduleObservation[];
   availability: 'observed' | 'unavailable';
+  planningBackend?: 't3' | 'orca';
 }>;
-type Config = Pick<FactoryConfig, 'id' | 'roles' | 'topology' | 'context' | 'scheduling' | 'sensors' | 'capacity' | 'policy' | 'language'>;
+type Config = Pick<FactoryConfig, 'id' | 'roles' | 'topology' | 'context' | 'scheduling' | 'sensors' | 'capacity' | 'policy' | 'language' | 'profiles'>;
 
 /** Accept the existing topology, binding resolver results and core observations without reading or writing them. */
 export function scheduleInventory(config: Config, declarations: unknown, context: ScheduleInventoryContext) {
@@ -25,19 +27,33 @@ export function scheduleInventory(config: Config, declarations: unknown, context
   return { project: config.id, installationId: core?.installation.id ?? null, available: context.availability === 'observed' && core?.lifecycle === 'initialized' && !core.recovery.hold,
     audience: [...new Set(Object.values(desired).flatMap(entry => [entry.owner, ...entry.audience]))],
     revision: core?.configuration.desired ?? null,
-    schedules: Object.entries(desired).map(([id, entry]) => {
+    schedules: Object.entries(desired).map(([id, declared]) => {
+      const entry = effectiveDeclaration(id, declared, context);
+      const portableBackend = context.planningBackend ?? context.bindings[entry.audience[0]]?.session?.backend;
+      const backend = entry.backend === 'ade' ? portableBackend : entry.backend;
       const observations = core ? context.observations.filter(value => value.installationId === core.installation.id
-        && value.scheduleId === id && value.backend === entry.backend) : [];
+        && value.scheduleId === id && value.backend === backend) : [];
       const completed = entry.timing.kind === 'once' && observations.some(value => isDeepStrictEqual(value.timing, entry.timing) && completedOnce(value, core!));
       const mandatory = entry.timing.kind === 'once' && observations.some(value => value.obligationId
         && core!.pending.some(pending => pending.id === value.obligationId));
       const expected = expectedScheduleState(core, entry.enabled, completed, mandatory);
-      return { id, desired: entry, expected, mandatory, expectedRevision: effectiveScheduleRevision(config, entry),
-        owner: bindingFor(entry.owner, context.bindings),
-        recipients: entry.audience.map(role => bindingFor(role, context.bindings)),
-        observations: observations.map(value => publicObservation(value, entry.audience)), procedure: procedure(entry, config),
+      return { id, desired: entry, ...(entry.backend === 'ade' && { effectiveBackend: backend ?? null }),
+        ...(entry !== declared && { declaredBackend: declared.backend }), expected, mandatory, expectedRevision: effectiveScheduleRevision(config, entry),
+        owner: bindingFor(entry.owner, context.bindings, backend),
+        recipients: entry.audience.map(role => bindingFor(role, context.bindings, backend)),
+        observations: observations.map(value => publicObservation(value, entry.audience)), procedure: procedure(entry, config, portableBackend),
       };
     }) };
+}
+
+function effectiveDeclaration(id: string, declared: ScheduleDeclaration, context: ScheduleInventoryContext) {
+  if (declared.backend === 'ade' || declared.backend === 'i247') return declared;
+  const backend = context.bindings[declared.audience[0]]?.session?.backend;
+  if (!backend || backend === declared.backend) return declared;
+  const candidate = transferSchedule(declared);
+  if (!candidate || (backend === 'orca' && !orcaIntervalCron(candidate.timing.intervalSeconds))) return declared;
+  return context.observations.some(row => row.installationId === context.core?.installation.id && row.scheduleId === id && row.backend === backend
+    && row.configAdeOverride) ? candidate : declared;
 }
 
 function expectedScheduleState(core: ScheduleInventoryContext['core'], enabled: boolean, completed: boolean, mandatory: boolean): 'unknown' | 'completed' | 'disabled' | 'stopped' | 'enabled' {
@@ -50,6 +66,7 @@ function expectedScheduleState(core: ScheduleInventoryContext['core'], enabled: 
 function publicObservation(value: ScheduleObservation, audience: readonly string[]): ScheduleObservation {
   return { installationId: value.installationId, scheduleId: value.scheduleId, backend: value.backend,
     schedulerId: value.schedulerId, observedAt: value.observedAt, source: value.source, availability: value.availability,
+    ...(value.configAdeOverride && { configAdeOverride: true as const }),
     ...(value.processInstance === undefined ? {} : { processInstance: value.processInstance }),
     ...(value.invocation === undefined ? {} : { invocation: { ...value.invocation } }),
     enabled: value.enabled, nextRunAt: value.nextRunAt, ownerSession: value.ownerSession,
@@ -67,11 +84,14 @@ function publicContents(contents: NonNullable<ScheduleObservation['contents']>):
   return { kind: 'sensors', sensors: [...contents.sensors], condition: contents.condition };
 }
 
-function bindingFor(role: string, bindings: ScheduleInventoryContext['bindings']) {
+function bindingFor(role: string, bindings: ScheduleInventoryContext['bindings'], backend: ScheduleObservation['backend'] | undefined) {
   const binding = Object.hasOwn(bindings, role) ? bindings[role] : undefined;
-  return { role, route: 'session', threadId: binding?.threadId ?? null, provenance: binding?.provenance ?? 'unresolved',
-    mismatch: binding?.mismatch ?? false, stale: binding?.registered?.status === 'stale',
-    stateAvailable: binding?.stateStatus === 'available' };
+  if (!binding) return { role, route: 'session', threadId: null, provenance: 'unresolved',
+    mismatch: false, stale: false, stateAvailable: false };
+  const session = backend === 't3' ? undefined : binding.session;
+  return { role, route: 'session', threadId: session?.sessionId ?? binding.threadId ?? null,
+    ...(session?.backend === 'orca' && { backend: session.backend }), provenance: binding.provenance,
+    mismatch: binding.mismatch, stale: binding.registered?.status === 'stale', stateAvailable: binding.stateStatus === 'available' };
 }
 
 export function completedOnce(observation: ScheduleObservation, core: NonNullable<ScheduleInventoryContext['core']>) {
@@ -81,18 +101,12 @@ export function completedOnce(observation: ScheduleObservation, core: NonNullabl
     && Number.isFinite(Date.parse(observation.completedAt)) && observation.lastAttempt?.result === 'success';
 }
 
-function procedure(entry: ScheduleDeclaration, config: Config) {
+function procedure(entry: ScheduleDeclaration, config: Config, portableBackend: ScheduleInventoryContext['planningBackend']) {
   if (entry.backend === 'i247') return { modelInput: null,
     steps: ['Use the existing i247 schedule run/loop after reconciliation; do not start a second loop.'] };
   const modelInput = entry.contents.kind === 'prompt' ? entry.contents.prompt
     : `Use configured context ${entry.contents.reference}: ${config.context[entry.contents.reference]}`;
-  return { modelInput, steps: [
-    'Observe existing T3 scheduled tasks and current recipient bindings before creating or changing anything.',
-    'If the existing task matches the recipient, cadence, prompt and enabled intent, reuse it and verify its receipt without changing it.',
-    'If one existing task needs correction, update the observed scheduledTaskId. Reconcile unresolved or duplicate bindings before creating anything.',
-    'Only after confirming there is no existing task for this schedule, use schedule_task in the verified recipient thread with bindToCurrentThread=true.',
-    'Read back actual task ID, boundThreadId, cadence, prompt, enabled and nextRunAt; register that receipt in installation state.',
-  ] };
+  return { modelInput, steps: nativeScheduleSteps(entry.backend === 'ade' ? portableBackend : entry.backend, entry.backend === 'ade') };
 }
 
 export type ScheduleInventory = ReturnType<typeof scheduleInventory>;

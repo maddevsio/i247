@@ -40,5 +40,5 @@ export function requireIgnoredStateDirectory(root: string, directory: string) {
   // Standalone stores can also run outside a Git checkout.
   if (path === undefined || !inGitCheckout(resolve(root))) return;
   const { status, pattern } = inspectIgnore(root, path, true);
-  if (status !== 'ignored') throw new VerbRefusal(`Local state directory must be ignored: ${directory} (${status}); run i247 hello to inspect Git coverage for ${pattern}`);
+  if (status !== 'ignored') throw new VerbRefusal(`Local state directory must be ignored: ${directory} (${status}); run i247 setup to inspect Git coverage for ${pattern}`);
 }

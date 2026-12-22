@@ -12,7 +12,7 @@ const finding = (status: Health, action: boolean, reason: string): Finding => ({
 
 type Writer = Pick<CoreState['guards'][string], 'pid' | 'processInstance'>;
 
-function external(row: Row) { return row.desired.backend === 't3'; }
+function external(row: Row) { return row.desired.backend !== 'i247'; }
 
 /** Classify independent timer observations and the current built-in writer's outcomes. */
 export function scheduleHealth(inventory: ScheduleInventory, now: number, writer?: Writer) {
@@ -75,6 +75,7 @@ function classify(inventory: ScheduleInventory, row: Row, now: number): Finding 
   if (new Set(active.map(value => value.schedulerId)).size > 1) return finding('duplicate', true, 'Multiple actually active scheduler bindings; reconcile without creating another task');
   if (unresolved.length > 1) return finding('unknown', false, 'Historical backend state is unresolved; explicitly observe retirement before trusting its replacement');
   const observed = unresolved[0] ?? row.observations.toSorted((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt))[0];
+  if (!observed && row.desired.backend === 'ade' && row.expected === 'disabled') return finding('disabled', false, 'Intentionally disabled');
   if (!observed) return finding('missing', true, 'No actual scheduler receipt; observe the backend and bind explicitly');
   const invalid = observationHealth(row, observed, now);
   if (invalid) return invalid;
@@ -142,7 +143,7 @@ type RenderedHealth = ReturnType<typeof scheduleHealth> & { loop?: { state: stri
 
 function sharedFinding(row: HealthRow, automatic: boolean) {
   return automatic
-    ? JSON.stringify([row.desired.backend, row.status, row.reason]) : row.id;
+    ? JSON.stringify([row.effectiveBackend ?? row.desired.backend, row.status, row.reason]) : row.id;
 }
 
 /** Automatic prose lists matching observed findings once, without inferring another underlying cause. */
@@ -154,8 +155,14 @@ export function renderScheduleHealth(health: RenderedHealth, automatic = false) 
     else groups.set(key, { ids: [row.id], row });
   }
   const lines = [...groups.values()].map(({ ids, row }) =>
-    scheduleHealthLine(ids.join(', '), row.desired.backend, row.status, automatic ? row.reason.split('; ')[0] : row.reason));
+    scheduleHealthLine(ids.join(', '), row.effectiveBackend ?? row.desired.backend, row.status, renderedReason(row, automatic)));
   return [renderSchedulerBlock(health, automatic), ...lines].filter(Boolean).join('\n');
+}
+
+function renderedReason(row: HealthRow, automatic: boolean) {
+  if (automatic) return row.reason.split('; ')[0];
+  if (row.desired.backend === 'ade' && row.current) return `${row.reason} · timer ${row.current.schedulerId}`;
+  return row.reason;
 }
 
 export function renderSchedulerBlock(health: RenderedHealth, automatic = false) {

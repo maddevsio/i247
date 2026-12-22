@@ -19,5 +19,18 @@ it('validates typed recurring/one-shot declarations without runtime IDs or shell
 it('refuses incompatible backend contents, duplicate audiences and unsupported T3 cadence', () => {
   expect(scheduleDeclarationSchema.safeParse({ ...wakeup, backend: 'i247' }).success).toBe(false);
   expect(scheduleDeclarationSchema.safeParse({ ...wakeup, audience: ['coordinator', 'coordinator'] }).success).toBe(false);
-  expect(scheduleDeclarationSchema.safeParse({ ...wakeup, timing: { kind: 'interval', intervalSeconds: 30 } }).success).toBe(false);
+  const tooShort = { ...wakeup, timing: { kind: 'interval', intervalSeconds: 30 } };
+  expect(scheduleDeclarationSchema.safeParse(tooShort).success).toBe(false);
+  expect(scheduleDeclarationSchema.safeParse({ ...tooShort, backend: 'ade' }).success).toBe(false);
+});
+
+it.each([300, 3600, 7200, 86400, 604800])('accepts exact Orca cron intervals of %s seconds', intervalSeconds => {
+  const timing = { kind: 'interval', intervalSeconds };
+  expect(scheduleDeclarationSchema.parse({ ...wakeup, backend: 'orca', timing }).timing).toEqual(timing);
+});
+
+it.each([90, 5400, 201600, 259200])('leaves interval %s portable and refuses it for explicit Orca', intervalSeconds => {
+  const timing = { kind: 'interval', intervalSeconds };
+  expect(scheduleDeclarationSchema.parse({ ...wakeup, backend: 'ade', timing }).timing).toEqual(timing);
+  expect(() => scheduleDeclarationSchema.parse({ ...wakeup, backend: 'orca', timing })).toThrow('Orca RRULE does not support interval multipliers');
 });

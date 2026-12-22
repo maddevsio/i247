@@ -1,3 +1,4 @@
+import type { Caller } from '../ade/caller.js';
 import { prettyJson } from '../output/json.js';
 import type { CliContext } from '../cli/input.js';
 import { preflightExpectations } from './expectations.js';
@@ -13,16 +14,16 @@ export function validateBriefingPlan(values: CliContext['values']) {
   if (values.section && (values['dry-run'] || values['check-plan'])) throw new VerbRefusal('briefing plan modes require the full context; omit --section');
 }
 
-export function checkBriefingPlan(context: CliContext, config: FactoryConfig) {
+export function checkBriefingPlan(context: CliContext, config: FactoryConfig, caller: Caller) {
   const { values, output } = context;
-  const expected = preflightExpectations(config, values.role!, values.project!, values.config!);
+  const expected = preflightExpectations(config, values.role!, values.project!, values.config!, caller);
   const report = checkPreflight(readChecklist(values['check-plan']!), expected);
   output({ role: values.role, ...report }, () => renderPreflightCheck(report));
 }
 
-export function renderBriefingPlan(context: CliContext, config: FactoryConfig, source: string, task: unknown, rules: string[]) {
+export function renderBriefingPlan(context: CliContext, config: FactoryConfig, source: string, task: unknown, rules: string[], caller: Caller) {
   const { values, output } = context;
-  const expected = preflightExpectations(config, values.role!, values.project!, values.config!);
+  const expected = preflightExpectations(config, values.role!, values.project!, values.config!, caller);
   const briefing: unknown = JSON.parse(source);
   const result = { role: values.role, instruction, briefing, rules, task: task ?? null, expected };
   output(result, () => `${instruction}\n\n${source}\nRole rules:\n${rules.map(rule => `rule: ${rule}`).join('\n')}\nTask stage and prerequisites:\n${prettyJson(result.task)}\nStage help and expected steps (conditional on assignment and task-status):\n${prettyJson(expected)}\n\n${instruction}\n`);

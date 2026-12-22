@@ -15,7 +15,7 @@ export function constrainCommand(command: string, schema: z.ZodObject) {
   return z.union(names.map(name => schema.extend({ [name]: (schema.shape[name] as z.ZodType).nonoptional() })));
 }
 
-function requiredAlternatives(command: string): string[] {
+export function requiredAlternatives(command: string): string[] {
   switch (command) {
     case 'review':
     case 'decide': return ['notes', 'text'];

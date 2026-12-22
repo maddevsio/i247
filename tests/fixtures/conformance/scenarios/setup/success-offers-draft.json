@@ -1,0 +1,17 @@
+{
+  "verb": "setup",
+  "kind": "success",
+  "name": "offers a draft for the selected directory",
+  "args": [
+    "--format",
+    "json"
+  ],
+  "transport": [],
+  "expected": {
+    "exit": 0,
+    "output": {
+      "route": "setup",
+      "next": "cd '$ROOT' && i247 init --draft"
+    }
+  }
+}

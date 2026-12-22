@@ -86,7 +86,7 @@ esac
   return calls;
 }
 
-function initialize(launcher: string) {
+function emptyInstallation(portableSchedule = false) {
   const config = configuration();
   for (const key of Object.keys(config.context)) config.context[key] = resolve(config.root, config.context[key]);
   for (const role of Object.values(config.roles)) {
@@ -95,15 +95,26 @@ function initialize(launcher: string) {
   config.root = consumer;
   config.githubReadiness!.testFixture = false;
   config.state.directory = join(consumer, '.i247');
-  const file = join(consumer, 'i247.yaml');
+  if (portableSchedule) config.scheduling = {
+    command: ['t3'], alias: 'fixture', threads: {},
+    schedules: { 'portable-tick': {
+      backend: 'ade', owner: 'coordinator', audience: ['coordinator'], enabled: false,
+      timing: { kind: 'interval', intervalSeconds: 60 }, contents: { kind: 'prompt', prompt: 'Check local state.' },
+      graceSeconds: 60, observationMaxAgeSeconds: 900,
+    } },
+  };
+  const file = join(consumer, 'target.yaml');
   writeFileSync(join(consumer, '.gitignore'), '/.i247/\n');
   writeFileSync(file, JSON.stringify(config));
   const actor = ['--role', 'coordinator', '--session', 'fixture-coordinator', '--config', file];
   const initialize = ['state', 'initialize', '--value', `acknowledge-unknown:${config.id}`];
+  return { actor, initialize, file };
+}
+
+function initialize(launcher: string, { actor, initialize }: ReturnType<typeof emptyInstallation>) {
   const refusal = command(launcher, ...initialize, ...actor, '--role', 'implementer');
   expect(refusal.stderr).toContain('Forbidden: config.operational');
   expect(run(launcher, ...initialize, ...actor)).toContain('State initialize: initialized');
-  return { actor, initialize, file };
 }
 
 function changeUpstream() {
@@ -126,8 +137,23 @@ it.each([
   const releases = 'https://github.com/maddevsio/i247/releases';
   const url = `${releases}/${selector}/install-i247.sh`;
   const launcher = join(root, 'bin/i247');
+  const installation = emptyInstallation();
+  const { actor, initialize: args, file } = installation;
+  run('git', 'init', '-q');
   if (streamed) {
-    expect(run('bash', '-o', 'pipefail', '-c', 'curl -fsSL "$1" | bash', 'bootstrap', url)).toContain(`Launcher: ${launcher}`);
+    const source = resolve(assets, '../package/bin/i247.mjs');
+    const refusal = command(source, ...args, ...actor);
+    expect(refusal.status).not.toBe(0);
+    expect(refusal.stderr).toContain(`Live writes require a verified release (runtime root ${root})`);
+    const printed = refusal.stderr.match(/curl -fsSL .*?(?= Then rerun)/)?.[0];
+    expect(printed).toContain(url);
+    expect(run(source, 'state', 'status', '--config', file)).toContain(printed);
+    const output = run('bash', '-o', 'pipefail', '-c', printed!);
+    expect(output).toContain(`Launcher: ${launcher}`);
+    const retry = command(source, ...args, ...actor);
+    expect(retry.stderr).toContain(`rerun the original command with '${launcher}' --config '${file}'`);
+    expect(run(source, 'state', 'status', '--config', file)).toContain(`'${launcher}' state initialize --config '${file}'`);
+    expect(run(launcher, 'state', 'status', '--config', file)).toContain(`'${launcher}' state initialize --config '${file}'`);
   } else {
     run('curl', '--output', installer, url);
     expect(run('bash', installer)).toContain(`Launcher: ${launcher}`);
@@ -135,11 +161,12 @@ it.each([
   expect(readFileSync(calls, 'utf8').trim().split('\n').slice(1)).toEqual(
     ['release.json', 'i247.tgz.sha256', 'i247.tgz'].map(name => `${releases}/download/v${version}/${name}`),
   );
-  run('git', 'init', '-q');
-  expect(run(launcher, 'hello')).toContain('next: i247 init --draft');
+  expect(run(launcher, 'hello')).toContain('next: i247 setup');
+  expect(run(launcher, 'setup')).toContain('i247 init --draft');
   expect(run(launcher, '--version').trim()).toBe(sha);
   const current = readlinkSync(join(root, 'current'));
-  const { actor, initialize: args, file } = initialize(launcher);
+  initialize(launcher, installation);
+  if (streamed) return;
   const { base, tips } = changeUpstream();
   for (const [index, tip] of tips.entries()) {
     run('git', 'update-ref', 'refs/remotes/origin/main', tip);
@@ -173,3 +200,65 @@ it('refuses replacing an active package without a configuration check', () => {
   expect(() => updatePackage(root, undefined, pin, log)).toThrow('existing runtime requires --config');
   expect(readlinkSync(join(root, 'current'))).toBe(current);
 });
+
+function pinnedTransport(repository: string, revision: string, archive: string) {
+  const bin = join(temp.path, 'pinned-transport');
+  mkdirSync(bin);
+  const git = run('which', 'git').trim();
+  const installer = join(bin, 'install-from-ref.ts');
+  writeFileSync(installer, `import { spawnSync } from 'node:child_process';
+const [, , protocol, root, config, sha] = process.argv;
+if (protocol !== '1' || sha !== process.env.I247_TEST_REVISION) process.exit(1);
+const result = spawnSync(process.execPath, [
+  process.env.I247_TEST_INSTALLER, process.env.I247_TEST_ARCHIVE,
+  sha, process.env.I247_TEST_DIGEST, process.env.I247_TEST_VERSION, root, config, 'json',
+], { stdio: 'inherit' });
+process.exit(result.status ?? 1);
+`);
+  writeFileSync(join(bin, 'git'), `#!/bin/bash
+set -eu
+if [[ "$1" == clone ]]; then
+    [[ "$*" == "clone --no-hardlinks --no-checkout -- $I247_TEST_SOURCE "* ]]
+    mkdir -p "$6/tools/package"
+    cp "$I247_TEST_PIN_INSTALLER" "$6/tools/package/install-from-ref.ts"
+    touch "$6/controlled-checkout"
+elif [[ -f controlled-checkout ]]; then
+    if [[ "$1" == checkout ]]; then
+        [[ "$*" == "checkout --detach $I247_TEST_REVISION" ]]
+    else
+        [[ "$*" == "rev-parse HEAD" ]]
+        echo "$I247_TEST_REVISION"
+    fi
+else
+    exec "$I247_TEST_GIT" "$@"
+fi
+`, { mode: 0o755 });
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  env = {
+    ...env, PATH: `${bin}:${env.PATH}`, I247_TEST_GIT: git,
+    I247_TEST_SOURCE: repository, I247_TEST_REVISION: revision, I247_TEST_ARCHIVE: archive,
+    I247_TEST_PIN_INSTALLER: installer, I247_TEST_INSTALLER: resolve('dist/runtime/package-install-main.js'),
+    I247_TEST_VERSION: version, I247_TEST_DIGEST: createHash('sha256').update(readFileSync(archive)).digest('hex'),
+  };
+}
+
+it('follows the exact checkout pin for a dev-only config before any issue or PR exists', () => {
+  const repository = resolve('.');
+  const revision = run('git', '-C', repository, 'rev-parse', 'HEAD').trim();
+  pinnedTransport(repository, revision, join(releaseFiles(revision), 'i247.tgz'));
+  run('git', 'init', '-q');
+  const installation = emptyInstallation(true);
+  const { actor, initialize: args, file } = installation;
+  const source = join(repository, 'bin/i247');
+  const main = join(repository, 'dist/main.js');
+  const refusal = command(process.execPath, main, ...args, ...actor);
+  expect(refusal.status).not.toBe(0);
+  const expected = `'${source}' update --runtime '${root}' --config '${file}' --ref ${revision} --repo '${repository}'`;
+  const printed = refusal.stderr.match(/install its package with: (.*?) Then retry/)?.[1];
+  expect(printed).toBe(expected);
+  expect(run(process.execPath, main, 'state', 'status', '--config', file)).toContain(expected);
+  const launcher = join(root, 'bin/i247');
+  run('bash', '-c', printed!);
+  expect(run(launcher, '--version').trim()).toBe(revision);
+  initialize(launcher, installation);
+}, 30000);

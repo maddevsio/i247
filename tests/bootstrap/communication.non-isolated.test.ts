@@ -1,3 +1,5 @@
+import { communicationRules } from '../../src/bootstrap/communication.js';
+import { startupInputs } from '../../src/bootstrap/project.js';
 import { renameRoles } from '../fixtures/role-capability-fixture.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,14 +15,15 @@ it('renders common and only applicable role rules in JSON and every text format'
   const config = configuration();
   renameRoles(config, { coordinator: 'dispatcher' });
   for (const role of Object.keys(config.roles)) {
-    const source = bootstrap.startupContext(config, role, 'example');
+    const source = bootstrap.startupContext(config, role, 'example', undefined, undefined, false, { backend: 't3', sessionId: 'test-caller' });
     const status = bootstrap.readStartupBriefing(source);
     const kind = role === 'dispatcher' ? 'coordinator' : role;
-    const expected = catalog.filter(rule => rule.appliesTo === 'all' || rule.appliesTo === kind);
+    const renderedRules = catalog.map(rule => ({ ...rule, text: rule.text.replace('<relay-destinations>', 'Confirm the registered recipient for dispatcher before sending.') }));
+    const expected = renderedRules.filter(rule => rule.appliesTo === 'all' || rule.appliesTo === kind);
     expect(status.communicationRules).toEqual(expected);
     const text = rendered(source);
-    for (const rule of catalog) expect(text.split(rule.text).length - 1).toBe(expected.includes(rule) ? 1 : 0);
-    for (const output of [source, text]) expect(output.split('docs/coordinator-entry.md#tool-cancellation')).toHaveLength(2);
+    for (const rule of renderedRules) expect(text.split(rule.text).length - 1).toBe(expected.includes(rule) ? 1 : 0);
+    for (const output of [source, text]) expect(output.split('docs/adr/active/contain-interrupted-thread-sends-at-the-briefing-boundary.md#decision')).toHaveLength(2);
     expect(text).toContain(`Communication languages: replies ${role === 'supervisor' ? 'ru' : 'en'}; agents en; artifacts en.`);
   }
 });
@@ -33,21 +36,19 @@ it('resolves project defaults, role replies and agent-channel overrides independ
   config.roles.implementer.agentLanguage = 'pt-BR';
   config.roles.reviewer.language = 'ru';
   for (const [role, replies, agents] of [['implementer', 'de', 'pt-BR'], ['reviewer', 'ru', 'ru'], ['acceptor', 'fr', 'fr']]) {
-    const source = bootstrap.startupContext(validatedConfig(config), role, 'example');
-    expect(JSON.parse(source) as unknown).toHaveProperty('communicationLanguages', { replies, agents, artifacts: 'fr' });
-    expect(rendered(source)).toContain(`Communication languages: replies ${replies}; agents ${agents}; artifacts fr.`);
+    expect(communicationRules(startupInputs(validatedConfig(config), role, 'example')).communicationLanguages)
+      .toEqual({ replies, agents, artifacts: 'fr' });
   }
   const factory = configFiles.readTrackedConfig('tests/fixtures/factory.yaml');
   factory.operatingRules = []; // Language checks do not observe live expiry issues.
   const supervisor = 'mcp:launch:51a91f7773d646f6a7d0b59b7bade8fb994292e53b84429db664c699dbd09030';
   expect(factory.supervisor?.threadId).toBe(supervisor);
   expect(factory.deliveryAuthority?.threadId).toBe(supervisor);
+  const source = bootstrap.startupContext(factory, 'coordinator', 'i247', undefined, undefined, false);
+  expect(rendered(source)).toContain(`registered supervisor session ${supervisor}`);
   for (const role of Object.keys(factory.roles)) {
-    const source = bootstrap.startupContext(factory, role, 'i247');
-    if (role === 'coordinator') expect(rendered(source)).toContain(`threadId: ${supervisor}`);
-    expect(JSON.parse(source) as unknown).toHaveProperty('communicationLanguages', {
-      replies: role === 'supervisor' ? 'ru' : 'en', agents: 'en', artifacts: 'en',
-    });
+    expect(communicationRules(startupInputs(factory, role, 'i247')).communicationLanguages)
+      .toEqual({ replies: role === 'supervisor' ? 'ru' : 'en', agents: 'en', artifacts: 'en' });
   }
 });
 
@@ -85,7 +86,7 @@ it('keeps canonical rule text out of other documents, scripts and prompt templat
 it('installs bounded silent send recovery in every role briefing and format', () => {
   const config = configuration();
   for (const role of Object.keys(config.roles)) {
-    const source = bootstrap.startupContext(config, role, 'example');
+    const source = bootstrap.startupContext(config, role, 'example', undefined, undefined, false, { backend: 't3', sessionId: 'test-caller' });
     const hook = bootstrap.readStartupBriefing(source).communicationWorkaround;
     for (const phrase of ['stable clientRequestId on every initial t3_thread_send',
       'If the original send had no clientRequestId, never retry it; report delivery unknown',
@@ -103,9 +104,20 @@ it('derives urgent task message guidance from priority flags for every role and 
   config.priorities = ['critical', { name: 'ordinary', urgentMessages: false },
     { name: 'expedite', urgentMessages: true, rank: 50 }, { name: 'incident', urgentMessages: true, rank: 100 }];
   for (const role of Object.keys(config.roles)) {
-    const source = bootstrap.startupContext(validatedConfig(config), role, 'example');
+    const source = bootstrap.startupContext(validatedConfig(config), role, 'example', undefined, undefined, false);
     const queue = bootstrap.readStartupBriefing(source).policies.find(line => line.startsWith('steer-only-urgent:'))!;
     expect(queue).toContain('steer only for act on urgent tasks (incident, expedite)');
     expect(rendered(source).split(queue)).toHaveLength(2);
   }
+});
+
+it('reports when no workflow entry or coordinating role exists', () => {
+  const config = configuration();
+  delete config.workflow;
+  for (const role of Object.values(config.roles)) {
+    role.permissions = role.permissions.filter(permission => permission !== 'task.assign');
+  }
+  const context = startupInputs(config, 'supervisor', config.id);
+  expect(communicationRules(context).communicationRules.find(rule => rule.id === 'relay')?.text)
+    .toContain('No workflow recipient is configured.');
 });

@@ -15,7 +15,7 @@ import * as cliProgress from './progress.js';
 export function runCli(args: string[], write: (text: string) => void): void | Promise<void> {
   const context = cliInput(args, write, true);
   if (context.values.help || context.command === 'help' || context.command === undefined) {
-    if (context.values.format === 'json' && (!context.command || context.command === 'help')) context.write(JSON.stringify({ commands: help.helpCatalog(context.values) }) + '\n');
+    if (context.values.format === 'json' && (!context.command || context.command === 'help')) context.write(JSON.stringify({ onboarding: help.onboardingHelp, commands: help.helpCatalog(context.values) }) + '\n');
     else context.write(help.cliHelp(context.command, context.values));
     return;
   }

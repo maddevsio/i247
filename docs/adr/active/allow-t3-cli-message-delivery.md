@@ -25,7 +25,7 @@ superseded_by: null
 
 - Message delivery — allow external schedulers to send messages to existing T3 threads through the T3 CLI; supersede deferral only in this scope.
 - Agent launch — retain MCP `delegate_task` for agent launch; this decision does not authorize CLI agent launch.
-- Responsibilities — i247 delivers messages and work protocols; T3 owns conversations, execution and schedules ([decision](complement-t3-code.md)).
+- Responsibilities — i247 delivers messages and work protocols; T3 owns conversations, execution and schedules ([decision](../archived/complement-t3-code.md)).
 - Trial — start with one scheduler and observe its delivery before expanding.
 
 ## Why
