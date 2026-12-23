@@ -71,22 +71,12 @@ it('refuses non-transferable work or a foreign binding before suggesting native 
 it.each([
   ['ade', undefined, undefined], ['ade', 'default', undefined], ['t3', 'priority', undefined],
   ['ade', undefined, { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Europe/Moscow' }],
+  ['ade', undefined, { kind: 'cron', expression: '0 0 31 2 MON', timezone: 'Etc/UTC' }],
+  ['ade', undefined, { kind: 'cron', expression: '0 0 29 2 *', timezone: 'Etc/UTC' }],
   ['ade', undefined, { kind: 'rrule', expression: 'freq=weekly;byday=MO,WE;byhour=9;byminute=0', timezone: 'Europe/Moscow' }],
 ] as const)('recovers the same Orca timer for %s at Speed %s with calendar %j', async (backend, serviceTier, timing) => {
   const { flags, override, calendar } = await prepareOrcaTimer(backend, serviceTier, timing);
-  expect((await startup(...flags)).next).toContain(`Run now once on disabled automation ${timerId}`);
-  host.runs = [completeRun('manual')];
-  expect((await startup(...flags)).next).toContain('Observed null');
-  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier === 'priority' ? 'default' : 'priority' });
-  expect((await startup(...flags)).next).toContain('Persist the configured profile');
-  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier ?? 'default' });
-  expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, action: 'bind', session: { sessionId: session } });
-  registerBinding(fixture.config, role, session, 'fixture Orca chat', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
-  const pending = (await startup(...flags)).orcaPlan?.roles[0];
-  expect(pending?.calendar).toEqual(calendar);
-  host.briefing = [...pending!.prompt!.matchAll(/i247 (?:briefing|counterparts) [a-f0-9]{64}/g)].map(item => item[0]).join('\n');
-  expect((await startup(...flags)).next).toContain('install the YAML prompt');
-  Object.assign(host.readback, { prompt, precheck: { command: schedulePrecheck(loadConfig(fixture.path), 'tick', orca) } });
+  await prepareOrcaReceipt(flags, serviceTier, calendar);
   const record = (await startup(...flags)).next;
   expect(record).toContain(`--role ${role} --session '${session}'${override.length ? ' --override-config-ade' : ''} to record the disabled timer`);
   const receipt = await invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session, ...override], 'text');
@@ -141,6 +131,38 @@ async function prepareOrcaTimer(backend: 'ade' | 't3', serviceTier?: string,
   host.timers = [{ id: timerId, name: `i247:${installation}:${role}` }];
   host.readback.prompt = next!.split("'--prompt' '")[1].split("'. Rerun")[0].replaceAll(String.raw`'\''`, "'");
   return { flags, override, calendar };
+}
+
+it.each([true, false])('leaves a stored Orca cron with no calendar occurrence untouched (enabled: %s)', async enabled => {
+  const timezone = 'Etc/UTC';
+  const { flags, calendar } = await prepareOrcaTimer('ade', undefined, { kind: 'cron', expression: '0 0 29 2 *', timezone });
+  await prepareOrcaReceipt(flags, undefined, calendar);
+  const timing = { kind: 'cron', expression: '0 0 31 2 *', timezone };
+  configure('ade', true, { timing });
+  Object.assign(host.readback, { enabled, nextRunAt: null, rrule: timing.expression });
+  const before = structuredClone(host.readback);
+  expect((await startup()).next).toContain('no calendar occurrence for 0 0 31 2 *');
+  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session])).rejects.toThrow('readback is incomplete');
+  expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
+  expect(host.readback).toEqual(before);
+  expect(probe).not.toHaveBeenCalledWith(orca, asymmetric.arrayContaining(['automations', 'edit', timerId]), expect.anything(), expect.anything());
+});
+
+async function prepareOrcaReceipt(flags: string[], serviceTier: string | undefined,
+  calendar: { expression: string; timezone: string } | undefined) {
+  expect((await startup(...flags)).next).toContain(`Run now once on disabled automation ${timerId}`);
+  host.runs = [completeRun('manual')];
+  expect((await startup(...flags)).next).toContain('Observed null');
+  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier === 'priority' ? 'default' : 'priority' });
+  expect((await startup(...flags)).next).toContain('Persist the configured profile');
+  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier ?? 'default' });
+  expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, action: 'bind', session: { sessionId: session } });
+  registerBinding(fixture.config, role, session, 'fixture Orca chat', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
+  const pending = (await startup(...flags)).orcaPlan?.roles[0];
+  expect(pending?.calendar).toEqual(calendar);
+  host.briefing = [...pending!.prompt!.matchAll(/i247 (?:briefing|counterparts) [a-f0-9]{64}/g)].map(item => item[0]).join('\n');
+  expect((await startup(...flags)).next).toContain('install the YAML prompt');
+  Object.assign(host.readback, { prompt, precheck: { command: schedulePrecheck(loadConfig(fixture.path), 'tick', orca) } });
 }
 
 async function verifyPortableAdmission(override: string[], serviceTier: string | undefined) {

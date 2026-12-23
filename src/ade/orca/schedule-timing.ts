@@ -1,3 +1,4 @@
+import { CronExpressionParser } from 'cron-parser';
 import { orcaIntervalCron, type PortableDeclaration } from '../../config/schedule-config.js';
 
 export function orcaScheduleTiming(timing: PortableDeclaration['timing']) {
@@ -54,11 +55,26 @@ function unverifiedRecurrence(expression: string) {
 const cronDomains = Object.values({ minute: 60, hour: 24, dayOfMonth: 31, month: 12, dayOfWeek: 7 });
 const cronPart = /^(?:\*|[0-9]+|[A-Z]{3})(?:-(?:[0-9]+|[A-Z]{3}))?(?:\/([0-9]+))?$/i;
 function unverifiedCron(expression: string) {
-  return expression.trim().split(/\s+/).find((field, index) => field.split(',').some(part => {
+  const fields = expression.trim().split(/\s+/);
+  const unsupported = fields.find((field, index) => field.split(',').some(part => {
     const match = cronPart.exec(part);
     if (!match) return true;
     return match[1] !== undefined && (Number(match[1]) < 1 || Number(match[1]) > cronDomains[index]);
   }));
+  if (unsupported) return unsupported;
+  const [, , monthDay, month, weekDay] = fields;
+  // With a restricted weekday, Orca can match on that weekday even if no month day matches.
+  if (!weekDay.split(',').some(term => term.split('/')[0] === '*')) return;
+  if (!hasPossibleMonthDay(monthDay, month)) return `no calendar occurrence for ${expression}`;
+}
+
+function hasPossibleMonthDay(monthDay: string, month: string) {
+  // Check Gregorian date feasibility without applying a different parser's weekday dialect or DST rules.
+  try {
+    return CronExpressionParser.parse(`0 0 ${monthDay} ${month} *`, { currentDate: '2000-01-01T00:00:00Z', tz: 'UTC' }).hasNext();
+  } catch {
+    return false;
+  }
 }
 
 export function unverifiedOrcaRule(expression: string) {
