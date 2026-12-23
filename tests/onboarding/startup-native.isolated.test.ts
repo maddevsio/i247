@@ -142,10 +142,7 @@ it.each([true, false])('leaves a stored Orca cron with no calendar occurrence un
   Object.assign(host.readback, { enabled, nextRunAt: null, rrule: timing.expression });
   const before = structuredClone(host.readback);
   expect((await startup()).next).toContain('no calendar occurrence for 0 0 31 2 *');
-  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session])).rejects.toThrow('readback is incomplete');
-  expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
-  expect(host.readback).toEqual(before);
-  expect(probe).not.toHaveBeenCalledWith(orca, asymmetric.arrayContaining(['automations', 'edit', timerId]), expect.anything(), expect.anything());
+  await expectOrcaApplyRefusal(before, 'readback is incomplete');
 });
 
 async function prepareOrcaReceipt(flags: string[], serviceTier: string | undefined,
@@ -251,8 +248,12 @@ it('refuses to record a reused calendar timer when STOP arrives during Orca read
   Object.assign(host.readback, { enabled: true, nextRunAt: Date.parse('2026-12-23T06:00:00Z') });
   const before = structuredClone(host.readback);
   host.beforeTimerRead = () => setOwnerStop(fixture.config, 'owner-stop:target', 'controlled STOP during Orca reuse readback');
-  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session])).rejects.toThrow('STOP before recording');
+  await expectOrcaApplyRefusal(before, 'STOP before recording');
+});
+
+async function expectOrcaApplyRefusal(before: typeof host.readback, reason: string) {
+  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session])).rejects.toThrow(reason);
   expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
   expect(host.readback).toEqual(before);
   expect(probe).not.toHaveBeenCalledWith(orca, asymmetric.arrayContaining(['automations', 'edit', timerId]), expect.anything(), expect.anything());
-});
+}
