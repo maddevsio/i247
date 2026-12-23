@@ -546,7 +546,7 @@ scheduling:
       timing:
         kind: cron
         expression: '0 9 * * 1-5'
-        timezone: Europe/Moscow
+        timezone: Etc/UTC
       contents: { kind: prompt, prompt: 'Run the coordinator pass.' }
     supervisor-rrule:
       backend: ade
@@ -555,15 +555,14 @@ scheduling:
       timing:
         kind: rrule
         expression: 'FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=9;BYMINUTE=0'
-        timezone: Europe/Moscow
+        timezone: Etc/UTC
       contents: { kind: prompt, prompt: 'Run the supervisor pass.' }
 ```
 
-The examples run at 09:00, Monday through Friday for cron and Monday and
-Wednesday for RRULE. T3 Code can translate
-these rules to a fixed local time on the specified weekdays when its scheduler
-uses the requested time zone. Apply and startup report the effective
-`fixed_time` schedule. Use the existing `interval` setting for elapsed
+The examples run at 09:00 UTC, Monday through Friday for cron and Monday
+and Wednesday for RRULE. When the T3 Code scheduler uses `Etc/UTC`,
+apply and startup report a `fixed_time` schedule with `timeOfDay: "09:00"`
+and weekdays `[1, 2, 3, 4, 5]` for cron or `[1, 3]` for RRULE. Use the existing `interval` setting for elapsed
 cadences. Calendar rules outside the supported subset, including rules with
 different scheduler time zones, are refused before a timer write.
 

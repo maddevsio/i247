@@ -92,7 +92,7 @@ it.each([
   ['rrule', 'FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=9;BYMINUTE=0', [1, 3]],
   ['rrule', 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0', undefined],
 ])('creates and reads back the exact %s wall-clock schedule and retains its ID', async (kind, expression, weekdays) => {
-  const timezone = 'Europe/Moscow';
+  const timezone = 'Etc/UTC';
   configure('ade', true, { timing: { kind, expression, timezone } });
   caller('t3');
   expect(JSON.parse(await invoke(['config', 'check']))).toMatchObject({ valid: true });
@@ -100,7 +100,7 @@ it.each([
   const read = vi.mocked(observeT3ScheduleDestination);
   read.mockResolvedValueOnce(snapshot([], timezone));
   const schedule = { type: 'fixed_time' as const, timeOfDay: '09:00', ...(weekdays && { weekdays }) };
-  const observed = { ...timer, schedule, nextRunAt: '2026-12-23T06:00:00Z' };
+  const observed = { ...timer, schedule, nextRunAt: '2026-12-23T09:00:00Z' };
   vi.mocked(writeT3Schedule).mockImplementationOnce(async (_environment, request, admit) => {
     admit!();
     expect(request.tag).toBe('scheduledTasks.upsert');
@@ -134,12 +134,12 @@ const refusedRrules = {
 };
 
 it.each([
-  ...Object.entries(refusedCron).map(([expression, reason]) => ({ kind: 'cron', expression, hostZone: 'Europe/Moscow', reason })),
-  ...Object.entries(refusedRrules).map(([expression, reason]) => ({ kind: 'rrule', expression, hostZone: 'Europe/Moscow', reason })),
-  { kind: 'cron', expression: '0 9 * * 1-5', hostZone: 'UTC', reason: 'differs from scheduler time zone' },
+  ...Object.entries(refusedCron).map(([expression, reason]) => ({ kind: 'cron', expression, hostZone: 'Etc/UTC', reason })),
+  ...Object.entries(refusedRrules).map(([expression, reason]) => ({ kind: 'rrule', expression, hostZone: 'Etc/UTC', reason })),
+  { kind: 'cron', expression: '0 9 * * 1-5', hostZone: 'Europe/Berlin', reason: 'differs from scheduler time zone' },
   { kind: 'cron', expression: '0 9 * * 1-5', hostZone: 'Invalid/Zone', reason: 'Unrecognized scheduler time zone' },
 ])('refuses incompatible $kind $expression before touching the existing timer', async ({ kind, expression, hostZone, reason }) => {
-  configure('ade', true, { timing: { kind, expression, timezone: 'Europe/Moscow' } });
+  configure('ade', true, { timing: { kind, expression, timezone: 'Etc/UTC' } });
   caller('t3');
   vi.mocked(observeT3ScheduleDestination).mockResolvedValue(snapshot([timer], hostZone));
   await expect(apply()).rejects.toThrow(reason);
@@ -157,10 +157,10 @@ it.each(['Invalid/Zone', '+03:00'])('refuses a non-IANA calendar zone %s in conf
 });
 
 it('refuses to record a reused calendar timer when STOP arrives during T3 readback', async () => {
-  configure('ade', true, { timing: { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Europe/Moscow' } });
+  configure('ade', true, { timing: { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Etc/UTC' } });
   vi.mocked(observeT3ScheduleDestination).mockImplementationOnce(async () => {
     setOwnerStop(fixture.config, 'owner-stop:target', 'controlled STOP during reuse readback');
-    return snapshot([{ ...timer, schedule: { type: 'fixed_time', timeOfDay: '09:00', weekdays: [1, 2, 3, 4, 5] } }], 'Europe/Moscow');
+    return snapshot([{ ...timer, schedule: { type: 'fixed_time', timeOfDay: '09:00', weekdays: [1, 2, 3, 4, 5] } }], 'Etc/UTC');
   });
   await expect(apply()).rejects.toThrow('STOP before recording');
   expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();

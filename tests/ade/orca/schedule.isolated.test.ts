@@ -189,9 +189,9 @@ it('holds both replacement routes while work from a disabled T3 timer remains ad
 });
 
 it.each([
-  { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Europe/Moscow' },
-  { kind: 'rrule', expression: 'FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=9;BYMINUTE=0', timezone: 'Europe/Moscow' },
-  { kind: 'rrule', expression: 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0;BYSECOND=0;WKST=MO', timezone: 'Europe/Moscow' },
+  { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Etc/UTC' },
+  { kind: 'rrule', expression: 'FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=9;BYMINUTE=0', timezone: 'Etc/UTC' },
+  { kind: 'rrule', expression: 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0;BYSECOND=0;WKST=MO', timezone: 'Etc/UTC' },
 ])('passes the calendar trigger unchanged and reuses its read-back automation', async timing => {
   const { write, apply, admit, timer, commands, creations, store } = await orcaScheduleFixture();
   write({ ...native, timing });
@@ -207,7 +207,7 @@ it.each([
 it.each([true, false])('refuses native create without recording or enabling a timer (trigger diagnostic: %s)', async triggerDiagnostic => {
   const { write, apply, faults, commands, store } = await orcaScheduleFixture();
   const expression = 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0;COUNT=7';
-  write({ ...native, timing: { kind: 'rrule', expression, timezone: 'Europe/Moscow' } });
+  write({ ...native, timing: { kind: 'rrule', expression, timezone: 'Etc/UTC' } });
   faults.scheduleError = triggerDiagnostic
     ? `Invalid automation trigger: ${expression}. RRULE part "COUNT=7" is not supported.`
     : 'Unknown provider: fixture.';

@@ -169,11 +169,11 @@ it('groups matching scheduler findings once in automatic prose while retaining r
 
 it('invalidates a calendar timer receipt when the requested expression or time zone drifts', () => {
   const s = scenario('t3');
-  const timing = { kind: 'cron' as const, expression: '0 9 * * 1-5', timezone: 'Europe/Moscow' };
+  const timing = { kind: 'cron' as const, expression: '0 9 * * 1-5', timezone: 'Etc/UTC' };
   s.declaration.timing = timing;
   const observed = { ...s.observation, timing };
   expect(scheduleHealth(s.project([observed]), now).schedules[0].status).toBe('active');
-  for (const change of [{ ...timing, expression: '0 10 * * 1-5' }, { ...timing, timezone: 'UTC' }, s.observation.timing!]) {
+  for (const change of [{ ...timing, expression: '0 10 * * 1-5' }, { ...timing, timezone: 'Europe/Berlin' }, s.observation.timing!]) {
     s.declaration.timing = change;
     expect(scheduleHealth(s.project([observed]), now).schedules[0].status).toBe('pending');
   }

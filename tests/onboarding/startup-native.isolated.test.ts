@@ -70,10 +70,10 @@ it('refuses non-transferable work or a foreign binding before suggesting native 
 
 it.each([
   ['ade', undefined, undefined], ['ade', 'default', undefined], ['t3', 'priority', undefined],
-  ['ade', undefined, { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Europe/Moscow' }],
+  ['ade', undefined, { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Etc/UTC' }],
   ['ade', undefined, { kind: 'cron', expression: '0 0 31 2 MON', timezone: 'Etc/UTC' }],
   ['ade', undefined, { kind: 'cron', expression: '0 0 29 2 *', timezone: 'Etc/UTC' }],
-  ['ade', undefined, { kind: 'rrule', expression: 'freq=weekly;byday=MO,WE;byhour=9;byminute=0', timezone: 'Europe/Moscow' }],
+  ['ade', undefined, { kind: 'rrule', expression: 'freq=weekly;byday=MO,WE;byhour=9;byminute=0', timezone: 'Etc/UTC' }],
 ] as const)('recovers the same Orca timer for %s at Speed %s with calendar %j', async (backend, serviceTier, timing) => {
   const { flags, override, calendar } = await prepareOrcaTimer(backend, serviceTier, timing);
   await prepareOrcaReceipt(flags, serviceTier, calendar);
@@ -242,10 +242,10 @@ it('reports an interrupted installation before planning a portable Orca schedule
 });
 
 it('refuses to record a reused calendar timer when STOP arrives during Orca readback', async () => {
-  const timing = { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Europe/Moscow' };
+  const timing = { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Etc/UTC' };
   const { flags, calendar } = await prepareOrcaTimer('ade', undefined, timing);
   await prepareOrcaReceipt(flags, undefined, calendar);
-  Object.assign(host.readback, { enabled: true, nextRunAt: Date.parse('2026-12-23T06:00:00Z') });
+  Object.assign(host.readback, { enabled: true, nextRunAt: Date.parse('2026-12-23T09:00:00Z') });
   const before = structuredClone(host.readback);
   host.beforeTimerRead = () => setOwnerStop(fixture.config, 'owner-stop:target', 'controlled STOP during Orca reuse readback');
   await expectOrcaApplyRefusal(before, 'STOP before recording');

@@ -159,17 +159,17 @@ it.each(invalidConfigurations)('reports $step for unsupported native configurati
 });
 
 it('routes a changed calendar rule to native edit on the same Orca timer', async () => {
-  configure('ade', true, { timing: { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Europe/Moscow' } });
+  configure('ade', true, { timing: { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Etc/UTC' } });
   caller('orca');
   host.worktrees = { truncated: false, worktrees: [{ id: workspace, path: fixture.root, hostId: 'local', isArchived: false, isBare: false }] };
   const create = (await startup()).next;
   expect(create).toContain("automations create");
-  expect(create).toContain("'--trigger' '0 9 * * 1-5' '--timezone' 'Europe/Moscow'");
+  expect(create).toContain("'--trigger' '0 9 * * 1-5' '--timezone' 'Etc/UTC'");
   host.timers = [{ id: timerId, name: `i247:${coreStore(fixture.config).read()!.installation.id}:${role}` }];
   host.readback.enabled = true;
   const replacement = (await startup()).next;
   expect(replacement).toContain(`automations edit '${timerId}'`);
-  expect(replacement).toContain("'--trigger' '0 9 * * 1-5' '--timezone' 'Europe/Moscow'");
+  expect(replacement).toContain("'--trigger' '0 9 * * 1-5' '--timezone' 'Etc/UTC'");
   expect(replacement).not.toContain('--disabled');
 });
 
