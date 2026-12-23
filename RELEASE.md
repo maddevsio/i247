@@ -1,19 +1,15 @@
-Source SHA: [`242e99e`](https://github.com/maddevsio/i247/commit/242e99e4b6745d47fa3d9ee35106542829475a2f)
-Integration SHA: [`242e99e`](https://github.com/maddevsio/i247/commit/242e99e4b6745d47fa3d9ee35106542829475a2f)
+Source SHA: [`a877666`](https://github.com/maddevsio/i247/commit/a877666a246cfef3e1dc3f9697dcb5464335d2c7)
+Integration SHA: [`a877666`](https://github.com/maddevsio/i247/commit/a877666a246cfef3e1dc3f9697dcb5464335d2c7)
 
 ## Changes
 
-- Handle blank separators in paginated release CI reads ([PR #1087](https://github.com/maddevsio/i247/pull/1087), [issue #1086](https://github.com/maddevsio/i247/issues/1086), [`242e99e`](https://github.com/maddevsio/i247/commit/242e99e4b6745d47fa3d9ee35106542829475a2f))
-- Adopt GitHub App config and remove obsolete installation guidance ([PR #1083](https://github.com/maddevsio/i247/pull/1083), [issue #1082](https://github.com/maddevsio/i247/issues/1082), [`aa4553b`](https://github.com/maddevsio/i247/commit/aa4553b90b318e7a788a96de1e395f1cda6ad901))
-- Support opt-in repository-scoped GitHub App identity ([PR #1080](https://github.com/maddevsio/i247/pull/1080), [issue #1077](https://github.com/maddevsio/i247/issues/1077), [`90b542d`](https://github.com/maddevsio/i247/commit/90b542dbefc4244420a35dc722f0ac71922aafe3))
-- Recover the schedule loop after runtime activation ([PR #1079](https://github.com/maddevsio/i247/pull/1079), [issue #1075](https://github.com/maddevsio/i247/issues/1075), [`b495155`](https://github.com/maddevsio/i247/commit/b495155e8e1aea46ede39e78649dcf04d165d646))
-- Generate release notes from merged pull requests ([PR #1078](https://github.com/maddevsio/i247/pull/1078), [issue #1076](https://github.com/maddevsio/i247/issues/1076), [`15abe9a`](https://github.com/maddevsio/i247/commit/15abe9ad2a3a7f80e292aa4b6e30b786cfe1be07))
+- Prepare v0.2.1 package version fields on dev ([PR #1199](https://github.com/maddevsio/i247/pull/1199), [issue #1198](https://github.com/maddevsio/i247/issues/1198), [`a877666`](https://github.com/maddevsio/i247/commit/a877666a246cfef3e1dc3f9697dcb5464335d2c7))
+- Observe Claude quota using macOS Keychain credentials ([PR #1197](https://github.com/maddevsio/i247/pull/1197), [issue #1190](https://github.com/maddevsio/i247/issues/1190), [`dce83dd`](https://github.com/maddevsio/i247/commit/dce83dd62447c036dab45bd2f76d172a17e15b55))
+- Discover the Orca CLI on macOS ([PR #1196](https://github.com/maddevsio/i247/pull/1196), [issue #1189](https://github.com/maddevsio/i247/issues/1189), [`892e183`](https://github.com/maddevsio/i247/commit/892e183d4a0d05d2a89c82c6cd8bac50609fa991))
+- Document supported Orca schedule intervals ([PR #1195](https://github.com/maddevsio/i247/pull/1195), [issue #1187](https://github.com/maddevsio/i247/issues/1187), [`ec7ddde`](https://github.com/maddevsio/i247/commit/ec7ddde305020e64edf419f5cc06ba1ab7662571))
+- Document full Check reruns for release candidates ([PR #1193](https://github.com/maddevsio/i247/pull/1193), [issue #1186](https://github.com/maddevsio/i247/issues/1186), [`e83d78d`](https://github.com/maddevsio/i247/commit/e83d78d4ed86812342c4466efb736f04e03d333a))
+- Stabilize compact role briefing budget tests ([PR #1192](https://github.com/maddevsio/i247/pull/1192), [issue #1185](https://github.com/maddevsio/i247/issues/1185), [`8d3e820`](https://github.com/maddevsio/i247/commit/8d3e820c9091424585dc5caf67f0f1e923b94ba1))
+- Show the coordinator READY command after a backlog edit ([PR #1191](https://github.com/maddevsio/i247/pull/1191), [issue #1184](https://github.com/maddevsio/i247/issues/1184), [`af325f6`](https://github.com/maddevsio/i247/commit/af325f62852968f57ad42f6841ff81bcf3e95d05))
+- Support calendar rules on native ADE schedules ([PR #1188](https://github.com/maddevsio/i247/pull/1188), [issue #1180](https://github.com/maddevsio/i247/issues/1180), [`b9a3bf9`](https://github.com/maddevsio/i247/commit/b9a3bf9fea708e1f550356f1ee4b9f74a48a26a1))
 
-## Incompatible changes and migration
-
-- GitHub App authentication is opt-in. If you continue to use gh, no migration is required. Before switching the writer for a resource to an App, finish or reconcile outstanding publications on that resource using the previous GitHub identity. Then enable the App. Completed publication history remains readable. When adopting the new `github` block, move the full `githubReadiness` block to `github.readiness`, including `trustedApprovers` and any `bodyWriter` settings.
-
-- After updating, restart any scheduler loop started before this fix once through its stable launcher or supervisor. Verify that the replacement reports the new runtime SHA and completes a successful pass in `i247 schedule status`.
-- Rename `HARNESS_RUNTIME` to `I247_RUNTIME` in launch environments and `harnessSmoke` to `runtimeSmoke` in YAML. Keep the existing runtime directory and pointers. Replace `i247 harness-install` with `i247 install-from-source` and `i247 harness-rollback` with `i247 rollback`.
-
-Thanks to @i247-automation[bot], @blitz-1306, @puzanov for contributing to this release!
+Thanks to @i247-automation[bot], @nakylait, @blitz-1306 for contributing to this release!
