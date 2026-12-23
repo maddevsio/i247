@@ -15,7 +15,10 @@ export function orcaExecutable(env: NodeJS.ProcessEnv) {
   const override = env.ORCA_CLI_COMMAND?.trim();
   const explicit = override && !(linux && override === 'orca') ? explicitCandidates(override, onPath) : [];
   const shim = join(env.XDG_CONFIG_HOME || join(env.HOME || homedir(), '.config'), 'orca', 'linux-orca-cli-shim', 'orca-ide');
-  return [...explicit, ...onPath('orca-ide'), ...(linux ? [shim] : [])].find(executable);
+  const mac = process.platform === 'darwin'
+    ? [...onPath('orca'), '/Applications/Orca.app/Contents/Resources/bin/orca']
+    : [];
+  return [...explicit, ...onPath('orca-ide'), ...mac, ...(linux ? [shim] : [])].find(executable);
 }
 
 function explicitCandidates(override: string, onPath: (name: string) => string[]) {

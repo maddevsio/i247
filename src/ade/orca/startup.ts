@@ -25,6 +25,7 @@ type Role = { id: string; binding: ReturnType<typeof resolveBinding>; profile: F
 type Evidence = { role: string; backend: 'orca' | 't3'; profile: Role['profile']; scheduleOwner: string;
   action: 'launch' | 'reuse' | 'reconcile' | 'bind'; recordedSession?: Session; session?: Session; workspaceId?: string; automationId?: string; binding: boolean; briefing: boolean; counterparts: boolean;
   timerApply?: { id: string; owner: string; enabled: boolean };
+  calendar?: { expression: string; timezone: string };
   runs: { id: string; origin: string; sessionId: string; turn: string }[]; next?: string; prompt?: string; recurring?: string };
 
 export type OrcaStartupReport = {
@@ -125,7 +126,9 @@ function observePortableRoleTimer(ctx: Context, role: Role, row: Evidence,
   const previous = ctx.receipts.get(id);
   const timer = inspectPortableTimer({ ...ctx, cli: ctx.cliPath },
     { id, schedule, workspace: placement.workspaceId, session: role.binding.session?.sessionId, recordedTimer: previous?.schedulerId });
-  const evidence = { ...row, workspaceId: placement.workspaceId, automationId: timer.timer?.id };
+  const calendar = schedule.timing.kind !== 'interval' && timer.timer;
+  const evidence = { ...row, workspaceId: placement.workspaceId, automationId: timer.timer?.id,
+    ...(calendar && { calendar: { expression: calendar.rrule, timezone: calendar.timezone } }) };
   if (!timer.session) {
     return { ...evidence, action: timer.launch ? 'launch' : row.action, next: timer.next };
   }

@@ -24,8 +24,12 @@ throttle decisions. Missing counts/balances stay unknown; zero is an observation
 Last-known values retain their observation timestamp and unknown status, just as
 quota windows do, and do not establish current reset or credit availability.
 
-Claude reads `$CLAUDE_CONFIG_DIR/.credentials.json` (absolute directory only),
-falling back to `~/.claude/.credentials.json`. Only `claudeAiOauth.accessToken`
+Claude selects an absolute `CLAUDE_CONFIG_DIR`, or uses `~/.claude`, and reads
+`.credentials.json` in that directory first. If the file is absent on macOS,
+i247 reads the selected configuration's Claude Code Keychain item through
+`/usr/bin/security` with normal macOS authorization. Custom configurations use
+their own item. A present but unreadable or invalid file fails the observation.
+Only `claudeAiOauth.accessToken`
 and optional `expiresAt` are used. Expired credentials are reported without refresh.
 The sole HTTP destination is `https://api.anthropic.com/api/oauth/usage`; redirects
 are not followed. Flat 5h/7d and structured session/weekly usage windows are
@@ -221,8 +225,8 @@ Transient writes refuse with exit 2 and an explicit same-command retry; retries 
 
 `i247 capacity` collects subscription quotas in TypeScript by default, without Fleet or Python.
 Codex uses the local `codex app-server` account/rate-limit read endpoints; Claude uses
-read-only OAuth usage with credentials from `$CLAUDE_CONFIG_DIR/.credentials.json`
-or `~/.claude/.credentials.json`. Tokens are never refreshed, logged or cached.
+read-only OAuth usage with credentials from the selected configuration file or
+macOS Keychain item as described above. Tokens are never refreshed, logged or cached.
 Read `products[].quota` for windows, Codex banked reset counts/expiries and credit
 balances, and `observed_at`/`freshness`. Capacity observations are read-only; coordinator-only `capacity-reset` consumes banked resets through configured ordered throttle remedies (see [capacity](capacity.md)). Resets and balances in ordinary observations are display only;
 unexposed values remain unknown.

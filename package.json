@@ -1,6 +1,6 @@
 {
   "name": "i247",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -33,7 +33,9 @@
     "precheck": "node --import tsx src/quality/local-check-main.ts"
   },
   "dependencies": {
+    "cron-parser": "5.11.0",
     "graphql": "16.13.1",
+    "rrule": "2.8.1",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },

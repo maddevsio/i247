@@ -126,7 +126,9 @@ function matchesDeclaration(row: Row, observed: ScheduleObservation) {
   const desired = row.desired.timing;
   if (actual.kind === 'interval') {
     if (desired.kind !== 'interval' || actual.intervalSeconds !== desired.intervalSeconds) return false;
-  } else if (desired.kind !== 'once' || Date.parse(actual.at) !== Date.parse(desired.at)) return false;
+  } else if (actual.kind === 'once') {
+    if (desired.kind !== 'once' || Date.parse(actual.at) !== Date.parse(desired.at)) return false;
+  } else if (desired.kind !== actual.kind || actual.expression !== desired.expression || actual.timezone !== desired.timezone) return false;
   return observed.contents?.kind === 'prompt' && observed.contents.prompt === row.procedure.modelInput;
 }
 

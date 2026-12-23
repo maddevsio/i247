@@ -460,7 +460,9 @@ Orca's RRULE subset has no interval multipliers. UTC elapsed intervals
 and named-zone wall-clock triggers have different daylight-saving behavior.
 Existing `intervalSeconds` declarations continue to load. Supply one timing spelling.
 
-List the open bot chats with `orca-ide bot chats --bot BOT --environment local
+Set `ORCA_CLI` as described in the [Orca setup instructions](../README.md).
+
+List the open bot chats with `"$ORCA_CLI" bot chats --bot BOT --environment local
 --json`. Verify the exact chat ID and record the recipient using the
 [Orca role binding procedure](configuration.md#orca-role-sessions). A closed chat
 requires explicit recovery of the binding. An existing T3 pin must be resolved
@@ -475,7 +477,7 @@ before enabling.
 
 Run `i247 schedule apply --config PATH --id native-bot-test --role supervisor
 --session OWNER_SESSION` from the installed launcher. Apply uses
-`orca-ide automations create --disabled --bot BOT --runs-in chat:CHAT_ID`
+`"$ORCA_CLI" automations create --disabled --bot BOT --runs-in chat:CHAT_ID`
 with the configured prompt, UTC cadence and scheduled admission command.
 It checks `automations show` before enabling by ID. After an interrupted create,
 repeat apply only after checking `automations list` for the exact managed name
@@ -483,7 +485,7 @@ and `automations show ID` for the matching target, prompt, cadence and precheck.
 Multiple matches require operator reconciliation by ID.
 
 Use `i247 schedule status --config PATH` to obtain the automation ID, target,
-next run and last natural firing. Inspect `orca-ide automations runs --id ID
+next run and last natural firing. Inspect `"$ORCA_CLI" automations runs --id ID
 --environment local --json` for the scheduled run ID, chat session and outcome.
 Confirm the prompt and completed response in that chat. Without correlated chat
 evidence the role turn is unknown. Orca's direct **Run now** bypasses precheck
@@ -509,7 +511,7 @@ retain the prior identity and reconcile it before adopting a replacement.
 For the digest, run the existing `i247 schedule loop --config PATH` and inspect
 the schedule outcome. The loop evaluates sensors and sends only when the
 condition matches. Orca delivery saves the request ID when available. Use
-`orca-ide agent wait REQUEST_ID --timeout 1 --environment local --json` to inspect
+`"$ORCA_CLI" agent wait REQUEST_ID --timeout 1 --environment local --json` to inspect
 the admitted turn. Unresolved requests hold the schedule even if an audience
 role is removed or renamed. After reconciliation, a renamed role targeting the
 same Orca chat retains the prior comparison so an unchanged digest stays quiet. If the
@@ -529,3 +531,47 @@ disabled automation, then read back both settings before
 the discovery run. The automation starts its own chat. After binding, verify
 two working-prompt turns in the same chat, including a natural run. The
 managed native apply path above continues to target an exact existing bot chat.
+
+### Calendar schedules
+
+Use a calendar rule under a portable prompt schedule's `timing`, with an
+explicit IANA time zone. For example:
+
+```yaml
+scheduling:
+  command: [t3]
+  schedules:
+    weekday-cron:
+      backend: ade
+      owner: coordinator
+      audience: [coordinator]
+      timing:
+        kind: cron
+        expression: '0 9 * * 1-5'
+        timezone: Etc/UTC
+      contents: { kind: prompt, prompt: 'Run the coordinator pass.' }
+    supervisor-rrule:
+      backend: ade
+      owner: supervisor
+      audience: [supervisor]
+      timing:
+        kind: rrule
+        expression: 'FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=9;BYMINUTE=0'
+        timezone: Etc/UTC
+      contents: { kind: prompt, prompt: 'Run the supervisor pass.' }
+```
+
+The examples run at 09:00 UTC, Monday through Friday for cron and Monday
+and Wednesday for RRULE. When the T3 Code scheduler uses `Etc/UTC`,
+apply and startup report a `fixed_time` schedule with `timeOfDay: "09:00"`
+and weekdays `[1, 2, 3, 4, 5]` for cron or `[1, 3]` for RRULE. Use the existing `interval` setting for elapsed
+cadences. Calendar rules outside the supported subset, including rules with
+different scheduler time zones, are refused before a timer write.
+
+On Orca, startup passes the expression and time zone to the native automation
+command. Orca validates the rule before create or edit and reports any refused
+fields. For example, Orca v1.4.318 rejects an RRULE containing `COUNT` and
+supports hourly, daily, and weekly RRULEs within its native field limits.
+For an existing workspace timer, follow startup's same-ID reconciliation
+command and rerun startup to read back the effective rule. Use `schedule apply`
+to record the verified workspace timer.

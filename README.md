@@ -24,7 +24,13 @@ Orca Desktop 1.4.312 and newer, subject to runtime checks. They warn on stderr
 for a known older version and continue. Missing or unrecognized versions also
 proceed to the runtime checks.
 On Linux, register the Orca IDE CLI as `orca-ide` or set `ORCA_CLI_COMMAND` to
-its executable path. Run `i247 briefing --role <role>` from the native chat
+its executable path. On macOS, i247 also looks for `orca` on PATH and in
+`/Applications/Orca.app/Contents/Resources/bin/orca`.
+For the shell examples, set `ORCA_CLI` to the command you can run directly
+(`orca-ide` on Linux, `orca` on macOS when on PATH, or the absolute executable
+path, including a custom `ORCA_CLI_COMMAND` path if configured).
+
+Run `i247 briefing --role <role>` from the native chat
 and use `i247 startup` to inspect launch readiness. Managed placement, messaging
 and schedules use the existing T3 workflows.
 

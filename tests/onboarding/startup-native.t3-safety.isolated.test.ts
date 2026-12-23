@@ -1,7 +1,9 @@
 import { caller, configure, fixture, invoke, profile, prompt, role } from '../fixtures/onboarding/startup-native.js';
+import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { observeT3ScheduleDestination, writeT3Schedule } from '../../src/ade/t3/observe.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
+import { coreStore } from '../../src/config/state/core-store.js';
 import { setOwnerStop } from '../../src/state/resume.js';
 import { projectedThread } from '../fixtures/runtime/t3-transport.js';
 
@@ -11,16 +13,18 @@ const timer = {
   threadMode: 'continue' as const, schedule: { type: 'interval' as const, everyMs: 300_000 },
 };
 
-function snapshot(tasks: typeof timer[]) {
-  return { environmentId: 'local-t3', timeZone: 'UTC', kind: 't3-schedules' as const, tasks,
+type ObservedTask = Awaited<ReturnType<typeof observeT3ScheduleDestination>>['tasks'][number];
+
+function snapshot(tasks: ObservedTask[], timeZone = 'UTC') {
+  return { environmentId: 'local-t3', timeZone, kind: 't3-schedules' as const, tasks,
     thread: { ...projectedThread(threadId), projectId: timer.projectId, runtimeMode: 'auto' as const, interactionMode: 'default' as const,
       modelSelection: { instanceId: 'codex', model: profile.model, options: [
         { id: 'reasoningEffort', value: profile.effort }, { id: 'serviceTier', value: profile.options.serviceTier },
       ] } } };
 }
 
-function apply() {
-  return invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', threadId]);
+function apply(format = 'json') {
+  return invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', threadId], format);
 }
 
 beforeEach(() => {
@@ -80,5 +84,85 @@ it.each([
   expect(JSON.parse(await invoke(['startup', '--ade', 't3']))).toMatchObject({
     schedules: [{ id: 'tick', status: 'match', candidates: [{ task: observed }] }],
   });
+  expect(writeT3Schedule).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['cron', '0 9 * * 1-5', [1, 2, 3, 4, 5]],
+  ['rrule', 'FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=9;BYMINUTE=0', [1, 3]],
+  ['rrule', 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0', undefined],
+])('creates and reads back the exact %s wall-clock schedule and retains its ID', async (kind, expression, weekdays) => {
+  const timezone = 'Etc/UTC';
+  configure('ade', true, { timing: { kind, expression, timezone } });
+  caller('t3');
+  expect(JSON.parse(await invoke(['config', 'check']))).toMatchObject({ valid: true });
+
+  const read = vi.mocked(observeT3ScheduleDestination);
+  read.mockResolvedValueOnce(snapshot([], timezone));
+  const schedule = { type: 'fixed_time' as const, timeOfDay: '09:00', ...(weekdays && { weekdays }) };
+  const observed = { ...timer, schedule, nextRunAt: '2026-12-23T09:00:00Z' };
+  vi.mocked(writeT3Schedule).mockImplementationOnce(async (_environment, request, admit) => {
+    admit!();
+    expect(request.tag).toBe('scheduledTasks.upsert');
+    expect(request.payload).toMatchObject({ schedule: { ...schedule, weekdays: weekdays ?? [0, 1, 2, 3, 4, 5, 6] } });
+    observed.id = 'scheduled-task:' + (request.payload as { commandId: string }).commandId;
+    read.mockResolvedValue(snapshot([observed], timezone));
+  });
+
+  expect(JSON.parse(await apply())).toMatchObject({ action: 'created', compatibility: asymmetric.stringContaining('subset'), candidates: [{ task: { id: observed.id } }] });
+  expect(JSON.parse(await apply())).toMatchObject({ action: 'reused', candidates: [{ task: { id: observed.id } }] });
+  expect(JSON.parse(await invoke(['startup', '--ade', 't3']))).toMatchObject({
+    schedules: [{ id: 'tick', status: 'match', candidates: [{ task: { id: observed.id, schedule } }] }],
+  });
+  expect(await apply('text')).toContain('Native schedule:');
+  expect(writeT3Schedule).toHaveBeenCalledTimes(1);
+});
+
+const refusedCron = {
+  '*/15 * * * *': 'single minute and hour',
+  '0 25 * * *': 'Invalid cron rule',
+};
+const refusedRrules = {
+  'FREQ=DAILY;BYHOUR=9;BYMINUTE=0;COUNT=5': 'COUNT',
+  'FREQ=WEEKLY;BYHOUR=9;BYMINUTE=0': 'explicit BYDAY',
+  'FREQ=DAILY;BYMINUTE=0': 'one BYHOUR and BYMINUTE',
+  'FREQ=DAILY;BYHOUR=9': 'one BYHOUR and BYMINUTE',
+  'FREQ=DAILY;BYDAY=1MO;BYHOUR=9;BYMINUTE=0': 'unqualified weekdays',
+  'FREQ=DAILY;BYHOUR=24;BYMINUTE=0': 'wall-clock range',
+  'FREQ=MINUTELY;INTERVAL=15': 'INTERVAL',
+  'FREQ=DAILY;BYHOUR=9;BYMINUTE=0;BYMINUTE=1': 'repeated RRULE field',
+};
+
+it.each([
+  ...Object.entries(refusedCron).map(([expression, reason]) => ({ kind: 'cron', expression, hostZone: 'Etc/UTC', reason })),
+  ...Object.entries(refusedRrules).map(([expression, reason]) => ({ kind: 'rrule', expression, hostZone: 'Etc/UTC', reason })),
+  { kind: 'cron', expression: '0 9 * * 1-5', hostZone: 'Europe/Berlin', reason: 'differs from scheduler time zone' },
+  { kind: 'cron', expression: '0 9 * * 1-5', hostZone: 'Invalid/Zone', reason: 'Unrecognized scheduler time zone' },
+])('refuses incompatible $kind $expression before touching the existing timer', async ({ kind, expression, hostZone, reason }) => {
+  configure('ade', true, { timing: { kind, expression, timezone: 'Etc/UTC' } });
+  caller('t3');
+  vi.mocked(observeT3ScheduleDestination).mockResolvedValue(snapshot([timer], hostZone));
+  await expect(apply()).rejects.toThrow(reason);
+  expect(JSON.parse(await invoke(['startup', '--ade', 't3']))).toMatchObject({
+    schedules: [{ status: 'incompatible', next: asymmetric.stringContaining(reason) }],
+  });
+  expect(writeT3Schedule).not.toHaveBeenCalled();
+});
+
+it.each(['Invalid/Zone', '+03:00'])('refuses a non-IANA calendar zone %s in config check', async timezone => {
+  configure('ade', true, { timing: { kind: 'cron', expression: '0 9 * * 1-5', timezone } });
+  expect(JSON.parse(await invoke(['config', 'check']))).toMatchObject({ valid: false, problems: [
+    { path: 'scheduling.schedules.tick.timing.timezone', problem: 'Expected an IANA time zone' },
+  ] });
+});
+
+it('refuses to record a reused calendar timer when STOP arrives during T3 readback', async () => {
+  configure('ade', true, { timing: { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Etc/UTC' } });
+  vi.mocked(observeT3ScheduleDestination).mockImplementationOnce(async () => {
+    setOwnerStop(fixture.config, 'owner-stop:target', 'controlled STOP during reuse readback');
+    return snapshot([{ ...timer, schedule: { type: 'fixed_time', timeOfDay: '09:00', weekdays: [1, 2, 3, 4, 5] } }], 'Etc/UTC');
+  });
+  await expect(apply()).rejects.toThrow('STOP before recording');
+  expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
   expect(writeT3Schedule).not.toHaveBeenCalled();
 });

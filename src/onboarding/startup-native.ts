@@ -67,7 +67,7 @@ export function projectConfigADE(config: FactoryConfig, backend: ADE) {
     if (entry.backend === 'ade' || entry.backend === 'i247' || entry.backend === backend || !entry.enabled) return [id, entry];
     const transferred = transferSchedule(entry);
     if (!transferred) throw new VerbRefusal(`${id}: cannot transfer the ${entry.backend} binding to ${backend}. Use one standalone audience and a recurring prompt.`);
-    if (backend === 'orca' && !orcaIntervalCron(transferred.timing.intervalSeconds)) {
+    if (backend === 'orca' && transferred.timing.kind === 'interval' && !orcaIntervalCron(transferred.timing.intervalSeconds)) {
       throw new VerbRefusal(`${id}: cannot transfer to Orca. ${orcaIntervalRestriction}`);
     }
     return [id, transferred];

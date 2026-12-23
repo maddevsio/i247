@@ -28,6 +28,12 @@ export function admissionLabel(policy: FactoryConfig['policy'], requestedState: 
   return ready ? policy.taskReadyLabel : policy.taskWaitingLabel;
 }
 
+export function editAdmissionNext(result: ReturnType<typeof editStateResult>, configFlag: string, issue: number) {
+  if (result.to === 'ready') return `Coordinator may assign task #${issue}`;
+  if (result.to !== 'untriaged') return result.reason;
+  return `With ordinary gh authentication as a trusted GitHub maintainer, the coordinator runs i247 task-ready${configFlag} --role coordinator --session '<bound-coordinator-session>' --issue ${issue}`;
+}
+
 export function trustedEditGuidance(project: FactoryConfig, original: { number: number; body: string; labels: { name: string }[] },
   body: string, requestedState: string) {
   const settings = project.githubReadiness!;

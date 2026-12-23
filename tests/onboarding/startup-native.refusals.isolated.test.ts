@@ -157,3 +157,43 @@ it.each(invalidConfigurations)('reports $step for unsupported native configurati
   updateStartupConfig(test.update);
   expect(await startup('--ade', test.backend)).toMatchObject({ step: test.step, checked: asymmetric.stringContaining(test.message) });
 });
+
+it('routes a changed calendar rule to native edit on the same Orca timer', async () => {
+  configure('ade', true, { timing: { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Etc/UTC' } });
+  caller('orca');
+  host.worktrees = { truncated: false, worktrees: [{ id: workspace, path: fixture.root, hostId: 'local', isArchived: false, isBare: false }] };
+  const create = (await startup()).next;
+  expect(create).toContain("automations create");
+  expect(create).toContain("'--trigger' '0 9 * * 1-5' '--timezone' 'Etc/UTC'");
+  host.timers = [{ id: timerId, name: `i247:${coreStore(fixture.config).read()!.installation.id}:${role}` }];
+  host.readback.enabled = true;
+  const replacement = (await startup()).next;
+  expect(replacement).toContain(`automations edit '${timerId}'`);
+  expect(replacement).toContain("'--trigger' '0 9 * * 1-5' '--timezone' 'Etc/UTC'");
+  expect(replacement).not.toContain('--disabled');
+});
+
+it.each([
+  ['rrule', 'FREQ=DAILY;INTERVAL=3;BYHOUR=9;BYMINUTE=0', 'INTERVAL=3'],
+  ['cron', '*/90 * * * *', '*/90'],
+  ['cron', '0x10 9 * * *', '0x10'],
+  ['rrule', 'FREQ=DAILY;COUNT=5;BYHOUR=9;BYMINUTE=0', 'COUNT=5'],
+  ['rrule', 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0;BYHOUR=10', 'BYHOUR=10'],
+  ['rrule', 'FREQ=MONTHLY;BYHOUR=9;BYMINUTE=0', 'FREQ'],
+  ['rrule', 'FREQ=WEEKLY;BYHOUR=9;BYMINUTE=0', 'BYDAY'],
+])('keeps the timer and receipt untouched for an unverifiable legacy %s', async (kind, expression, refused) => {
+  const timing = { kind, expression, timezone: 'Etc/UTC' };
+  configure('ade', true, { timing });
+  caller('orca');
+  const store = coreStore(fixture.config);
+  host.worktrees = { truncated: false, worktrees: [{ id: workspace, path: fixture.root, hostId: 'local', isArchived: false, isBare: false }] };
+  host.timers = [{ id: timerId, name: `i247:${store.read()!.installation.id}:${role}` }];
+  Object.assign(host.readback, { enabled: true, rrule: timing.expression, timezone: timing.timezone,
+    nextRunAt: Date.parse('2026-12-22T09:00:00Z') });
+  registerBinding(fixture.config, role, session, 'verified fixture', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
+  const before = structuredClone(host.readback);
+  expect((await startup()).next).toContain(`cannot verify the requested recurrence part "${refused}"`);
+  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session])).rejects.toThrow('readback is incomplete');
+  expect(store.read()!.schedules).toBeUndefined();
+  expect(host.readback).toEqual(before);
+});
