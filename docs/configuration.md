@@ -576,8 +576,24 @@ resolve to whole seconds within the configured limits.
 | Timer owner | Content kinds | Run settings and destination |
 | --- | --- | --- |
 | `t3` | `prompt`, `context` | Native T3 timer settings and bound T3 sessions. Context references render as text. |
-| `orca` | `prompt` | One verified local bot chat with its existing agent settings. A whole-minute UTC interval must divide an hour. |
+| `orca` | `prompt` | One verified local bot chat with its existing agent settings. Each supported interval maps to one UTC cron trigger. |
 | `i247` | `sensors` | Configured sensors, `changed` or `threshold`, and digest options. The recipient can be bound in T3 or Orca. |
+
+Orca accepts whole-minute intervals that divide an hour, whole-hour intervals
+that divide a day, and a one-week interval. These YAML entries show the
+backend and timing fields of individual schedules.
+
+| Schedule fields | Native UTC cron | Runs |
+| --- | --- | --- |
+| `{backend: orca, timing: {kind: interval, interval: 15m}}` | `*/15 * * * *` | Every 15 minutes |
+| `{backend: orca, timing: {kind: interval, interval: 2h}}` | `0 */2 * * *` | Every two hours on the hour, starting at midnight UTC |
+| `{backend: orca, timing: {kind: interval, interval: 1d}}` | `0 0 * * *` | Daily at midnight UTC |
+| `{backend: orca, timing: {kind: interval, interval: 7d}}` | `0 0 * * 1` | Mondays at midnight UTC |
+
+The interval converter rejects
+`{backend: orca, timing: {kind: interval, interval: 3d}}` because a fixed
+three-day cadence cannot be expressed by one UTC cron trigger. Orca RRULE
+triggers also lack support for interval multipliers.
 
 Validate the proposed YAML on a copy with `i247 config check --config PATH`.
 Retain the previous YAML for rollback to an older runtime. The loader preserves
