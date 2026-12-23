@@ -11,6 +11,6 @@ The badge shows the minimum of statement, branch, function and line coverage. Al
 | Functions | 100% |
 | Lines | 100% |
 
-Main revision: `ff6d89aa6751178dab44c565f204170e4f85e4e1`
+Main revision: `536e968da88259852745744ef7aeafcccc2d6e92`
 
-Source: [Check report](https://github.com/maddevsio/i247/actions/runs/50912600163/attempts/3)
+Source: [Check report](https://github.com/maddevsio/i247/actions/runs/51415379389/attempts/1)
