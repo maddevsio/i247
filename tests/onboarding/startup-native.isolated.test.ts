@@ -243,3 +243,16 @@ it('reports an interrupted installation before planning a portable Orca schedule
   expect(await invoke(['diagnostics'])).toContain('Interrupted atomic write candidate');
   expect(result.orcaPlan).toBeUndefined();
 });
+
+it('refuses to record a reused calendar timer when STOP arrives during Orca readback', async () => {
+  const timing = { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Europe/Moscow' };
+  const { flags, calendar } = await prepareOrcaTimer('ade', undefined, timing);
+  await prepareOrcaReceipt(flags, undefined, calendar);
+  Object.assign(host.readback, { enabled: true, nextRunAt: Date.parse('2026-12-23T06:00:00Z') });
+  const before = structuredClone(host.readback);
+  host.beforeTimerRead = () => setOwnerStop(fixture.config, 'owner-stop:target', 'controlled STOP during Orca reuse readback');
+  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session])).rejects.toThrow('STOP before recording');
+  expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
+  expect(host.readback).toEqual(before);
+  expect(probe).not.toHaveBeenCalledWith(orca, asymmetric.arrayContaining(['automations', 'edit', timerId]), expect.anything(), expect.anything());
+});

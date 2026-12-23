@@ -3,6 +3,7 @@ import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { observeT3ScheduleDestination, writeT3Schedule } from '../../src/ade/t3/observe.js';
 import { registerBinding } from '../../src/config/state/bindings.js';
+import { coreStore } from '../../src/config/state/core-store.js';
 import { setOwnerStop } from '../../src/state/resume.js';
 import { projectedThread } from '../fixtures/runtime/t3-transport.js';
 
@@ -153,4 +154,15 @@ it.each(['Invalid/Zone', '+03:00'])('refuses a non-IANA calendar zone %s in conf
   expect(JSON.parse(await invoke(['config', 'check']))).toMatchObject({ valid: false, problems: [
     { path: 'scheduling.schedules.tick.timing.timezone', problem: 'Expected an IANA time zone' },
   ] });
+});
+
+it('refuses to record a reused calendar timer when STOP arrives during T3 readback', async () => {
+  configure('ade', true, { timing: { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Europe/Moscow' } });
+  vi.mocked(observeT3ScheduleDestination).mockImplementationOnce(async () => {
+    setOwnerStop(fixture.config, 'owner-stop:target', 'controlled STOP during reuse readback');
+    return snapshot([{ ...timer, schedule: { type: 'fixed_time', timeOfDay: '09:00', weekdays: [1, 2, 3, 4, 5] } }], 'Europe/Moscow');
+  });
+  await expect(apply()).rejects.toThrow('STOP before recording');
+  expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
+  expect(writeT3Schedule).not.toHaveBeenCalled();
 });
