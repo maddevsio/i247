@@ -27,7 +27,8 @@ try {
   mkdirSync(prefix);
   // npm install of a tarball resolves dependencies through registry metadata, even if npm ci has cached their tarballs.
   const { packages } = JSON.parse(readFileSync('package-lock.json', 'utf8'));
-  const pinned = Object.keys(packages[''].dependencies).map(name => `${name}@${packages[`node_modules/${name}`].version}`);
+  const pinned = Object.entries(packages).filter(([path, entry]) => path.startsWith('node_modules/') && !entry.dev)
+    .map(([path, entry]) => `${path.split('node_modules/').at(-1)}@${entry.version}`);
   execute('npm', ['cache', 'add', ...pinned], temp, { npm_config_offline: 'false' });
   execute('npm', ['install', '--offline', '--ignore-scripts', '--omit=dev', '--prefix', prefix, archive], temp);
   const binary = join(prefix, 'node_modules/.bin/i247');
