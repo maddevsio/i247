@@ -1,3 +1,4 @@
+import { everyWeekday, t3CalendarSchedule } from './calendar-schedule.js';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { VerbRefusal } from '../../model/verb-refusal.js';
@@ -8,7 +9,7 @@ import type { scheduleStatus } from '../../schedules/schedule-observations.js';
 type Row = ReturnType<typeof scheduleStatus>['schedules'][number];
 type Observation = Awaited<ReturnType<typeof observeT3ScheduleDestination>>;
 type Task = Observation['tasks'][number];
-type Timing = Extract<Task['schedule'], { type: 'interval' | 'once' }>;
+type Timing = Extract<Task['schedule'], { type: 'interval' | 'once' | 'fixed_time' }>;
 
 export function scheduleDestination(row: Row) {
   const [recipient, ...others] = row.recipients;
@@ -23,17 +24,18 @@ export function scheduleDestination(row: Row) {
   return recipient.threadId!;
 }
 
-function timing(row: Row): Timing {
+function timing(row: Row, timeZone: string): Timing {
   const desired = row.desired.timing;
+  if (desired.kind === 'cron' || desired.kind === 'rrule') return t3CalendarSchedule(desired, timeZone);
   return desired.kind === 'interval'
     ? { type: 'interval', everyMs: desired.intervalSeconds * millisecondsPerSecond }
     : { type: 'once', runAt: new Date(desired.at).toISOString() };
 }
 
-function parameters(project: string, row: Row, thread: Observation['thread']) {
+function parameters(project: string, row: Row, { thread, timeZone }: Observation) {
   const { id: threadId, projectId, modelSelection, runtimeMode, interactionMode } = thread;
   const title = `i247:${project}:${row.id}`;
-  const desired = { title, threadId, projectId, prompt: row.procedure.modelInput!, schedule: timing(row),
+  const desired = { title, threadId, projectId, prompt: row.procedure.modelInput!, schedule: timing(row, timeZone),
     threadMode: 'continue' as const, enabled: row.desired.enabled };
   const commandId = 'i247:' + createHash('sha256').update(JSON.stringify(desired)).digest('hex');
   return { ...desired, commandId, modelSelection, runtimeMode, interactionMode, workspaceStrategy: { type: 'root' } };
@@ -41,17 +43,23 @@ function parameters(project: string, row: Row, thread: Observation['thread']) {
 
 type Parameters = ReturnType<typeof parameters>;
 
+function sameTiming(actual: Task['schedule'], desired: Timing) {
+  if (isDeepStrictEqual(actual, desired)) return true;
+  if (actual.type === 'fixed_time' && desired.type === 'fixed_time') {
+    return actual.timeOfDay === desired.timeOfDay
+      && isDeepStrictEqual([...(actual.weekdays ?? everyWeekday)].sort(), desired.weekdays);
+  }
+  return actual.type === 'once' && desired.type === 'once' && Date.parse(actual.runAt) === Date.parse(desired.runAt);
+}
+
 function differences(task: Task, desired: Parameters) {
   const { projectId, threadId, prompt, schedule, threadMode } = desired;
-  const actualTiming = task.schedule;
-  const sameTiming = isDeepStrictEqual(actualTiming, schedule)
-    || (actualTiming.type === 'once' && schedule.type === 'once' && Date.parse(actualTiming.runAt) === Date.parse(schedule.runAt));
   return [
     task.projectId !== projectId && 'projectId',
     task.threadId !== threadId && 'threadId',
     task.prompt !== prompt && 'prompt',
     task.enabled && !desired.enabled && 'enabled',
-    !sameTiming && 'schedule',
+    !sameTiming(task.schedule, schedule) && 'schedule',
     (task.threadMode ?? 'continue') !== threadMode && 'threadMode',
   ].filter((field): field is string => typeof field === 'string');
 }
@@ -67,7 +75,7 @@ function matchesIdentity(task: Task, desired: Parameters, id: string, registered
 }
 
 export function t3SchedulePlan(project: string, row: Row, observation: Observation) {
-  const desired = parameters(project, row, observation.thread);
+  const desired = parameters(project, row, observation);
   const registered = new Set(row.observations.map(task => task.schedulerId));
   const matches = observation.tasks.filter(task => matchesIdentity(task, desired, row.id, registered));
   const candidates = matches.map(task => ({ task, differences: differences(task, desired) }));

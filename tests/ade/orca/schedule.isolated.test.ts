@@ -1,3 +1,4 @@
+import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { native, orcaScheduleFixture } from '../../fixtures/runtime/orca-schedule-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { expect, it, onTestFinished, vi } from 'vitest';
@@ -185,4 +186,32 @@ it('holds both replacement routes while work from a disabled T3 timer remains ad
   write(native);
   await apply();
   await runCli(['schedule', 'admit', '--config', file, '--id', 'trial'], output);
+});
+
+it.each([
+  { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Etc/UTC' },
+  { kind: 'rrule', expression: 'FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=9;BYMINUTE=0', timezone: 'Etc/UTC' },
+  { kind: 'rrule', expression: 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0;BYSECOND=0;WKST=MO', timezone: 'Etc/UTC' },
+])('passes the calendar trigger unchanged and reuses its read-back automation', async timing => {
+  const { write, apply, admit, timer, commands, creations, store } = await orcaScheduleFixture();
+  write({ ...native, timing });
+  await apply();
+  expect(commands.find(words => words[1] === 'create')).toEqual(asymmetric.arrayContaining(['--trigger', timing.expression, '--timezone', timing.timezone]));
+  expect(timer).toMatchObject({ rrule: timing.expression, timezone: timing.timezone, enabled: true });
+  expect(store.read()!.schedules).toHaveProperty(['["orca","trial","timer-id"]', 'timing'], timing);
+  await apply();
+  await admit();
+  expect(creations()).toBe(1);
+});
+
+it.each([true, false])('refuses native create without recording or enabling a timer (trigger diagnostic: %s)', async triggerDiagnostic => {
+  const { write, apply, faults, commands, store } = await orcaScheduleFixture();
+  const expression = 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0;COUNT=7';
+  write({ ...native, timing: { kind: 'rrule', expression, timezone: 'Etc/UTC' } });
+  faults.scheduleError = triggerDiagnostic
+    ? `Invalid automation trigger: ${expression}. RRULE part "COUNT=7" is not supported.`
+    : 'Unknown provider: fixture.';
+  await expect(apply()).rejects.toThrow(triggerDiagnostic ? faults.scheduleError : 'Orca disabled create could not be verified');
+  expect(commands.at(-1)?.slice(0, 2)).toEqual(['automations', triggerDiagnostic ? 'create' : 'list']);
+  expect(store.read()!.schedules).toBeUndefined();
 });

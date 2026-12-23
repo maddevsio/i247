@@ -2,11 +2,12 @@ import { authorize } from '../../config/authorization.js';
 import { selectedConfigSource } from '../../config/source.js';
 import { resolveBinding } from '../../config/state/bindings.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
+import { matchesOrcaTiming, orcaScheduleTiming, orcaTimingArgs, unverifiedOrcaRule } from './schedule-timing.js';
 import { schedulePrecheck } from './schedule-precheck.js';
 import { orcaScheduleExecutable } from './schedule-host.js';
 import { matchesOrcaProfile, orcaChatProfile } from './chat-profile.js';
 import type { FactoryConfig } from '../../config/config.js';
-import { orcaIntervalCron, orcaIntervalRestriction, transferSchedule, type PortableDeclaration } from '../../config/schedule-config.js';
+import { orcaIntervalRestriction, transferSchedule, type PortableDeclaration } from '../../config/schedule-config.js';
 import { coreStore } from '../../config/state/core-store.js';
 import type { CoreState, ScheduleObservation } from '../../config/state/schema.js';
 import { invocationConfigFlag } from '../../config/source.js';
@@ -69,14 +70,14 @@ function timerGuidance(ctx: Context, target: Target) {
 }
 
 export function inspectPortableTimer(ctx: Context, target: Target): Result {
-  const cron = orcaIntervalCron(target.schedule.timing.intervalSeconds);
-  if (!cron) return { next: `${target.id}: ${orcaIntervalRestriction}` };
+  const timing = orcaScheduleTiming(target.schedule.timing);
+  if (!timing) return { next: `${target.id}: ${orcaIntervalRestriction}` };
   const { host } = ctx;
   const inventory = host.inventory();
   if (!inventory) return { next: 'Verify the complete Orca automation inventory before proceeding.' };
   const guidance = timerGuidance(ctx, target);
   const matches = inventory.filter(row => row.name === guidance.name || row.id === target.recordedTimer);
-  if (!matches.length && !target.recordedTimer && !target.session) return createPortableTimer(target, guidance, cron);
+  if (!matches.length && !target.recordedTimer && !target.session) return createPortableTimer(target, guidance, timing);
   const [match] = matches;
   if (matches.length !== 1 || (target.recordedTimer && match.id !== target.recordedTimer)) {
     return { next: `${target.id}: reconcile the existing workspace automation identity before retrying startup.` };
@@ -85,13 +86,13 @@ export function inspectPortableTimer(ctx: Context, target: Target): Result {
   if (!matchesTarget(timer, match.id, target.workspace, guidance.profile.provider)) {
     return { next: `${target.id}: automation ${match.id} did not confirm the configured local workspace and provider ${guidance.profile.provider}.` };
   }
-  return inspectSavedTimer(ctx, target, timer, guidance);
+  return inspectSavedTimer(ctx, target, timer, guidance, timing);
 }
 
-function createPortableTimer(target: Target, guidance: ReturnType<typeof timerGuidance>, cron: string): Result {
+function createPortableTimer(target: Target, guidance: ReturnType<typeof timerGuidance>, timing: NonNullable<ReturnType<typeof orcaScheduleTiming>>): Result {
   const { cli, name, profile, discovery, retry } = guidance;
   const args = ['--name', name, '--workspace', `id:${target.workspace}`, '--provider', profile.provider,
-    '--trigger', cron, '--timezone', 'UTC', '--prompt', discovery];
+    ...orcaTimingArgs(timing), '--prompt', discovery];
   const command = `${quote(cli)} automations create --environment local --json --workspace-mode existing --disabled --reuse-session ${args.map(quote).join(' ')}`;
   return { launch: true, next: `With the schedule owner's authorization, create the disabled workspace timer with ${command}. Rerun ${retry} to read back its ID and Chat + Reuse settings before running it.` };
 }
@@ -100,13 +101,21 @@ function matchesTarget(timer: Timer | undefined, id: string, workspace: string, 
   return Boolean(timer && timer.id === id && timer.workspaceId === workspace && timer.workspaceMode === 'existing' && !timer.bot && timer.agentId === provider);
 }
 
-function inspectSavedTimer(ctx: Context, target: Target, timer: Timer, guidance: ReturnType<typeof timerGuidance>): Result {
+function inspectSavedTimer(ctx: Context, target: Target, timer: Timer, guidance: ReturnType<typeof timerGuidance>, timing: NonNullable<ReturnType<typeof orcaScheduleTiming>>): Result {
   const { host } = ctx;
   if (timer.surface !== 'chat' || !timer.reuseSession) return { timer, next: timer.enabled
     ? `Disable automation ${timer.id} before correcting Chat and Reuse session.`
     : workspaceTimerPatch(guidance, timer.id, host.help(['automations', 'edit'])) };
-  if (timer.rrule !== orcaIntervalCron(target.schedule.timing.intervalSeconds) || timer.timezone !== 'UTC') {
+  if (!matchesOrcaTiming(timer, timing)) {
+    if (target.schedule.timing.kind !== 'interval') {
+      const args = orcaTimingArgs(timing).map(quote).join(' ');
+      return { timer, next: `With the schedule owner's authorization, validate and reconcile the rule on the same automation with ${quote(ctx.cli)} automations edit ${quote(timer.id)} --environment local --json ${args}. Rerun ${guidance.retry} to verify readback.` };
+    }
     return { timer, next: `${target.id}: reconcile the YAML cadence and UTC timezone on the same automation ${timer.id}; reobserve before running.` };
+  }
+  if (target.schedule.timing.kind !== 'interval') {
+    const unverified = unverifiedOrcaRule(timer.rrule);
+    if (unverified) return { timer, next: `${target.id}: Orca readback cannot verify the requested recurrence part ${JSON.stringify(unverified)}. Preserve the timer and reconcile the rule.` };
   }
   const runs = host.runs(timer.id);
   if (!runs || runs.some(row => row.automationId !== timer.id)) return { timer, next: `Verify the run history for ${timer.id} before proceeding.` };
@@ -222,8 +231,9 @@ function verifyPortableAdmission(config: FactoryConfig, id: string, schedule: Po
 
 function matchingWorkingTimer(config: FactoryConfig, id: string, schedule: PortableDeclaration, receipt: ScheduleObservation,
   cli: string, timer: Timer | undefined, workspace: string, provider: string) {
-  return receipt.orcaCli === cli && receipt.acceptedRevision === effectiveScheduleRevision(config, schedule)
+  const timing = orcaScheduleTiming(schedule.timing);
+  return timing !== undefined && receipt.orcaCli === cli && receipt.acceptedRevision === effectiveScheduleRevision(config, schedule)
     && matchesTarget(timer, receipt.schedulerId, workspace, provider) && timer.enabled && timer.surface === 'chat' && timer.reuseSession
-    && timer.rrule === orcaIntervalCron(schedule.timing.intervalSeconds) && timer.timezone === 'UTC'
+    && matchesOrcaTiming(timer, timing) && (schedule.timing.kind === 'interval' || !unverifiedOrcaRule(timer.rrule))
     && timer.prompt === schedule.contents.prompt && timer.precheck?.command === schedulePrecheck(config, id, cli);
 }

@@ -101,10 +101,10 @@ async function applyPortable(config: FactoryConfig, id: string, desired: Portabl
   const target = portableTarget(config, desired, actor);
   const state = portableState(config, id, desired, target.backend);
   if (target.backend === 'orca') {
-    requireOrcaIntervalCron(desired.timing.intervalSeconds);
+    if (desired.timing.kind === 'interval') requireOrcaIntervalCron(desired.timing.intervalSeconds);
     const receipt = portableOrcaReceipt(config, state, id, desired, actor.session, target.session, orcaScheduleExecutable());
     if (!receipt) throw new VerbRefusal('Orca Workspace Automation readback is incomplete. Follow startup guidance for the same timer and reuse chat.');
-    const saved = saveObservation(config, { ...receipt, ...(actor.overridden && { configAdeOverride: true }) });
+    const saved = saveObservation(config, { ...receipt, ...(actor.overridden && { configAdeOverride: true }) }, true);
     output(saved, () => `${id}: verified Orca workspace timer ${receipt.schedulerId} · chat ${target.session}\n`);
     return;
   }
@@ -119,6 +119,6 @@ async function applyPortableT3(config: FactoryConfig, id: string, state: CoreSta
     observedAt: new Date().toISOString(), source: 'Verified T3 schedule apply readback', availability: 'observed',
     enabled: task.enabled, nextRunAt: task.nextRunAt ?? null, ownerSession: actor.session,
     recipients: Object.fromEntries(row.recipients.map(recipient => [recipient.role, recipient.threadId!])), acceptedRevision: row.expectedRevision,
-    timing: row.desired.timing, contents: row.desired.contents, ...(actor.overridden && { configAdeOverride: true }) });
+    timing: row.desired.timing, contents: row.desired.contents, ...(actor.overridden && { configAdeOverride: true }) }, true);
   output(result, () => `${result.action} · ${renderT3Schedule(result)}\n`);
 }

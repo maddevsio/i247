@@ -529,3 +529,47 @@ disabled automation, then read back both settings before
 the discovery run. The automation starts its own chat. After binding, verify
 two working-prompt turns in the same chat, including a natural run. The
 managed native apply path above continues to target an exact existing bot chat.
+
+### Calendar schedules
+
+Use a calendar rule under a portable prompt schedule's `timing`, with an
+explicit IANA time zone. For example:
+
+```yaml
+scheduling:
+  command: [t3]
+  schedules:
+    weekday-cron:
+      backend: ade
+      owner: coordinator
+      audience: [coordinator]
+      timing:
+        kind: cron
+        expression: '0 9 * * 1-5'
+        timezone: Etc/UTC
+      contents: { kind: prompt, prompt: 'Run the coordinator pass.' }
+    supervisor-rrule:
+      backend: ade
+      owner: supervisor
+      audience: [supervisor]
+      timing:
+        kind: rrule
+        expression: 'FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=9;BYMINUTE=0'
+        timezone: Etc/UTC
+      contents: { kind: prompt, prompt: 'Run the supervisor pass.' }
+```
+
+The examples run at 09:00 UTC, Monday through Friday for cron and Monday
+and Wednesday for RRULE. When the T3 Code scheduler uses `Etc/UTC`,
+apply and startup report a `fixed_time` schedule with `timeOfDay: "09:00"`
+and weekdays `[1, 2, 3, 4, 5]` for cron or `[1, 3]` for RRULE. Use the existing `interval` setting for elapsed
+cadences. Calendar rules outside the supported subset, including rules with
+different scheduler time zones, are refused before a timer write.
+
+On Orca, startup passes the expression and time zone to the native automation
+command. Orca validates the rule before create or edit and reports any refused
+fields. For example, Orca v1.4.318 rejects an RRULE containing `COUNT` and
+supports hourly, daily, and weekly RRULEs within its native field limits.
+For an existing workspace timer, follow startup's same-ID reconciliation
+command and rerun startup to read back the effective rule. Use `schedule apply`
+to record the verified workspace timer.

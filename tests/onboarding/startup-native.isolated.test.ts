@@ -69,39 +69,14 @@ it('refuses non-transferable work or a foreign binding before suggesting native 
 });
 
 it.each([
-  ['ade', undefined], ['ade', 'default'], ['t3', 'priority'],
-] as const)('recovers the same Orca timer for %s at Speed %s', async (backend, serviceTier) => {
-  configure(backend);
-  updateStartupConfig(config => {
-    config.profiles.worker = { provider: profile.provider, model: profile.model, effort: profile.effort,
-      ...(serviceTier && { options: { serviceTier } }) };
-  });
-  const override = backend === 't3' ? ['--override-config-ade'] : [];
-  const flags = backend === 't3' ? ['--ade', 'orca', ...override] : [];
-  caller('orca');
-  const prepared = await startup(...flags);
-  const next = prepared.orcaPlan?.roles[0].next;
-  expect(prepared).toMatchObject({ selectedADE: 'orca', selectedConfig: fixture.path,
-    nativeSchedules: [{ id: 'tick', declaredBackend: backend, effectiveBackend: 'orca' }, { id: 'digest', effectiveBackend: 'i247' }] });
-  expect(await invoke(['startup', ...flags], 'text')).toContain(`tick: ${backend} → orca`);
-  expect(next).toContain('automations create');
-  expect(next).toContain('*/5 * * * *');
-  expect(next).toContain(discover);
-  const installation = coreStore(fixture.config).read()!.installation.id;
-  host.timers = [{ id: timerId, name: `i247:${installation}:${role}` }];
-  host.readback.prompt = next!.split("'--prompt' '")[1].split("'. Rerun")[0].replaceAll(String.raw`'\''`, "'");
-  expect((await startup(...flags)).next).toContain(`Run now once on disabled automation ${timerId}`);
-  host.runs = [completeRun('manual')];
-  expect((await startup(...flags)).next).toContain('Observed null');
-  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier === 'priority' ? 'default' : 'priority' });
-  expect((await startup(...flags)).next).toContain('Persist the configured profile');
-  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier ?? 'default' });
-  expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, action: 'bind', session: { sessionId: session } });
-  registerBinding(fixture.config, role, session, 'fixture Orca chat', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
-  const pending = (await startup(...flags)).orcaPlan?.roles[0];
-  host.briefing = [...pending!.prompt!.matchAll(/i247 (?:briefing|counterparts) [a-f0-9]{64}/g)].map(item => item[0]).join('\n');
-  expect((await startup(...flags)).next).toContain('install the YAML prompt');
-  Object.assign(host.readback, { prompt, precheck: { command: schedulePrecheck(loadConfig(fixture.path), 'tick', orca) } });
+  ['ade', undefined, undefined], ['ade', 'default', undefined], ['t3', 'priority', undefined],
+  ['ade', undefined, { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Etc/UTC' }],
+  ['ade', undefined, { kind: 'cron', expression: '0 0 31 2 MON', timezone: 'Etc/UTC' }],
+  ['ade', undefined, { kind: 'cron', expression: '0 0 29 2 *', timezone: 'Etc/UTC' }],
+  ['ade', undefined, { kind: 'rrule', expression: 'freq=weekly;byday=MO,WE;byhour=9;byminute=0', timezone: 'Etc/UTC' }],
+] as const)('recovers the same Orca timer for %s at Speed %s with calendar %j', async (backend, serviceTier, timing) => {
+  const { flags, override, calendar } = await prepareOrcaTimer(backend, serviceTier, timing);
+  await prepareOrcaReceipt(flags, serviceTier, calendar);
   const record = (await startup(...flags)).next;
   expect(record).toContain(`--role ${role} --session '${session}'${override.length ? ' --override-config-ade' : ''} to record the disabled timer`);
   const receipt = await invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session, ...override], 'text');
@@ -120,6 +95,7 @@ it.each([
   const status = JSON.parse(await invoke(['schedule', 'status'])) as ReturnType<typeof scheduleStatus>;
   expect(status.schedules).toEqual(asymmetric.arrayContaining([asymmetric.objectContaining({ id: 'tick', effectiveBackend: 'orca', status: 'active',
     observations: [asymmetric.objectContaining({ schedulerId: timerId, contents: { kind: 'prompt', prompt } })] })]));
+  expect(probe).not.toHaveBeenCalledWith(orca, asymmetric.arrayContaining(['automations', 'edit', timerId]), expect.anything(), expect.anything());
   host.timers[0].name = 'renamed after receipt';
   const repeated = await startup('--ade', 'orca', ...override);
   expect(repeated).toMatchObject({ step: 'orca-ready', orcaPlan: { roles: [{ automationId: timerId }] } });
@@ -130,6 +106,61 @@ it.each([
   expect(changed.schedules.find(row => row.id === 'tick')?.desired.backend).toBe('t3');
   await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('skipped by current configuration');
 });
+
+async function prepareOrcaTimer(backend: 'ade' | 't3', serviceTier?: string,
+  timing?: { kind: string; expression: string; timezone: string }) {
+  configure(backend, true, timing ? { timing } : {});
+  updateStartupConfig(config => {
+    config.profiles.worker = { provider: profile.provider, model: profile.model, effort: profile.effort,
+      ...(serviceTier && { options: { serviceTier } }) };
+  });
+  const override = backend === 't3' ? ['--override-config-ade'] : [];
+  const flags = backend === 't3' ? ['--ade', 'orca', ...override] : [];
+  caller('orca');
+  const prepared = await startup(...flags);
+  const next = prepared.orcaPlan?.roles[0].next;
+  expect(prepared).toMatchObject({ selectedADE: 'orca', selectedConfig: fixture.path,
+    nativeSchedules: [{ id: 'tick', declaredBackend: backend, effectiveBackend: 'orca' }, { id: 'digest', effectiveBackend: 'i247' }] });
+  expect(await invoke(['startup', ...flags], 'text')).toContain(`tick: ${backend} → orca`);
+  expect(next).toContain('automations create');
+  expect(next).toContain(timing?.expression ?? '*/5 * * * *');
+  const calendar = timing && { expression: timing.expression.toUpperCase(), timezone: timing.timezone };
+  if (calendar) Object.assign(host.readback, { rrule: calendar.expression, timezone: calendar.timezone });
+  expect(next).toContain(discover);
+  const installation = coreStore(fixture.config).read()!.installation.id;
+  host.timers = [{ id: timerId, name: `i247:${installation}:${role}` }];
+  host.readback.prompt = next!.split("'--prompt' '")[1].split("'. Rerun")[0].replaceAll(String.raw`'\''`, "'");
+  return { flags, override, calendar };
+}
+
+it.each([true, false])('leaves a stored Orca cron with no calendar occurrence untouched (enabled: %s)', async enabled => {
+  const timezone = 'Etc/UTC';
+  const { flags, calendar } = await prepareOrcaTimer('ade', undefined, { kind: 'cron', expression: '0 0 29 2 *', timezone });
+  await prepareOrcaReceipt(flags, undefined, calendar);
+  const timing = { kind: 'cron', expression: '0 0 31 2 *', timezone };
+  configure('ade', true, { timing });
+  Object.assign(host.readback, { enabled, nextRunAt: null, rrule: timing.expression });
+  const before = structuredClone(host.readback);
+  expect((await startup()).next).toContain('no calendar occurrence for 0 0 31 2 *');
+  await expectOrcaApplyRefusal(before, 'readback is incomplete');
+});
+
+async function prepareOrcaReceipt(flags: string[], serviceTier: string | undefined,
+  calendar: { expression: string; timezone: string } | undefined) {
+  expect((await startup(...flags)).next).toContain(`Run now once on disabled automation ${timerId}`);
+  host.runs = [completeRun('manual')];
+  expect((await startup(...flags)).next).toContain('Observed null');
+  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier === 'priority' ? 'default' : 'priority' });
+  expect((await startup(...flags)).next).toContain('Persist the configured profile');
+  chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier ?? 'default' });
+  expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, action: 'bind', session: { sessionId: session } });
+  registerBinding(fixture.config, role, session, 'fixture Orca chat', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
+  const pending = (await startup(...flags)).orcaPlan?.roles[0];
+  expect(pending?.calendar).toEqual(calendar);
+  host.briefing = [...pending!.prompt!.matchAll(/i247 (?:briefing|counterparts) [a-f0-9]{64}/g)].map(item => item[0]).join('\n');
+  expect((await startup(...flags)).next).toContain('install the YAML prompt');
+  Object.assign(host.readback, { prompt, precheck: { command: schedulePrecheck(loadConfig(fixture.path), 'tick', orca) } });
+}
 
 async function verifyPortableAdmission(override: string[], serviceTier: string | undefined) {
   await invoke(['schedule', 'admit', '--id', 'tick']);
@@ -209,3 +240,20 @@ it('reports an interrupted installation before planning a portable Orca schedule
   expect(await invoke(['diagnostics'])).toContain('Interrupted atomic write candidate');
   expect(result.orcaPlan).toBeUndefined();
 });
+
+it('refuses to record a reused calendar timer when STOP arrives during Orca readback', async () => {
+  const timing = { kind: 'cron', expression: '0 9 * * 1-5', timezone: 'Etc/UTC' };
+  const { flags, calendar } = await prepareOrcaTimer('ade', undefined, timing);
+  await prepareOrcaReceipt(flags, undefined, calendar);
+  Object.assign(host.readback, { enabled: true, nextRunAt: Date.parse('2026-12-23T09:00:00Z') });
+  const before = structuredClone(host.readback);
+  host.beforeTimerRead = () => setOwnerStop(fixture.config, 'owner-stop:target', 'controlled STOP during Orca reuse readback');
+  await expectOrcaApplyRefusal(before, 'STOP before recording');
+});
+
+async function expectOrcaApplyRefusal(before: typeof host.readback, reason: string) {
+  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session])).rejects.toThrow(reason);
+  expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
+  expect(host.readback).toEqual(before);
+  expect(probe).not.toHaveBeenCalledWith(orca, asymmetric.arrayContaining(['automations', 'edit', timerId]), expect.anything(), expect.anything());
+}

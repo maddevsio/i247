@@ -37,9 +37,10 @@ function verifyProcess(receipt: ScheduleObservation) {
   if (actual.state !== 'running' || actual.identity !== receipt.processInstance) throw new VerbRefusal('Scheduler process is absent, foreign or unavailable; preserve its binding and register an unavailable/disabled observation with actual process instance');
 }
 
-export function saveObservation(config: FactoryConfig, receipt: ScheduleObservation) {
+export function saveObservation(config: FactoryConfig, receipt: ScheduleObservation, requireUnstopped = false) {
   return coreStore(config).update((state, save) => {
     if (!state || state.lifecycle !== 'initialized') throw new VerbRefusal('Initialize or restore installation state before binding a scheduler receipt');
+    if (requireUnstopped && state.stop?.active) throw new VerbRefusal('Portable schedule apply requires release of STOP before recording a scheduler receipt');
     if (receipt.installationId !== state.installation.id) throw new VerbRefusal('Foreign installation scheduler receipt refused');
     if (receipt.backend === 'i247') verifyProcess(receipt);
     const key = JSON.stringify([receipt.backend, receipt.scheduleId, receipt.schedulerId, ...(receipt.backend === 'i247' && receipt.processInstance ? [receipt.processInstance] : [])]);
