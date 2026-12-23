@@ -51,7 +51,7 @@ function effectiveDeclaration(id: string, declared: ScheduleDeclaration, context
   const backend = context.bindings[declared.audience[0]]?.session?.backend;
   if (!backend || backend === declared.backend) return declared;
   const candidate = transferSchedule(declared);
-  if (!candidate || (backend === 'orca' && !orcaIntervalCron(candidate.timing.intervalSeconds))) return declared;
+  if (!candidate || (backend === 'orca' && candidate.timing.kind === 'interval' && !orcaIntervalCron(candidate.timing.intervalSeconds))) return declared;
   return context.observations.some(row => row.installationId === context.core?.installation.id && row.scheduleId === id && row.backend === backend
     && row.configAdeOverride) ? candidate : declared;
 }

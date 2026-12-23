@@ -40,7 +40,7 @@ async function mockHost(cli: string, name: string) {
   const timer = { id: 'timer-id', name, enabled: false, rrule: '*/5 * * * *', prompt: native.contents.prompt,
     timezone: 'UTC', nextRunAt: null as number | null, precheck: { command: '' },
     bot: { botId: 'bot-id', runsIn: 'chat', chat: { sessionId: 'chat-id' } } };
-  const faults = { createLost: true, duplicate: false, paused: false, closed: false, ignoreEdit: false, badShow: false, loseCreate: false, driftOnEnable: false, lostBot: false };
+  const faults = { scheduleError: '', createLost: true, duplicate: false, paused: false, closed: false, ignoreEdit: false, badShow: false, loseCreate: false, driftOnEnable: false, lostBot: false };
   const unrelated = { id: 'unrelated', name: 'Unrelated automation' };
   let onRead: () => void = () => {};
   let created = false;
@@ -65,6 +65,12 @@ async function mockHost(cli: string, name: string) {
     if (verb === 'create') {
       expect(words).toContain('--disabled');
       expect(words).toContain('chat:chat-id');
+      if (faults.scheduleError) return { ...reply(null, 1), stdout: JSON.stringify({
+        ok: false, error: { code: 'invalid_argument', message: faults.scheduleError },
+      }) };
+      const flag = (name: string) => words[words.indexOf(name) + 1];
+      timer.rrule = flag('--trigger');
+      timer.timezone = flag('--timezone');
       timer.precheck.command = words[words.indexOf('--precheck') + 1];
       created = !faults.loseCreate;
       return faults.createLost ? reply(null, 1) : reply({ automation: timer });

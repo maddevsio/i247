@@ -13,7 +13,8 @@ import { schedulerOwnership } from '../../schedules/schedule-ownership.js';
 import { saveObservation } from '../../schedules/schedule-observations.js';
 import { scheduleStore } from '../../schedules/schedule-store.js';
 import { effectiveScheduleRevision } from '../../schedules/schedule-revision.js';
-import { createOrcaAutomation, orcaAutomation, orcaAutomations, orcaRuns, orcaScheduleExecutable, orcaTarget, setOrcaEnabled, unresolvedOrcaRun,
+import { matchesOrcaTiming, orcaScheduleTiming, orcaTimingArgs, unverifiedOrcaRule } from './schedule-timing.js';
+import { OrcaInvalidSchedule, createOrcaAutomation, orcaAutomation, orcaAutomations, orcaRuns, orcaScheduleExecutable, orcaTarget, setOrcaEnabled, unresolvedOrcaRun,
   type OrcaAutomation } from './schedule-host.js';
 
 type Settings = Extract<ScheduleDeclaration, { backend: 'orca' }>;
@@ -41,14 +42,15 @@ export function requireOrcaIntervalCron(seconds: number) {
 function desired(config: FactoryConfig, id: string, state: CoreState, settings: Settings) {
   const binding = resolveBinding(config, settings.audience[0]);
   if (binding.session?.backend !== 'orca' || binding.session.surface !== 'chat' || binding.mismatch) throw new VerbRefusal('Verify the current Orca role binding before enabling this timer');
-  const cron = requireOrcaIntervalCron(settings.timing.intervalSeconds);
+  const timing = orcaScheduleTiming(settings.timing);
+  if (!timing) throw new VerbRefusal(orcaIntervalRestriction);
   const sessionId = binding.session.sessionId;
   const cli = orcaScheduleExecutable();
-  return { name: scheduleName(state, id), cron, sessionId, bot: orcaTarget(sessionId), cli, precheck: schedulePrecheck(config, id, cli), prompt: settings.contents.prompt };
+  return { name: scheduleName(state, id), timing, calendar: settings.timing.kind !== 'interval', sessionId, bot: orcaTarget(sessionId), cli, precheck: schedulePrecheck(config, id, cli), prompt: settings.contents.prompt };
 }
 
 function matches(timer: OrcaAutomation, plan: ReturnType<typeof desired>) {
-  return timer.name === plan.name && timer.rrule === plan.cron && timer.timezone === 'UTC' &&
+  return timer.name === plan.name && matchesOrcaTiming(timer, plan.timing) && (!plan.calendar || !unverifiedOrcaRule(timer.rrule)) &&
     timer.prompt === plan.prompt && timer.bot?.botId === plan.bot.id && timer.bot.runsIn === 'chat' &&
     timer.bot.chat.sessionId === plan.sessionId && timer.precheck?.command === plan.precheck;
 }
@@ -77,8 +79,11 @@ function create(plan: ReturnType<typeof desired>, state: CoreState, id: string) 
   let created: string | undefined;
   try {
     created = createOrcaAutomation(['--name', plan.name, '--bot', plan.bot.name, '--runs-in', `chat:${plan.sessionId}`,
-      '--trigger', plan.cron, '--timezone', 'UTC', '--prompt', plan.prompt, '--precheck', plan.precheck]);
-  } catch { /* Reconcile the exact host inventory before permitting an explicit retry. */ }
+      ...orcaTimingArgs(plan.timing), '--prompt', plan.prompt, '--precheck', plan.precheck]);
+  } catch (error) {
+    if (error instanceof OrcaInvalidSchedule) throw error;
+    // Reconcile the exact host inventory before permitting an explicit retry.
+  }
   const observed = exactTimer(state, id);
   if (!observed || observed.enabled || (created !== undefined && observed.id !== created)) {
     throw new VerbRefusal('Orca disabled create could not be verified; inspect the exact host record before retrying');

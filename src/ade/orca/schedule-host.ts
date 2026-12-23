@@ -19,6 +19,9 @@ const run = z.object({ id: text, automationId: text, status: text, trigger: text
 const bot = z.object({ id: text, name: text, paused: z.boolean() });
 const chat = z.object({ id: text, closed: z.boolean() });
 
+const invalidArgument = z.object({ ok: z.literal(false), error: z.object({ code: z.literal('invalid_argument'), message: text }) });
+export class OrcaInvalidSchedule extends VerbRefusal {}
+
 const envelopeSchema = z.object({ ok: z.literal(true), result: z.unknown() });
 const automationsSchema = z.object({ automations: z.array(z.object({ id: text, name: text })) });
 const automationSchema = z.object({ automation });
@@ -43,11 +46,24 @@ export function orcaScheduleExecutable(requirePin = false) {
   return cli;
 }
 
-function host<Schema extends z.ZodType>(args: string[], schema: Schema): z.infer<Schema> {
+function scheduleDiagnostic(stdout: string) {
+  try {
+    const result = invalidArgument.safeParse(JSON.parse(stdout));
+    if (!result.success) return;
+    const { message } = result.data.error;
+    if (/^(Invalid automation trigger:|Unknown time zone )/.test(message)) return message;
+  } catch { /* An unreadable failure may be a lost response. */ }
+}
+
+function host<Schema extends z.ZodType>(args: string[], schema: Schema, preserveScheduleRefusal = false): z.infer<Schema> {
   const cli = orcaScheduleExecutable();
   const result = spawnSync(cli, [...args, '--environment', 'local', '--json'], {
     encoding: 'utf8', timeout: commandTimeoutMs, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'],
   });
+  if (preserveScheduleRefusal && result.status !== 0) {
+    const diagnostic = scheduleDiagnostic(result.stdout);
+    if (diagnostic) throw new OrcaInvalidSchedule(diagnostic);
+  }
   try {
     if (result.status === 0) {
       const envelope = envelopeSchema.parse(JSON.parse(result.stdout));
@@ -85,7 +101,7 @@ export function orcaTarget(sessionId: string) {
 }
 
 export function createOrcaAutomation(args: string[]) {
-  return host(['automations', 'create', '--disabled', ...args], createdSchema).automation.id;
+  return host(['automations', 'create', '--disabled', ...args], createdSchema, true).automation.id;
 }
 
 export function setOrcaEnabled(id: string, enabled: boolean) {

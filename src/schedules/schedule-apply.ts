@@ -101,7 +101,7 @@ async function applyPortable(config: FactoryConfig, id: string, desired: Portabl
   const target = portableTarget(config, desired, actor);
   const state = portableState(config, id, desired, target.backend);
   if (target.backend === 'orca') {
-    requireOrcaIntervalCron(desired.timing.intervalSeconds);
+    if (desired.timing.kind === 'interval') requireOrcaIntervalCron(desired.timing.intervalSeconds);
     const receipt = portableOrcaReceipt(config, state, id, desired, actor.session, target.session, orcaScheduleExecutable());
     if (!receipt) throw new VerbRefusal('Orca Workspace Automation readback is incomplete. Follow startup guidance for the same timer and reuse chat.');
     const saved = saveObservation(config, { ...receipt, ...(actor.overridden && { configAdeOverride: true }) });

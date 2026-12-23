@@ -23,10 +23,22 @@ const sensorWork = z.strictObject({
   condition: z.enum(['threshold', 'changed']),
 });
 const interval = z.strictObject({ kind: z.literal('interval'), intervalSeconds: z.int().positive().max(maximumIntervalSeconds) });
-const timing = z.discriminatedUnion('kind', [
+const basicTiming = z.discriminatedUnion('kind', [
   interval,
   z.strictObject({ kind: z.literal('once'), at: z.iso.datetime() }),
 ]);
+const timezone = z.string().min(1).refine(value => {
+  if (/^[+-]/.test(value)) return false;
+  try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; }
+  catch { return false; }
+}, 'Expected an IANA time zone');
+const calendarFields = { expression: z.string().min(1).max(scheduleTextLimit), timezone };
+const cron = z.strictObject({ kind: z.literal('cron'), ...calendarFields,
+  expression: calendarFields.expression.regex(/^\s*[^=\s]+(?:\s+[^=\s]+){4}\s*$/, 'Expected a five-field cron expression') });
+const rrule = z.strictObject({ kind: z.literal('rrule'), ...calendarFields,
+  expression: calendarFields.expression.regex(/^(?:RRULE:)?[A-Z]+=.+$/i, 'Expected RRULE fields') });
+const timing = z.discriminatedUnion('kind', [...basicTiming.options, cron, rrule]);
+export type CalendarTiming = z.infer<typeof cron | typeof rrule>;
 const hoursPerDay = 24;
 const daysPerWeek = 7;
 export const orcaIntervalRestriction = 'Orca requires an elapsed interval expressible by one UTC cron trigger (whole minutes dividing an hour, whole hours dividing a day, or one week); Orca RRULE does not support interval multipliers';
@@ -47,24 +59,24 @@ const orcaCadence = interval.refine(({ intervalSeconds }) => orcaIntervalCron(in
 const declaration = {
   owner: role,
   audience: z.array(role).min(1).refine(values => new Set(values).size === values.length, 'Duplicate schedule audience'),
-  timing,
+  timing: basicTiming,
   enabled: z.boolean().default(true),
   graceSeconds: z.int().nonnegative().max(maximumReceiptAgeSeconds).default(secondsPerMinute),
   observationMaxAgeSeconds: z.int().positive().max(maximumReceiptAgeSeconds).default(defaultObservationAgeSeconds),
 };
 
 const contextContents = z.strictObject({ kind: z.literal('context'), reference: role });
-const t3Schedule = z.strictObject({ ...declaration, backend: z.literal('t3'),
+const t3Schedule = z.strictObject({ ...declaration, backend: z.literal('t3'), timing,
   contents: z.discriminatedUnion('kind', [promptContents, contextContents]) });
 const sensorSchedule = z.strictObject({ ...declaration, backend: z.literal('i247'),
   digestBudgetMs: z.int().positive().max(maximumDigestBudgetMs).optional().describe('Maximum sensor collection time in milliseconds.'),
   delivery: z.enum(['queue', 'steer']).default('queue'), steerWhen: z.literal('urgent').optional(),
   contents: sensorWork.extend({ kind: z.literal('sensors') }) });
 const orcaSchedule = z.strictObject({ ...declaration, backend: z.literal('orca'),
-  audience: z.tuple([role]), timing: orcaCadence, contents: promptContents });
+  audience: z.tuple([role]), timing: z.discriminatedUnion('kind', [orcaCadence, cron, rrule]), contents: promptContents });
 const adeSchedule = orcaSchedule.extend({
   backend: z.literal('ade'),
-  timing: interval.extend({ intervalSeconds: interval.shape.intervalSeconds.min(secondsPerMinute) }),
+  timing: z.discriminatedUnion('kind', [interval.extend({ intervalSeconds: interval.shape.intervalSeconds.min(secondsPerMinute) }), cron, rrule]),
 });
 
 const t3IntervalMinimum = 'T3 interval schedules require at least 60 seconds';
