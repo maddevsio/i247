@@ -39,8 +39,8 @@ Before approving the release PR:
    through the selected `dev` commit. The first release uses `main` as its base.
    Use a merge commit for release PRs so Git preserves the promoted history.
 2. Merge the reviewed PR into `main`. Wait for **Check** on the exact merge
-   SHA and then **Publish i247 release**. If the Check run was canceled, rerun
-   Check on that original run. If publication was interrupted, rerun the
+   SHA and then **Publish i247 release**. If Check needs a retry, select **Re-run all jobs** on that
+   original post-merge run and verify success on the exact merge SHA. If publication was interrupted, rerun the
    publication workflow.
 
 The publisher recognizes a merged internal `release/*` PR with a change to
@@ -139,3 +139,14 @@ verified writer and refuses if any of the three SHAs change. The request runs
 **Check** from `main` against the exact merge result. Inspect the Actions run
 for that PR, head, base and merge before approving. If the dispatch result is
 uncertain, inspect Actions before retrying.
+
+If the candidate Check needs a retry, select **Re-run all jobs** on the
+original candidate run. Check names its entry and conformance report artifacts
+`ci-entry-<run-id>-<attempt>` and `ci-conformance-<run-id>-<attempt>`. With
+**Re-run failed jobs**, successful producer jobs keep their earlier artifact
+names, so retried jobs can fail to restore reports under the new attempt's names.
+Release #1183 showed this in the
+[failed retry](https://github.com/maddevsio/i247/actions/runs/50912600163/attempts/2)
+and the [successful full rerun](https://github.com/maddevsio/i247/actions/runs/50912600163/attempts/3)
+of the same run. Before approving, verify that the successful Check matches the
+exact PR, head, base and merge.
