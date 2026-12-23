@@ -159,9 +159,15 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
   const backlogArgs = s.args.map((arg, index) => index === s.args.indexOf('--state') + 1 ? 'backlog' : arg);
   await s.run(['--dry-run', '--format', 'json'], backlogArgs);
   expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['backlog'], state: { to: 'backlog' } });
-  await s.run(['--format', 'json']);
+  task.labels = [{ name: 'backlog' }];
+  const supervisorArgs = s.args.toSpliced(s.args.indexOf('--role') + 1, 1, 'supervisor');
+  const handoff = `With ordinary gh authentication as a trusted GitHub maintainer, the coordinator runs i247 task-ready --config '${s.path}' --role coordinator --session '<bound-coordinator-session>' --issue 8`;
+  await s.run(['--dry-run'], supervisorArgs);
+  expect(s.output.at(-1)).toContain(`\nnext: ${handoff}\n`);
+  expect(task.labels).toEqual([{ name: 'backlog' }]);
+  await s.run(['--format', 'json'], supervisorArgs);
   expect(JSON.parse(s.output.at(-1)!)).toMatchObject({
-    labels: [], state: { to: 'untriaged' }, next: 'Ask a trusted maintainer to reapply ready after the latest issue edit.',
+    labels: [], state: { from: 'backlog', to: 'untriaged' }, next: handoff,
   });
   expect(task.labels).toEqual([]);
   expect(() => assign()).toThrow(/ready/i);
