@@ -13,7 +13,7 @@ import { schedulerOwnership } from '../../schedules/schedule-ownership.js';
 import { saveObservation } from '../../schedules/schedule-observations.js';
 import { scheduleStore } from '../../schedules/schedule-store.js';
 import { effectiveScheduleRevision } from '../../schedules/schedule-revision.js';
-import { matchesOrcaTiming, orcaScheduleTiming, orcaTimingArgs, unverifiedOrcaRule } from './schedule-timing.js';
+import { matchesOrcaTiming, orcaTimingArgs, unverifiedOrcaRule } from './schedule-timing.js';
 import { OrcaInvalidSchedule, createOrcaAutomation, orcaAutomation, orcaAutomations, orcaRuns, orcaScheduleExecutable, orcaTarget, setOrcaEnabled, unresolvedOrcaRun,
   type OrcaAutomation } from './schedule-host.js';
 
@@ -42,8 +42,8 @@ export function requireOrcaIntervalCron(seconds: number) {
 function desired(config: FactoryConfig, id: string, state: CoreState, settings: Settings) {
   const binding = resolveBinding(config, settings.audience[0]);
   if (binding.session?.backend !== 'orca' || binding.session.surface !== 'chat' || binding.mismatch) throw new VerbRefusal('Verify the current Orca role binding before enabling this timer');
-  const timing = orcaScheduleTiming(settings.timing);
-  if (!timing) throw new VerbRefusal(orcaIntervalRestriction);
+  const cadence = settings.timing;
+  const timing = cadence.kind === 'interval' ? { expression: requireOrcaIntervalCron(cadence.intervalSeconds), timezone: 'UTC' } : cadence;
   const sessionId = binding.session.sessionId;
   const cli = orcaScheduleExecutable();
   return { name: scheduleName(state, id), timing, calendar: settings.timing.kind !== 'interval', sessionId, bot: orcaTarget(sessionId), cli, precheck: schedulePrecheck(config, id, cli), prompt: settings.contents.prompt };

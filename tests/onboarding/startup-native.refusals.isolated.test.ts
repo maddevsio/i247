@@ -176,6 +176,11 @@ it('routes a changed calendar rule to native edit on the same Orca timer', async
 it.each([
   ['rrule', 'FREQ=DAILY;INTERVAL=3;BYHOUR=9;BYMINUTE=0', 'INTERVAL=3'],
   ['cron', '*/90 * * * *', '*/90'],
+  ['cron', '0x10 9 * * *', '0x10'],
+  ['rrule', 'FREQ=DAILY;COUNT=5;BYHOUR=9;BYMINUTE=0', 'COUNT=5'],
+  ['rrule', 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0;BYHOUR=10', 'BYHOUR=10'],
+  ['rrule', 'FREQ=MONTHLY;BYHOUR=9;BYMINUTE=0', 'FREQ'],
+  ['rrule', 'FREQ=WEEKLY;BYHOUR=9;BYMINUTE=0', 'BYDAY'],
 ])('keeps the timer and receipt untouched for an unverifiable legacy %s', async (kind, expression, refused) => {
   const timing = { kind, expression, timezone: 'Etc/UTC' };
   configure('ade', true, { timing });

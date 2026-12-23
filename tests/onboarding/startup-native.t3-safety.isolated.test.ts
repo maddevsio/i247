@@ -124,6 +124,8 @@ const refusedCron = {
 const refusedRrules = {
   'FREQ=DAILY;BYHOUR=9;BYMINUTE=0;COUNT=5': 'COUNT',
   'FREQ=WEEKLY;BYHOUR=9;BYMINUTE=0': 'explicit BYDAY',
+  'FREQ=DAILY;BYMINUTE=0': 'one BYHOUR and BYMINUTE',
+  'FREQ=DAILY;BYHOUR=9': 'one BYHOUR and BYMINUTE',
   'FREQ=DAILY;BYDAY=1MO;BYHOUR=9;BYMINUTE=0': 'unqualified weekdays',
   'FREQ=DAILY;BYHOUR=24;BYMINUTE=0': 'wall-clock range',
   'FREQ=MINUTELY;INTERVAL=15': 'INTERVAL',
