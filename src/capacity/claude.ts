@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { quotaWindowLimit } from './schema.js';
 import { claudeGrants } from './claude-grants.js';
 import { defaultPolicy } from '../config/policy.js';
@@ -12,14 +14,36 @@ const providerWindowEntryLimit = 16;
 const sessionWindowMinutes = 300;
 const weeklyWindowMinutes = 10_080;
 const oauthExpiryGraceMs = 30_000;
+const keychainTimeoutMs = 3_000;
+const keychainByteLimit = 65_536;
+const keychainSuffixLength = 8;
 
 const credentialSchema = z.object({ claudeAiOauth: z.object({ accessToken: quotaToken, expiresAt: z.number().nullish() }) });
 const usageWindow = z.object({ utilization: z.number(), resets_at: quotaReset });
 const structuredWindow = z.object({ kind: z.string().regex(/^[a-z][a-z0-9_]{0,23}$/), group: z.string().nullish(), percent: z.number().nullish(), resets_at: quotaReset });
 const usageSchema = z.object({ limits: z.array(structuredWindow).max(providerWindowEntryLimit).nullish(), five_hour: usageWindow.nullish(), seven_day: usageWindow.nullish() }).catchall(z.unknown());
 
-function credentials(path: string) {
-  return credentialSchema.parse(readQuotaJson(path)).claudeAiOauth;
+function keychainCredentials(service: string): unknown {
+  return JSON.parse(execFileSync('/usr/bin/security', [
+    'find-generic-password', '-a', 'claude-code-user', '-s', service, '-w',
+  ], { encoding: 'utf8', timeout: keychainTimeoutMs, maxBuffer: keychainByteLimit, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] }));
+}
+
+function credentialSource() {
+  const configured = process.env.CLAUDE_CONFIG_DIR;
+  const custom = configured && isAbsolute(configured) ? configured : undefined;
+  const path = join(custom ?? join(homedir(), '.claude'), '.credentials.json');
+  let read = () => readQuotaJson(path);
+  let raw: unknown;
+  try { raw = read(); }
+  catch (error) {
+    if (process.platform !== 'darwin' || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    const service = custom === undefined ? 'Claude Code-credentials'
+      : 'Claude Code-credentials-' + createHash('sha256').update(custom.normalize('NFC')).digest('hex').slice(0, keychainSuffixLength);
+    read = () => keychainCredentials(service);
+    raw = read();
+  }
+  return { credential: credentialSchema.parse(raw).claudeAiOauth, currentToken: () => credentialSchema.parse(read()).claudeAiOauth.accessToken };
 }
 
 type Usage = z.infer<typeof usageSchema>;
@@ -63,15 +87,14 @@ export function claudeUsage(raw: unknown) {
 
 export async function collectClaude(historyMs = defaultPolicy.capacityHistoryMs): Promise<ProductQuota> {
   try {
-    const configured = process.env.CLAUDE_CONFIG_DIR;
-    const path = join(configured && isAbsolute(configured) ? configured : join(homedir(), '.claude'), '.credentials.json');
-    let credential;
-    try { credential = credentials(path); }
+    let source;
+    try { source = credentialSource(); }
     catch (error) { throw error instanceof QuotaFailure ? error : new QuotaFailure('credentials_unavailable'); }
+    const { credential, currentToken } = source;
     if (credential.expiresAt != null && credential.expiresAt <= Date.now() + oauthExpiryGraceMs) throw new QuotaFailure('token_expired');
     const quota = await quotaHistory('claude', credential.accessToken, async () => {
       return claudeUsage(await readQuotaUsage('claude', credential.accessToken));
-    }, () => credentials(path).accessToken, historyMs);
+    }, currentToken, historyMs);
     return { product: 'claude', quota: { ...quota, resets: quota.freshness === 'live' ? quota.resets : null } };
   } catch (error) {
     return { product: 'claude', quota: failedQuota(quotaReason(error)) };
