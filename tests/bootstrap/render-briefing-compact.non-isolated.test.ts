@@ -1,5 +1,6 @@
 import * as observation from '../../src/pr/observation.js';
-import { expect, it, vi } from 'vitest';
+import * as schedules from '../../src/schedules/schedule-observations.js';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { startupContext, readStartupBriefing } from '../../src/bootstrap/bootstrap.js';
 import { briefingRules } from '../../src/bootstrap/briefing-rules.js';
@@ -14,32 +15,43 @@ function budget(text: string) {
   expect(text.trim().split('\n').every(line => Array.from(line).length <= 300)).toBe(true);
 }
 
-it.each(['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'])('budgets every configured role with working rules first: %s', path => {
+const roleCases = ['i247.yaml', 'tests/fixtures/workflow-no-acceptor.yaml'].flatMap(path => {
   const config = readTrackedConfig(path);
-  const project = [config.id][0];
-  vi.spyOn(observation, 'github').mockReturnValue({ state: 'open' });
-  for (const role of Object.keys(config.roles)) {
-    const source = startupContext(config, role, project, path);
-    const rules = briefingRules(config, role, project, path);
-    const output = renderBriefing(source, rules);
-    budget(output);
-    expect(output.split('\n').findIndex(line => line.startsWith('next:')) + 1).toBeLessThanOrEqual(30);
-    const first = output.split('\n').slice(0, 30).join('\n');
-    expect(first).toContain('While waiting for CI, assignment or decisions, end your turn; events wake you.');
-    for (const rule of rules) expect(first).toContain(rule);
-    for (const rule of config.operatingRules ?? []) {
-      if (rule.appliesTo.includes(role)) expect(first).toContain(rule.text);
-    }
-    expect(output.indexOf('identity:')).toBeLessThan(output.indexOf('scheduling:'));
-    expect(output.indexOf('next:')).toBeLessThan(output.indexOf('scheduling:'));
-    expect(output.indexOf('next:')).toBeLessThan(output.indexOf('sections:'));
-    expect(output).not.toMatch(/acceptance/i);
-    if (readStartupBriefing(source).decisionGuidance) {
-      expect(first).toContain('git switch --detach <sha>');
-      expect(first).toContain('Run targeted tests only; reuse exact-SHA CI.');
-    }
-    if (role === 'acceptor') expect(first).toContain('No decision for this role in the configured workflow');
+  return Object.keys(config.roles).map(role => ({ path, config, role }));
+});
+
+it.each(roleCases)('budgets $role with working rules first: $path', ({ path, config, role }) => {
+  const github = vi.spyOn(observation, 'github').mockReturnValue({ state: 'open' });
+  const schedule = vi.spyOn(schedules, 'scheduleStatus').mockReturnValue({
+    project: config.id, installationId: null, audience: [], available: true,
+    healthy: true, actNow: false, actionable: 0, unknown: 0, schedules: [], desiredRevision: 'test',
+    loop: { state: 'inactive' }, hint: '',
+  });
+  onTestFinished(() => {
+    github.mockRestore();
+    schedule.mockRestore();
+  });
+  const project = config.id;
+  const source = startupContext(config, role, project, path);
+  const rules = briefingRules(config, role, project, path);
+  const output = renderBriefing(source, rules);
+  budget(output);
+  expect(output.split('\n').findIndex(line => line.startsWith('next:')) + 1).toBeLessThanOrEqual(30);
+  const first = output.split('\n').slice(0, 30).join('\n');
+  expect(first).toContain('While waiting for CI, assignment or decisions, end your turn; events wake you.');
+  for (const rule of rules) expect(first).toContain(rule);
+  for (const rule of config.operatingRules ?? []) {
+    if (rule.appliesTo.includes(role)) expect(first).toContain(rule.text);
   }
+  expect(output.indexOf('identity:')).toBeLessThan(output.indexOf('scheduling:'));
+  expect(output.indexOf('next:')).toBeLessThan(output.indexOf('scheduling:'));
+  expect(output.indexOf('next:')).toBeLessThan(output.indexOf('sections:'));
+  expect(output).not.toMatch(/acceptance/i);
+  if (readStartupBriefing(source).decisionGuidance) {
+    expect(first).toContain('git switch --detach <sha>');
+    expect(first).toContain('Run targeted tests only; reuse exact-SHA CI.');
+  }
+  if (role === 'acceptor') expect(first).toContain('No decision for this role in the configured workflow');
 });
 
 it('takes prose limits and gates from another project and handles absent readiness', () => {
