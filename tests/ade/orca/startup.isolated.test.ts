@@ -1,4 +1,6 @@
 import '../../fixtures/onboarding/startup-mocks.js';
+import * as files from 'node:fs';
+import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { loadConfig } from '../../../src/config/file.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
@@ -7,6 +9,8 @@ import { probe } from '../../../src/onboarding/process.js';
 import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { projectedThread, reply } from '../../fixtures/runtime/t3-transport.js';
 import { caller, chatProfile, configure, fixture, host, invoke, orca, profile, role, session, startup, updateStartupConfig, workspace } from '../../fixtures/onboarding/startup-native.js';
+
+vi.mock('node:fs', { spy: true });
 
 const peer = 'supervisor';
 
@@ -130,4 +134,56 @@ it('rejects the removed option before probing the host', async () => {
   caller('orca');
   await expect(startup('--orca-plan', '/unused.json')).rejects.toThrow("Unknown option '--orca-plan'");
   expect(probe).not.toHaveBeenCalled();
+});
+
+it.each([
+  { platform: 'darwin', source: 'PATH', name: 'orca' },
+  { platform: 'darwin', source: 'bundle', name: 'orca' },
+  { platform: 'darwin', source: 'override', name: 'orca' },
+  { platform: 'linux', source: 'PATH', name: 'orca-ide' },
+  { platform: 'linux', source: 'missing', name: 'orca' },
+  { platform: 'darwin', source: 'offline', name: 'orca' },
+] as const)('uses the Orca CLI from $source on $platform through startup', async ({ platform, source, name }) => {
+  const bin = join(fixture.root, 'path-bin');
+  const onPath = join(bin, name);
+  const bundle = '/Applications/Orca.app/Contents/Resources/bin/orca';
+  files.mkdirSync(bin);
+  if (source !== 'bundle') files.writeFileSync(onPath, '', { mode: 0o755 });
+  vi.stubEnv('PATH', bin);
+  vi.stubEnv('XDG_CONFIG_HOME', fixture.root);
+  vi.stubEnv('ORCA_CLI_COMMAND', source === 'override' ? orca : undefined);
+  const platformProperty = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  Object.defineProperty(process, 'platform', { ...platformProperty, value: platform });
+  const { accessSync, statSync } = await vi.importActual<typeof files>('node:fs');
+  const accessSpy = vi.spyOn(files, 'accessSync').mockImplementation((path, mode) =>
+    accessSync(path === bundle ? orca : path, mode));
+  const statSpy = vi.spyOn(files, 'statSync').mockImplementation(((path: string) =>
+    statSync(path === bundle ? orca : path)) as typeof statSync);
+  let command = onPath;
+  if (source === 'override') command = orca;
+  if (source === 'bundle') command = bundle;
+  const read = vi.mocked(probe);
+  const observe = read.getMockImplementation()!;
+  read.mockImplementation((exe, args, ...rest) => {
+    if (source === 'offline' && exe === command) return undefined;
+    return observe(exe === command ? orca : exe, args, ...rest);
+  });
+  try {
+    host.launchHelp = '--surface --model --effort';
+    host.models = { agent: profile.provider, models: [{ id: 'configured', efforts: [{ value: 'high' }] }] };
+    const output = await invoke(['startup', '--ade', 'orca'], 'text');
+    if (source === 'missing' || source === 'offline') {
+      expect(output).toContain('runtime: unknown');
+      expect(output).toContain(source === 'missing' ? 'CLI is unavailable' : 'readiness could not be verified');
+      if (source === 'missing') expect(read.mock.calls.every(([exe]) => exe !== onPath)).toBe(true);
+    } else {
+      expect(output).toContain('runtime: ready');
+      expect(output).toContain(`'${command}' agent launch`);
+      expect(read).toHaveBeenCalledWith(command, ['status', '--environment', 'local', '--json'], expect.any(String), 3000);
+    }
+  } finally {
+    Object.defineProperty(process, 'platform', platformProperty);
+    accessSpy.mockRestore();
+    statSpy.mockRestore();
+  }
 });

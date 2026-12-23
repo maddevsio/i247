@@ -138,21 +138,23 @@ one active coordinator writer per repository.
 
 ## Orca placement and messaging
 
-For a native chat, read `orca-ide agent show "$SESSION" --environment local
+Set `ORCA_CLI` as described in the [Orca setup instructions](../README.md).
+
+For a native chat, read `"$ORCA_CLI" agent show "$SESSION" --environment local
 --json` and bind the observed chat with `i247 state bind` using the Orca
 placement input in [ADE session bindings](interfaces.md#ade-session-bindings). For a
 supervised worker, reconcile the original launch with:
 
 ```sh
-orca-ide orchestration dispatch-show --task "$TASK" --full --environment local --json
-orca-ide orchestration worker-show --dispatch "$DISPATCH" --full --environment local --json
+"$ORCA_CLI" orchestration dispatch-show --task "$TASK" --full --environment local --json
+"$ORCA_CLI" orchestration worker-show --dispatch "$DISPATCH" --full --environment local --json
 ```
 
 For a configuration notice, `i247 config apply` targets the registered native
-chat of the sole delivery owner using `orca-ide agent send "$SESSION" "$TEXT"
+chat of the sole delivery owner using `"$ORCA_CLI" agent send "$SESSION" "$TEXT"
 --environment local --json`. Under the announcement result, inspect admission,
 turn and request ID independently. A repeat apply observes the saved
-request with `orca-ide agent wait "$REQUEST" --timeout 1 --environment local
+request with `"$ORCA_CLI" agent wait "$REQUEST" --timeout 1 --environment local
 --json`. A queued notice can outlast the current invocation. A superseded
 receipt is historical evidence. If admission is unknown and no ID was saved,
 reconcile with the chat owner and the original invocation records. An explicit
@@ -169,7 +171,7 @@ observation with `status: live`, `exactWorker: true` and `addressable: true`.
 Confirm that the bound native terminal is idle and active, then use:
 
 ```sh
-orca-ide orchestration send --to "dispatch:$DISPATCH" --subject "$SUBJECT" --body "$TEXT" --delivery immediate --environment local --json
+"$ORCA_CLI" orchestration send --to "dispatch:$DISPATCH" --subject "$SUBJECT" --body "$TEXT" --delivery immediate --environment local --json
 ```
 
 The immediate send was accepted for the exact active, idle terminal, and that

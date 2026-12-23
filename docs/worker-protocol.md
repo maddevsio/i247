@@ -171,11 +171,13 @@ See [coordinator entry](coordinator-entry.md) for routing policy.
 
 ## Orca worker placement and handoff
 
+Set `ORCA_CLI` as described in the [Orca setup instructions](../README.md).
+
 In the assigned shell, compare the active assignment from
 `i247 task-status --issue "$ISSUE" --format json` with the original dispatch ID,
 task ID, surface and work cycle. Read the exact dispatch and worker receipts
 with the commands in [Orca placement and messaging](coordinator-entry.md#orca-placement-and-messaging).
-Use `orca-ide worktree show --worktree "id:$WORKTREE" --environment local --json`
+Use `"$ORCA_CLI" worktree show --worktree "id:$WORKTREE" --environment local --json`
 and compare the repository, checkout, branch and SHA with the recorded launch
 handoff and local Git. Confirm the actual native chat ID or terminal context
 matches the worker surface. Then record the start from the verified runtime:
