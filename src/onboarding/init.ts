@@ -34,11 +34,13 @@ function repositoryFacts(root: string) {
   return { ...repo, defaultBranch: repo.defaultBranchRef?.name ?? 'none observed', login, workflow: filename.split('/').at(-1)!, jobs };
 }
 
+export function bootstrapDocument() { return parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8')); }
+
 /** Render from the maintained example, preserving its field explanations. */
 export function renderInitialConfig(root: string, orcaDraft = false) {
   const facts = repositoryFacts(root);
   const id = facts.nameWithOwner.split('/')[1].toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^[^a-z]+/, 'project-');
-  const doc = parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8'));
+  const doc = bootstrapDocument();
   for (const key of ['runtimeSmoke', 't3', 'capacitySource']) doc.delete(key);
   const standard = bootstrapSchema.parse(doc.toJS());
   const planning = standard.workflow?.entry?.roles;

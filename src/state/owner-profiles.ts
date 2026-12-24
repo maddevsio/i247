@@ -6,7 +6,7 @@ import type { CoreState } from '../config/state/schema.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { quote } from '../onboarding/process.js';
 
-export function resolvedRoleProfiles(config: FactoryConfig) {
+export function resolvedRoleProfiles(config: Pick<FactoryConfig, 'roles' | 'profiles'>) {
   return Object.fromEntries(Object.entries(config.roles).sort(([left], [right]) => left.localeCompare(right))
     .map(([role, definition]) => {
       const { provider, model, effort, options } = config.profiles[definition.profile];

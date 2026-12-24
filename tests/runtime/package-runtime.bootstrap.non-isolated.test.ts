@@ -39,7 +39,7 @@ function releaseFiles(source = sha, releaseVersion = version) {
   const workspace = mkdtempSync(join(temp.path, 'package-fixture-'));
   const content = join(workspace, 'package');
   mkdirSync(content);
-  for (const path of ['bin', 'dist', 'scripts/build']) {
+  for (const path of ['bin', 'dist', 'scripts/build', 'i247.bootstrap.yaml']) {
     cpSync(path, join(content, path), { recursive: true, filter: file => !['code-quality', 'i247'].includes(file.split('/').at(-1)!) });
   }
   symlinkSync(resolve('node_modules'), join(content, 'node_modules'));
