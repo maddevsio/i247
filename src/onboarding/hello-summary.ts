@@ -20,7 +20,8 @@ const requiredStatusChecks = z.object({ required_status_checks: z.array(z.object
 const protectionSchema = z.object({ protected: z.boolean(), protection: z.object({
   required_status_checks: z.object({ contexts: z.array(z.string()) }).nullable().optional(),
 }).optional() });
-const rulesSchema = z.array(z.array(z.object({ type: z.string(), parameters: z.unknown().optional() })));
+const rulesSchema = z.array(z.array(z.unknown()));
+const ruleSchema = z.object({ type: z.string(), parameters: z.unknown().optional() });
 const workflowsSchema = z.array(z.object({ workflows: z.array(z.object({ path: z.string() })) }));
 
 function readGitHub<T>(root: string, args: string[], schema: z.ZodType<T>): T | undefined {
@@ -39,8 +40,14 @@ function requiredChecks(root: string, repo: string, branch: string) {
   if (!protection || (protection.protected && classic === undefined)) gaps.push('classic branch protection could not be verified');
   let rulesIncomplete = !rules;
   const contexts = [...classic?.contexts ?? []];
-  for (const rule of (rules ?? []).filter(row => row.type === 'required_status_checks')) {
-    const parsed = requiredStatusChecks.safeParse(rule.parameters);
+  for (const row of rules ?? []) {
+    const rule = ruleSchema.safeParse(row);
+    if (!rule.success) {
+      rulesIncomplete = true;
+      continue;
+    }
+    if (rule.data.type !== 'required_status_checks') continue;
+    const parsed = requiredStatusChecks.safeParse(rule.data.parameters);
     if (parsed.success) contexts.push(...parsed.data.required_status_checks.map(check => check.context));
     else rulesIncomplete = true;
   }

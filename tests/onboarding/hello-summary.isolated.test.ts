@@ -21,9 +21,10 @@ function githubReplies(scenario: string) {
     replies[branch] = { protected: false };
     replies[rules] = [[{ type: 'pull_request' }]];
   }
+  if (scenario === 'malformed row on another page') (replies[rules] as unknown[][]).push([null]);
   if (scenario === 'malformed rules') replies[rules] = [[{ type: 'required_status_checks' }]];
   if (scenario === 'partial protection') replies[branch] = { protected: true };
-  if (scenario === 'unreadable rules') replies[rules] = undefined;
+  if (scenario === 'unreadable rules') replies[rules] = [null];
   if (scenario === 'unreadable protection') replies[branch] = undefined;
   if (scenario === 'unreadable sources') {
     replies[branch] = undefined;
@@ -50,6 +51,7 @@ const classicGap = 'classic branch protection could not be verified';
 const rulesGap = 'ruleset checks could not be fully verified';
 const expectedChecks: Record<string, string> = {
   hosted: 'classic, ruleset', unprotected: 'none observed in branch rules',
+  'malformed row on another page': `classic, ruleset (incomplete: ${rulesGap})`,
   'malformed rules': `classic (incomplete: ${rulesGap})`,
   'unreadable rules': `classic (incomplete: ${rulesGap})`,
   'partial protection': `ruleset (incomplete: ${classicGap})`,
@@ -60,6 +62,7 @@ const expectedChecks: Record<string, string> = {
 it.each([
   'hosted', 'offline', 'empty checkout', 'unprotected', 'malformed rules',
   'partial protection', 'unreadable rules', 'unreadable protection', 'unreadable sources', 'missing default branch',
+  'malformed row on another page',
 ])('summarizes first delivery through hello with %s evidence', async scenario => {
   const checks = expectedChecks[scenario] ?? 'unknown';
   const fixture = temporaryDirectory('hello-summary-');
