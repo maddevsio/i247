@@ -1,0 +1,31 @@
+import type { Session } from '../../model/session.js';
+import type { Caller } from '../caller.js';
+import type { FactoryConfig } from '../../config/config.js';
+import { resolveBinding } from '../../config/state/bindings.js';
+import { verifyOrcaStandaloneBinding } from './standalone-binding.js';
+import { orcaGuidance } from './guidance.js';
+
+export function orcaSupervisorContact(config: FactoryConfig, caller: Caller, selector: string, observed?: (role: string, sessionId: string) => boolean) {
+  const role = Object.keys(config.roles).find(id => config.roles[id].permissions.includes('supervision.read'));
+  if (!role) return 'Configure a supervising role with supervision.read before routing coordinator messages.';
+  const { session, mismatch, registered } = resolveBinding(config, role);
+  const inspect = `i247 state status ${selector.trim()}`.trimEnd();
+  const status = `Inspect ${inspect} and reconcile the registered binding for ${role}.`;
+  if (mismatch || registered?.status === 'stale') return status;
+  const t3 = session ? session.backend === 't3' && session.sessionId : resolveBinding(config, 'supervision').threadId;
+  if (t3) return `Contact ${role} from T3 in its registered T3 session ${t3}. ${status}`;
+  if (session?.backend !== 'orca') return `No registered supervisor chat for ${role}. ${status}`;
+  if (session.sessionId === caller.sessionId) return `The caller and supervisor resolve to the same Orca session. ${status}`;
+  if (!verified(role, session)) {
+    return `The registered Orca supervisor chat for ${role} is unverified. Inspect it with Orca agent show. ${status}`;
+  }
+  if (caller.backend !== 'orca') return `Verified Orca supervisor chat ${session.sessionId} for ${role}. Rerun from the live Orca coordinator chat to verify native send capability.`;
+  return orcaGuidance.contact(caller, role, session);
+
+  function verified(role: string, session: Extract<Session, { backend: 'orca' }>) {
+    if (observed) return observed(role, session.sessionId);
+    try { verifyOrcaStandaloneBinding(config, role, session); }
+    catch { return false; }
+    return true;
+  }
+}

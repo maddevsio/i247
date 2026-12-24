@@ -27,7 +27,7 @@ export let fixture: ReturnType<typeof startupFixture>;
 export let orca: string;
 export const host = {
   timers: [] as { id: string; name: string }[], readback: {} as Record<string, unknown>, runs: [] as object[],
-  models: undefined as unknown, briefing: '', editHelp: undefined as string | undefined, launchHelp: undefined as string | undefined, worktrees: undefined as unknown, orcaAgents: undefined as unknown,
+  models: undefined as unknown, briefing: '', sendHelp: undefined as string | undefined, editHelp: undefined as string | undefined, launchHelp: undefined as string | undefined, worktrees: undefined as unknown, orcaAgents: undefined as unknown,
   automationIndexAvailable: true, chatRead: undefined as Record<string, unknown> | undefined,
   transcripts: new Map<string, unknown>(), otherChats: new Map<string, unknown>(), gitProjects: new Map<string, string>(),
   chatReply: undefined as Record<string, unknown> | undefined, beforeTimerRead: undefined as (() => void) | undefined,
@@ -83,16 +83,17 @@ function orcaProbe(args: string[]) {
 }
 
 function orcaHelp(operation: string) {
+  if (operation === 'send') return host.sendHelp;
   return operation === 'edit' ? host.editHelp : host.launchHelp;
 }
 
-export function chatProfile(options: object, id = session, workspaceId = workspace) {
+export function chatProfile(options: object, id = session, workspaceId = workspace, provider = 'codex') {
   const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
   const db = new DatabaseSync(join(fixture.root, 'agent-session-domain.db'));
   try {
     db.exec('CREATE TABLE IF NOT EXISTS agent_session_records (session_id TEXT PRIMARY KEY, record_json TEXT)');
     db.prepare('INSERT OR REPLACE INTO agent_session_records VALUES (?, ?)').run(id,
-      JSON.stringify({ sessionId: id, provider: 'codex', location: { workspaceId }, options }));
+      JSON.stringify({ sessionId: id, provider, location: { workspaceId }, options }));
   } finally { db.close(); }
 }
 
@@ -109,6 +110,7 @@ beforeEach(() => {
   host.chatRead = { kind: 'chat', orcaSessionId: session, places: [{ kind: 'chat', hostId: 'local', agent: 'codex', worktreeId: workspace }] };
   host.otherChats.clear();
   host.transcripts.clear();
+  host.sendHelp = undefined;
   host.editHelp = undefined;
   host.launchHelp = undefined;
   host.models = undefined;

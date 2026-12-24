@@ -1,3 +1,4 @@
+import { orcaSupervisorContact } from './supervisor-contact.js';
 import { orcaStandaloneProfileProblem } from './standalone-profile.js';
 import { orcaGuidance } from './guidance.js';
 import { isAbsolute } from 'node:path';
@@ -33,6 +34,7 @@ export type OrcaStartupReport = {
   retry: string; schedules: { id: string; backend: string; owner: string }[];
   delegates: { role: string; parent: string; profile: Role['profile']; next: string }[];
   settings: string;
+  supervisorContact?: string;
 };
 
 export async function startupOrca(config: FactoryConfig, selector: string, installation: string, cli: string, caller: Caller, { override = false, explicit = false } = {}): Promise<StartupStep> {
@@ -60,6 +62,10 @@ export async function startupOrca(config: FactoryConfig, selector: string, insta
       'Orca startup uses operator host actions and live readback. Task-scoped roles are placed only for assigned work.',
       next ?? `Inspect declared schedule owners with ${scheduleCommand(context)}.`),
     orcaPlan: { installation, launcher, caller, entrypoint: entry, roles: evidence, retry,
+      ...(ids.some(id => config.roles[id].permissions.includes('task.assign')) && {
+        supervisorContact: orcaSupervisorContact(config, caller, selector,
+          (role, id) => bindings.some(row => row.role === role && row.binding && row.session!.sessionId === id)),
+      }),
       delegates: delegateGuidance(config),
       schedules: Object.entries(config.scheduling?.schedules ?? {}).map(([id, schedule]) => ({ id, backend: schedule.backend, owner: schedule.owner })),
       settings: `${orcaGuidance.standingWorkspace} Roles, profiles and desired schedules come from the selected YAML. Verify the workspace, role chats and any native timers through Orca readback.` },

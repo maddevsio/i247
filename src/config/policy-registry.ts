@@ -17,7 +17,7 @@ export const policyRegistry: Unit[] = [
     } },
   { id: 'no-duplicate-notices', version: 1, kind: 'rule', applies: {}, deliver: [{ point: 'briefing' }],
     params: { fyi: { schema: z.string(), fromConfig: project => project.communication.intents.fyi } },
-    render: p => `no-duplicate-notices: send ${p.fyi} to the coordinator only for facts absent from tools (external blockers, environment surprises). Published verb results arrive via T3 completion events and task-status; do not also message them.` },
+    render: (p, { orca }) => `no-duplicate-notices: send ${p.fyi} to the coordinator only for facts absent from tools (external blockers, environment surprises). ${orca ? 'Read published verb results with i247 task-status' : 'Published verb results arrive via T3 completion events and task-status'}; do not also message them.` },
   { id: 'delivery-batching', version: 1, kind: 'rule', applies: { audience: 'coordination' }, deliver: both(['deliver-queue', 'board', 'task-assign']),
     params: {
       strategy: { schema: deliveryStrategySchema, fromConfig: project => deliveryExecution(project.delivery).strategy },
@@ -33,7 +33,7 @@ export const policyRegistry: Unit[] = [
   { id: 'steer-only-urgent', version: 1, kind: 'rule', applies: {}, deliver: both(['task-assign', 'board', 'task-new']),
     params: { act: { schema: z.string(), fromConfig: project => project.communication.intents.act }, priorities: { schema: z.array(z.string()), fromConfig: project => urgentMessagePriorities(project.priorities) } },
     claim: { scope: {}, action: 'steer-nonurgent', effect: 'forbidden' },
-    render: p => `steer-only-urgent: steer only for ${p.act} on urgent tasks (${(p.priorities as string[]).join(', ') || 'none configured'}); queue everything else; steer interrupts in-flight tool calls. Check the recipient's execution and queue with sense --sensor thread-observation before choosing a mode.` },
+    render: (p, { orca }) => `steer-only-urgent: steer only for ${p.act} on urgent tasks (${(p.priorities as string[]).join(', ') || 'none configured'}); queue everything else; steer interrupts in-flight tool calls. ${orca ? 'Inspect the native chat with Orca agent show and use --now only when steering is authorized.' : "Check the recipient's execution and queue with sense --sensor thread-observation before choosing a mode."}` },
   { id: 'ci-dispatch-before-wait', version: 1, kind: 'rule', applies: {}, deliver: both(['ci-status', 'ci-dispatch']), params: {},
     claim: { scope: {}, action: 'dispatch-when-ci-status-suggests', effect: 'required' },
     render: (_params, context) => context.decision
