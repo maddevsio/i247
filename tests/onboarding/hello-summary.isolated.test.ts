@@ -25,6 +25,10 @@ function githubReplies(scenario: string) {
   if (scenario === 'partial protection') replies[branch] = { protected: true };
   if (scenario === 'unreadable rules') replies[rules] = undefined;
   if (scenario === 'unreadable protection') replies[branch] = undefined;
+  if (scenario === 'unreadable sources') {
+    replies[branch] = undefined;
+    replies[rules] = undefined;
+  }
   if (scenario === 'missing default branch') replies['repo view --json nameWithOwner,defaultBranchRef'] = {
     nameWithOwner: 'team/project', defaultBranchRef: null,
   };
@@ -42,11 +46,21 @@ async function hello(config: string, format: 'json' | 'text') {
   return output.join('');
 }
 
+const classicGap = 'classic branch protection could not be verified';
+const rulesGap = 'ruleset checks could not be fully verified';
+const expectedChecks: Record<string, string> = {
+  hosted: 'classic, ruleset', unprotected: 'none observed in branch rules',
+  'malformed rules': `classic (incomplete: ${rulesGap})`,
+  'unreadable rules': `classic (incomplete: ${rulesGap})`,
+  'partial protection': `ruleset (incomplete: ${classicGap})`,
+  'unreadable protection': `ruleset (incomplete: ${classicGap})`,
+  'unreadable sources': `unknown (incomplete: ${classicGap}; ${rulesGap})`,
+};
+
 it.each([
   'hosted', 'offline', 'empty checkout', 'unprotected', 'malformed rules',
-  'partial protection', 'unreadable rules', 'unreadable protection', 'missing default branch',
+  'partial protection', 'unreadable rules', 'unreadable protection', 'unreadable sources', 'missing default branch',
 ])('summarizes first delivery through hello with %s evidence', async scenario => {
-  const expectedChecks: Record<string, string> = { hosted: 'classic, ruleset', unprotected: 'none observed in branch rules' };
   const checks = expectedChecks[scenario] ?? 'unknown';
   const fixture = temporaryDirectory('hello-summary-');
   const config = join(fixture.path, 'i247.yaml');
@@ -78,7 +92,8 @@ it.each([
     expect(report.next).toBe(`i247 setup --config '${config}'`);
     for (const step of report.steps) expect(human).toContain(step);
     expect(human).toContain(scenario === 'empty checkout' ? 'Workflows: none observed' : '.github/workflows/local.yaml');
-    expect(human).toContain(`Required checks: ${checks}`);
+    const checkLine = `Required checks: ${checks}`;
+    expect(report.steps).toContain(checks === 'unknown' ? checkLine + ' (target branch rules could not be verified)' : checkLine);
     expect(human).not.toContain('unrequired');
     expect(human).toContain('pending owner approval');
     expect(readdirSync(fixture.path, { recursive: true }).sort()).toEqual(before);
@@ -126,6 +141,11 @@ it.each([
     expect(report.steps).toContain('Repository: unknown (no Git checkout)');
     expect(report.steps.join('\n')).toContain(scenario === 'matched' ? 'model availability alternate' : 'model availability unknown');
     expect(report.steps.join('\n')).toContain(scenario === 'matched' ? 'reviewer: codex/alternate' : 'no distinct usable model verified');
+    if (scenario === 'matched') {
+      const gap = 'Reviewer model: codex/alternate observed in the Orca workspace catalog; usability unverified (account and launch evidence unavailable)';
+      expect(report.steps).toContain(gap);
+      expect(await hello(config, 'text')).toContain(gap);
+    }
     expect(readdirSync(fixture.path)).toEqual(['orca-ide']);
   } finally {
     fixture.remove();

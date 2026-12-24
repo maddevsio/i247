@@ -34,16 +34,24 @@ function requiredChecks(root: string, repo: string, branch: string) {
   const target = `repos/${repo}/branches/${encodeURIComponent(branch)}`;
   const protection = readGitHub(root, ['api', target], protectionSchema);
   const rules = readGitHub(root, ['api', '--paginate', '--slurp', `repos/${repo}/rules/branches/${encodeURIComponent(branch)}`], rulesSchema)?.flat();
-  if (!protection || !rules) return;
-  const classic = protection.protection?.required_status_checks;
-  if (protection.protected && classic === undefined) return;
+  const classic = protection?.protection?.required_status_checks;
+  const gaps: string[] = [];
+  if (!protection || (protection.protected && classic === undefined)) gaps.push('classic branch protection could not be verified');
+  let rulesIncomplete = !rules;
   const contexts = [...classic?.contexts ?? []];
-  for (const rule of rules.filter(row => row.type === 'required_status_checks')) {
+  for (const rule of (rules ?? []).filter(row => row.type === 'required_status_checks')) {
     const parsed = requiredStatusChecks.safeParse(rule.parameters);
-    if (!parsed.success) return;
-    contexts.push(...parsed.data.required_status_checks.map(check => check.context));
+    if (parsed.success) contexts.push(...parsed.data.required_status_checks.map(check => check.context));
+    else rulesIncomplete = true;
   }
-  return [...new Set(contexts)].sort();
+  if (rulesIncomplete) gaps.push('ruleset checks could not be fully verified');
+  return describeChecks(contexts, gaps);
+}
+
+function describeChecks(contexts: string[], gaps: string[]) {
+  const observed = [...new Set(contexts)].sort().join(', ');
+  if (gaps.length) return `${observed || 'unknown'} (incomplete: ${gaps.join('; ')})`;
+  return observed || 'none observed in branch rules';
 }
 
 function localWorkflowPaths(root: string) {
@@ -72,7 +80,7 @@ function repositoryReport(directory: string) {
     `Remote: ${repo?.nameWithOwner ?? 'unknown (GitHub repository could not be verified)'}`,
     `Default branch: ${branch ?? (localDefault ? `${localDefault} (local remote-tracking HEAD)` : 'unknown')}`,
     `Workflows: ${workflows.join(', ') || 'none observed'}`,
-    `Required checks: ${checks ? checks.join(', ') || 'none observed in branch rules' : 'unknown (target branch rules could not be verified)'}`,
+    `Required checks: ${checks ?? 'unknown (target branch rules could not be verified)'}`,
   ];
 }
 
@@ -114,7 +122,7 @@ export function firstDeliverySummary(directory: string, caller: Caller) {
     ...agents.map(agent => `Agent ${agent}: CLI ${inventory?.agents.has(agent) || executableOnPath(agent) ? 'detected' : 'not detected'}; sign-in unknown; model availability ${models.get(agent)?.map(row => row.id).join(', ') || 'unknown'}; remaining quota unknown`),
     'Proposed crew (pending owner approval):',
     ...Object.entries(profiles).map(([role, { provider, model }]) => `  ${role}: ${provider}/${role === reviewerRole && alternate ? alternate.id : model}`),
-    alternate ? `Reviewer model: ${reviewer.provider}/${alternate.id} observed in the Orca workspace catalog` : 'Reviewer model: no distinct usable model verified',
+    alternate ? `Reviewer model: ${reviewer.provider}/${alternate.id} observed in the Orca workspace catalog; usability unverified (account and launch evidence unavailable)` : 'Reviewer model: no distinct usable model verified',
     'First delivery:',
     '  1. Inspect setup and approve the draft configuration and role profiles.',
     '  2. Open the bootstrap PR and have the owner merge it after checks pass.',
