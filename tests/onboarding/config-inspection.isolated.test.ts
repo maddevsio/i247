@@ -2,7 +2,7 @@ import { configWithGithubVariables, readConfigDocument } from '../fixtures/confi
 import { z } from 'zod';
 import '../fixtures/onboarding/startup-mocks.js';
 import { expect, it, vi } from 'vitest';
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { stringify } from 'yaml';
 import { runCli } from '../../src/cli/cli.js';
@@ -105,4 +105,23 @@ it.each(['bad overlay.yaml', '.state/bad overlay.yaml'])('diagnoses the operatio
     const command = file.startsWith('.state/') ? `git -C '${fixture.root}' check-ignore --verbose --no-index -- '${file}'` : 'i247 config reference';
     expect(report).toContain(`next: ${command}`);
   } finally { fixture.remove(); }
+});
+
+it('checks portable scheduling spellings without rewriting the YAML', async () => {
+  const fixture = startupFixture();
+  const config = readConfigDocument(fixture.path);
+  const previousExitCode = process.exitCode;
+  try {
+    for (const command of [undefined, 'auto', ['t3'], ['/opt/t3', '--profile', 'factory'], 'orca', [], [''], null]) {
+      const source = stringify({ ...config, scheduling: { command, schedules: {} } });
+      writeFileSync(fixture.path, source);
+      let output = '';
+      await runCli(['config', 'check', '--config', fixture.path, '--format', 'json'], text => { output = text; });
+      const valid = command === undefined || command === 'auto' || (Array.isArray(command) && Boolean(command[0]));
+      expect(JSON.parse(output) as unknown).toHaveProperty('valid', valid);
+      if (!valid) expect(process.exitCode).toBe(2);
+      expect(readFileSync(fixture.path, 'utf8')).toBe(source);
+      process.exitCode = previousExitCode;
+    }
+  } finally { process.exitCode = previousExitCode; fixture.remove(); }
 });

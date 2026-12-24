@@ -1,10 +1,14 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseConfig } from '../../src/config/config.js';
+import { registerBinding } from '../../src/config/state/bindings.js';
 import { scheduleStore } from '../../src/schedules/schedule-store.js';
 import { expect, it, vi } from 'vitest';
 import { frame, http, reply, send } from '../fixtures/runtime/t3-transport.js';
 import { previewMessage } from '../../src/schedules/schedule-routing.js';
 import { selectPreview, type SensorSchedule } from '../../src/schedules/schedule-preview-options.js';
 import { digestProjection, digestTransport } from '../fixtures/runtime/t3-digest-transport.js';
-import { testSchedule } from '../fixtures/schedule-fixture.js';
+import { scheduleInstallation, testSchedule } from '../fixtures/schedule-fixture.js';
 import { runSchedules } from '../../src/schedules/schedule-run.js';
 import { deliverT3Digest, previewT3Digest } from '../../src/ade/t3/digest-delivery.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
@@ -45,6 +49,30 @@ function pending(message: { messageId: string; text: string }, status = 'queued'
   return { runs: [active, { id: 'digest-run', status, ordinal: 2, userMessageId: message.messageId }, unrelated],
     messages: [{ id: message.messageId, text: message.text }] };
 }
+
+it('delivers a single auto digest to registered T3 and Orca recipients through their respective transports', async () => {
+  const fixture = testSchedule('changed');
+  const installation = scheduleInstallation();
+  const config = parseConfig({ ...installation.config, sensors: fixture.config.sensors,
+    scheduling: { ...fixture.config.scheduling, threads: {}, command: 'auto' } }, installation.temp.path);
+  writeFileSync(join(config.root, 'load.json'), '{"value":2}');
+  const cli = join(config.root, 'orca-ide');
+  const calls = join(config.root, 'orca-ide-calls');
+  const reply = JSON.stringify({ ok: true, result: { status: 'accepted', receipt: { requestId: 'request', orcaSessionId: 'chat' } } });
+  writeFileSync(cli, `#!/bin/sh
+printf '%s\n' "$1/$2/$3" >> "$0-calls"
+printf '%s' '${reply}'
+`, { mode: 0o700 });
+  vi.stubEnv('ORCA_CLI_COMMAND', cli);
+  registerBinding(config, 'supervisor', 'chat', 'Controlled Orca session', undefined, { backend: 'orca', sessionId: 'chat', surface: 'chat' });
+  registerBinding(config, 'coordinator', 'thread-c', 'Controlled T3 thread');
+  digestTransport();
+  const result = await runSchedules(config, config.id, false, { now: () => Date.now() });
+  expect(result.messages.map(message => message.threadId)).toEqual(['chat', 'thread-c']);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(request(0)).toHaveProperty('threadId', 'thread-c');
+  expect(readFileSync(calls, 'utf8')).toBe('agent/send/chat\n');
+});
 
 it('edits only its pending run and queues a new digest after drain', async () => {
   const { pass, observe } = deliveryFixture();

@@ -1,3 +1,6 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
+import { stringify } from 'yaml';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as driver from '../../src/schedules/schedule-driver.js';
 import { applicationScenario } from '../fixtures/configuration/config-application.js';
@@ -34,4 +37,25 @@ it('recovers a missing configured session without broadcasting to other roles', 
   expect(s.apply()).toMatchObject({ revision: pending.revision, announcement: { status: 'queued' } });
   expect(send).toHaveBeenCalledTimes(1);
   expect(send.mock.calls[0][0].threadId).toBe('recovered');
+});
+
+it.each([{ mode: 'auto' }, { mode: 'custom' }, { mode: 'unavailable' }])('runs the bound T3 notice through the $mode command', ({ mode }) => {
+  const s = applicationScenario();
+  const cli = join(s.temp.path, mode === 'auto' ? 't3' : 'wrapper');
+  const calls = join(s.temp.path, 'notice-argv');
+  if (mode !== 'unavailable') writeFileSync(cli, '#!/bin/sh\nprintf "%s\\n" "$@" > "$NOTICE_ARGV"\n', { mode: 0o700 });
+  vi.stubEnv('NOTICE_ARGV', calls);
+  vi.stubEnv('PATH', [s.temp.path, process.env.PATH].join(delimiter));
+  const command = mode === 'auto' ? 'auto' : [cli, '--profile', 'factory'];
+  writeFileSync(s.file, stringify({ ...s.config, scheduling: { ...s.config.scheduling, command } }));
+  try {
+    const result = s.apply();
+    if (mode === 'unavailable') {
+      expect(result.announcement).toMatchObject({ status: 'pending', pending: [{ threadId: 'configured-thread' }] });
+      return;
+    }
+    expect(result.announcement.status).toBe('queued');
+    const prefix = mode === 'auto' ? [] : ['--profile', 'factory'];
+    expect(readFileSync(calls, 'utf8').split('\n').slice(0, prefix.length + 3)).toEqual([...prefix, 'thread', 'send', 'configured-thread']);
+  } finally { vi.unstubAllEnvs(); }
 });
