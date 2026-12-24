@@ -11,7 +11,7 @@ type WindowRule = NonNullable<ThrottleConfig['providers']['codex']>['windows'][n
 export function throttleBuckets(policy: ThrottleConfig, snapshot: CapacitySnapshot, freshMs: number, now: number, observedAt = now): ThrottleBucket[] {
   const buckets: ThrottleBucket[] = [];
   for (const [name, provider] of Object.entries(policy.providers)) {
-    const quota = snapshot.products.find(product => product.product === name)?.quota;
+    const quota = snapshot.source === 'ade' ? undefined : snapshot.products.find(product => product.product === name)?.quota;
     for (const rule of provider.windows) buckets.push(providerBucket(name, provider, rule, quota, freshMs, now));
   }
   for (const [name, rule] of Object.entries(policy.github)) {

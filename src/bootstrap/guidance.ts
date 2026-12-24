@@ -100,7 +100,7 @@ export function workflowGuidance(context: StartupInputs) {
     next: `${nextCommand}; ` + entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : workerNext),
     prReadiness: readinessHandoff(context),
     coordinationPolicy: role.permissions.includes('task.assign') && !role.permissions.includes('work.submit') && !decision ? (context.ade.coordinationGuidance ?? coordinatorPolicy) : null,
-    capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity${selector} --role ${roleId} --session ${context.ade.session}`, routing: 'i247 capacity shows current advisory provider observations'  },
+    capacity: { source: config.capacitySource ? 'command' : 'ade', quota: 'unknown', command: `i247 capacity${selector} --role ${roleId} --session ${context.ade.session}`, routing: 'i247 capacity shows current advisory provider observations'  },
   };
 }
 

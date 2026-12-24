@@ -16,6 +16,8 @@ export type Binding = {
   suggestedBase?: { branch: string; sha: string };
   options?: string[];
   remainingPercent?: number;
+  observedAt?: string;
+  ageSeconds?: number;
   detail?: string;
   provider?: string;
   model?: string;
@@ -100,7 +102,8 @@ function bindingDetail(row: Binding): string | undefined {
 }
 
 function renderQuota(row: Binding, profileReason: string): string {
-  if (row.remainingPercent !== undefined) return `  Quota: ${row.remainingPercent}% remaining.`;
+  const evidence = [row.source, row.observedAt, row.ageSeconds === undefined ? undefined : `${row.ageSeconds}s old`].filter(Boolean).join(' · ');
+  if (row.remainingPercent !== undefined) return `  Quota: ${row.remainingPercent}% remaining.${evidence ? ' ' + evidence : ''}`;
   const reason = row.detail ?? row.reason;
   return reason === profileReason ? '  Quota unknown.' : `  Quota unknown: ${reason}.`;
 }

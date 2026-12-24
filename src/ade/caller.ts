@@ -6,14 +6,14 @@ import { cliCommand } from '../runtime/cli-command.js';
 export type Caller =
   | { backend: null; sessionId: null; reason?: string; orcaRuntimeReady?: true }
   | { backend: 't3'; sessionId: string }
-  | { backend: 'orca'; sessionId: string; send: string | false };
+  | { backend: 'orca'; sessionId: string; send: string | false; runtimeId?: string };
 
 const deadlineMs = 3000;
 const thread = z.object({ thread: z.object({
   threadId: z.string(), archived: z.literal(false), deletedAt: z.null().optional(),
 }) });
 const orca = z.object({ ok: z.literal(true), result: z.object({
-  runtime: z.object({ state: z.literal('ready'), reachable: z.literal(true) }),
+  runtime: z.object({ state: z.literal('ready'), reachable: z.literal(true), runtimeId: z.string().nullish() }),
   caller: z.unknown().optional(),
 }) });
 const nativeCaller = z.object({ live: z.literal(true), orcaSessionId: z.string() });
@@ -30,11 +30,11 @@ export function observeLocalOrca(env = process.env) {
   if (!command) return { reason: 'Orca IDE CLI is unavailable. Register or reinstall the Orca CLI.' };
   const parsed = orca.safeParse(decoded(probe(command, ['status', '--environment', 'local', '--json'], process.cwd(), deadlineMs)));
   if (!parsed.success) return { reason: 'Orca runtime readiness could not be verified. Open Orca and re-register the CLI if its AppImage shim is stale.' };
-  return { command, caller: parsed.data.result.caller };
+  return { command, caller: parsed.data.result.caller, runtimeId: parsed.data.result.runtime.runtimeId ?? undefined };
 }
 
 function orcaCaller(marker: string, env: NodeJS.ProcessEnv): Caller {
-  const { command, caller, reason } = observeLocalOrca(env);
+  const { command, caller, reason, runtimeId } = observeLocalOrca(env);
   if (!command) return unavailable(reason!);
   const normalize = (id: string) => id.replace(/^orca_session_id:/, '');
   const sessionId = normalize(marker);
@@ -43,7 +43,7 @@ function orcaCaller(marker: string, env: NodeJS.ProcessEnv): Caller {
     return { ...unavailable('Orca did not confirm the advertised live native chat.'), ...(sessionId ? { orcaRuntimeReady: true } as const : {}) };
   }
   const help = probe(command, ['agent', 'send', '--environment', 'local', '--help'], process.cwd(), deadlineMs);
-  return { backend: 'orca', sessionId, send: help && /Usage:.*agent send <id> <text>/.test(help) && help.includes('--environment') ? command : false };
+  return { backend: 'orca', sessionId, ...(runtimeId && { runtimeId }), send: help && /Usage:.*agent send <id> <text>/.test(help) && help.includes('--environment') ? command : false };
 }
 
 export function resolveCaller(env = process.env): Caller {

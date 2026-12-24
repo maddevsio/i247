@@ -63,3 +63,19 @@ it('preserves v2 recovery observations through CLI JSON and cached restart witho
   }
   expect(execute).toHaveBeenCalledOnce();
 });
+
+it('refuses ADE refresh for an external capacity source without invoking it', async () => {
+  const path = join(directory, 'factory.yaml');
+  writeFileSync(path, stringify(config));
+  await expect(cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'reader', '--refresh'], () => {}))
+    .rejects.toThrow('Usage refresh requires an ADE-backed capacity source');
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it('refuses an instance selector without an explicit refresh', () => {
+  const path = join(directory, 'instance.yaml');
+  writeFileSync(path, stringify(config));
+  expect(() => cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'reader', '--instance-id', 'fixture'], () => {}))
+    .toThrow('--instance-id requires --refresh');
+  expect(execute).not.toHaveBeenCalled();
+});

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { runCli } from '../../../src/cli/cli.js';
 import { githubExec } from '../../../src/github/process.js';
 import { isReadOnlyCapacity } from '../../../src/capacity/observation-mode.js';
-import { builtinCapacity } from '../../../src/capacity/native.js';
+import { adeCapacity } from '../../../src/capacity/ade-snapshot.js';
 import { observeCodexAccount } from '../../../src/capacity/codex-account.js';
 import { failedQuota } from '../../../src/capacity/quota.js';
 import { taskFieldsDriver } from '../../../src/task-fields/driver.js';
@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 export function providerQuotas(codex: ReturnType<typeof failedQuota>, claude: ReturnType<typeof failedQuota>) {
-  vi.mocked(builtinCapacity).mockImplementation(async () => {
+  vi.mocked(adeCapacity).mockImplementation(async () => {
     expect(isReadOnlyCapacity()).toBe(true);
     return {
     status: 'available', source: 'builtin', reason: null, observed_at: null, freshness: 'fresh', cached: false,

@@ -8,16 +8,15 @@ import { capacitySnapshot } from '../capacity/capacity.js';
 import type { CapacitySnapshot } from '../capacity/schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import { evaluateThrottle, type ThrottleBucket } from './evaluate.js';
-import { throttleBuckets } from './observation.js';
+import { configuredThrottleBuckets } from './ade-buckets.js';
 import { throttleLines } from './output.js';
-import type { ThrottleLevel, ThrottleStatus } from '../config/throttle-schema.js';
+import type { ThrottleLevel, ThrottleReason, ThrottleStatus } from '../config/throttle-schema.js';
 import { readThrottleState, saveThrottleState, withThrottleStore } from './store.js';
 import { throttleSource } from './source.js';
 
 import { scopeThrottleBuckets, ciThrottleNarrow } from './roles.js';
 
-import { selectCandidate } from '../capacity/candidate-selection.js';
-import { candidateBuckets } from '../capacity/candidate-buckets.js';
+import { candidatePolicyBuckets, selectCandidate } from '../capacity/candidate-selection.js';
 
 type Prepared = { snapshot: CapacitySnapshot; observedAt: number; identity: string };
 const observations = new AsyncLocalStorage<Map<string, Prepared>>();
@@ -64,7 +63,7 @@ function evaluatePrepared(config: FactoryConfig, projectId: string, prepared: Pr
   const project = config;
   return withThrottleStore(throttleKey(config, projectId), path => {
     const previous = readThrottleState(path, prepared.identity);
-    const buckets = throttleBuckets(project.capacity.throttle!, prepared.snapshot, project.policy.capacityFreshMs, Date.now(), prepared.observedAt);
+    const buckets = configuredThrottleBuckets(project, prepared.snapshot, Date.now(), prepared.observedAt);
     const resetOperations = prepareRemedies(config, prepared.snapshot, buckets);
     const status = evaluateThrottle(buckets, previous, Date.now());
     if (resetOperations.length) status.resetOperations = resetOperations;
@@ -78,7 +77,7 @@ function prepareRemedies(config: FactoryConfig, snapshot: CapacitySnapshot, buck
 
   scopeThrottleBuckets(config, buckets);
   const bindings = throttleSource(config.capacity.throttle!, snapshot);
-  for (const bucket of buckets) bucket.binding = bindings.find(binding => binding.startsWith(bucket.key.split('/')[0] + ':') && !binding.endsWith(':unbound'));
+  for (const bucket of buckets) bucket.binding ??= bindings.find(binding => binding.startsWith(bucket.key.split('/')[0] + ':') && !binding.endsWith(':unbound'));
   return limitResetPlans(buckets);
 }
 
@@ -92,7 +91,7 @@ export function projectedThrottle(config: FactoryConfig, snapshot: CapacitySnaps
   const policy = config.capacity.throttle;
   if (!policy) return undefined;
   const now = Date.now();
-  const buckets = throttleBuckets(policy, snapshot, config.policy.capacityFreshMs, now, now);
+  const buckets = configuredThrottleBuckets(config, snapshot, now);
   const status = evaluateThrottle(buckets, [], now);
   const confirmed = new Set(status.reasons.map(reason => reason.key));
   const unresolved = Object.fromEntries(buckets.filter(bucket => status.unknown.includes(bucket.key)).map(bucket =>
@@ -126,17 +125,28 @@ export async function throttleCapacity(config: FactoryConfig, projectId?: string
 export function candidateLaunch(config: FactoryConfig, projectId: string, role: string) {
   const snapshot = observations.getStore()?.get(digest(config, projectId))?.snapshot;
   const project = config;
-  if (!config.roles[role]?.candidates || !project.capacity.throttle || !snapshot) return selectCandidate(config, role, snapshot, Date.now());
+  const candidates = config.roles[role]?.candidates;
+  if (!candidates || !project.capacity.throttle || !snapshot) return selectCandidate(config, role, snapshot, Date.now());
   return withThrottleStore(throttleKey(config, projectId), path => {
     const identity = digest(config, projectId);
     const previous = readThrottleState(path + '.candidates', identity);
-    const buckets = candidateBuckets(project.capacity.throttle!, snapshot, project.policy.capacityFreshMs, Date.now());
+    const buckets = candidatePolicyBuckets(project, role, candidates, snapshot, Date.now());
     prepareRemedies(config, snapshot, buckets);
     // Only effective restrictions bind candidate cooldowns until reset.
     for (const bucket of buckets) bucket.levels = bucket.levels.map(level => ({ ...level, recoverPercent: previous.some(reason => reason.key === bucket.key + '/' + level.id
-      && !reason.visibilityOnly && (reason.strategy === 'stop' || reason.strategy === 'narrow')) ? percentScale + 1 : level.recoverPercent }));
-    const restrictions = evaluateThrottle(buckets, previous, Date.now()).reasons;
-    saveThrottleState(path + '.candidates', identity, restrictions);
-    return selectCandidate(config, role, snapshot, Date.now(), restrictions);
+      && (bucket.binding === undefined || reason.binding === bucket.binding) && !reason.visibilityOnly && (reason.strategy === 'stop' || reason.strategy === 'narrow')) ? percentScale + 1 : level.recoverPercent }));
+    const now = Date.now();
+    const restrictions = evaluateThrottle(buckets, previous, now).reasons;
+    const retained = snapshot.source === 'ade' ? untouchedCandidateCooldowns(previous, buckets, now) : [];
+    saveThrottleState(path + '.candidates', identity, [...retained, ...restrictions]);
+    return selectCandidate(config, role, snapshot, now, restrictions);
   });
+}
+
+/** A role can replace only the account/window cooldowns it observed. */
+function untouchedCandidateCooldowns(previous: ThrottleReason[], evaluated: ThrottleBucket[], now: number) {
+  const evaluatedScopes = new Set(evaluated.map(bucket => JSON.stringify([bucket.binding, bucket.key])));
+  return previous.filter(reason => reason.binding?.startsWith('ade:')
+    && (reason.reset === null || Date.parse(reason.reset) > now)
+    && !evaluatedScopes.has(JSON.stringify([reason.binding, reason.bucket])));
 }

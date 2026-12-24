@@ -1,7 +1,8 @@
 import { githubGraphqlQuota } from '../github/graphql.js';
 import type { Policy } from '../config/policy.js';
 import { githubCore } from '../github/process.js';
-import { builtinCapacity } from './native.js';
+import { VerbRefusal } from '../model/verb-refusal.js';
+import { adeCapacity } from './ade-snapshot.js';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -50,19 +51,20 @@ function collect(source: NonNullable<FactoryConfig['capacitySource']>, freshMill
 }
 
 /** Advisory observations only: no model calls, routing or polling. */
-export async function capacitySnapshot(config: FactoryConfig, projectId?: string): Promise<Snapshot> {
+export async function capacitySnapshot(config: FactoryConfig, projectId?: string, refresh?: { instanceId?: string }): Promise<Snapshot> {
   if (projectId !== undefined && !(config.id === projectId)) throw new Error('Unknown project');
   const policy = config.policy;
   const core = githubCore();
   const reserve = config.capacity.github.reserve;
   const graphql = githubGraphqlQuota();
   const graphqlReserve = config.capacity.github.graphqlReserve;
-  return { ...await subscriptionCapacity(config, policy), githubGraphql: graphql ? { ...graphql, reserve: graphqlReserve, status: graphql.remaining < graphqlReserve ? 'low' as const : 'available' as const } : null, github: core ? { ...core, reserve, status: core.remaining < reserve ? 'low' as const : 'available' as const } : null };
+  return { ...await subscriptionCapacity(config, policy, refresh), githubGraphql: graphql ? { ...graphql, reserve: graphqlReserve, status: graphql.remaining < graphqlReserve ? 'low' as const : 'available' as const } : null, github: core ? { ...core, reserve, status: core.remaining < reserve ? 'low' as const : 'available' as const } : null };
 }
 
-async function subscriptionCapacity(config: FactoryConfig, policy: Policy): Promise<Snapshot> {
+async function subscriptionCapacity(config: FactoryConfig, policy: Policy, refresh?: { instanceId?: string }): Promise<Snapshot> {
   const source = config.capacitySource;
-  if (!source) return builtinCapacity(policy.capacityHistoryMs);
+  if (!source) return adeCapacity(config, refresh);
+  if (refresh) throw new VerbRefusal('Usage refresh requires an ADE-backed capacity source');
   const key = createHash('sha256').update(JSON.stringify([source.command, source.cwd])).digest('hex');
   const now = Date.now();
   try {

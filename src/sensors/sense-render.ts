@@ -49,13 +49,16 @@ function keyNumbers(data: unknown, prefix = ''): string[] {
 type SenseReport = Awaited<ReturnType<typeof import('./sense.js').sense>>;
 
 function numericSensorSummary(sensor: SenseReport['sensors'][number]) {
-  if (sensor.id === 'capacity') return capacityBrief(sensor.data as Parameters<typeof capacityBrief>[0]);
   if (sensor.id === 'flow') return flowBrief(sensor.data as Parameters<typeof flowBrief>[0]);
   return timingBrief(sensor.id, sensor.data!);
 }
 
 function numericSensorLine(sensor: SenseReport['sensors'][number], language: string) {
   const actNow = actNowLabel(sensor.actNow);
+  if (sensor.id === 'capacity') {
+    const data = sensor.data as Parameters<typeof capacityBrief>[0];
+    return `capacity:\n  ade: ${data.ade ?? 'unknown'}\n  ${capacityBrief(data, '\n  ')}\nact-now=${actNow}\n`;
+  }
   if (sensor.id === 'conflicts') {
     const brief = conflictsBrief(sensor.data, language);
     if (brief) return conflictsSenseLine(brief, actNow);

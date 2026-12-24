@@ -14,9 +14,12 @@ export function withThrottleCommand<T>(context: CliContext, operation: () => T |
   if (localBriefing(command, values)) return operation();
   const config = loadConfig(values.config);
   if (command === 'briefing' && !config.roles[values.role ?? '']?.permissions.includes('task.assign')) return operation();
-  if (command === 'capacity') {
-    if (!values.role || !values.session) throw new VerbRefusal('capacity requires role and session');
-    authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
-  }
+  if (command === 'capacity' && directCapacity(context, config)) return operation();
   return withThrottle(config, values.project, operation);
+}
+
+function directCapacity({ values }: CliContext, config: ReturnType<typeof loadConfig>) {
+  if (!values.role || !values.session) throw new VerbRefusal('capacity requires role and session');
+  authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
+  return values.refresh || values['instance-id'];
 }

@@ -1,4 +1,5 @@
 import { authorize } from '../config/authorization.js';
+import { capacitySnapshot } from '../capacity/capacity.js';
 import { throttleCapacity } from '../throttle/runtime.js';
 import { loadConfig } from '../config/file.js';
 import * as cliOutput from './render-cli.js';
@@ -15,7 +16,10 @@ export function showCliCapacity(context: CliContext) {
   if (!values.config || !values.role || !values.session || positionals.length !== 1) throw new VerbRefusal('capacity requires config, role and session; no extra arguments');
   const config = loadConfig(values.config);
   authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
-  return throttleCapacity(config, values.project).then(snapshot => { const result = { ...snapshot, ci_occupancy: occupancy.ciOccupancyReport(config, values.project) }; output(result, () => cliOutput.renderCapacity(result)); });
+  const instanceId = values['instance-id'];
+  if (instanceId && !values.refresh) throw new VerbRefusal('--instance-id requires --refresh');
+  const observation = values.refresh ? capacitySnapshot(config, values.project, { instanceId }) : throttleCapacity(config, values.project);
+  return observation.then(snapshot => { const result = { ...snapshot, ci_occupancy: occupancy.ciOccupancyReport(config, values.project) }; output(result, () => cliOutput.renderCapacity(result)); });
 
 }
 

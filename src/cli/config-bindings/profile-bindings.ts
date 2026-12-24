@@ -4,7 +4,9 @@ import { observeOrcaAgentInventory } from '../../ade/orca/agent-inventory.js';
 import { unobservedProvider } from './unobserved-provider.js';
 import { orcaStandaloneProfileProblem } from '../../ade/orca/standalone-profile.js';
 import { withReadOnlyCapacity } from '../../capacity/observation-mode.js';
-import { builtinCapacity } from '../../capacity/native.js';
+import { adeCapacity } from '../../capacity/ade-snapshot.js';
+import { roleProfileQuota } from '../../capacity/profile-quota.js';
+import type { CapacitySnapshot } from '../../capacity/schema.js';
 import type { ProductQuota } from '../../capacity/quota.js';
 import { observeCodexAccount } from '../../capacity/codex-account.js';
 import { profileApprovalPlan, readProfileApprovalState } from '../../state/owner-profiles.js';
@@ -18,7 +20,7 @@ export async function profileBindings(config: FactoryConfig): Promise<Binding[]>
   const profiles = roles.flatMap(([, role]) => [role.profile, ...(role.candidates ?? [])]);
   const providers = new Set(profiles.map(profile => config.profiles[profile].provider));
   const [snapshot, codex] = await Promise.all([
-    withReadOnlyCapacity(() => builtinCapacity(config.policy.capacityHistoryMs, providers)),
+    withReadOnlyCapacity(() => adeCapacity(config)),
     providers.has('codex') ? observeCodexAccount() : undefined,
   ]);
   const observed = new Set(['codex', ...snapshot.products.map(entry => entry.product)]);
@@ -30,25 +32,25 @@ export async function profileBindings(config: FactoryConfig): Promise<Binding[]>
   const plan = profileApprovalPlan(config, state);
   const changed = new Set(plan.changes.map(row => row.role));
   return roles.flatMap(([role, definition]) => [
-    ...applyRouteProblem(observeProfile(config, `roles.${role}.profile`, definition.profile, snapshot.products, codex, observations),
+    ...applyRouteProblem(observeProfile(config, role, `roles.${role}.profile`, definition.profile, snapshot, codex, observations),
       orca ? orcaRouteProblem(config, role) : undefined)
       .map(row => row.kind === 'profile' ? { ...row, ownerApproval: approvalStatus(record, changed.has(role), plan.required) } : row),
     ...(definition.candidates ?? []).flatMap((value, index) =>
-      observeProfile(config, `roles.${role}.candidates[${index}]`, value, snapshot.products, codex, observations)
+      observeProfile(config, role, `roles.${role}.candidates[${index}]`, value, snapshot, codex, observations)
         .map(row => ({ ...row, required: false as const }))),
   ]);
 }
 
-function observeProfile(config: FactoryConfig, path: string, value: string, products: ProductQuota[],
+function observeProfile(config: FactoryConfig, role: string, path: string, value: string, snapshot: CapacitySnapshot,
   codex: Awaited<ReturnType<typeof observeCodexAccount>> | undefined,
   observations: ReadonlyMap<string, ReturnType<typeof unobservedProvider>>): Binding[] {
   const { provider, model } = config.profiles[value];
-  const quota = products.find(entry => entry.product === provider)?.quota;
+  const quota = roleProfileQuota(config, role, snapshot, config.profiles[value])?.quota;
   const row = { kind: 'profile', path, value, provider, model } as const;
   const profile = provider === 'codex' ? codexProfile(row, codex!) : {
     ...row, ...(observations.get(provider) ?? accountFromQuota(quota)), catalogStatus: 'unknown' as const,
   };
-  return [profile, quotaBinding(path, value, quota)];
+  return [profile, quotaBinding(path, value, quota, snapshot.source === 'ade')];
 }
 
 function codexProfile(row: Pick<Binding, 'kind' | 'path' | 'value' | 'provider' | 'model'>,
@@ -74,12 +76,14 @@ function accountFromQuota(quota: ProductQuota['quota'] | undefined): Pick<Bindin
   return { status: 'unknown', reason: 'profile_unverified' };
 }
 
-function quotaBinding(path: string, value: string, quota: ProductQuota['quota'] | undefined): Binding {
-  const row = { kind: 'quota', path, value } as const;
+function quotaBinding(path: string, value: string, quota: ProductQuota['quota'] | undefined, ade: boolean): Binding {
+  const row = { kind: 'quota', path, value, ...(ade && quota && {
+    source: quota.source ?? undefined, observedAt: quota.observed_at ?? undefined, ageSeconds: quota.age_seconds ?? undefined,
+  }) } as const;
   const remaining = quota?.pools.flatMap(pool => pool.windows.map(window => window.remaining_percent))
     .filter(remaining => remaining !== null) ?? [];
   if (quota?.status !== 'available' || remaining.length === 0) {
-    return { ...row, status: 'unknown', reason: 'quota_unavailable', detail: quota?.reason ?? undefined };
+    return { ...row, status: 'unknown', reason: 'quota_unavailable', detail: quota?.reason ?? (ade ? 'No fresh quota matched this profile and route' : undefined) };
   }
   const remainingPercent = Math.min(...remaining);
   return { ...row, status: 'confirmed', reason: remainingPercent === 0 ? 'quota_exhausted' : 'quota_observed', remainingPercent };
