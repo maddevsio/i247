@@ -110,7 +110,7 @@ it('collects independent sensors concurrently and preserves unknown results on d
     const report = await sense(config, 'example');
     expect(report.sensors.map(row => row.status)).toEqual(['observed', 'pending/slow', 'unavailable']);
     expect(report.sensors[1]).toMatchObject({ data: null, actNow: null });
-    expect(renderSense(report)).toBe('capacity:\n  ade: unknown\n  GitHub REST unknown\n  GitHub GraphQL unknown\nact-now=no\nboard: pending/slow (Observation exceeded its 10000 ms deadline) · act-now=unknown\nconflicts: unavailable (Sensor source returned no valid observation) · act-now=unknown\n');
+    expect(renderSense(report)).toBe('capacity:\n  ade: unknown\n  GitHub REST unknown · GraphQL unknown\nact-now=no\nboard: pending/slow (Observation exceeded its 10000 ms deadline) · act-now=unknown\nconflicts: unavailable (Sensor source returned no valid observation) · act-now=unknown\n');
     expect(renderSense(report, true)).toContain('board: pending/slow (Observation exceeded its 10000 ms deadline) · act-now=unknown');
     config.sensors = { empty: sensorConfigSchema.parse({ command: ['unused'] }) };
     read.mockRejectedValue(new Error('unavailable'));

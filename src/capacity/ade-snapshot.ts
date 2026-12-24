@@ -13,10 +13,11 @@ type Window = Product['quota']['pools'][number]['windows'][number];
 const products = ['codex', 'claude', 'cursor', 'antigravity', 'opencode', 'kimi'] as const;
 const durations = { session: 300, weekly: 10080, monthly: null, other: null };
 
-function window(used: number, minutes: number | null, reset: string | null, label?: string, models?: string[]): Window {
+function window(used: number, minutes: number | null, reset: string | null, label: string, models?: string[]): Window {
   return {
     used_percent: used, remaining_percent: fullQuotaPercent - used, window_minutes: minutes, resets_at: reset,
-    state: used === fullQuotaPercent ? 'exhausted' : 'open', label, model_ids: models,
+    state: used === fullQuotaPercent ? 'exhausted' : 'open',
+    label, ...(models !== undefined && { model_ids: models }),
   };
 }
 
@@ -37,22 +38,20 @@ async function orcaProducts(runtimeId: string | undefined): Promise<Product[]> {
   return products.map(product => {
     const reading = readings[product === 'opencode' ? 'opencodeGo' : product];
     if (!reading) return { product, quota: failedQuota('provider_error') };
-    const pools = orcaPools(reading, product);
+    const pools = orcaPools(reading);
     const windows = pools.map(entry => ({
-      ...window(entry.usedPercent, entry.windowMinutes || null, iso(entry.resetsAt), entry.name), group: entry.group,
+      ...window(entry.usedPercent, entry.windowMinutes || null, iso(entry.resetsAt), entry.name), ...(entry.group !== undefined && { group: entry.group }),
     }));
     const meta = reading.usageMetadata;
     const scope = orcaScope(product, meta, antigravity, standardOrcaLaunch(settings, product));
-    return { product, scope, quota: quota('orca.account_list', iso(reading.updatedAt)!, windows,
+    return { product, ...(scope && { scope }), quota: quota('orca.account_list', iso(reading.updatedAt)!, windows,
       reading.status === 'ok' && meta?.readingAccount?.runtime !== 'wsl' && !meta?.unverifiableOwner && !meta?.apiKeyBilling) };
   });
 }
 
 type OrcaReading = NonNullable<Awaited<ReturnType<typeof readOrcaProviderUsage>>['rateLimits']['codex']>;
 
-function orcaPools(reading: OrcaReading, product: Product['product']) {
-  if (product === 'antigravity' && reading.buckets?.length) return reading.buckets;
-
+function orcaPools(reading: OrcaReading) {
   return [
       ...Object.entries({ session: reading.session, weekly: reading.weekly, monthly: reading.monthly, Fable: reading.fableWeekly })
         .flatMap(([label, entry]) => entry ? [{ ...entry, name: label, group: undefined }] : []),
@@ -116,7 +115,7 @@ function t3Product(product: Product['product'], host: string, provider: T3Provid
 export async function adeCapacity(config: FactoryConfig, refresh?: { instanceId?: string }): Promise<CapacitySnapshot> {
   const caller = resolveCaller();
   if (refresh?.instanceId && caller.backend !== 't3') throw new VerbRefusal('An instance-scoped refresh requires a verified T3 caller');
-  const snapshot: CapacitySnapshot = { ade: caller.backend ?? undefined, caller_session: caller.sessionId ?? undefined, source: 'ade', status: 'unknown',
+  const snapshot: CapacitySnapshot = { ...(caller.backend && { ade: caller.backend, caller_session: caller.sessionId }), source: 'ade', status: 'unknown',
     reason: 'unconnected', observed_at: null, freshness: 'unknown', cached: false, products: [] };
   if (!caller.backend) return snapshot;
   try {

@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
 import type { CapacitySnapshot } from '../capacity/schema.js';
-import { roleProfileQuota } from '../capacity/profile-quota.js';
+import { adeQuotaBinding, roleProfileQuota } from '../capacity/profile-quota.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { ThrottleBucket } from './evaluate.js';
 import { providerBucket, throttleBuckets } from './observation.js';
@@ -16,8 +15,7 @@ export function configuredThrottleBuckets(config: FactoryConfig, snapshot: Capac
     if (!row?.scope || row.quota.status !== 'available') continue;
     const provider = policy.providers[row.product];
     if (!provider) continue;
-    const applicability = row.quota.pools.flatMap(pool => pool.windows.map(({ label, group, model_ids }) => [label, group, model_ids]));
-    const binding = 'ade:' + createHash('sha256').update(JSON.stringify([snapshot.ade, row.scope, applicability])).digest('hex');
+    const binding = adeQuotaBinding(snapshot, row);
     for (const rule of provider.windows) {
       const bucket = providerBucket(row.product, provider, rule, row.quota, freshMs, now);
       addRole(scoped, bucket, binding, roleId, role.permissions.includes('work.submit'));

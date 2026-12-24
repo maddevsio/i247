@@ -187,16 +187,27 @@ it('uses the chosen T3 launch instance selector and isolates thresholds for inst
     { ...snapshot.products[0], scope: { host: 'fixture-environment', account: firstInstance.provider } },
     { ...snapshot.products[1], product: 'codex', scope: { host: 'fixture-environment', account: secondInstance.provider } },
   ];
-  await runtime.withThrottle(config, 'example', () => {
+  const assertCooldown = () => {
     const launch = runtime.candidateLaunch(config, 'example', 'implementer');
     expect(launch?.candidate?.provider).toBe('codex-backup');
     expect(launch?.reasons).toEqual([`codex/300 below 20% until ${throttleReset}`]);
-
-    config.profiles.second = first;
-    expect(observedCandidate(config)).toBeNull();
-
-    config.profiles.first = secondInstance;
-    snapshot.products[1].quota.freshness = 'last_known';
+  };
+  await runtime.withThrottle(config, 'example', assertCooldown);
+  const window = snapshot.products[0].quota.pools[0].windows[0];
+  window.remaining_percent = 95;
+  vi.mocked(Date.now).mockReturnValue(throttleNow + 1000);
+  snapshot.products[0].quota.observed_at = new Date(Date.now()).toISOString();
+  await runtime.withThrottle(config, 'example', assertCooldown);
+  vi.mocked(Date.now).mockReturnValue(Date.parse(throttleReset));
+  snapshot.products[0].quota.observed_at = throttleReset;
+  window.resets_at = '2026-11-13T06:00:00Z';
+  await runtime.withThrottle(config, 'example', () => {
+    expect(observedCandidate(config)).toEqual(firstInstance);
+  });
+  config.profiles.first = first;
+  config.profiles.second = secondInstance;
+  snapshot.products[1].quota.freshness = 'last_known';
+  await runtime.withThrottle(config, 'example', () => {
     expect(observedCandidate(config)).toBeNull();
   });
 });

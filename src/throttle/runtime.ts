@@ -16,8 +16,7 @@ import { throttleSource } from './source.js';
 
 import { scopeThrottleBuckets, ciThrottleNarrow } from './roles.js';
 
-import { selectCandidate } from '../capacity/candidate-selection.js';
-import { candidateBuckets } from '../capacity/candidate-buckets.js';
+import { candidatePolicyBuckets, selectCandidate } from '../capacity/candidate-selection.js';
 
 type Prepared = { snapshot: CapacitySnapshot; observedAt: number; identity: string };
 const observations = new AsyncLocalStorage<Map<string, Prepared>>();
@@ -126,16 +125,16 @@ export async function throttleCapacity(config: FactoryConfig, projectId?: string
 export function candidateLaunch(config: FactoryConfig, projectId: string, role: string) {
   const snapshot = observations.getStore()?.get(digest(config, projectId))?.snapshot;
   const project = config;
-  if (!config.roles[role]?.candidates || !project.capacity.throttle || !snapshot) return selectCandidate(config, role, snapshot, Date.now());
-  if (snapshot.source === 'ade') return selectCandidate(config, role, snapshot, Date.now());
+  const candidates = config.roles[role]?.candidates;
+  if (!candidates || !project.capacity.throttle || !snapshot) return selectCandidate(config, role, snapshot, Date.now());
   return withThrottleStore(throttleKey(config, projectId), path => {
     const identity = digest(config, projectId);
     const previous = readThrottleState(path + '.candidates', identity);
-    const buckets = candidateBuckets(project.capacity.throttle!, snapshot, project.policy.capacityFreshMs, Date.now());
+    const buckets = candidatePolicyBuckets(project, role, candidates, snapshot, Date.now());
     prepareRemedies(config, snapshot, buckets);
     // Only effective restrictions bind candidate cooldowns until reset.
     for (const bucket of buckets) bucket.levels = bucket.levels.map(level => ({ ...level, recoverPercent: previous.some(reason => reason.key === bucket.key + '/' + level.id
-      && !reason.visibilityOnly && (reason.strategy === 'stop' || reason.strategy === 'narrow')) ? percentScale + 1 : level.recoverPercent }));
+      && (bucket.binding === undefined || reason.binding === bucket.binding) && !reason.visibilityOnly && (reason.strategy === 'stop' || reason.strategy === 'narrow')) ? percentScale + 1 : level.recoverPercent }));
     const restrictions = evaluateThrottle(buckets, previous, Date.now()).reasons;
     saveThrottleState(path + '.candidates', identity, restrictions);
     return selectCandidate(config, role, snapshot, Date.now(), restrictions);

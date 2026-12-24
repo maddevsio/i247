@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { FactoryConfig } from '../config/config.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import type { CapacitySnapshot } from './schema.js';
@@ -11,7 +12,7 @@ function profileQuota(snapshot: CapacitySnapshot, profile: { provider: string; m
   if (matches.length !== 1) return undefined;
   const [row] = matches;
   const pools = row.quota.pools.map(pool => ({
-    ...pool, windows: pool.windows.filter(window => appliesToModel(row.product, window, profile.model)),
+    ...pool, windows: pool.windows.filter(window => appliesToModel(row, window, profile.model)),
   }));
   return { ...row, quota: { ...row.quota, pools } };
 }
@@ -19,13 +20,20 @@ function profileQuota(snapshot: CapacitySnapshot, profile: { provider: string; m
 type Product = CapacitySnapshot['products'][number];
 type Window = Product['quota']['pools'][number]['windows'][number];
 
-function appliesToModel(product: Product['product'], window: Window, model: string) {
+function appliesToModel(row: Product, window: Window, model: string) {
   if (window.model_ids) return window.model_ids.includes(model);
-  if (product !== 'antigravity' || !window.group) return true;
+  if (row.product !== 'antigravity') return true;
+  if (!window.group) return row.quota.source !== 'orca.account_list';
   const group = window.group.toLowerCase();
   if (group === 'gemini') return /^gemini(?:[-/]|$)/i.test(model);
   if (group === 'claude/gpt') return /^(?:claude|gpt)(?:[-/]|$)/i.test(model);
   return false;
+}
+
+export function adeQuotaBinding(snapshot: CapacitySnapshot, row: Product) {
+  const applicability = row.quota.pools.flatMap(pool => pool.windows
+    .map(({ label, group, model_ids }) => JSON.stringify([label, group, model_ids?.toSorted()]))).toSorted();
+  return 'ade:' + createHash('sha256').update(JSON.stringify([snapshot.ade, row.scope, applicability])).digest('hex');
 }
 
 export function roleProfileQuota(config: FactoryConfig, role: string, snapshot: CapacitySnapshot,
