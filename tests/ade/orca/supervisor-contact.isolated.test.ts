@@ -27,6 +27,7 @@ const routes = {
   stale: 'reconcile the registered binding for supervisor',
   conflict: 'reconcile the registered binding for supervisor',
   missing: 'No registered supervisor chat',
+  'profile mismatch': 'registered Orca supervisor chat for supervisor is unverified',
   unverified: 'registered Orca supervisor chat for supervisor is unverified',
   unavailable: 'verify the Orca messaging capability',
   'same chat': 'caller and supervisor resolve to the same Orca session',
@@ -54,7 +55,8 @@ it.each(Object.entries(routes))('shows the %s route in startup and briefing', as
     chatProfile({ model: 'claude-opus-4-8' }, target, workspace, 'claude');
   } else if (state !== 'unverified') {
     host.otherChats.set(target, { ...host.chatRead, orcaSessionId: target });
-    chatProfile({ model: profile.model, effort: profile.effort, ...profile.options }, target);
+    chatProfile({ model: profile.model, effort: profile.effort, ...profile.options,
+      ...(state === 'profile mismatch' && { serviceTier: 'default' }) }, target);
   }
   if (state === 'unavailable') host.sendHelp = undefined;
 
@@ -62,6 +64,10 @@ it.each(Object.entries(routes))('shows the %s route in startup and briefing', as
   expect(await invoke(['startup', '--ade', 'orca'], 'text')).toContain(expected);
   const briefing = await invoke(['briefing', '--role', role], 'text');
   expect(briefing).toContain(expected);
+  if (state === 'profile mismatch') {
+    expect(briefing).not.toContain(send);
+    expect((await startup('--ade', 'orca')).orcaPlan?.supervisorContact).not.toContain(send);
+  }
   if (expected === send) expect(briefing).toContain("agent read 'orca_session_id:supervisor-chat' --environment local --json");
   expect(briefing).toContain('Read published verb results with i247 task-status');
   expect(briefing).not.toContain('T3 completion events');

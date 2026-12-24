@@ -2,7 +2,10 @@ import type { Session } from '../../model/session.js';
 import type { Caller } from '../caller.js';
 import type { FactoryConfig } from '../../config/config.js';
 import { resolveBinding } from '../../config/state/bindings.js';
-import { verifyOrcaStandaloneBinding } from './standalone-binding.js';
+import { observeOrcaChatProfile } from './chat-profile.js';
+import { orcaExecutable } from './executable.js';
+import { orcaStartupWorkspace } from './portable-schedule.js';
+import { inspectOrcaStartup } from './startup-observation.js';
 import { orcaGuidance } from './guidance.js';
 
 export function orcaSupervisorContact(config: FactoryConfig, caller: Caller, selector: string, observed?: (role: string, sessionId: string) => boolean) {
@@ -24,8 +27,11 @@ export function orcaSupervisorContact(config: FactoryConfig, caller: Caller, sel
 
   function verified(role: string, session: Extract<Session, { backend: 'orca' }>) {
     if (observed) return observed(role, session.sessionId);
-    try { verifyOrcaStandaloneBinding(config, role, session); }
-    catch { return false; }
-    return true;
+    const cli = orcaExecutable(process.env);
+    if (!cli || session.surface !== 'chat' || session.launchRef) return false;
+    const host = inspectOrcaStartup(cli);
+    const workspace = orcaStartupWorkspace(host, config.root, session.sessionId);
+    const profile = config.profiles[config.roles[role].profile];
+    return Boolean(workspace.id && observeOrcaChatProfile(host, session.sessionId, workspace.id, profile)?.matches);
   }
 }

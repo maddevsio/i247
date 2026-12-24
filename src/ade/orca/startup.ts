@@ -8,7 +8,7 @@ import { coreStore } from '../../config/state/core-store.js';
 import { invocationConfigFlag } from '../../config/source.js';
 import { inspectPortableTimer, orcaStartupWorkspace, portableSchedule } from './portable-schedule.js';
 import { profileRepair } from './startup-profile-repair.js';
-import { matchesOrcaProfile, orcaChatProfile } from './chat-profile.js';
+import { observeOrcaChatProfile } from './chat-profile.js';
 import type { Caller } from '../caller.js';
 import { inspectOrcaStartup } from './startup-observation.js';
 import { observeT3ThreadLifecycle } from '../t3/thread-projection.js';
@@ -211,16 +211,15 @@ function ordinaryLaunch(ctx: Context, role: Role, workspace: string, discovery: 
 
 function verifyChat(ctx: Context, role: Role, row: Evidence, placement: ChatPlacement, id: string): Evidence {
   const recorded = role.binding.session;
-  const chat = ctx.host.chat(id);
-  if (chat?.orcaSessionId !== id || chat.places[0].worktreeId !== placement.workspaceId || chat.places[0].agent !== role.profile.provider) {
+  const verified = observeOrcaChatProfile(ctx.host, id, placement.workspaceId, role.profile);
+  if (!verified) {
     return { ...row, next: `Inspect ${ctx.cli} agent show ${quote(id)} --environment local --json. The exact local chat, workspace and provider must match before binding.` };
   }
   const session = { backend: 'orca', sessionId: id, surface: 'chat' } as const;
   const observed = { ...row, session, workspaceId: placement.workspaceId };
-  const profile = orcaChatProfile(id, placement.workspaceId);
-  if (!matchesOrcaProfile(profile, role.profile)) return { ...observed,
+  if (!verified.matches) return { ...observed,
     next: profileRepair({ cli: ctx.cliPath, role: role.id, session: id, workspace: placement.workspaceId,
-      profile: role.profile, observed: profile, retry: ctx.retry }) };
+      profile: role.profile, observed: verified.profile, retry: ctx.retry }) };
   if (recorded) return { ...observed, binding: true, action: 'reuse' };
   const receipt = JSON.stringify({ kind: 'standalone', role: role.id, session });
   return { ...observed, action: 'bind', next: `After verifying the host receipt, run ${ctx.launcher} state bind ${ctx.selector} --key ${quote(role.id)} --value ${quote(id)} --placement ${quote(receipt)} --text ${quote(`Orca agent show ${id} in ${placement.workspaceId}`)}.` };
