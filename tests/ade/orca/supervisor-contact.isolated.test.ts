@@ -149,3 +149,16 @@ it('withholds direct contact when a second standing role owns the supervisor cha
   expect(briefing).toContain(expected);
   expect(briefing).not.toContain(send);
 });
+
+it('withholds direct contact for a supervisor registered as a terminal', async () => {
+  const config = prepare();
+  registerBinding(config, supervisor, sessionId, 'controlled Orca receipt', undefined,
+    { backend: 'orca', sessionId, surface: 'terminal' });
+
+  const report = await startup('--ade', 'orca');
+  const briefing = await invoke(['briefing', '--role', role], 'text');
+  for (const output of [report.orcaPlan?.supervisorContact, briefing]) {
+    expect(output).toContain('registered Orca supervisor chat for supervisor is unverified');
+    expect(output).not.toContain(send);
+  }
+});
