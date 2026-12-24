@@ -55,7 +55,7 @@ function startupFields(context: StartupInputs, observe: boolean, alias?: string)
     ...communicationRules(context, alias),
     ...taskHandoffs(context),
     permissions: context.role.permissions,
-    policies: [...policyGuidance(), ...resolvePolicies(context.config, { role: context.roleId, point: 'briefing' })],
+    policies: [...policyGuidance(), ...resolvePolicies(context.config, { role: context.roleId, point: 'briefing', orca: context.ade.localTaskReadback })],
     ...decisionGuidance(context),
     ...workflowGuidance(context),
   };

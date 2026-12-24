@@ -48,7 +48,7 @@ function scopeKey(scope: Scope) {
   return [scope.audience, ...[scope.roles, scope.stages, scope.verbs].map(values => values ? [...values].sort() : null)];
 }
 
-type Consumer = { role: string; stage?: string; verb?: string; point: 'briefing' | 'turn'; closedIssues?: string[] };
+type Consumer = { role: string; stage?: string; verb?: string; point: 'briefing' | 'turn'; closedIssues?: string[]; orca?: boolean };
 /** Pure selection: no implicit clock, collection, or authority. Unknown expiry retains advice. */
 export function resolvePolicies(config: FactoryConfig, consumer: Consumer, registry: Unit[] = policyRegistry) {
   const project = config;
@@ -61,6 +61,7 @@ export function resolvePolicies(config: FactoryConfig, consumer: Consumer, regis
     && (!unit.until || !consumer.closedIssues?.includes(`${unit.until.repository}#${unit.until.number}`));
   const context = {
     decision: project.githubReadiness ? Object.values(decisionsFor(project.githubReadiness)).some(policy => policy.roles.includes(consumer.role)) : false,
+    orca: consumer.orca,
     submitting: config.roles[consumer.role]?.permissions.includes('work.submit') === true,
   };
   const selected = new Map(units.filter(matches).map(row => [`${row.unit.id}@${row.unit.version}`, row]));

@@ -111,7 +111,7 @@ it('shows verified command forms for registered compatible recipients', () => {
   const orca = { backend: 'orca', sessionId: 'orca-id', surface: 'chat' } as const;
   expect(contactHint(caller, 'coordinator')).toBe('Confirm the registered recipient for coordinator before sending.');
   expect(contactHint(caller, 'coordinator', orca)).toContain(
-    String.raw`'${root}/custom '\''orca-ide'\''' agent send 'orca-id' '<message>' --environment local`,
+    String.raw`'${root}/custom '\''orca-ide'\''' agent send 'orca_session_id:orca-id' '<message>' --environment local`,
   );
   expect(contactHint(caller, 'worker', { ...orca, surface: 'terminal' })).toContain('Reconcile the active Orca dispatch');
   expect(contactHint(caller, 'coordinator', t3)).toContain('registered T3 session t3-id');

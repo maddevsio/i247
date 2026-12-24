@@ -1,3 +1,4 @@
+import { orcaSupervisorContact } from './orca/supervisor-contact.js';
 import type { FactoryConfig } from '../config/config.js';
 import { t3PlacementReadback } from './t3/placement-guidance.js';
 import type { Caller } from './caller.js';
@@ -14,9 +15,12 @@ export interface HostGuidance {
   workerPlacement?: string;
   placementTool?: (taskScoped: boolean) => string;
   recovery?: string;
+  supervisorContact?: typeof orcaSupervisorContact;
+  localTaskReadback?: boolean;
+  coordinationGuidance?: typeof orcaGuidance.coordination;
 }
 
-const providers = { t3: t3Guidance, orca: orcaGuidance };
+const providers = { t3: t3Guidance, orca: { ...orcaGuidance, supervisorContact: orcaSupervisorContact, localTaskReadback: true, coordinationGuidance: orcaGuidance.coordination } };
 const neutral: HostGuidance = {
   session: '<actual-session-id>',
   profileCatalog: 'the selected ADE’s verified profile catalog',
