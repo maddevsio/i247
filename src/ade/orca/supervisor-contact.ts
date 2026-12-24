@@ -19,11 +19,19 @@ export function orcaSupervisorContact(config: FactoryConfig, caller: Caller, sel
   if (t3) return `Contact ${role} from T3 in its registered T3 session ${t3}. ${status}`;
   if (session?.backend !== 'orca') return `No registered supervisor chat for ${role}. ${status}`;
   if (session.sessionId === caller.sessionId) return `The caller and supervisor resolve to the same Orca session. ${status}`;
+  const peer = Object.entries(config.topology.actors).find(([id, actor]) =>
+    id !== role && actor.placement === 'standalone' && sharesChat(id, session.sessionId));
+  if (peer) return `Roles ${role} and ${peer[0]} resolve to the same Orca chat. Reconcile the registered ownership before sending. ${status}`;
   if (!verified(role, session)) {
     return `The registered Orca supervisor chat for ${role} is unverified. Inspect it with Orca agent show. ${status}`;
   }
   if (caller.backend !== 'orca') return `Verified Orca supervisor chat ${session.sessionId} for ${role}. Rerun from the live Orca coordinator chat to verify native send capability.`;
   return orcaGuidance.contact(caller, role, session);
+
+  function sharesChat(role: string, id: string) {
+    const { session } = resolveBinding(config, role);
+    return session?.backend === 'orca' && session.sessionId === id;
+  }
 
   function verified(role: string, session: Extract<Session, { backend: 'orca' }>) {
     const cli = orcaExecutable(process.env);

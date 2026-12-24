@@ -126,3 +126,26 @@ it('uses the registered supervisor chat despite a conflicting timer reuse chat',
   expect(nativeCalls.some(([, args]) => ['send', 'edit', 'create', 'run'].includes(args[1]) && !args.includes('--help'))).toBe(false);
   expect(store.read()).toEqual(before);
 });
+
+it('withholds direct contact when a second standing role owns the supervisor chat', async () => {
+  prepare();
+  const peer = 'observer';
+  updateStartupConfig(config => {
+    config.roles[peer] = { ...config.roles[role], permissions: ['github.update'] };
+    config.topology = { ...config.topology, actors: { ...config.topology.actors, [peer]: { placement: 'standalone' } } };
+  });
+  const config = loadConfig(fixture.path);
+  for (const [key, id] of [[supervisor, sessionId], [peer, sessionId], [role, 'caller-chat']]) {
+    registerBinding(config, key, id, 'controlled Orca receipt', undefined, { backend: 'orca', sessionId: id, surface: 'chat' });
+    host.otherChats.set(id, { ...host.chatRead, orcaSessionId: id });
+    chatProfile({ model: profile.model, effort: profile.effort, ...profile.options }, id);
+  }
+
+  const expected = 'Roles supervisor and observer resolve to the same Orca chat.';
+  const report = await startup('--ade', 'orca');
+  expect(report.orcaPlan?.supervisorContact).toContain(expected);
+  expect(report.orcaPlan?.supervisorContact).not.toContain(send);
+  const briefing = await invoke(['briefing', '--role', role], 'text');
+  expect(briefing).toContain(expected);
+  expect(briefing).not.toContain(send);
+});
