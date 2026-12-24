@@ -181,6 +181,7 @@ it('uses the chosen T3 launch instance selector and isolates thresholds for inst
   const firstInstance = { ...first, provider: 'codex-work' };
   const secondInstance = { ...first, provider: 'codex-backup' };
   Object.assign(config.profiles, { first: firstInstance, second: secondInstance });
+  config.roles.reviewer.candidates = ['second'];
   snapshot.source = 'ade';
   snapshot.ade = 't3';
   snapshot.products = [
@@ -197,6 +198,10 @@ it('uses the chosen T3 launch instance selector and isolates thresholds for inst
   window.remaining_percent = 95;
   vi.mocked(Date.now).mockReturnValue(throttleNow + 1000);
   snapshot.products[0].quota.observed_at = new Date(Date.now()).toISOString();
+  await runtime.withThrottle(config, 'example', assertCooldown);
+  await runtime.withThrottle(config, 'example', () => {
+    expect(runtime.candidateLaunch(config, 'example', 'reviewer')?.candidate).toEqual(secondInstance);
+  });
   await runtime.withThrottle(config, 'example', assertCooldown);
   vi.mocked(Date.now).mockReturnValue(Date.parse(throttleReset));
   snapshot.products[0].quota.observed_at = throttleReset;

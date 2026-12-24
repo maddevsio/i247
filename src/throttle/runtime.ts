@@ -10,7 +10,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { evaluateThrottle, type ThrottleBucket } from './evaluate.js';
 import { configuredThrottleBuckets } from './ade-buckets.js';
 import { throttleLines } from './output.js';
-import type { ThrottleLevel, ThrottleStatus } from '../config/throttle-schema.js';
+import type { ThrottleLevel, ThrottleReason, ThrottleStatus } from '../config/throttle-schema.js';
 import { readThrottleState, saveThrottleState, withThrottleStore } from './store.js';
 import { throttleSource } from './source.js';
 
@@ -135,8 +135,18 @@ export function candidateLaunch(config: FactoryConfig, projectId: string, role: 
     // Only effective restrictions bind candidate cooldowns until reset.
     for (const bucket of buckets) bucket.levels = bucket.levels.map(level => ({ ...level, recoverPercent: previous.some(reason => reason.key === bucket.key + '/' + level.id
       && (bucket.binding === undefined || reason.binding === bucket.binding) && !reason.visibilityOnly && (reason.strategy === 'stop' || reason.strategy === 'narrow')) ? percentScale + 1 : level.recoverPercent }));
-    const restrictions = evaluateThrottle(buckets, previous, Date.now()).reasons;
-    saveThrottleState(path + '.candidates', identity, restrictions);
-    return selectCandidate(config, role, snapshot, Date.now(), restrictions);
+    const now = Date.now();
+    const restrictions = evaluateThrottle(buckets, previous, now).reasons;
+    const retained = snapshot.source === 'ade' ? untouchedCandidateCooldowns(previous, buckets, now) : [];
+    saveThrottleState(path + '.candidates', identity, [...retained, ...restrictions]);
+    return selectCandidate(config, role, snapshot, now, restrictions);
   });
+}
+
+/** A role can replace only the account/window cooldowns it observed. */
+function untouchedCandidateCooldowns(previous: ThrottleReason[], evaluated: ThrottleBucket[], now: number) {
+  const evaluatedScopes = new Set(evaluated.map(bucket => JSON.stringify([bucket.binding, bucket.key])));
+  return previous.filter(reason => reason.binding?.startsWith('ade:')
+    && (reason.reset === null || Date.parse(reason.reset) > now)
+    && !evaluatedScopes.has(JSON.stringify([reason.binding, reason.bucket])));
 }
