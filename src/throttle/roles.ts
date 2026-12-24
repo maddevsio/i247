@@ -5,6 +5,7 @@ import type { ThrottleStatus } from '../config/throttle-schema.js';
 /** Profiles declare provider use; permissions identify implementation roles. */
 export function scopeThrottleBuckets(config: FactoryConfig, buckets: ThrottleBucket[]): void {
   for (const bucket of buckets) {
+    if (bucket.affectedRoles) continue;
     const provider = bucket.key.split('/')[0];
     const roles = Object.entries(config.roles).filter(([, role]) => provider === 'github' || config.profiles[role.profile].provider === provider);
     bucket.affectedRoles = roles.map(([id]) => id);

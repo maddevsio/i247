@@ -8,7 +8,7 @@ import { capacitySnapshot } from '../capacity/capacity.js';
 import type { CapacitySnapshot } from '../capacity/schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import { evaluateThrottle, type ThrottleBucket } from './evaluate.js';
-import { throttleBuckets } from './observation.js';
+import { configuredThrottleBuckets } from './ade-buckets.js';
 import { throttleLines } from './output.js';
 import type { ThrottleLevel, ThrottleStatus } from '../config/throttle-schema.js';
 import { readThrottleState, saveThrottleState, withThrottleStore } from './store.js';
@@ -64,7 +64,7 @@ function evaluatePrepared(config: FactoryConfig, projectId: string, prepared: Pr
   const project = config;
   return withThrottleStore(throttleKey(config, projectId), path => {
     const previous = readThrottleState(path, prepared.identity);
-    const buckets = throttleBuckets(project.capacity.throttle!, prepared.snapshot, project.policy.capacityFreshMs, Date.now(), prepared.observedAt);
+    const buckets = configuredThrottleBuckets(project, prepared.snapshot, Date.now(), prepared.observedAt);
     const resetOperations = prepareRemedies(config, prepared.snapshot, buckets);
     const status = evaluateThrottle(buckets, previous, Date.now());
     if (resetOperations.length) status.resetOperations = resetOperations;
@@ -78,7 +78,7 @@ function prepareRemedies(config: FactoryConfig, snapshot: CapacitySnapshot, buck
 
   scopeThrottleBuckets(config, buckets);
   const bindings = throttleSource(config.capacity.throttle!, snapshot);
-  for (const bucket of buckets) bucket.binding = bindings.find(binding => binding.startsWith(bucket.key.split('/')[0] + ':') && !binding.endsWith(':unbound'));
+  for (const bucket of buckets) bucket.binding ??= bindings.find(binding => binding.startsWith(bucket.key.split('/')[0] + ':') && !binding.endsWith(':unbound'));
   return limitResetPlans(buckets);
 }
 
@@ -92,7 +92,7 @@ export function projectedThrottle(config: FactoryConfig, snapshot: CapacitySnaps
   const policy = config.capacity.throttle;
   if (!policy) return undefined;
   const now = Date.now();
-  const buckets = throttleBuckets(policy, snapshot, config.policy.capacityFreshMs, now, now);
+  const buckets = configuredThrottleBuckets(config, snapshot, now);
   const status = evaluateThrottle(buckets, [], now);
   const confirmed = new Set(status.reasons.map(reason => reason.key));
   const unresolved = Object.fromEntries(buckets.filter(bucket => status.unknown.includes(bucket.key)).map(bucket =>

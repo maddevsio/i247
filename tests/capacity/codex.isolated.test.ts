@@ -94,3 +94,12 @@ it('starts Codex from HOME with minimal PATH without requiring a shell', async (
   expect((await readCodexLimits()).limits).toEqual(ownerNativeQuotaFixture.limits);
   expect(processes.spawn).toHaveBeenCalledWith(home + '/.local/bin/codex', ['app-server', '--listen', 'stdio://'], expect.objectContaining({ env: asymmetric.objectContaining({ PATH: asymmetric.stringContaining(home + '/minimal') }) }));
 });
+
+it('refuses a Codex reset read when the account changes before consumption', async () => {
+  ownerNativeQuotaFixture.nativeState.reply = value => value.id === 3
+    ? ownerNativeQuotaFixture.message({ id: 3, result: { account: { type: 'chatgpt', email: 'PRIVATE_B' } } })
+    : ownerNativeQuotaFixture.codexReply(value);
+  const consume = vi.fn(() => 'controlled-reset');
+  await expect(readCodexLimits(consume)).rejects.toMatchObject({ reason: 'credential_changed' });
+  expect(consume).not.toHaveBeenCalled();
+});

@@ -40,7 +40,7 @@ async function readMetadata(uid: number) {
   const file = await open(metadataPath(), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const stat = await file.stat();
-    if (!stat.isFile() || stat.uid !== uid || (stat.mode & nonOwnerPermissions) || stat.size > byteLimit) return;
+    if (!stat.isFile() || stat.uid !== uid || (stat.mode & nonOwnerPermissions)) return;
     const bytes = Buffer.alloc(byteLimit + 1);
     const { bytesRead } = await file.read(bytes);
     if (bytesRead > byteLimit) return;

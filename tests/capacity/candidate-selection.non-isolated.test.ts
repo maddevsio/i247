@@ -224,8 +224,9 @@ it('uses verified standard Orca Cursor quota only under its registered native pa
   const { config, snapshot, select, profile } = setupOrca('cursor', 'cursor-model', 'cursor-host-cli');
   snapshot.caller_session = 'verified-parent';
   const binding = bindings.resolveBinding(config, 'coordinator');
-  const resolve = vi.spyOn(bindings, 'resolveBinding').mockReturnValue({ ...binding,
-    session: { backend: 'orca', surface: 'chat', sessionId: 'verified-parent' } });
+  const resolveBinding = bindings.resolveBinding;
+  const resolve = vi.spyOn(bindings, 'resolveBinding').mockImplementation((project, key) => key === 'coordinator' ? { ...binding,
+    session: { backend: 'orca', surface: 'chat', sessionId: 'verified-parent' } } : resolveBinding(project, key));
   try {
     expect(select()?.candidate).toEqual(profile);
     snapshot.caller_session = 'other-parent';

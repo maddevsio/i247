@@ -3,8 +3,7 @@ import type { ThrottleReason } from '../config/throttle-schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { CapacitySnapshot } from './schema.js';
 import { candidateBuckets } from './candidate-buckets.js';
-import { resolveBinding } from '../config/state/bindings.js';
-import { profileQuota } from './profile-quota.js';
+import { roleProfileQuota } from './profile-quota.js';
 
 /** Only fresh, complete quota observations establish eligibility; reset alone is not capacity. */
 export function selectCandidate(config: FactoryConfig, role: string, snapshot: CapacitySnapshot | undefined, now: number, restrictions?: ThrottleReason[]) {
@@ -15,11 +14,10 @@ export function selectCandidate(config: FactoryConfig, role: string, snapshot: C
   const policy = project.capacity.throttle;
   const buckets = policy && snapshot ? candidateBuckets(policy, snapshot, project.policy.capacityFreshMs, now) : [];
   const effective = restrictions ?? evaluateThrottle(buckets, [], now).reasons;
-  const localOrca = nativeOrcaParent(config, role, snapshot);
   const reasons: string[] = [];
   for (const id of candidates) {
     const candidate = config.profiles[id];
-    const { driver, windows, limits } = candidateEvidence(config, snapshot, candidate, buckets, effective, now, localOrca);
+    const { driver, windows, limits } = candidateEvidence(config, role, snapshot, candidate, buckets, effective, now);
     const retained = latestReset(limits.filter(reason => reason.bucket.startsWith(driver + '/') && !reason.visibilityOnly
       && (reason.strategy === 'stop' || reason.strategy === 'narrow' && config.roles[role].permissions.includes('work.submit'))
       && (reason.reset === null || Date.parse(reason.reset) > now)));
@@ -34,22 +32,15 @@ export function selectCandidate(config: FactoryConfig, role: string, snapshot: C
   return { candidate: null, reasons, notice: 'No candidate has verified quota; assignment proceeds; assigned planning actor chooses launch explicitly' };
 }
 
-function nativeOrcaParent(config: FactoryConfig, role: string, snapshot: CapacitySnapshot | undefined) {
-  const placement = config.topology.actors[role];
-  if (snapshot?.ade !== 'orca' || !snapshot.caller_session || placement?.placement !== 'delegate' || !placement.parent) return false;
-  const parent = resolveBinding(config, placement.parent).session;
-  return parent?.backend === 'orca' && parent.surface === 'chat' && parent.sessionId === snapshot.caller_session;
-}
-
-function candidateEvidence(config: FactoryConfig, snapshot: CapacitySnapshot | undefined,
+function candidateEvidence(config: FactoryConfig, role: string, snapshot: CapacitySnapshot | undefined,
   candidate: { provider: string; model: string }, buckets: ReturnType<typeof candidateBuckets>,
-  effective: ThrottleReason[], now: number, localOrca: boolean) {
+  effective: ThrottleReason[], now: number) {
   if (snapshot?.source !== 'ade') return {
     driver: candidate.provider,
     windows: buckets.filter(bucket => bucket.key.startsWith(candidate.provider + '/')),
     limits: effective,
   };
-  const row = profileQuota(snapshot, candidate, localOrca);
+  const row = roleProfileQuota(config, role, snapshot, candidate);
   const policy = config.capacity.throttle;
   if (!row || !policy) return { driver: candidate.provider, windows: [], limits: [] };
   const windows = candidateBuckets(policy, { ...snapshot, products: [row] }, config.policy.capacityFreshMs, now)

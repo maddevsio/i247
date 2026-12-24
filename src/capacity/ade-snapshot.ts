@@ -37,8 +37,10 @@ async function orcaProducts(runtimeId: string | undefined): Promise<Product[]> {
   return products.map(product => {
     const reading = readings[product === 'opencode' ? 'opencodeGo' : product];
     if (!reading) return { product, quota: failedQuota('provider_error') };
-    const pools = orcaPools(reading);
-    const windows = pools.map(entry => window(entry.usedPercent, entry.windowMinutes || null, iso(entry.resetsAt), entry.name));
+    const pools = orcaPools(reading, product);
+    const windows = pools.map(entry => ({
+      ...window(entry.usedPercent, entry.windowMinutes || null, iso(entry.resetsAt), entry.name), group: entry.group,
+    }));
     const meta = reading.usageMetadata;
     const scope = orcaScope(product, meta, antigravity, standardOrcaLaunch(settings, product));
     return { product, scope, quota: quota('orca.account_list', iso(reading.updatedAt)!, windows,
@@ -48,10 +50,12 @@ async function orcaProducts(runtimeId: string | undefined): Promise<Product[]> {
 
 type OrcaReading = NonNullable<Awaited<ReturnType<typeof readOrcaProviderUsage>>['rateLimits']['codex']>;
 
-function orcaPools(reading: OrcaReading) {
+function orcaPools(reading: OrcaReading, product: Product['product']) {
+  if (product === 'antigravity' && reading.buckets?.length) return reading.buckets;
+
   return [
       ...Object.entries({ session: reading.session, weekly: reading.weekly, monthly: reading.monthly, Fable: reading.fableWeekly })
-        .flatMap(([label, entry]) => entry ? [{ ...entry, name: label }] : []),
+        .flatMap(([label, entry]) => entry ? [{ ...entry, name: label, group: undefined }] : []),
       ...reading.buckets ?? [],
     ];
 }
@@ -120,7 +124,8 @@ export async function adeCapacity(config: FactoryConfig, refresh?: { instanceId?
     snapshot.reason = null;
     snapshot.freshness = 'fresh';
     current(snapshot, Date.now(), config.policy.capacityFreshMs);
-    if (snapshot.products.some(entry => entry.quota.status === 'available')) snapshot.status = 'available';
+    const hasAvailableQuota = snapshot.products.some(entry => entry.quota.status === 'available');
+    snapshot.status = hasAvailableQuota ? 'available' : 'unknown';
   } catch {
     snapshot.reason = 'command_failed';
   }
