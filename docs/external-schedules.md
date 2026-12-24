@@ -10,7 +10,7 @@ Configure one trial first. Add `scheduling` at the root of the selected single-p
 
 ```yaml
 scheduling:
-  command: [t3]
+  command: auto
   alias: '[i247 scheduler · automation]'
   schedules:
     quotas:
@@ -169,7 +169,9 @@ lock the same inode. Linux and WSL use `flock`. macOS uses the system Perl flock
 binding. Separate installations or hosts can duplicate delivery when configured
 to serve the same schedules. All T3 recipients must be reachable through the
 local runtime selected by `T3CODE_HOME`. `scheduling.command` still configures
-the CLI-based observations and configuration notices.
+the T3 CLI used by observations and configuration notices. Use `auto` or omit
+`command` to use standard T3 resolution when needed. Delivery follows each
+recipient's registered ADE binding.
 
 `i247 schedule status` shows one summary for the built-in scheduler. A stopped
 loop, confirmed settings mismatch, or shared incident appears with its next
@@ -434,7 +436,7 @@ per schedule. The owner can be a different role from the recipient.
 
 ```yaml
 scheduling:
-  command: [t3]
+  command: auto
   schedules:
     native-bot-test:
       backend: orca
@@ -539,7 +541,7 @@ explicit IANA time zone. For example:
 
 ```yaml
 scheduling:
-  command: [t3]
+  command: auto
   schedules:
     weekday-cron:
       backend: ade

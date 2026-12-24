@@ -1,3 +1,5 @@
+import { captureCoreFile } from '../fixtures/configuration/state-installation.js';
+import { parseConfig } from '../../src/config/config.js';
 import { expect, it, onTestFinished } from 'vitest';
 import { schedulingSchema } from '../../src/config/schedule-config.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
@@ -53,6 +55,23 @@ it('keeps all four fresh confirmations through a supervisor-only profile edit', 
   expect(statuses(edited)).toEqual(active);
   expect(edited.schedules).toEqual(initial.schedules);
   expect(s.store.read()).toEqual(before);
+});
+
+it('retains schedule observations for equivalent CLI spellings without changing installation state', () => {
+  const s = installation();
+  const expectUnchanged = captureCoreFile(s.store);
+  const initial = s.report();
+  for (const command of ['auto', undefined, ['t3']]) {
+    const config = parseConfig({ ...s.config, scheduling: { ...s.config.scheduling, command } }, s.config.root);
+    const report = scheduleStatus({ ...s.config, scheduling: config.scheduling }, now);
+    expect(report.desiredRevision).toBe(initial.desiredRevision);
+    expect(report.schedules).toEqual(initial.schedules);
+  }
+  const argv = ['/opt/t3', '--profile', 'custom'];
+  const custom = parseConfig({ ...s.config, scheduling: { ...s.config.scheduling, command: argv } }, s.config.root);
+  const changed = scheduleStatus({ ...s.config, scheduling: custom.scheduling }, now);
+  expect(Object.values(statuses(changed))).toEqual(Array(5).fill('pending'));
+  expectUnchanged();
 });
 
 it('keeps only the changed audience or cadence pending until its scheduler confirms it', () => {
