@@ -19,19 +19,20 @@ export function roleCapacityRestrictions(config: FactoryConfig, snapshot: Capaci
 
 export function capacityProductBrief({ product, quota }: CapacitySnapshot['products'][number], status: string = quota.status) {
   const windows = quota.pools.flatMap(pool => pool.windows.map(window => {
-    return `${quotaWindowLabel(window.window_minutes, 'window')} ${window.remaining_percent === null ? 'unknown' : `${Math.round(window.remaining_percent)}% left`} ${window.state} reset ${window.resets_at ? `${window.resets_at.slice(0, isoMinuteEnd)}Z` : 'unknown'}`;
+    const duration = quotaWindowLabel(window.window_minutes, 'window');
+    const label = window.label ? `${window.label} ${duration}` : duration;
+    return `${label} ${window.remaining_percent === null ? 'unknown' : `${window.remaining_percent}% left`} ${window.state} reset ${window.resets_at ? `${window.resets_at.slice(0, isoMinuteEnd)}Z` : 'unknown'}`;
   }));
   return `${product} ${status}${windows.length ? ` ${windows.join(' / ')}` : ''}`;
 }
 
 /** Stable quota values for sensor digests; observation times and ages are omitted. */
-export function capacityBrief(data: CapacityData) {
+export function capacityBrief(data: CapacityData, separator = ' · ') {
   const restrictions = data.capacityRestrictions;
   const parts = data.products.map(product => {
-    if (!restrictions) return capacityProductBrief(product);
     const { quota } = product;
-    const status = product.product === 'opencode' && restrictions.length ? 'ordinary quota restricted' : quota.status;
-    const cause = quota.reason ? ` (${quota.reason})` : '';
+    const status = product.product === 'opencode' && restrictions?.length ? 'ordinary quota restricted' : quota.status;
+    const cause = (restrictions || separator === '\n  ') && quota.reason ? ` (${quota.reason})` : '';
     return capacityProductBrief(product, status + cause);
   });
   if (restrictions && data.reason) parts.push(`quota observation: ${data.reason}`);
@@ -43,5 +44,5 @@ export function capacityBrief(data: CapacityData) {
     parts.push(`GitHub ${label} ${quota ? `${quota.remaining}/${quota.limit}` : 'unknown'}`);
   }
   for (const status of Object.values(data.throttling ?? {})) parts.push(`throttle ${status?.mode ?? 'unknown'}`);
-  return parts.join(' · ');
+  return parts.join(separator);
 }

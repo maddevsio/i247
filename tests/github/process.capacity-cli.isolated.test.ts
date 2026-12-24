@@ -2,11 +2,21 @@ import { assertBudget } from '../fixtures/github-budget.js';
 import * as github from '../../src/github/process.js';
 import * as graphql from '../../src/github/graphql.js';
 import { config, directory, execute, external } from '../fixtures/capacity-command-fixture.js';
+import { createServer } from 'node:net';
+import { z } from 'zod';
+import { selectCandidate } from '../../src/capacity/candidate-selection.js';
+import * as bindings from '../../src/config/state/bindings.js';
+import { throttlePolicy } from '../fixtures/throttle-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
+import { capacityResultSchema } from '../../src/capacity/schema.js';
 import * as cli from '../../src/cli/cli.js';
+import * as transport from '../../src/ade/t3/read-transport.js';
+import * as session from '../../src/ade/t3/read-session.js';
+import * as projection from '../../src/ade/t3/thread-projection.js';
+import * as rpc from '../../src/ade/t3/orchestration-rpc.js';
 
 it('provides a concise authorized CLI command with JSON only and no database', async () => {
   const path = join(directory, 'factory.yaml');
@@ -62,4 +72,181 @@ it('preserves v2 recovery observations through CLI JSON and cached restart witho
     expect(output[invocation]).not.toContain('PRIVATE');
   }
   expect(execute).toHaveBeenCalledOnce();
+});
+
+it('refuses ADE refresh for an external capacity source without invoking it', async () => {
+  const path = join(directory, 'factory.yaml');
+  writeFileSync(path, stringify(config));
+  await expect(cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'reader', '--refresh'], () => {}))
+    .rejects.toThrow('Usage refresh requires an ADE-backed capacity source');
+  expect(execute).not.toHaveBeenCalled();
+});
+
+const orcaSettingsRequest = z.object({ id: z.string(), method: z.literal('settings.getAgentLaunch'),
+  authToken: z.literal('fixture-token') });
+
+async function withOrcaSettings<T>(runtimeId: string, run: () => T | Promise<T>) {
+  const endpoint = join(directory, 'settings.sock');
+  const authToken = 'fixture-token';
+  const server = createServer(socket => {
+    socket.once('data', chunk => {
+      const row = orcaSettingsRequest.parse(JSON.parse(chunk.toString()));
+      socket.end(JSON.stringify({ id: row.id, ok: true, _meta: { runtimeId }, result: { settings: {
+        disabledTuiAgents: [], agentCmdOverrides: {}, agentDefaultArgs: {}, environmentNames: {},
+      } } }) + '\n');
+    });
+  });
+  await new Promise<void>((resolve, reject) => server.once('error', reject).listen(endpoint, resolve));
+  try {
+    vi.stubEnv('ORCA_USER_DATA_PATH', directory);
+    writeFileSync(join(directory, 'orca-runtime.json'), JSON.stringify({
+      runtimeId, authToken, transports: [{ kind: 'unix', endpoint }],
+    }), { mode: 0o600 });
+    return await run();
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+}
+
+it('reads six Orca provider snapshots through the CLI with the host observation timestamp', async () => {
+  delete config.capacitySource;
+  const observedAt = Date.now();
+  const accountCli = join(directory, 'orca-ide');
+  const sessionId = 'controlled-orca-session';
+  const runtimeId = 'controlled-orca-runtime';
+  vi.stubEnv('ORCA_CLI_COMMAND', accountCli);
+  vi.stubEnv('ORCA_AGENT_SESSION_ID', sessionId);
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', undefined);
+  vi.stubEnv('T3CODE_THREAD_ID', undefined);
+  const status = { ok: true, result: { runtime: { state: 'ready', reachable: true, runtimeId },
+    caller: { live: true, orcaSessionId: sessionId } } };
+  execute.mockImplementation((_command, args) => {
+    const stdout = args?.[0] === 'status' ? JSON.stringify(status) : '';
+    return { status: 0, stdout, stderr: '', pid: 1, output: [], signal: null };
+  });
+  const reading = { status: 'ok', updatedAt: observedAt, weekly: { usedPercent: 75.5, windowMinutes: 10080, resetsAt: null } };
+  const weekly = reading.weekly;
+  const sessionWindow = { ...weekly, windowMinutes: 300 };
+  const monthly = { ...weekly, windowMinutes: 44640 };
+  const rateLimits = {
+    codex: reading,
+    claude: { ...reading, session: sessionWindow, fableWeekly: weekly },
+    cursor: { ...reading, weekly: null, usageMetadata: { credentialSource: 'keychain', authProvenance: 'fixture-cli-account' }, buckets: [
+      { ...monthly, name: 'Cursor Models' }, { ...monthly, name: 'Other Models' },
+    ] },
+    antigravity: { ...reading, usageMetadata: { account: { id: 'agy-selected' } }, buckets: [
+      { ...sessionWindow, name: 'Gemini 5h' }, { ...weekly, name: 'Claude/GPT weekly' },
+    ] },
+    opencodeGo: { ...reading, session: sessionWindow, monthly },
+    kimi: { ...reading, session: sessionWindow, monthly },
+  };
+  const response = JSON.stringify({ ok: true, result: { rateLimits, antigravity: {
+    activeAccountId: 'agy-selected', selectedAccountId: 'agy-selected', chatUsesAgy: true, chatGoogleSignInInUse: 'agy',
+  } } });
+  writeFileSync(accountCli, `#!/bin/sh\n[ "$*" = "account list --json" ] || exit 2\nprintf '%s\\n' '${response}'\n`, { mode: 0o700 });
+  const path = join(directory, 'orca.yaml');
+  writeFileSync(path, stringify(config));
+  const output: string[] = [];
+  await withOrcaSettings(runtimeId, () => cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'reader', '--refresh', '--format', 'json'],
+    value => output.push(value)));
+  const snapshot = capacityResultSchema.parse(JSON.parse(output[0]));
+  expect(snapshot).toMatchObject({ source: 'ade', ade: 'orca', status: 'available' });
+  expect(snapshot.products.map((row: { product: string }) => row.product)).toEqual(['codex', 'claude', 'cursor', 'antigravity', 'opencode', 'kimi']);
+  expect(snapshot.products.find((row: { product: string }) => row.product === 'antigravity')?.scope).toEqual({
+    host: 'local', account: 'agy-selected', selected_for_launch: true,
+  });
+  const labels = snapshot.products.map(row =>
+    row.quota.pools[0].windows.map(window => window.label));
+  expect(labels).toEqual([
+    ['weekly'], ['session', 'weekly', 'Fable'], ['Cursor Models', 'Other Models'],
+    ['weekly', 'Gemini 5h', 'Claude/GPT weekly'], ['session', 'weekly', 'monthly'], ['session', 'weekly', 'monthly'],
+  ]);
+  for (const row of snapshot.products) {
+    expect(row.quota.observed_at).toBe(new Date(observedAt).toISOString());
+    expect(row.quota.pools[0].windows.every(window => window.remaining_percent === 24.5)).toBe(true);
+  }
+  assertOrcaCandidates(snapshot, sessionId, observedAt);
+});
+
+function assertOrcaCandidates(snapshot: z.infer<typeof capacityResultSchema>, sessionId: string, observedAt: number) {
+  const binding = bindings.resolveBinding(config, 'coordinator');
+  const parent = vi.spyOn(bindings, 'resolveBinding').mockReturnValue({ ...binding,
+    session: { backend: 'orca', surface: 'chat', sessionId } });
+  config.capacity.throttle = throttlePolicy();
+  const rule = config.capacity.throttle.providers.codex!.windows[0];
+  const cursorPolicy = { spendCredits: false, windows: [{ ...rule, windowMinutes: 44640, thresholds: [
+    { id: 'low', belowPercent: 30, recoverPercent: 35, strategy: 'stop' as const },
+  ] }] };
+  config.capacity.throttle.providers.cursor = cursorPolicy;
+  config.capacity.throttle.providers.antigravity = { spendCredits: false, windows: [rule] };
+  config.profiles.cursor = { provider: 'cursor', model: 'cursor-model' };
+  config.profiles.agy = { provider: 'antigravity', model: 'gemini' };
+  config.roles.implementer.candidates = ['cursor', 'agy'];
+  expect(selectCandidate(config, 'implementer', snapshot, observedAt)).toMatchObject({
+    candidate: config.profiles.agy, reasons: ['cursor/44640 below 30% until unknown reset'],
+  });
+  cursorPolicy.windows[0].thresholds[0].belowPercent = 20;
+  expect(selectCandidate(config, 'implementer', snapshot, observedAt)?.candidate).toEqual(config.profiles.cursor);
+  parent.mockReturnValue({ ...binding, session: { backend: 'orca', surface: 'chat', sessionId: 'foreign' } });
+  expect(selectCandidate(config, 'implementer', snapshot, observedAt)?.candidate).toBeNull();
+}
+
+it('requests only T3 usage refresh for the exact instance and reads the resulting provider snapshot', async () => {
+  delete config.capacitySource;
+  const id = 'controlled-t3-thread';
+  vi.stubEnv('ORCA_AGENT_SESSION_ID', undefined);
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', undefined);
+  vi.stubEnv('T3CODE_THREAD_ID', id);
+  execute.mockReturnValue({ status: 0, stdout: JSON.stringify({ thread: { threadId: id, archived: false } }),
+    stderr: '', pid: 1, output: [], signal: null });
+  vi.spyOn(transport, 'discoverT3Reader').mockResolvedValue({
+    home: directory, origin: new URL('http://127.0.0.1:12345'),
+    descriptor: { environmentId: 'fixture-environment', serverVersion: '0.1.17', orchestrationProtocolVersion: 2 },
+  });
+  vi.spyOn(session, 'withT3Session').mockImplementation((_home, run) => run('controlled'));
+  vi.spyOn(projection, 'boundedThread').mockResolvedValue({ projection: { thread: { id } } });
+  const checkedAt = new Date(Date.now()).toISOString();
+  const weekly = { id: 'weekly', label: 'Weekly', kind: 'weekly', usedPercent: 25 };
+  const fiveHours = { ...weekly, id: 'session', label: '5h', kind: 'session' };
+  const monthly = { ...weekly, id: 'monthly', label: 'Monthly', kind: 'monthly', windowDurationMins: 43200 };
+  const instance = (driver: string, instanceId: string, windows?: object[]) => ({
+    driver, instanceId, enabled: true, installed: true, ...(windows && { usageLimits: { checkedAt, windows } }),
+  });
+  const request = vi.spyOn(rpc, 't3OrchestrationRequest').mockResolvedValueOnce({ providers: [] }).mockResolvedValueOnce({
+    providers: [
+      instance('codex', 'codex-first', [weekly]),
+      instance('codex', 'codex-second', [weekly]),
+      instance('claude', 'claude', [fiveHours, weekly, { ...weekly, id: 'fable-weekly', label: 'Fable', modelIds: ['fable'] }]),
+      instance('cursor', 'cursor', ['Total', 'Auto', 'API'].map(label => ({ ...monthly, id: label, label }))),
+      instance('antigravity', 'antigravity', [
+        { ...fiveHours, id: 'gemini-5h', label: 'Gemini 5h', modelIds: ['gemini'] },
+        { ...weekly, id: '3p-weekly', label: 'Claude/GPT weekly', modelIds: ['claude', 'gpt'] },
+      ]),
+      instance('opencode', 'opencode-go', [fiveHours, weekly, monthly]),
+      instance('kimi', 'kimi-acp'),
+    ],
+  });
+  const path = join(directory, 't3.yaml');
+  writeFileSync(path, stringify(config));
+  const output: string[] = [];
+  await cli.runCli(['capacity', '--config', path, '--role', 'coordinator', '--session', 'reader', '--refresh', '--instance-id',
+    'codex-second', '--format', 'json'], value => output.push(value));
+  expect(request.mock.calls.map(([, , command]) => command)).toEqual([
+    { tag: 'server.refreshProviders', payload: { instanceId: 'codex-second', limitsOnly: true, fresh: true } },
+    { tag: 'server.getConfig', payload: {} },
+  ]);
+  const snapshot = capacityResultSchema.parse(JSON.parse(output[0]));
+  expect(snapshot).toMatchObject({ ade: 't3', status: 'available' });
+  expect(snapshot.products.filter((row: { product: string }) => row.product === 'codex')).toMatchObject([
+    { scope: { account: 'codex-first' }, quota: { observed_at: checkedAt } },
+    { scope: { account: 'codex-second' }, quota: { observed_at: checkedAt } },
+  ]);
+  expect(snapshot.products.slice(2).map(row =>
+    [row.product, row.quota.status, row.quota.pools.flatMap(pool => pool.windows.map(window => window.label))])).toEqual([
+    ['claude', 'available', ['5h', 'Weekly', 'Fable']],
+    ['cursor', 'available', ['Total', 'Auto', 'API']],
+    ['antigravity', 'available', ['Gemini 5h', 'Claude/GPT weekly']],
+    ['opencode', 'available', ['5h', 'Weekly', 'Monthly']],
+    ['kimi', 'unknown', []],
+  ]);
 });

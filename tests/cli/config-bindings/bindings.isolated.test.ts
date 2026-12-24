@@ -8,7 +8,7 @@ import { expect, it, vi } from 'vitest';
 import { runCli } from '../../../src/cli/cli.js';
 import { githubExec } from '../../../src/github/process.js';
 import { configuredLabels } from '../../../src/bootstrap/config-labels.js';
-import { builtinCapacity } from '../../../src/capacity/native.js';
+import { adeCapacity } from '../../../src/capacity/ade-snapshot.js';
 import { observeCodexAccount } from '../../../src/capacity/codex-account.js';
 import { failedQuota, observedQuota, quotaWindow } from '../../../src/capacity/quota.js';
 import { taskFieldsDriver } from '../../../src/task-fields/driver.js';
@@ -23,7 +23,7 @@ it.each(['delivery: [', 'delivery:\n  targetBranch: [dev]'])('stops before exter
   expect(result).not.toHaveProperty('bindings');
   expect(process.exitCode).toBe(2);
   expect(githubExec).not.toHaveBeenCalled();
-  expect(builtinCapacity).not.toHaveBeenCalled();
+  expect(adeCapacity).not.toHaveBeenCalled();
 });
 
 it('confirms configured branch, labels and Priority while Codex quota is unknown', async () => {
@@ -302,3 +302,18 @@ async function expectMixedOrcaRoutes(shellDraft: string) {
   expect(mixedReport).not.toContain('supervisor uses claude');
   expect(mixedReport).not.toContain('orca_standalone_route_unsupported');
 }
+
+it('keeps Cursor profile quota unknown when Orca supplies only a host-level reading', async () => {
+  const config = fixture('cursor');
+  github(config);
+  const quota = observedQuota('orca.account_list', [{ windows: [quotaWindow(44640, 25, null)] }], null);
+  vi.mocked(adeCapacity).mockResolvedValue({
+    source: 'ade', ade: 'orca', status: 'available', reason: null, observed_at: quota.observed_at,
+    freshness: 'fresh', cached: false, products: [{ product: 'cursor', quota }],
+  });
+  const result: unknown = JSON.parse(await check(config));
+  expect(result).toHaveProperty('bindings', expect.arrayContaining([
+    expect.objectContaining({
+      kind: 'quota', path: 'roles.supervisor.profile', status: 'unknown', reason: 'quota_unavailable',
+    })]));
+});

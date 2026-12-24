@@ -1,6 +1,7 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { selectCandidate } from '../../src/capacity/candidate-selection.js';
+import * as bindings from '../../src/config/state/bindings.js';
 import * as runtime from '../../src/throttle/runtime.js';
 import { throttleNow, throttleReset, throttleScenario, throttleSnapshot } from '../fixtures/throttle-fixture.js';
 
@@ -173,4 +174,66 @@ it('keeps an expired observed pool unknown even alongside a healthy pool of the 
   expect(select()?.candidate).toEqual(second);
   expired.state = 'open';
   expect(select()?.candidate).toEqual(first);
+});
+
+it('uses the chosen T3 launch instance selector and isolates thresholds for instances of the same driver', async () => {
+  const { config, snapshot } = setup();
+  const firstInstance = { ...first, provider: 'codex-work' };
+  const secondInstance = { ...first, provider: 'codex-backup' };
+  Object.assign(config.profiles, { first: firstInstance, second: secondInstance });
+  snapshot.source = 'ade';
+  snapshot.ade = 't3';
+  snapshot.products = [
+    { ...snapshot.products[0], scope: { host: 'fixture-environment', account: firstInstance.provider } },
+    { ...snapshot.products[1], product: 'codex', scope: { host: 'fixture-environment', account: secondInstance.provider } },
+  ];
+  await runtime.withThrottle(config, 'example', () => {
+    const launch = runtime.candidateLaunch(config, 'example', 'implementer');
+    expect(launch?.candidate?.provider).toBe('codex-backup');
+    expect(launch?.reasons).toEqual([`codex/300 below 20% until ${throttleReset}`]);
+
+    config.profiles.second = first;
+    expect(observedCandidate(config)).toBeNull();
+
+    config.profiles.first = secondInstance;
+    snapshot.products[1].quota.freshness = 'last_known';
+    expect(observedCandidate(config)).toBeNull();
+  });
+});
+
+function setupOrca(provider: 'cursor' | 'antigravity', model: string, account: string) {
+  const { config, snapshot, select } = setup();
+  const profile = { provider, model };
+  config.profiles.first = profile;
+  config.roles.implementer.candidates = ['first'];
+  config.capacity.throttle!.providers[provider] = config.capacity.throttle!.providers.codex;
+  snapshot.source = 'ade';
+  snapshot.ade = 'orca';
+  snapshot.products = [{ ...throttleSnapshot(80).products[0], product: provider,
+    scope: { host: 'local', account, selected_for_launch: true } }];
+  return { config, snapshot, select, profile };
+}
+
+it('leaves Antigravity candidates unknown when only the Orca host default is verified', () => {
+  const { select } = setupOrca('antigravity', 'gemini', 'selected-agy');
+  expect(select()?.candidate).toBeNull();
+  expect(select()?.reasons).toEqual(['antigravity quota unknown; not selected']);
+});
+
+it('uses verified standard Orca Cursor quota only under its registered native parent', () => {
+  const { config, snapshot, select, profile } = setupOrca('cursor', 'cursor-model', 'cursor-host-cli');
+  snapshot.caller_session = 'verified-parent';
+  const binding = bindings.resolveBinding(config, 'coordinator');
+  const resolve = vi.spyOn(bindings, 'resolveBinding').mockReturnValue({ ...binding,
+    session: { backend: 'orca', surface: 'chat', sessionId: 'verified-parent' } });
+  try {
+    expect(select()?.candidate).toEqual(profile);
+    snapshot.caller_session = 'other-parent';
+    expect(select()?.candidate).toBeNull();
+    snapshot.caller_session = 'verified-parent';
+    snapshot.products[0].scope!.selected_for_launch = false;
+    expect(select()?.candidate).toBeNull();
+  } finally {
+    resolve.mockRestore();
+  }
 });

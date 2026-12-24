@@ -127,6 +127,7 @@ export function candidateLaunch(config: FactoryConfig, projectId: string, role: 
   const snapshot = observations.getStore()?.get(digest(config, projectId))?.snapshot;
   const project = config;
   if (!config.roles[role]?.candidates || !project.capacity.throttle || !snapshot) return selectCandidate(config, role, snapshot, Date.now());
+  if (snapshot.source === 'ade') return selectCandidate(config, role, snapshot, Date.now());
   return withThrottleStore(throttleKey(config, projectId), path => {
     const identity = digest(config, projectId);
     const previous = readThrottleState(path + '.candidates', identity);

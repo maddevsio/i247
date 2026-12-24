@@ -11,15 +11,13 @@ function respondWithCapacity(raw: ReturnType<typeof external>) {
 }
 
 {
-  it('uses the builtin collector when no external source is configured', async () => {
+  it('uses the ADE snapshot when no external source is configured', async () => {
     delete config.capacitySource;
-    const snapshot = { source: 'builtin', status: 'unknown', reason: null, observed_at: null, freshness: 'unknown', cached: false, products: [] } as const;
-    const builtin = vi.spyOn(await import('../../src/capacity/native.js'), 'builtinCapacity').mockResolvedValue({ ...snapshot, products: [] });
+    const snapshot = { source: 'ade', status: 'unknown', reason: null, observed_at: null, freshness: 'unknown', cached: false, products: [] } as const;
+    const collect = vi.spyOn(await import('../../src/capacity/ade-snapshot.js'), 'adeCapacity').mockResolvedValue({ ...snapshot, products: [] });
     expect(await capacity.capacitySnapshot(config)).toEqual({ ...snapshot, github: null, githubGraphql: null });
-    expect(builtin).toHaveBeenLastCalledWith(3600000);
-    config.policy.capacityHistoryMs = 7;
-    await capacity.capacitySnapshot(config, 'example');
-    expect(builtin).toHaveBeenLastCalledWith(7);
+    expect(collect).toHaveBeenCalledOnce();
+    expect(collect).toHaveBeenCalledWith(config, undefined);
   });
 
   it('includes live GitHub core quota alongside external observations without caching it', async () => {
