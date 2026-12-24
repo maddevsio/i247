@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { caller, chatProfile, configure, fixture, host, invoke, orca, profile, role, startup, updateStartupConfig, workspace } from '../../fixtures/onboarding/startup-native.js';
+import { caller, chatProfile, completeRun, configure, fixture, host, invoke, orca, profile, role, startup, timerId, updateStartupConfig, workspace } from '../../fixtures/onboarding/startup-native.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import { loadConfig } from '../../../src/config/file.js';
 import { registerBinding } from '../../../src/config/state/bindings.js';
@@ -99,4 +99,30 @@ it('identifies a missing supervising role', async () => {
   prepare();
   updateStartupConfig(config => { config.roles[supervisor].permissions = ['github.update']; });
   expect(await invoke(['briefing', '--role', role], 'text')).toContain('Configure a supervising role');
+});
+
+it('uses the registered supervisor chat despite a conflicting timer reuse chat', async () => {
+  const config = prepare();
+  const store = coreStore(config);
+  registerBinding(config, supervisor, sessionId, 'controlled Orca receipt', undefined,
+    { backend: 'orca', sessionId, surface: 'chat' });
+  updateStartupConfig(current => {
+    const tick = current.scheduling!.schedules.tick;
+    current.scheduling!.schedules.tick = { ...tick, backend: 'ade', enabled: true, owner: supervisor, timing: { kind: 'interval', intervalSeconds: 300 }, audience: [supervisor], contents: { kind: 'prompt', prompt: 'Check the board.' } };
+  });
+  host.otherChats.set(sessionId, { ...host.chatRead, orcaSessionId: sessionId });
+  chatProfile({ model: profile.model, effort: profile.effort, ...profile.options }, sessionId);
+  host.timers = [{ id: timerId, name: `i247:${store.read()!.installation.id}:${supervisor}` }];
+  host.runs = [completeRun('manual')];
+
+  const before = store.read();
+  const report = await startup('--ade', 'orca');
+  expect(report.orcaPlan?.supervisorContact).toContain(send);
+  expect(report.orcaPlan?.roles.find(row => row.role === supervisor)?.next).toContain('Reconcile the existing run and reuse chat');
+  const calls = vi.mocked(probe).mock.calls.length;
+  expect(await invoke(['briefing', '--role', role], 'text')).toContain(send);
+  const nativeCalls = vi.mocked(probe).mock.calls.filter(([command]) => command === orca);
+  expect(vi.mocked(probe).mock.calls.slice(calls).some(([, args]) => args[0] === 'automations')).toBe(false);
+  expect(nativeCalls.some(([, args]) => ['send', 'edit', 'create', 'run'].includes(args[1]) && !args.includes('--help'))).toBe(false);
+  expect(store.read()).toEqual(before);
 });

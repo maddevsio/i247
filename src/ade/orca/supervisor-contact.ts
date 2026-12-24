@@ -8,7 +8,7 @@ import { orcaStartupWorkspace } from './portable-schedule.js';
 import { inspectOrcaStartup } from './startup-observation.js';
 import { orcaGuidance } from './guidance.js';
 
-export function orcaSupervisorContact(config: FactoryConfig, caller: Caller, selector: string, observed?: (role: string, sessionId: string) => boolean) {
+export function orcaSupervisorContact(config: FactoryConfig, caller: Caller, selector: string) {
   const role = Object.keys(config.roles).find(id => config.roles[id].permissions.includes('supervision.read'));
   if (!role) return 'Configure a supervising role with supervision.read before routing coordinator messages.';
   const { session, mismatch, registered } = resolveBinding(config, role);
@@ -26,7 +26,6 @@ export function orcaSupervisorContact(config: FactoryConfig, caller: Caller, sel
   return orcaGuidance.contact(caller, role, session);
 
   function verified(role: string, session: Extract<Session, { backend: 'orca' }>) {
-    if (observed) return observed(role, session.sessionId);
     const cli = orcaExecutable(process.env);
     if (!cli || session.surface !== 'chat' || session.launchRef) return false;
     const host = inspectOrcaStartup(cli);

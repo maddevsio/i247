@@ -63,8 +63,7 @@ export async function startupOrca(config: FactoryConfig, selector: string, insta
       next ?? `Inspect declared schedule owners with ${scheduleCommand(context)}.`),
     orcaPlan: { installation, launcher, caller, entrypoint: entry, roles: evidence, retry,
       ...(ids.some(id => config.roles[id].permissions.includes('task.assign')) && {
-        supervisorContact: orcaSupervisorContact(config, caller, selector,
-          (role, id) => bindings.some(row => row.role === role && row.binding && row.session!.sessionId === id)),
+        supervisorContact: orcaSupervisorContact(config, caller, selector),
       }),
       delegates: delegateGuidance(config),
       schedules: Object.entries(config.scheduling?.schedules ?? {}).map(([id, schedule]) => ({ id, backend: schedule.backend, owner: schedule.owner })),
