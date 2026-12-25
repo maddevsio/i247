@@ -25,6 +25,32 @@ its account reader's refresh throttle. Profile diagnostics report account, model
 catalog and quota evidence separately. Configured external collectors retain
 their capacity behavior when the invocation leaves the source unselected.
 
+Compact capacity text shows usage credits per quota pool and banked reset
+credits per account. A scheduled quota-window reset is separate from the bank.
+The report labels retained credit and reset facts as last known. A fresh,
+matched throttling decision can show credit continuation or a planned reset.
+
+T3 Code 0.1.17's installed `ServerProviderUsageLimits` includes a reset
+bank but can advance `checkedAt` on a live window update that retains the
+previous bank. `server.getConfig` has no bank-specific observation time or
+usage-credit balance. Both fields stay unknown in i247. See the
+[T3 usage guide](https://github.com/pingdotgg/t3code/blob/7d83e0cad934/docs/user/usage.md).
+
+Orca 1.4.318's installed `account list --json` forwards the `accounts.list`
+rate-limit snapshot, including active and inactive account readings. Direct
+Codex readings supply usage credits through `extraUsage` with unit `credits`
+and a reset bank through `rateLimitResetCredits`. Unlimited records can use
+zero as a placeholder for balance. A live-session merge can update windows
+without updating these facts. Claude's bank can also come from a separate
+grant cache, and the response does not establish the bank's observation time.
+Only direct, attributed Codex readings supply recovery facts. An expired bank
+entry contradicts a current availability summary and leaves the bank unknown,
+including when other observed expiries are in the future. Valid quota windows
+remain usable. An ADE read does not query native collectors to fill gaps.
+The available ADE account identifiers cannot establish a key for the explicit
+reset ledger. An ADE bank remains visible, and the policy uses its next
+configured remedy when it reaches reset.
+
 ## Native collectors
 
 Explicit `--native` uses the local TypeScript collectors for Codex, Claude,
@@ -42,8 +68,8 @@ and numeric `credits.balance` (including zero). The read requests
 `excludeResetCreditDetails: false`; quota-level `resets.available_count` and sorted
 `resets.expires_at` preserve the reported count and known expiries of available
 reset credits. IDs, titles, descriptions and account identities are discarded.
-Text shows the nearest three expiry dates in UTC and compact balances (e.g.
-`credits 35.9K`); JSON preserves the numeric balance and all observed expiries.
+Capacity CLI text shows the reported balance and observed expiry dates in UTC.
+JSON also preserves the full expiry timestamps.
 These fields are display only: they never consume resets, budget credits or change
 throttle decisions. Missing counts/balances stay unknown; zero is an observation.
 Last-known values retain their observation timestamp and unknown status, just as

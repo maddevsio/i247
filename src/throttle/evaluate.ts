@@ -51,7 +51,8 @@ function chronological(bucket: ThrottleBucket, prior: ThrottleReason | undefined
 }
 
 function retainReason(bucket: ThrottleBucket, prior: ThrottleReason | undefined, fresh: boolean): ThrottleReason | null {
-  if (!prior) return null;
+  // Older revisions could persist an ADE reset plan under a route hash.
+  if (!prior || prior.strategy === 'reset' && prior.binding?.startsWith('ade:')) return null;
   const credits = prior.selectedRemedy === 'credits';
   return { ...prior, ...(credits ? { strategy: 'notify', cap: null } as const : {}), reset: fresh ? throttleResetHorizon(prior.reset, bucket.reset) : prior.reset,
     visibilityOnly: bucket.visibilityOnly || prior.visibilityOnly || credits, freshness: 'last_known' };

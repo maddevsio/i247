@@ -76,13 +76,14 @@ export function claudeUsage(raw: unknown) {
   const scoped: Pools = [];
   if (input.limits && input.limits.length > 0) structuredPools(input.limits, base, scoped);
   else legacyWindows(input, base);
-  if (base.length > quotaWindowLimit || base.length + scoped.length === 0) throw new QuotaFailure('schema_mismatch');
   const pools = base.length > 0 ? [{ windows: base }, ...scoped] : scoped;
   const bank = claudeGrants(raw);
-  return { ...observedQuota('claude.oauth_usage', pools, null), resets: bank === null || !bank.eligible && bank.grants.length === 0 ? null : {
+  const resets = bank === null || !bank.eligible && bank.grants.length === 0 ? null : {
     available_count: bank.grants.reduce((count, grant) => count + grant.resets_left, 0),
     expires_at: bank.grants.flatMap(grant => grant.ends_at == null ? [] : [new Date(grant.ends_at).toISOString()]).sort(),
-  } };
+  };
+  if (base.length > quotaWindowLimit || !pools.length && resets === null) throw new QuotaFailure('schema_mismatch');
+  return { ...observedQuota('claude.oauth_usage', pools, null), resets };
 }
 
 export async function collectClaude(historyMs = defaultPolicy.capacityHistoryMs): Promise<ProductQuota> {

@@ -32,6 +32,7 @@ const provider = z.object({
       const parsed = usageWindow.safeParse(row);
       return parsed.success ? [parsed.data] : [];
     })),
+    // Live window updates can renew checkedAt while retaining the previous reset bank.
     needsUsageAccess: z.literal(true).optional(),
     unavailable: z.object({ reason: z.enum(['unsupported', 'probeFailed']) }).optional(),
   }).optional().catch(undefined),

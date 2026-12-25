@@ -48,7 +48,7 @@ export function resetAccount(provider: string, identity: string): string {
 /** Atomic ledger observations affect planning only; consumption always re-reads under its lock. */
 export function limitResetPlans(buckets: ThrottleBucket[]): { provider: string; outcome: string }[] {
   const operations: { provider: string; outcome: string }[] = [];
-  const planned = buckets.filter(bucket => bucket.remedy?.order.includes('reset'));
+  const planned = buckets.filter(bucket => bucket.remedy?.order.includes('reset') && !bucket.binding?.startsWith('ade:'));
   if (!planned.length) return operations;
   for (const bucket of planned) {
     const provider = bucket.key.split('/')[0];

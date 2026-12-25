@@ -1,5 +1,6 @@
 import type { CapacitySnapshot } from './schema.js';
 import type { ThrottleReason } from '../config/throttle-schema.js';
+import { creditValue, renderResets } from './quota-fact-display.js';
 import { quotaSourceLines } from './source-display.js';
 
 type Product = CapacitySnapshot['products'][number];
@@ -35,14 +36,31 @@ const quotaReasons = {
   provider_error: 'quota read failed',
 };
 
-export function quotaDetails(quota: Product['quota']) {
-  const windows = quota.pools.flatMap(pool => pool.windows.map(windowText));
-  const age = snapshotAge(quota.age_seconds);
+export function quotaDetails(quota: Product['quota'], includeRecovery = false) {
   const stale = quota.freshness === 'last_known';
+  const windows = includeRecovery ? recoveryPools(quota, stale) : quota.pools.flatMap(pool => pool.windows.map(windowText));
+  const age = snapshotAge(quota.age_seconds);
   const reason = quotaReasons[quota.reason as keyof typeof quotaReasons] ?? quota.reason;
-  if (!windows.length) return [reason ?? 'quota unavailable', age].filter(Boolean).join(' · ');
+  if (!includeRecovery && !windows.length) return [reason ?? 'quota unavailable', age].filter(Boolean).join(' · ');
+  if (includeRecovery && quota.observed_at === null && !quota.pools.length) {
+    return [reason, ...windows].filter(Boolean).join(' · ');
+  }
   const time = age ?? 'snapshot time unavailable';
-  return [windows.join(' / '), reason, stale && 'last known', stale ? `${time} (stale)` : time].filter(Boolean).join(' · ');
+  return [windows.join(includeRecovery ? ' · ' : ' / '), reason, stale && 'last known', stale ? `${time} (stale)` : time].filter(Boolean).join(' · ');
+}
+
+function recoveryPools(quota: Product['quota'], stale: boolean) {
+  const retained = stale ? ' (last known)' : '';
+  const pools = quota.pools.flatMap((pool, index) => {
+    const credit = pool.credits ? creditValue(pool.credits, undefined, false) : 'unknown';
+    const prefix = quota.pools.length > 1 ? `pool ${index + 1} · ` : '';
+    const windows = pool.windows.map(windowText).join(' / ');
+    const credits = `credits ${credit}${credit === 'unknown' ? '' : retained}`;
+    return prefix + [windows, credits].filter(Boolean).join(' · ');
+  });
+  if (!pools.length) pools.push('credits unknown');
+  const resets = renderResets(quota.resets, undefined, true);
+  return [...pools, resets + (quota.resets?.available_count != null || quota.resets?.expires_at.length ? retained : '')];
 }
 
 function snapshotAge(seconds: number | null) {
@@ -65,19 +83,24 @@ export function thresholdLine(reason: Threshold) {
     reason.freshness === 'last_known' && 'last known'].filter(Boolean).join(' · ');
 }
 
-type AccountThreshold = Threshold & { account?: string | null };
+type AccountThreshold = Threshold & Pick<ThrottleReason, 'selectedRemedy' | 'displayRoutes'> & { account?: string | null };
+
+function remedyLine(action: AccountThreshold) {
+  if (action.freshness !== 'fresh') return [];
+  if (action.selectedRemedy === 'credits') return ['  Throttling: continue configured profile on credits'];
+  return action.strategy === 'reset' ? ['  Throttling: reset planned'] : [];
+}
 
 export function snapshotLines(snapshot: CapacitySnapshot, actions: AccountThreshold[] = []) {
-  const rows = snapshot.products.map(row => {
+  const rows = snapshot.products.flatMap(row => {
     const account = row.scope?.account;
-    const multiple = snapshot.products.some(other => other !== row && other.product === row.product);
-    const label = multiple && account ? `${row.product} [${row.scope?.label ?? account}]` : row.product;
+    const label = account ? `${row.product} [${row.scope?.label ?? account}]` : row.product;
     const refresh = snapshot.refresh?.find(result => result.product === row.product && result.account === (account ?? null));
     const selected = row.scope?.selected_for_launch ? 'selected · ' : '';
     const advanced = refresh?.advanced ? ' · refreshed' : '';
-    const policy = actions.filter(action => action.bucket.startsWith(row.product + '/') && (action.account ?? null) === (account ?? null))
-      .map(thresholdLine);
-    return [`${label} · ${selected}${quotaDetails(row.quota)}${advanced}`, ...policy].join(' · ');
+    const policy = actions.filter(action => action.bucket.startsWith(row.product + '/') && (action.account ?? null) === (account ?? null));
+    const summary = [`${label} · ${selected}${quotaDetails(row.quota, true)}${advanced}`, ...policy.map(thresholdLine)].join(' · ');
+    return [summary, ...new Set(policy.filter(action => snapshot.source === 'builtin' || action.displayRoutes).flatMap(remedyLine))];
   });
   const count = (quota: CapacitySnapshot['github']) => quota ? `${quota.remaining}/${quota.limit}` : 'unknown';
   const refresh = snapshot.refresh && !snapshot.refresh.some(row => row.advanced) ? 'Refresh: no newer snapshot returned' : undefined;

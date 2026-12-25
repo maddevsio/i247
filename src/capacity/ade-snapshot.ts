@@ -7,7 +7,7 @@ import { readT3ProviderUsage } from '../ade/t3/provider-usage.js';
 import type { FactoryConfig } from '../config/config.js';
 import { current } from './freshness.js';
 import { failedQuota, fullQuotaPercent } from './quota.js';
-import type { CapacitySnapshot } from './schema.js';
+import { quotaResetExpiryLimit, type CapacitySnapshot } from './schema.js';
 
 type Product = CapacitySnapshot['products'][number];
 type Window = Product['quota']['pools'][number]['windows'][number];
@@ -22,13 +22,18 @@ function window(used: number, minutes: number | null, reset: string | null, labe
   };
 }
 
-function quota(source: Product['quota']['source'], observed_at: string | null, windows: Window[], usable: boolean): Product['quota'] {
+function quota(source: Product['quota']['source'], observed_at: string | null, windows: Window[], usable: boolean, recovery?: Pick<Product['quota'], 'resets'> & {
+  credits?: Product['quota']['pools'][number]['credits'];
+}): Product['quota'] {
+  const { credits, resets } = recovery ?? {};
+  const available = usable && (windows.length > 0 || !!credits || !!resets);
   return {
     ...failedQuota('provider_error'), source, observed_at,
-    status: usable && windows.length ? 'available' : 'unknown',
-    reason: usable && windows.length ? null : 'provider_error',
+    status: available ? 'available' : 'unknown',
+    reason: available ? null : 'provider_error',
     freshness: usable ? 'live' : 'last_known',
-    pools: windows.length ? [{ windows }] : [],
+    pools: windows.length || credits ? [{ windows, ...(credits && { credits }) }] : [],
+    ...(resets && { resets }),
   };
 }
 
@@ -47,7 +52,7 @@ async function orcaProducts(usage: Awaited<ReturnType<typeof readOrcaProviderUsa
     if (!reading) return [{ product, quota: failedQuota('credentials_unavailable') }];
     const scope = orcaScope(product, reading.usageMetadata, antigravity, standard, host);
     return [{ product, ...(scope && { scope }),
-      ...(reading.status === 'ok' && { account_status: 'authenticated' as const }), quota: orcaQuota(reading) }];
+      ...(reading.status === 'ok' && { account_status: 'authenticated' as const }), quota: orcaQuota(reading, scope ? product : undefined) }];
   });
 }
 
@@ -66,7 +71,7 @@ function orcaAccounts(product: Product['product'], inventory: NonNullable<OrcaUs
     return {
       product, scope: { host, account: account.id, ...(label && { label }), selected_for_launch: standard && active === account.id && !account.runsOnSystemDefault },
       account_status: orcaAccountStatus(account),
-      quota: reading ? orcaQuota(reading) : failedQuota('quota_unavailable_for_account'),
+      quota: reading ? orcaQuota(reading, product) : failedQuota('quota_unavailable_for_account'),
     };
   });
   const defaultRow = orcaDefault(product, inventory, readingAccount === 'system-default' ? activeReading : undefined,
@@ -97,7 +102,7 @@ function orcaDefault(product: Product['product'], inventory: NonNullable<OrcaUsa
   const account = authenticated ? 'authenticated' : 'unknown';
   return {
     product, scope: { host, account: 'system-default', selected_for_launch: selected }, account_status: unavailable ? 'unauthenticated' : account,
-    quota: reading ? orcaQuota(reading) : failedQuota('quota_unavailable_for_account'),
+    quota: reading ? orcaQuota(reading, product) : failedQuota('quota_unavailable_for_account'),
   };
 }
 
@@ -106,17 +111,43 @@ function orcaReadingAccount(meta: OrcaReading['usageMetadata']) {
   return meta.readingAccount.runtime === 'host' ? meta.readingAccount.accountId ?? 'system-default' : undefined;
 }
 
-function orcaQuota(reading: OrcaReading) {
+function orcaQuota(reading: OrcaReading, attributed?: Product['product']) {
   const windows = orcaPools(reading).map(entry => ({
     ...window(entry.usedPercent, entry.windowMinutes || null, iso(entry.resetsAt), entry.name),
     ...(entry.group !== undefined && { group: entry.group }),
   }));
   const meta = reading.usageMetadata;
-  return quota('orca.account_list', iso(reading.updatedAt ?? null), windows,
-    reading.status === 'ok' && meta?.readingAccount?.runtime !== 'wsl' && !meta?.unverifiableOwner && !meta?.apiKeyBilling);
+  const usable = reading.status === 'ok' && meta?.readingAccount?.runtime !== 'wsl' && !meta?.unverifiableOwner && !meta?.apiKeyBilling;
+  const observed = iso(reading.updatedAt ?? null);
+  return quota('orca.account_list', observed, windows, usable, usable && observed ? orcaRecovery(reading, attributed) : undefined);
 }
 
 type OrcaReading = NonNullable<Awaited<ReturnType<typeof readOrcaProviderUsage>>['rateLimits']['codex']>;
+
+function orcaRecovery(reading: OrcaReading, product: Product['product'] | undefined) {
+  // Orca's direct Codex usage fetch stamps the response. A live-session
+  // merge can instead advance updatedAt independently of the recovery facts.
+  // Claude's grant cache also has no bank observation time in account list.
+  if (product !== 'codex' || reading.usageMetadata?.source !== undefined) return;
+  const extra = reading.extraUsage;
+  return {
+    credits: extra && { has_credits: extra.enabled, unlimited: extra.unlimited ?? null,
+      balance: extra.unlimited ? null : extra.balance ?? null },
+    resets: orcaResetBank(reading.rateLimitResetCredits),
+  };
+}
+
+function orcaResetBank(bank: OrcaReading['rateLimitResetCredits']) {
+  if (!bank) return;
+  const expiries = bank.credits?.flatMap(credit => credit.status === 'available' && credit.expiresAt != null
+    ? [credit.expiresAt] : []) ?? [];
+  const next = bank.nextExpiresAt;
+  if (next != null && !expiries.includes(next)) expiries.push(next);
+  const now = Date.now();
+  if (expiries.some(expiry => expiry <= now)) return;
+  return { available_count: bank.availableCount, expires_at: expiries.sort((a, b) => a - b)
+    .slice(0, quotaResetExpiryLimit).map(expiry => new Date(expiry).toISOString()) };
+}
 
 function orcaPools(reading: OrcaReading) {
   return [
