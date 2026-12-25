@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { percentScale } from '../../model/percent.js';
+import { maxFourDigitEpochSeconds, millisecondsPerSecond } from '../../model/time-units.js';
+import { quotaResetExpiryLimit } from '../../capacity/schema.js';
 import { z } from 'zod';
 import { orcaExecutable } from './executable.js';
 
@@ -8,6 +10,7 @@ const timeout = 30_000;
 const outputLimit = 1_048_576;
 const latestDate = 8_640_000_000_000_000;
 const timestamp = z.int().nonnegative().max(latestDate);
+const expiryTimestamp = timestamp.max(maxFourDigitEpochSeconds * millisecondsPerSecond + millisecondsPerSecond - 1);
 const rateWindow = z.object({
   usedPercent: z.number().min(0).max(percentScale),
   windowMinutes: z.int().nonnegative(),
@@ -23,6 +26,18 @@ const reading = z.object({
   buckets: z.array(rateWindow.extend({
     id: z.string().optional(), name: z.string(), group: z.string().optional(), windowName: z.string().optional(),
   })).optional(),
+  extraUsage: z.object({
+    unit: z.literal('credits'),
+    enabled: z.boolean(),
+    unlimited: z.boolean().optional(),
+    balance: z.number().nonnegative().nullish().catch(undefined),
+  }).nullish().catch(undefined),
+  rateLimitResetCredits: z.object({
+    availableCount: z.int().nonnegative(),
+    nextExpiresAt: expiryTimestamp.nullish().catch(undefined),
+    credits: z.array(z.object({ status: z.string(), expiresAt: expiryTimestamp.nullish() }))
+      .max(quotaResetExpiryLimit).optional().catch(undefined),
+  }).nullish().catch(undefined),
   usageMetadata: z.object({
     readingAccount: z.object({
       accountId: z.string().nullable(), runtime: z.enum(['host', 'wsl']), wslDistro: z.string().nullable(),

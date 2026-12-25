@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
 import * as processes from 'node:child_process';
@@ -85,7 +86,7 @@ it('reads all four native collectors through the capacity sensor without probing
   const result = output.join('');
   expect(result).toContain('source: native (explicit)');
   for (const provider of ['codex', 'claude', 'opencode', 'kimi']) {
-    expect(result).toMatch(new RegExp(`  ${provider} · .*% left · snapshot 0 s ago · refreshed`));
+    expect(result).toMatch(new RegExp(`  ${provider} · .*% left · credits .* · banked resets unknown · snapshot 0 s ago · refreshed`));
   }
   expect(result).not.toContain('PRIVATE');
   expect(orca).not.toHaveBeenCalled();
@@ -96,3 +97,105 @@ it('reads all four native collectors through the capacity sensor without probing
   expect(partial.join('')).toMatch(/claude · [^\n]*% left[^]*kimi · credentials_unavailable/);
   expect(github.githubCore).toHaveBeenCalledTimes(2);
 });
+
+const senseSnapshot = z.object({ sensors: z.array(z.object({ data: ownerCapacitySchema.capacityResultSchema })) });
+const nativeCommands = [
+  ['sense', '--sensor', 'capacity'],
+  ['capacity', '--role', 'coordinator', '--session', 'reader'],
+];
+const creditCases = [
+  { raw: { hasCredits: true, unlimited: false, balance: 120 }, text: '120', count: 2 },
+  { raw: { hasCredits: true, balance: 0 }, text: '0', count: 0 },
+  { raw: { hasCredits: true }, text: 'available', count: undefined },
+  { raw: { unlimited: true }, text: 'unlimited', count: undefined },
+  { raw: { hasCredits: false }, text: 'none', count: undefined },
+  { raw: {}, text: 'unknown', count: undefined },
+];
+
+it.each(creditCases)('reports native credits $text and the separate reset bank through both commands', async ({ raw, text, count }) => {
+  const path = nativeConfig(configuration());
+  const { reset, window } = ownerNativeQuotaFixture;
+  const expiry = '2026-12-31T22:00:00.000Z';
+  const noWindow = count === 0;
+  const rateLimits = { primary: noWindow ? null : window, credits: raw };
+  const credits = count === 2 ? [{ status: 'available', expiresAt: Date.parse(expiry) / 1000 }] : [];
+  const rateLimitResetCredits = count === undefined ? undefined : { availableCount: count, credits };
+  replyWithLimits({ rateLimits, rateLimitResetCredits });
+  for (const args of nativeCommands) {
+    const rendered = await readNative(args, path);
+    expect(rendered).toContain(`credits ${text} · banked resets ${count ?? 'unknown'}${count === 2 ? ' (expires 12-31)' : ''}`);
+    const row: unknown = JSON.parse(await readNative(args, path, 'json'));
+    const snapshot = args[0] === 'sense' ? senseSnapshot.parse(row).sensors[0].data : ownerCapacitySchema.capacityResultSchema.parse(row);
+    const quota = snapshot.products.find(entry => entry.product === 'codex')!.quota;
+    expect(quota.resets).toEqual(count === undefined ? null : { available_count: count, expires_at: count === 2 ? [expiry] : [] });
+    expect(quota.pools[0].credits).toEqual({ has_credits: raw.hasCredits ?? null, unlimited: raw.unlimited ?? null, balance: raw.balance ?? null });
+    expect(quota.pools[0].windows).toMatchObject(noWindow ? [] : [{ resets_at: new Date(reset).toISOString(), remaining_percent: 75 }]);
+  }
+});
+
+it('keeps native pools distinct and shows only a fresh configured remedy at exhausted quota', async () => {
+  const config = configuration();
+  const provider = (onThreshold: ('credits' | 'reset' | 'notify')[]) => ({ spendCredits: false, onThreshold,
+    windows: [{ windowMinutes: 300, thresholds: [{ id: 'session', belowPercent: 10, recoverPercent: 15, strategy: 'notify' as const }] }],
+  });
+  const { window, now, nativeState } = ownerNativeQuotaFixture;
+  const rateLimits = { primary: { ...window, usedPercent: 100 }, credits: { hasCredits: true, balance: 120 } };
+  replyWithLimits({ rateLimits, rateLimitsByLimitId: { codex: rateLimits, other: { credits: { hasCredits: false } } },
+    rateLimitResetCredits: { availableCount: 2 } });
+  for (const choice of ['credits', 'notify', 'reset'] as const) {
+    config.capacity.throttle = { providers: { codex: provider([choice]) }, github: {} };
+    const path = nativeConfig(config);
+    for (const args of nativeCommands) {
+      const rendered = await readNative(args, path);
+      expect(rendered).toContain('pool 1 · 5h 0% left · credits 120 · pool 2 · credits none · banked resets 2');
+      expect(rendered.includes('Throttling: continue configured profile on credits')).toBe(choice === 'credits');
+      expect(rendered.includes('Throttling: reset planned')).toBe(choice === 'reset');
+    }
+  }
+  config.capacity.throttle = { providers: { codex: provider(['credits', 'notify']) }, github: {} };
+  vi.setSystemTime(now + config.policy.capacityFreshMs + 1000);
+  nativeState.reply = request => request.method === 'account/rateLimits/read'
+    ? ownerNativeQuotaFixture.message({ id: 2, error: { message: 'temporary failure' } }) : ownerNativeQuotaFixture.codexReply(request);
+  for (const args of nativeCommands) {
+    const stale = await readNative(args, nativeConfig(config));
+    expect(stale).toContain('credits 120 (last known) · pool 2 · credits none (last known) · banked resets 2 (last known)');
+    expect(stale).not.toContain('continue configured profile on credits');
+  }
+  expect(new Set(nativeState.sent.map(request => request.method))).toEqual(new Set(['initialize', 'initialized', 'account/read', 'account/rateLimits/read']));
+});
+
+it('preserves native reset banks without ordinary windows', async () => {
+  const expiry = '2026-12-31T22:00:00.000Z';
+  replyWithLimits({ rateLimits: {}, rateLimitResetCredits: {
+    credits: [{ status: 'available', expiresAt: Date.parse(expiry) / 1000 }],
+  } });
+  ownerNativeQuotaFixture.nativeState.httpReply.body = JSON.stringify({ cedar_ember: { eligible: true, grants: [] } });
+  const path = nativeConfig(configuration());
+  const snapshot = ownerCapacitySchema.capacityResultSchema.parse(JSON.parse(await readNative(nativeCommands[1], path, 'json')));
+  expect(snapshot.products.find(row => row.product === 'codex')?.quota).toMatchObject({
+    status: 'available', pools: [{ windows: [] }], resets: { available_count: null, expires_at: [expiry] },
+  });
+  expect(snapshot.products.find(row => row.product === 'claude')?.quota).toMatchObject({
+    status: 'available', pools: [], resets: { available_count: 0, expires_at: [] },
+  });
+  expect(await readNative(nativeCommands[0], path)).toContain('claude · credits unknown · banked resets 0');
+});
+
+function replyWithLimits(result: object) {
+  ownerNativeQuotaFixture.nativeState.reply = request => request.method === 'account/rateLimits/read'
+    ? ownerNativeQuotaFixture.message({ id: 2, result }) : ownerNativeQuotaFixture.codexReply(request);
+}
+
+function nativeConfig(config: ReturnType<typeof configuration>) {
+  vi.spyOn(github, 'githubCore').mockReturnValue(null);
+  vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
+  const path = join(ownerNativeQuotaFixture.nativeState.directory, 'capacity.yaml');
+  writeFileSync(path, JSON.stringify(config));
+  return path;
+}
+
+async function readNative(args: string[], path: string, format = 'text') {
+  const output: string[] = [];
+  await runCli([...args, '--native', '--config', path, '--format', format], value => output.push(value));
+  return output.join('');
+}

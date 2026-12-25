@@ -9,7 +9,7 @@ import { throttlePolicy } from '../fixtures/throttle-fixture.js';
 import * as transport from '../../src/ade/t3/read-transport.js';
 import * as orcaSettings from '../../src/ade/orca/launch-settings.js';
 
-import { cli, t3, orca, sense } from '../fixtures/sensors/capacity-selection.js';
+import { configureCapacityRoles, cli, t3, orca, sense } from '../fixtures/sensors/capacity-selection.js';
 
 const senseReport = z.object({ sensors: z.array(z.object({ data: capacityResultSchema })) });
 
@@ -64,7 +64,7 @@ it('keeps T3 account and catalog evidence independent of a usage-only refresh', 
     ['kimi', 'acpRegistry_kimi_code', 'kimi-code', 'acpRegistry'],
   ] as const;
   config.profiles = Object.fromEntries(profiles.map(([name, provider, model]) => [name, { provider, model }]));
-  configureRoles();
+  configureCapacityRoles('work');
   config.roles.implementer.candidates = ['backup', 'claude', 'kimi'];
   const now = Date.now();
   const stale = new Date(now - config.policy.capacityFreshMs - 1000).toISOString();
@@ -84,8 +84,8 @@ it('keeps T3 account and catalog evidence independent of a usage-only refresh', 
   expect(earlier).toContain('Throttling: unknown · quota snapshot is stale');
   request.mockResolvedValueOnce({ providers }).mockResolvedValueOnce({}).mockResolvedValue({ providers: [newer, ...providers.slice(1)] });
   const refresh = await cli([...sense, '--ade', 't3', '--refresh']);
-  expect(refresh).toContain('opencode [opencode-go] · 7d 28% left · snapshot 0 s ago · refreshed');
-  expect(refresh).toContain('opencode [opencode-backup] · 7d 28% left · last known');
+  expect(refresh).toContain('opencode [opencode-go] · 7d 28% left · credits unknown · banked resets unknown · snapshot 0 s ago · refreshed');
+  expect(refresh).toContain('opencode [opencode-backup] · 7d 28% left · credits unknown · banked resets unknown · last known');
   const later = await cli(check);
   expect(await cli([...sense, '--ade', 't3', '--refresh'])).toContain('Refresh: no newer snapshot returned');
   expect(later).toMatch(/Account: opencode-go · signed in\n {2}Model: opencode-go\/deepseek-v4-pro · found in ADE catalog[^\n]*\n {2}Quota: [^\n]+\n {2}Throttling: no action needed/);
@@ -93,7 +93,7 @@ it('keeps T3 account and catalog evidence independent of a usage-only refresh', 
 
 it('shows unattributed Orca OpenCode Go windows with their real age in Bash and the integrated terminal', async () => {
   config.profiles = { work: { provider: 'opencode', model: 'opencode-go/open-model' } };
-  configureRoles();
+  configureCapacityRoles('work');
   installWeeklyPolicy('opencode', 'stop');
   const observed = Date.now() - 12000;
   const orcaWindow = (usedPercent: number, windowMinutes: number) => ({ usedPercent, windowMinutes, resetsAt: null });
@@ -102,7 +102,7 @@ it('shows unattributed Orca OpenCode Go windows with their real age in Bash and 
     rateLimits: { opencodeGo: { status: 'ok', updatedAt: observed, session: orcaWindow(15, 300), weekly: orcaWindow(71, 10080) } },
   });
   const explicit = [...sense, '--ade', 'orca'];
-  const line = 'opencode · 5h 85% left / 7d 29% left · account unattributed · snapshot 12 s ago';
+  const line = 'opencode · 5h 85% left / 7d 29% left · credits unknown · banked resets unknown · account unattributed · snapshot 12 s ago';
   expect(await cli(explicit)).toContain(line);
   const { sensors } = senseReport.parse(JSON.parse(await cli(explicit, 'json')));
   const reading = sensors[0].data.products.find((row: { product: string }) => row.product === 'opencode');
@@ -119,7 +119,7 @@ it('shows unattributed Orca OpenCode Go windows with their real age in Bash and 
 it('keeps Orca account inventory and per-account refresh results distinct', async () => {
   orca(['codex-model']);
   config.profiles = { work: { provider: 'codex', model: 'codex-model' } };
-  configureRoles();
+  configureCapacityRoles('work');
   installWeeklyPolicy('codex', 'notify');
   const now = Date.now();
   const old = now - config.policy.capacityFreshMs - 1000;
@@ -146,18 +146,11 @@ fi
     disabledTuiAgents: [], agentCmdOverrides: {}, agentDefaultArgs: {}, environmentNames: {},
   });
   const output = await cli([...sense, '--ade', 'orca', '--refresh']);
-  expect(output).toMatch(/codex \[Work\] · selected · 7d 28% left · snapshot 0 s ago · refreshed · notify[^\n]*\n {2}codex \[personal\] · 7d 79% left · last known/);
+  expect(output).toMatch(/codex \[Work\] · selected · 7d 28% left · credits unknown · banked resets unknown · snapshot 0 s ago · refreshed · notify[^\n]*\n {2}codex \[personal\] · 7d 79% left · credits unknown · banked resets unknown · last known/);
   expect(output).toContain('codex [backup] · quota unavailable for this account');
   const profile = await cli(['config', 'check', '--bindings', '--ade', 'orca']);
   expect(profile).toMatch(/Account: Work · signed in\n {2}Model: codex-model · found in ADE catalog[^\n]*\n {2}Quota: 7d 28% left/);
 });
-
-function configureRoles() {
-  for (const role of Object.values(config.roles)) {
-    role.profile = 'work';
-    delete role.candidates;
-  }
-}
 
 function installWeeklyPolicy(provider: 'codex' | 'opencode', strategy: 'notify' | 'narrow' | 'stop') {
   const policy = throttlePolicy();
@@ -169,7 +162,7 @@ function installWeeklyPolicy(provider: 'codex' | 'opencode', strategy: 'notify' 
 
 function openCodeProfile() {
   config.profiles = { work: { provider: 'open-work', model: 'opencode-go/open-model' } };
-  configureRoles();
+  configureCapacityRoles('work');
   return {
     driver: 'opencode', instanceId: 'open-work', enabled: true, installed: true, auth: { status: 'authenticated' },
     models: [{ slug: 'opencode-go/open-model' }],
@@ -258,14 +251,14 @@ it('does not use unavailable, expired, future or undated T3 usage as fresh accou
     { ...provider('acpRegistry', 'acpRegistry_other'), usageLimits: { checkedAt: iso(0), windows: [weekly] } },
   ] });
   const output = await cli([...sense, '--ade', 't3']);
-  const rows = output.split('\n').filter(line => /^ {2}(codex|claude|opencode) ·|^ {2}codex \[/.test(line));
+  const rows = output.split('\n').filter(line => /^ {2}(codex|claude|opencode) \[/.test(line));
   expect(rows).toEqual([
-    '  codex [codex-disabled] · account disabled',
-    '  codex [codex-missing] · provider unavailable',
-    '  codex [codex-signed-out] · account signed out',
-    '  codex [codex-unavailable] · credentials_unavailable',
-    '  codex [codex-undated] · 7d 10% left · last known · snapshot time unavailable (stale)',
-    '  claude · 90m 10% left · last known · snapshot time is in the future (stale)',
-    expect.stringContaining('opencode · 7d window expired at'),
+    '  codex [codex-disabled] · account disabled · credits unknown · banked resets unknown',
+    '  codex [codex-missing] · provider unavailable · credits unknown · banked resets unknown',
+    '  codex [codex-signed-out] · account signed out · credits unknown · banked resets unknown',
+    '  codex [codex-unavailable] · credentials_unavailable · credits unknown · banked resets unknown',
+    '  codex [codex-undated] · 7d 10% left · credits unknown · banked resets unknown · last known · snapshot time unavailable (stale)',
+    '  claude [claude-future] · 90m 10% left · credits unknown · banked resets unknown · last known · snapshot time is in the future (stale)',
+    expect.stringContaining('opencode [open-expired] · 7d window expired at'),
   ]);
 });

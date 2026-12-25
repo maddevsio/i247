@@ -25,6 +25,26 @@ its account reader's refresh throttle. Profile diagnostics report account, model
 catalog and quota evidence separately. Configured external collectors retain
 their capacity behavior when the invocation leaves the source unselected.
 
+Compact capacity text shows usage credits per quota pool and banked reset
+credits per account. A scheduled quota-window reset is separate from the bank.
+The report labels retained credit and reset facts as last known. A fresh,
+matched throttling decision can show credit continuation or a planned reset.
+
+T3 Code 0.1.17's installed `ServerProviderUsageLimits` contract in
+`server.getConfig` exposes `resetCredits.availableCount`, its next expiry,
+and optional reset choices with expiries. Codex supplies the next expiry
+when known. Claude can supply grouped expiry choices. The contract has no
+usage-credit balance or availability flag. See the
+[T3 usage guide](https://github.com/pingdotgg/t3code/blob/7d83e0cad934/docs/user/usage.md).
+
+Orca 1.4.318's installed `account list --json` forwards the `accounts.list`
+rate-limit snapshot, including active and inactive account readings. Codex
+`extraUsage` with unit `credits` supplies availability, unlimited status,
+and balance. Unlimited records can use zero as a placeholder for balance.
+Codex and Claude `rateLimitResetCredits` supply the bank count and known
+expiries. Missing or unusable fields stay unknown. An ADE read does not
+query the native collectors to fill gaps.
+
 ## Native collectors
 
 Explicit `--native` uses the local TypeScript collectors for Codex, Claude,
@@ -42,8 +62,8 @@ and numeric `credits.balance` (including zero). The read requests
 `excludeResetCreditDetails: false`; quota-level `resets.available_count` and sorted
 `resets.expires_at` preserve the reported count and known expiries of available
 reset credits. IDs, titles, descriptions and account identities are discarded.
-Text shows the nearest three expiry dates in UTC and compact balances (e.g.
-`credits 35.9K`); JSON preserves the numeric balance and all observed expiries.
+Capacity CLI text shows the reported balance and observed expiry dates in UTC.
+JSON also preserves the full expiry timestamps.
 These fields are display only: they never consume resets, budget credits or change
 throttle decisions. Missing counts/balances stay unknown; zero is an observation.
 Last-known values retain their observation timestamp and unknown status, just as

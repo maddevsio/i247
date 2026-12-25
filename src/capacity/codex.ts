@@ -42,10 +42,12 @@ export function codexQuota(rawLimits: unknown) {
       window.resetsAt == null ? null : new Date(window.resetsAt * millisecondsPerSecond).toISOString())),
     credits: pool.credits == null ? null : { has_credits: pool.credits.hasCredits ?? null, unlimited: pool.credits.unlimited ?? null, balance: pool.credits.balance ?? null },
   }));
-  if (!pools.some(pool => pool.windows.length > 0)) throw new QuotaFailure('schema_mismatch');
-  const resets = limits.rateLimitResetCredits;
-  return { ...observedQuota('codex.app_server.account_rate_limits_read', pools, limits.ordinaryUsageAllowed ?? null),
-    resets: resets == null ? null : { available_count: resets.availableCount ?? null,
-      expires_at: (resets.credits ?? []).filter(credit => credit.status === 'available' && credit.expiresAt != null)
-    .map(credit => new Date(credit.expiresAt! * millisecondsPerSecond).toISOString()).sort() } };
+  const bank = limits.rateLimitResetCredits;
+  const resets = bank == null ? null : { available_count: bank.availableCount ?? null,
+    expires_at: (bank.credits ?? []).filter(credit => credit.status === 'available' && credit.expiresAt != null)
+      .map(credit => new Date(credit.expiresAt! * millisecondsPerSecond).toISOString()).sort() };
+  const hasPoolFacts = pools.some(pool => pool.windows.length || pool.credits?.balance != null
+    || pool.credits?.has_credits != null || pool.credits?.unlimited === true);
+  if (!hasPoolFacts && resets?.available_count == null && !resets?.expires_at.length) throw new QuotaFailure('schema_mismatch');
+  return { ...observedQuota('codex.app_server.account_rate_limits_read', pools, limits.ordinaryUsageAllowed ?? null), resets };
 }
