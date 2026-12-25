@@ -48,8 +48,8 @@ export function roleProfileObservation(config: FactoryConfig, role: string, snap
 }
 
 export function roleProfileQuota(config: FactoryConfig, role: string, snapshot: CapacitySnapshot,
-  profile: { provider: string; model: string; options?: Record<string, unknown> }) {
-  const row = roleProfileObservation(config, role, snapshot, profile);
+  profile: { provider: string; model: string; options?: Record<string, unknown> }, diagnostic = false) {
+  const row = roleProfileObservation(config, role, snapshot, profile, diagnostic);
   if (row?.account_status === 'unauthenticated') return;
   if (snapshot.ade === 't3' && row?.account_status !== undefined && row.account_status !== 'authenticated') return;
   if (row?.catalog && !row.catalog.models.includes(profile.model)) return;

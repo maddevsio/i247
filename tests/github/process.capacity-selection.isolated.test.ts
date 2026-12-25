@@ -126,6 +126,7 @@ it('keeps Orca account inventory and per-account refresh results distinct', asyn
   orca(['codex-model']);
   config.profiles = { work: { provider: 'codex', model: 'codex-model' } };
   configureRoles();
+  installWeeklyPolicy('codex', 'notify');
   const now = Date.now();
   const old = now - config.policy.capacityFreshMs - 1000;
   const reading = (updatedAt: number, usedPercent: number) => ({
@@ -151,7 +152,7 @@ fi
     disabledTuiAgents: [], agentCmdOverrides: {}, agentDefaultArgs: {}, environmentNames: {},
   });
   const output = await cli([...sense, '--ade', 'orca', '--refresh']);
-  expect(output).toMatch(/codex \[Work\] · selected · 7d 28% left · snapshot 0 s ago · refreshed\n {2}codex \[personal\] · 7d 79% left · last known/);
+  expect(output).toMatch(/codex \[Work\] · selected · 7d 28% left · snapshot 0 s ago · refreshed · notify[^\n]*\n {2}codex \[personal\] · 7d 79% left · last known/);
   expect(output).toContain('codex [backup] · quota unavailable for this account');
   const profile = await cli(['config', 'check', '--bindings', '--ade', 'orca']);
   expect(profile).toMatch(/Account: Work · signed in\n {2}Model: codex-model · found in ADE catalog[^\n]*\n {2}Quota: 7d 28% left/);
@@ -164,14 +165,18 @@ function configureRoles() {
   }
 }
 
-it.each(['notify', 'narrow', 'stop'] as const)('shows the effective %s threshold on the matched account and profile', async strategy => {
-  config.profiles = { work: { provider: 'open-work', model: 'opencode-go/open-model' } };
-  configureRoles();
+function installWeeklyPolicy(provider: 'codex' | 'opencode', strategy: 'notify' | 'narrow' | 'stop') {
   const policy = throttlePolicy();
-  policy.providers = { opencode: { spendCredits: false, windows: [{ windowMinutes: 10080,
+  policy.providers = { [provider]: { spendCredits: false, windows: [{ windowMinutes: 10080,
     thresholds: [{ id: 'weekly', belowPercent: 30, recoverPercent: 35, strategy, ...(strategy === 'narrow' && { maxImplementers: 1 }) }],
   }] } };
   config.capacity.throttle = policy;
+}
+
+it.each(['notify', 'narrow', 'stop'] as const)('shows the effective %s threshold on the matched account and profile', async strategy => {
+  config.profiles = { work: { provider: 'open-work', model: 'opencode-go/open-model' } };
+  configureRoles();
+  installWeeklyPolicy('opencode', strategy);
   const checkedAt = new Date(Date.now()).toISOString();
   const weekly = { id: 'weekly', kind: 'weekly', label: 'Weekly', usedPercent: 71 };
   const open = {

@@ -88,11 +88,11 @@ type ProjectedThrottle = ThrottleStatus & {
 };
 
 /** Project policy from one observed snapshot for scheduled display; no probe, state write or admission effect. */
-export function projectedThrottle(config: FactoryConfig, snapshot: CapacitySnapshot): ProjectedThrottle | undefined {
+export function projectedThrottle(config: FactoryConfig, snapshot: CapacitySnapshot, diagnostic = false): ProjectedThrottle | undefined {
   const policy = config.capacity.throttle;
   if (!policy) return undefined;
   const now = Date.now();
-  const buckets = configuredThrottleBuckets(config, snapshot, now);
+  const buckets = configuredThrottleBuckets(config, snapshot, now, now, diagnostic);
   const status = evaluateThrottle(buckets, [], now);
   const confirmed = new Set(status.reasons.map(reason => reason.key));
   const unresolved = Object.fromEntries(buckets.filter(bucket => status.unknown.includes(bucket.key)).map(bucket =>
@@ -103,13 +103,13 @@ export function projectedThrottle(config: FactoryConfig, snapshot: CapacitySnaps
 
 export function accountThresholds(config: FactoryConfig, snapshot: CapacitySnapshot) {
   const scopes = snapshot.source === 'ade' ? accountScopes(config, snapshot) : new Map<string, string | null>();
-  return (projectedThrottle(config, snapshot)?.reasons ?? []).filter(reason => !reason.bucket.startsWith('github/'))
+  return (projectedThrottle(config, snapshot, true)?.reasons ?? []).filter(reason => !reason.bucket.startsWith('github/'))
     .map(reason => ({ ...reason, account: reason.binding ? scopes.get(reason.binding) ?? null : null }));
 }
 
 function accountScopes(config: FactoryConfig, snapshot: CapacitySnapshot) {
   return new Map(Object.entries(config.roles).flatMap(([role, definition]) => {
-    const row = roleProfileQuota(config, role, snapshot, config.profiles[definition.profile]);
+    const row = roleProfileQuota(config, role, snapshot, config.profiles[definition.profile], true);
     return row?.scope ? [[adeQuotaBinding(snapshot, row), row.scope.account] as const] : [];
   }));
 }

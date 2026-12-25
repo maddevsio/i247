@@ -4,14 +4,14 @@ import type { FactoryConfig } from '../config/config.js';
 import type { ThrottleBucket } from './evaluate.js';
 import { providerBucket, throttleBuckets } from './observation.js';
 
-export function configuredThrottleBuckets(config: FactoryConfig, snapshot: CapacitySnapshot, now: number, observedAt = now) {
+export function configuredThrottleBuckets(config: FactoryConfig, snapshot: CapacitySnapshot, now: number, observedAt = now, diagnostic = false) {
   const policy = config.capacity.throttle!;
   const freshMs = config.policy.capacityFreshMs;
   const buckets = throttleBuckets(policy, snapshot, freshMs, now, observedAt);
   if (snapshot.source !== 'ade') return buckets;
   const scoped = new Map<string, ThrottleBucket>();
   for (const [roleId, role] of Object.entries(config.roles)) {
-    const row = roleProfileQuota(config, roleId, snapshot, config.profiles[role.profile]);
+    const row = roleProfileQuota(config, roleId, snapshot, config.profiles[role.profile], diagnostic);
     if (!row?.scope || row.quota.status !== 'available') continue;
     const provider = policy.providers[row.product];
     if (!provider) continue;
