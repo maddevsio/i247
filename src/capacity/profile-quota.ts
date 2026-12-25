@@ -3,8 +3,10 @@ import type { FactoryConfig } from '../config/config.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import type { CapacitySnapshot } from './schema.js';
 
+type LaunchProfile = Pick<FactoryConfig['profiles'][string], 'provider' | 'model' | 'options'>;
+
 /** T3 profile routing uses the exact provider instance ID as its selector. */
-function profileQuota(snapshot: CapacitySnapshot, profile: { provider: string; model: string; options?: Record<string, unknown> }, localOrca = false) {
+function profileQuota(snapshot: CapacitySnapshot, profile: LaunchProfile, localOrca = false) {
   if (snapshot.source !== 'ade') return snapshot.products.find(row => row.product === profile.provider);
   const matches = snapshot.products.filter(row => snapshot.ade === 't3' ? row.scope?.account === profile.provider
     : localOrca && snapshot.ade === 'orca' && !Object.keys(profile.options ?? {}).length && row.product === profile.provider
@@ -39,7 +41,7 @@ export function adeQuotaBinding(snapshot: CapacitySnapshot, row: Product) {
 }
 
 export function roleProfileObservation(config: FactoryConfig, role: string, snapshot: CapacitySnapshot,
-  profile: { provider: string; model: string; options?: Record<string, unknown> }, diagnostic = false) {
+  profile: LaunchProfile, diagnostic = false) {
   if (snapshot.source === 'ade') {
     const bound = resolveBinding(config, role).session;
     if (bound && (bound.backend !== snapshot.ade || bound.backend === 'orca' && !diagnostic)) return;
@@ -48,7 +50,7 @@ export function roleProfileObservation(config: FactoryConfig, role: string, snap
 }
 
 export function roleProfileQuota(config: FactoryConfig, role: string, snapshot: CapacitySnapshot,
-  profile: { provider: string; model: string; options?: Record<string, unknown> }, diagnostic = false) {
+  profile: LaunchProfile, diagnostic = false) {
   const row = roleProfileObservation(config, role, snapshot, profile, diagnostic);
   if (row?.account_status === 'unauthenticated') return;
   if (snapshot.ade === 't3' && row?.account_status !== undefined && row.account_status !== 'authenticated') return;
