@@ -173,8 +173,10 @@ function t3Product(product: Product['product'], host: string, provider: T3Provid
   const limits = provider.usageLimits;
   const unavailable = t3QuotaUnavailable(provider);
   if (unavailable || !limits) return { ...row, quota: failedQuota(unavailable ?? 'credentials_unavailable') };
-  const windows = limits.windows.map(entry => window(entry.usedPercent, entry.windowDurationMins || durations[entry.kind],
-    entry.resetsAt ?? null, entry.label, entry.modelIds));
+  const windows = limits.windows.map(entry => ({
+    ...window(entry.usedPercent, entry.windowDurationMins || durations[entry.kind], entry.resetsAt ?? null, entry.label, entry.modelIds),
+    ...(entry.providerIds && { provider_ids: entry.providerIds }),
+  }));
   return { ...row, quota: quota('t3.provider_snapshot', limits.checkedAt ?? null, windows,
     !limits.unavailable && !limits.needsUsageAccess) };
 }

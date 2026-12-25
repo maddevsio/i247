@@ -165,7 +165,7 @@ function configureRoles() {
 }
 
 it.each(['notify', 'narrow', 'stop'] as const)('shows the effective %s threshold on the matched account and profile', async strategy => {
-  config.profiles = { work: { provider: 'open-work', model: 'open-model' } };
+  config.profiles = { work: { provider: 'open-work', model: 'opencode-go/open-model' } };
   configureRoles();
   const policy = throttlePolicy();
   policy.providers = { opencode: { spendCredits: false, windows: [{ windowMinutes: 10080,
@@ -176,7 +176,7 @@ it.each(['notify', 'narrow', 'stop'] as const)('shows the effective %s threshold
   const weekly = { id: 'weekly', kind: 'weekly', label: 'Weekly', usedPercent: 71 };
   const open = {
     driver: 'opencode', instanceId: 'open-work', enabled: true, installed: true, auth: { status: 'authenticated' },
-    models: [{ slug: 'open-model' }],
+    models: [{ slug: 'opencode-go/open-model' }],
   };
   const request = t3().mockResolvedValue({ providers: [{ ...open, usageLimits: { checkedAt, windows: [weekly] } }] });
   const output = await cli([...sense, '--ade', 't3']);
@@ -186,8 +186,10 @@ it.each(['notify', 'narrow', 'stop'] as const)('shows the effective %s threshold
   if (strategy === 'stop') expect(line).toMatch(/affects .*implementer/);
   const check = ['config', 'check', '--bindings', '--ade', 't3'];
   expect(await cli(check)).toContain(`Throttling: ${strategy} · 7d 29% left, below 30%`);
-  request.mockResolvedValue({ providers: [{ ...open, usageLimits: { checkedAt, windows: [{ ...weekly, modelIds: ['other'] }] } }] });
-  expect(await cli(check)).toContain('Throttling: unknown · applicable window unavailable');
+  for (const window of [{ modelIds: ['other'] }, { providerIds: ['opencode-console'] }]) {
+    request.mockResolvedValue({ providers: [{ ...open, usageLimits: { checkedAt, windows: [{ ...weekly, ...window }] } }] });
+    expect(await cli(check)).toContain('Throttling: unknown · applicable window unavailable');
+  }
 });
 
 it('does not use unavailable, expired, future or undated T3 usage as fresh account evidence', async () => {

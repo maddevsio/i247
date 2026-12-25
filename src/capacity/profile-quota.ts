@@ -22,6 +22,7 @@ type Window = Product['quota']['pools'][number]['windows'][number];
 
 function appliesToModel(row: Product, window: Window, model: string) {
   if (window.model_ids) return window.model_ids.includes(model);
+  if (window.provider_ids) return window.provider_ids.some(provider => model.startsWith(provider + '/'));
   if (row.product !== 'antigravity') return true;
   if (!window.group) return row.quota.source !== 'orca.account_list';
   const group = window.group.toLowerCase();
@@ -32,7 +33,7 @@ function appliesToModel(row: Product, window: Window, model: string) {
 
 export function adeQuotaBinding(snapshot: CapacitySnapshot, row: Product) {
   const applicability = row.quota.pools.flatMap(pool => pool.windows
-    .map(({ label, group, model_ids }) => JSON.stringify([label, group, model_ids?.toSorted()]))).toSorted();
+    .map(({ label, group, model_ids, provider_ids }) => JSON.stringify([label, group, model_ids?.toSorted(), ...(provider_ids ? [provider_ids.toSorted()] : [])]))).toSorted();
   const scope = row.scope && { host: row.scope.host, account: row.scope.account, selected_for_launch: row.scope.selected_for_launch };
   return 'ade:' + createHash('sha256').update(JSON.stringify([snapshot.ade, scope, applicability])).digest('hex');
 }

@@ -22,7 +22,7 @@ const window = z.object({
   resets_at: timestamp.nullable(),
   state: z.enum(['open', 'exhausted', 'expired_window']),
 });
-const adeWindow = window.extend({ label: z.string().optional(), group: z.string().optional(), model_ids: z.array(z.string()).optional() });
+const adeWindow = window.extend({ label: z.string().optional(), group: z.string().optional(), model_ids: z.array(z.string()).optional(), provider_ids: z.array(z.string()).optional() });
 const quota = z.object({
   status,
   reason: z.unknown().transform(value => reason.safeParse(value).success ? value as z.infer<typeof reason> : null),
