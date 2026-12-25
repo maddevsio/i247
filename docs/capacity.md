@@ -47,6 +47,9 @@ Only direct, attributed Codex readings supply recovery facts. An expired bank
 entry contradicts a current availability summary and leaves the bank unknown,
 including when other observed expiries are in the future. Valid quota windows
 remain usable. An ADE read does not query native collectors to fill gaps.
+The available ADE account identifiers cannot establish a key for the explicit
+reset ledger. An ADE bank remains visible, and the policy uses its next
+configured remedy when it reaches reset.
 
 ## Native collectors
 

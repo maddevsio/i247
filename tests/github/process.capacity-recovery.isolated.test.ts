@@ -93,11 +93,11 @@ it('keeps Orca credit and bank readings attributed to the original host account'
 });
 
 it.each([
-  { product: 'claude' as const, source: 'live-session', offset: 60000, planned: false, expected: 'unknown' },
-  { product: 'codex' as const, source: 'live-session', offset: 60000, planned: false, expected: 'unknown' },
-  { product: 'codex' as const, source: undefined, offset: -1000, planned: false, expected: 'unknown' },
-  { product: 'codex' as const, source: undefined, offset: 60000, planned: true, expected: '2' },
-])('renders the correct remedy for a $product bank with source $source and expiry offset $offset', async ({ product, source, offset, planned, expected }) => {
+  { product: 'claude' as const, source: 'live-session', offset: 60000, expected: 'unknown' },
+  { product: 'codex' as const, source: 'live-session', offset: 60000, expected: 'unknown' },
+  { product: 'codex' as const, source: undefined, offset: -1000, expected: 'unknown' },
+  { product: 'codex' as const, source: undefined, offset: 60000, expected: '2' },
+])('renders the correct remedy for a $product bank with source $source and expiry offset $offset', async ({ product, source, offset, expected }) => {
   const spawn = vi.spyOn(processes, 'spawn');
   const now = Date.now();
   const metadata = { source, readingAccount: { accountId: 'work', runtime: 'host', wslDistro: null } };
@@ -112,15 +112,15 @@ it.each([
   for (const command of [sense, capacity]) {
     const output = await cli([...command, ...args]);
     expect(output).toContain(`${product} [work] · selected · 7d 0% left · credits unknown · banked resets ${expected}`);
-    expect(output).toContain(`${planned ? 'reset' : 'notify'} · 7d 0% left, below 20%`);
-    expect(output.includes('Throttling: reset planned')).toBe(planned);
+    expect(output).toContain('notify · 7d 0% left, below 20%');
+    expect(output).not.toContain('Throttling: reset planned');
     expect(output).not.toContain('reset operation');
   }
   const json = capacityResultSchema.parse(JSON.parse(await cli([...capacity, ...args], 'json')));
   const readingQuota = json.products.find(row => row.product === product)!.quota;
   expect(readingQuota).toMatchObject({ status: 'available', observed_at: new Date(now).toISOString(),
     pools: [{ windows: [{ remaining_percent: 0, resets_at: new Date(now + 600000).toISOString() }] }] });
-  if (planned) {
+  if (expected === '2') {
     expect(readingQuota.resets).toEqual({ available_count: 2, expires_at: [60000, 120000].map(ms => new Date(now + ms).toISOString()) });
   } else expect(readingQuota).not.toHaveProperty('resets');
   expect(spawn).not.toHaveBeenCalled();
