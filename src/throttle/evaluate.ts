@@ -8,6 +8,8 @@ export type ThrottleBucket = {
   binding?: string;
   affectedRoles?: string[];
   narrowRoles?: string[];
+  displayRoutes?: Record<string, string>;
+  missingReading?: boolean;
   complete?: boolean;
   remedy?: RemedyContext;
 };
@@ -40,7 +42,7 @@ function evaluateLevel(bucket: ThrottleBucket, level: ThrottleLevel, key: string
   if (bucket.remaining! >= threshold) return null;
   const remedy = reasonRemedy(bucket, level);
   return { key, bucket: bucket.key, rule: level.id, ...remedy,
-    cap: remedy.cap, remaining: bucket.remaining, below: level.belowPercent,
+    ...(bucket.displayRoutes && { displayRoutes: bucket.displayRoutes }), cap: remedy.cap, remaining: bucket.remaining, below: level.belowPercent,
     reset: prior ? throttleResetHorizon(prior.reset, bucket.reset) : bucket.reset, observedAt: bucket.observedAt, freshness: 'fresh', visibilityOnly: remedy.visibilityOnly, binding: bucket.binding ?? prior?.binding ?? null };
 }
 

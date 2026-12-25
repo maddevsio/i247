@@ -21,8 +21,11 @@ async function orcaRead(context: OrcaContext) {
 }
 
 async function t3Read(config: FactoryConfig, context: T3Context) {
-  const usage = await readT3ProviderUsage(context.session, config.t3?.environmentId).catch(() => undefined);
-  return { ade: 't3' as const, context, usage };
+  let authenticated = false;
+  const usage = await readT3ProviderUsage(context.session, config.t3?.environmentId, undefined, () => {
+    authenticated = true;
+  }).catch(() => undefined);
+  return { ade: 't3' as const, context, usage, authenticated };
 }
 
 function terminalContext(runtime: OrcaRuntime, handle: string): OrcaContext | undefined {
@@ -47,7 +50,7 @@ async function callerReading(config: FactoryConfig) {
   }
   if (t3Terminal) {
     const reading = await t3Read(config, {});
-    return reading.usage ? reading : undefined;
+    return reading.authenticated ? reading : undefined;
   }
   const caller = resolveCaller();
   if (caller.backend === 't3') return t3Read(config, { session: caller.sessionId });
@@ -57,17 +60,15 @@ async function callerReading(config: FactoryConfig) {
 
 export async function selectAde(config: FactoryConfig, options: CapacityOptions) {
   if (options.ade === 't3') return { reading: await t3Read(config, {}) };
-  if (!options.ade) {
-    const caller = await callerReading(config);
-    if (caller) return { reading: caller };
-  }
-  const orca = observeLocalOrca();
-  if (options.ade === 'orca') {
-    return { reading: orca.command ? await orcaRead({ runtimeId: orca.runtimeId }) : undefined };
-  }
+  if (options.ade === 'orca') return { reading: await availableOrca(observeLocalOrca()) };
+  const caller = await callerReading(config);
+  if (caller) return { reading: caller };
   const t3 = await t3Read(config, {});
-  if (orca.command && t3.usage && !config.t3?.environmentId) return { ambiguous: true };
-  return { reading: t3.usage ? t3 : await availableOrca(orca) };
+  if (t3.authenticated && config.t3?.environmentId) return { reading: t3 };
+  const other = await availableOrca(observeLocalOrca());
+  if (other?.usage && t3.usage) return { ambiguous: true };
+  if (t3.usage) return { reading: t3 };
+  return { reading: other?.usage ? other : undefined };
 }
 
 function availableOrca(runtime: OrcaRuntime) {

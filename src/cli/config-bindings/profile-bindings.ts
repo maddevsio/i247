@@ -69,7 +69,7 @@ function observeProfile(config: FactoryConfig, role: string, path: string, value
   if (snapshot.ade === 't3' || snapshot.ade === 'orca' && !observations.has(provider)) profile = adeProfile(row, observation);
   else if (provider === 'codex' && codex) profile = codexProfile(row, codex);
   else profile = { ...row, ...(observations.get(provider) ?? accountFromQuota(quota)), catalogStatus: 'unknown' };
-  const throttling = profileThrottling(config, snapshot, observation, profile);
+  const throttling = profileThrottling(config, role, snapshot, observation, profile);
   return [{ ...profile, throttling }, quotaBinding(path, value, quota, snapshot.source === 'ade')];
 }
 

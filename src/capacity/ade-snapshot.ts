@@ -72,7 +72,17 @@ function orcaAccounts(product: Product['product'], inventory: NonNullable<OrcaUs
   const defaultRow = orcaDefault(product, inventory, readingAccount === 'system-default' ? activeReading : undefined,
     host, standard && active === null);
   if (defaultRow) rows.push(defaultRow);
-  return rows.length ? rows : [{ product, quota: failedQuota('provider_error') }];
+  return rows.length ? rows : [orcaUnattributed(product, inventory, activeReading, active)];
+}
+
+function orcaUnattributed(product: Product['product'], inventory: NonNullable<OrcaUsage['codex']>,
+  reading: OrcaReading | undefined, active: string | null): Product {
+  if (product === 'opencode' && !inventory.accounts.length && inventory.activeAccountId === null && active === null
+    && reading?.status === 'ok' && !reading.usageMetadata?.readingAccount && !reading.usageMetadata?.account?.id) {
+    const quota = orcaQuota(reading);
+    if (quota.status === 'available') return { product, quota: { ...quota, reason: 'account_unattributed' } };
+  }
+  return { product, quota: failedQuota('provider_error') };
 }
 
 function orcaAccountStatus(account: NonNullable<OrcaUsage['codex']>['accounts'][number]) {

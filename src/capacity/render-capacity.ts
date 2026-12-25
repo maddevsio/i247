@@ -29,12 +29,8 @@ export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapsho
 }
 
 function legacyCapacityLines(status: CapacitySnapshot) {
-  const providers = status.products.map(({ product, quota, scope }) => {
-    // Each provider remains one physical line, even when it has multiple quota pools.
-    const label = scope?.account && status.products.filter(row => row.product === product).length > 1
-      ? `${product} [${scope.label ?? scope.account}]` : product;
-    return `${label} ${quota.status} · ${capacityQuotaDetails(quota).join(' · ')}`;
-  });
+  const providers = status.products.map(({ product, quota }) =>
+    `${product} ${quota.status} · ${capacityQuotaDetails(quota).join(' · ')}`);
   const source = status.source === 'ade' ? quotaSourceLines(status) : [];
   return [...source, ...providers, renderGithubQuota('github', status.github), renderGithubQuota('github graphql', status.githubGraphql)];
 }

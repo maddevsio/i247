@@ -48,8 +48,6 @@ const providers = z.object({
 });
 const antigravityLaunch = z.object({
   activeAccountId: z.string().nullable(),
-  systemDefault: z.object({ hasAuth: z.boolean() }).optional(),
-  systemDefaultNeedsSignIn: z.enum(['missing', 'expired']).optional(),
   selectedAccountId: z.string().nullable(),
   chatUsesAgy: z.boolean().optional(),
   chatAgySignedOut: z.boolean().optional(),

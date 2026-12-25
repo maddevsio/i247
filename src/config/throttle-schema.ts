@@ -39,6 +39,7 @@ const throttleReasonSchema = z.object({
   freshness: z.enum(['fresh', 'last_known', 'unknown']), visibilityOnly: z.boolean(),
   binding: z.string().nullable(),
   affectedRoles: z.array(z.string()).optional(),
+  displayRoutes: z.record(z.string(), z.string()).optional(),
 });
 export const throttleReasonsSchema = z.array(throttleReasonSchema);
 export type ThrottleReason = z.infer<typeof throttleReasonSchema>;

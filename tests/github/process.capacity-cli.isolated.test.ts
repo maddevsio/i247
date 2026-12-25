@@ -79,3 +79,23 @@ it('refuses an instance selector without an explicit refresh', () => {
     .toThrow('--instance-id requires --refresh');
   expect(execute).not.toHaveBeenCalled();
 });
+
+it.each([
+  [['config', 'check', '--native'], 'Quota source selectors require config check --bindings'],
+  [['sense', '--sensor', 'board', '--ade', 't3'], 'Quota options require --sensor capacity'],
+  [['sense', '--sensor', 'capacity', '--ade', 'orca', '--native'], 'mutually exclusive'],
+] as const)('validates quota options before dispatch for %j', async (args, message) => {
+  const path = join(directory, 'invalid-quota-selector.yaml');
+  writeFileSync(path, stringify(config));
+  await expect(async () => cli.runCli([...args, '--config', path], () => {})).rejects.toThrow(message);
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it('requires T3 for explicitly instance-scoped capacity refresh', () => {
+  const path = join(directory, 'instance-source.yaml');
+  writeFileSync(path, stringify(config));
+  const args = ['capacity', '--config', path, '--role', 'coordinator', '--session', 'reader',
+    '--ade', 'orca', '--refresh', '--instance-id', 'account'];
+  expect(() => cli.runCli(args, () => {})).toThrow('--instance-id requires T3 quota refresh');
+  expect(execute).not.toHaveBeenCalled();
+});

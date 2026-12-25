@@ -83,7 +83,7 @@ function renderBindings(bindings: Binding[]): string[] {
       // Profile observations emit quota immediately after the matching profile.
       const profile = bindings[index - 1];
       lines.push(renderQuota(row, profile.reason));
-      if (profile.throttling) lines.push(`  Throttling: ${profile.throttling}`);
+      lines.push(`  Throttling: ${profile.throttling}`);
     } else {
       lines.push(renderBinding(row));
     }
@@ -113,7 +113,7 @@ function bindingDetail(row: Binding): string | undefined {
       const account = row.account ?? row.provider;
       const availability = { authenticated: 'signed in', unauthenticated: 'inaccessible', unknown: 'launch account unverified' }[row.accountStatus];
       const model = { confirmed: 'found in ADE catalog', missing: 'missing from ADE catalog',
-        unknown: 'catalog unavailable or incomplete' }[row.catalogStatus ?? 'unknown'];
+        unknown: 'catalog unavailable or incomplete' }[row.catalogStatus!];
       return `Account: ${account} · ${availability}\n  Model: ${row.model} · ${model}`;
     }
     return `Provider: ${row.provider}. Model: ${row.model}. Model catalog: ${row.catalogStatus}.`;
@@ -124,8 +124,7 @@ function bindingDetail(row: Binding): string | undefined {
 
 function renderQuota(row: Binding, profileReason: string): string {
   if (row.quota) return `  Quota: ${quotaDetails(row.quota)}`;
-  const evidence = [row.source, row.observedAt, row.ageSeconds === undefined ? undefined : `${row.ageSeconds}s old`].filter(Boolean).join(' · ');
-  if (row.remainingPercent !== undefined) return `  Quota: ${row.remainingPercent}% remaining.${evidence ? ' ' + evidence : ''}`;
+  if (row.remainingPercent !== undefined) return `  Quota: ${row.remainingPercent}% remaining.`;
   const reason = row.detail ?? row.reason;
   return reason === profileReason ? '  Quota unknown.' : `  Quota unknown: ${reason}.`;
 }

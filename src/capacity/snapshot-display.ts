@@ -18,11 +18,15 @@ export function quotaWindowLabel(minutes: number | null, window: string) {
 
 function windowText(window: Product['quota']['pools'][number]['windows'][number]) {
   const label = quotaWindowLabel(window.window_minutes, window.label ?? 'window');
-  if (window.state === 'expired_window') return `${label} window expired at ${window.resets_at?.slice(isoHourStart, isoMinuteEnd)}Z`;
+  if (window.state === 'expired_window') {
+    const reset = window.resets_at ? ` at ${window.resets_at.slice(isoHourStart, isoMinuteEnd)}Z` : '';
+    return `${label} window expired${reset}`;
+  }
   return `${label} ${window.remaining_percent === null ? 'unknown' : `${Number(window.remaining_percent.toFixed(percentPrecision))}% left`}`;
 }
 
 const quotaReasons = {
+  account_unattributed: 'account unattributed',
   quota_unavailable_for_account: 'quota unavailable for this account',
   quota_unavailable_from_ade: 'signed in · quota unavailable from ADE',
   cli_not_found: 'provider unavailable',
@@ -47,11 +51,15 @@ function snapshotAge(seconds: number | null) {
   return seconds >= secondsPerMinute ? `snapshot ${Math.floor(seconds / secondsPerMinute)} min ago` : `snapshot ${seconds} s ago`;
 }
 
-type Threshold = Pick<ThrottleReason, 'bucket' | 'remaining' | 'below' | 'strategy' | 'cap' | 'affectedRoles' | 'freshness'>;
+type Threshold = Pick<ThrottleReason, 'bucket' | 'remaining' | 'below' | 'strategy' | 'cap' | 'affectedRoles' | 'freshness'> & { recovery: number };
 
 export function thresholdLine(reason: Threshold) {
   const duration = quotaWindowLabel(Number(reason.bucket.split('/')[1]), 'window');
-  return [reason.strategy, `${duration} ${reason.remaining}% left, below ${reason.below}%`,
+  const balance = reason.remaining === null ? `${duration} balance unavailable` : `${duration} ${reason.remaining}% left`;
+  const threshold = reason.remaining !== null && reason.remaining < reason.below
+    ? `${balance}, below ${reason.below}%`
+    : `${balance}, recovers at ${reason.recovery}%`;
+  return [reason.strategy, threshold,
     reason.cap !== null && `implementer cap ${reason.cap}`,
     reason.strategy === 'stop' && reason.affectedRoles?.length && `affects ${reason.affectedRoles.join(', ')}`,
     reason.freshness === 'last_known' && 'last known'].filter(Boolean).join(' · ');

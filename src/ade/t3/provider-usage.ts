@@ -43,13 +43,14 @@ const caller = z.object({ projection: z.object({ thread: z.object({
 }) }) });
 
 export async function readT3ProviderUsage(threadId: string | undefined, environmentId: string | undefined,
-  refresh?: { instanceId?: string }) {
+  refresh?: { instanceId?: string }, onAuthenticated?: () => void) {
   const { home, origin, descriptor } = await discoverT3Reader();
   if (environmentId && environmentId !== descriptor.environmentId) {
     throw t3Refusal('UNAVAILABLE', 'provider usage environment does not match the configured T3 environment');
   }
   return withT3Session(home, async token => {
     if (threadId) await verifyThread(origin, token, threadId);
+    onAuthenticated?.();
     if (refresh) await t3OrchestrationRequest(origin, token, {
       tag: 'server.refreshProviders', payload: { ...refresh, limitsOnly: true, fresh: true },
     });

@@ -40,6 +40,13 @@ export function adeQuotaBinding(snapshot: CapacitySnapshot, row: Product) {
   return 'ade:' + createHash('sha256').update(JSON.stringify([snapshot.ade, scope, applicability])).digest('hex');
 }
 
+/** Independent route identity used only to recover a previously proven display action. */
+export function verifiedThrottleRoute(snapshot: CapacitySnapshot, row: Product, role: string, model: string) {
+  if (!snapshot.ade || !row.scope?.account || row.account_status !== 'authenticated') return;
+  if (snapshot.ade === 't3' && !row.catalog?.models.includes(model)) return;
+  return createHash('sha256').update(JSON.stringify([snapshot.ade, row.scope.host, row.scope.account, role, model])).digest('hex');
+}
+
 export function roleProfileObservation(config: FactoryConfig, role: string, snapshot: CapacitySnapshot,
   profile: LaunchProfile, diagnostic = false) {
   if (snapshot.source === 'ade') {

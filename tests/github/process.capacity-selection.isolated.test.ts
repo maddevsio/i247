@@ -1,62 +1,17 @@
 import { config, directory, execute } from '../fixtures/capacity-command-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { capacityResultSchema } from '../../src/capacity/schema.js';
+import { z } from 'zod';
+import { withThrottle } from '../../src/throttle/runtime.js';
 import { throttlePolicy } from '../fixtures/throttle-fixture.js';
-import { runCli } from '../../src/cli/cli.js';
 import * as transport from '../../src/ade/t3/read-transport.js';
-import * as session from '../../src/ade/t3/read-session.js';
 import * as orcaSettings from '../../src/ade/orca/launch-settings.js';
-import * as rpc from '../../src/ade/t3/orchestration-rpc.js';
 
-let path: string;
-beforeEach(() => {
-  for (const marker of ['T3CODE_THREAD_ID', 'TERM_PROGRAM', 'ORCA_TERMINAL_HANDLE', 'ORCA_AGENT_SESSION_ID', 'ORCA_CLI_COMMAND']) {
-    vi.stubEnv(marker, undefined);
-  }
-  vi.stubEnv('XDG_CONFIG_HOME', directory);
-  vi.stubEnv('PATH', directory);
-  delete config.capacitySource;
-  delete config.githubReadiness;
-  path = join(directory, 'capacity.yaml');
-});
+import { cli, t3, orca, sense } from '../fixtures/capacity-selection-fixture.js';
 
-async function cli(args: string[]) {
-  writeFileSync(path, JSON.stringify(config));
-  const output: string[] = [];
-  const before = process.exitCode;
-  try {
-    await runCli([...args, '--config', path, '--format', 'text'], value => output.push(value));
-    return output.join('');
-  } finally {
-    process.exitCode = before;
-  }
-}
-
-function t3() {
-  vi.spyOn(transport, 'discoverT3Reader').mockResolvedValue({
-    home: directory, origin: new URL('http://127.0.0.1:12345'),
-    descriptor: { environmentId: 'controlled-environment', serverVersion: '0.1.17', orchestrationProtocolVersion: 2 },
-  });
-  vi.spyOn(session, 'withT3Session').mockImplementation((_home, run) => run('controlled'));
-  return vi.spyOn(rpc, 't3OrchestrationRequest');
-}
-
-function orca(models: string[] = []) {
-  const accountCli = join(directory, 'orca-ide');
-  const response = JSON.stringify({ ok: true, result: { rateLimits: {} } });
-  writeFileSync(accountCli, `#!/bin/sh\n[ "$*" = "account list --json" ] || exit 2\nprintf '%s\\n' '${response}'\n`, { mode: 0o700 });
-  const responses = {
-    status: { ok: true, result: { runtime: { state: 'ready', reachable: true, runtimeId: 'controlled-orca' } } },
-    agent: { ok: true, result: { agent: 'codex', origin: 'cli', models: models.map(id => ({ id })) } },
-  };
-  execute.mockImplementation((_command, args) => {
-    const stdout = JSON.stringify(responses[args?.[0] as keyof typeof responses] ?? null);
-    return { status: 0, stdout, stderr: '', pid: 1, output: [], signal: null };
-  });
-}
-
-const sense = ['sense', '--sensor', 'capacity'];
+const senseReport = z.object({ sensors: z.array(z.object({ data: capacityResultSchema })) });
 
 it('reads a single verified ADE from Bash and asks for a source when both respond', async () => {
   const request = t3().mockResolvedValue({ providers: [] });
@@ -77,8 +32,22 @@ it('reads a single verified ADE from Bash and asks for a source when both respon
   expect(execute.mock.calls.some(([, args]) => args?.[0] === 'thread')).toBe(false);
 });
 
+it('falls back from an unreadable Orca quota source only during plain-shell discovery', async () => {
+  orca([], { rateLimits: 'unreadable quota payload' });
+  const request = t3().mockResolvedValue({ providers: [] });
+  expect(await cli(sense)).toContain('ade: t3 (auto-detected)');
+  request.mockClear();
+  expect(await cli([...sense, '--ade', 'orca'])).toContain('Quota source unavailable · verify the local orca runtime');
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', 'verified-orca-terminal');
+  const terminal = await cli(sense);
+  expect(terminal).toMatch(/ade: orca \(auto-detected\)\n {2}Quota source unavailable/);
+  expect(request).not.toHaveBeenCalled();
+});
+
 it('rejects conflicting selectors before dispatch and refuses an unverified terminal marker', async () => {
   const request = t3().mockRejectedValue(new Error('controlled inaccessible environment'));
+  const unavailable = vi.mocked(transport.discoverT3Reader);
+  unavailable.mockRejectedValue(new Error('controlled unavailable descriptor'));
   vi.stubEnv('TERM_PROGRAM', 't3code');
   await expect(cli([...sense, '--ade', 'orca', '--native'])).rejects.toThrow('mutually exclusive');
   expect(request).not.toHaveBeenCalled();
@@ -120,6 +89,31 @@ it('keeps T3 account and catalog evidence independent of a usage-only refresh', 
   const later = await cli(check);
   expect(await cli([...sense, '--ade', 't3', '--refresh'])).toContain('Refresh: no newer snapshot returned');
   expect(later).toMatch(/Account: opencode-go · signed in\n {2}Model: opencode-go\/deepseek-v4-pro · found in ADE catalog[^\n]*\n {2}Quota: [^\n]+\n {2}Throttling: no action needed/);
+});
+
+it('shows unattributed Orca OpenCode Go windows with their real age in Bash and the integrated terminal', async () => {
+  config.profiles = { work: { provider: 'opencode', model: 'opencode-go/open-model' } };
+  configureRoles();
+  installWeeklyPolicy('opencode', 'stop');
+  const observed = Date.now() - 12000;
+  const orcaWindow = (usedPercent: number, windowMinutes: number) => ({ usedPercent, windowMinutes, resetsAt: null });
+  orca([], {
+    opencode: { accounts: [], activeAccountId: null },
+    rateLimits: { opencodeGo: { status: 'ok', updatedAt: observed, session: orcaWindow(15, 300), weekly: orcaWindow(71, 10080) } },
+  });
+  const explicit = [...sense, '--ade', 'orca'];
+  const line = 'opencode · 5h 85% left / 7d 29% left · account unattributed · snapshot 12 s ago';
+  expect(await cli(explicit)).toContain(line);
+  const { sensors } = senseReport.parse(JSON.parse(await cli(explicit, 'json')));
+  const reading = sensors[0].data.products.find((row: { product: string }) => row.product === 'opencode');
+  expect(reading).toMatchObject({ quota: { status: 'available', observed_at: new Date(observed).toISOString(), reason: 'account_unattributed' } });
+  expect(Object.keys(reading!)).toEqual(['product', 'quota']);
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', 'verified-orca-terminal');
+  const auto = await cli(sense);
+  expect(auto).toContain('ade: orca (auto-detected)');
+  expect(auto.split('\n').find(row => row.startsWith('  opencode'))).toBe('  ' + line);
+  const profiles = await cli(['config', 'check', '--bindings', '--ade', 'orca']);
+  expect(profiles).toContain('Throttling: unknown · matching quota unavailable');
 });
 
 it('keeps Orca account inventory and per-account refresh results distinct', async () => {
@@ -173,16 +167,20 @@ function installWeeklyPolicy(provider: 'codex' | 'opencode', strategy: 'notify' 
   config.capacity.throttle = policy;
 }
 
-it.each(['notify', 'narrow', 'stop'] as const)('shows the effective %s threshold on the matched account and profile', async strategy => {
+function openCodeProfile() {
   config.profiles = { work: { provider: 'open-work', model: 'opencode-go/open-model' } };
   configureRoles();
-  installWeeklyPolicy('opencode', strategy);
-  const checkedAt = new Date(Date.now()).toISOString();
-  const weekly = { id: 'weekly', kind: 'weekly', label: 'Weekly', usedPercent: 71 };
-  const open = {
+  return {
     driver: 'opencode', instanceId: 'open-work', enabled: true, installed: true, auth: { status: 'authenticated' },
     models: [{ slug: 'opencode-go/open-model' }],
   };
+}
+
+it.each(['notify', 'narrow', 'stop'] as const)('shows the effective %s threshold on the matched account and profile', async strategy => {
+  const open = openCodeProfile();
+  installWeeklyPolicy('opencode', strategy);
+  const checkedAt = new Date(Date.now()).toISOString();
+  const weekly = { id: 'weekly', kind: 'weekly', label: 'Weekly', usedPercent: 71 };
   const request = t3().mockResolvedValue({ providers: [{ ...open, usageLimits: { checkedAt, windows: [weekly] } }] });
   const output = await cli([...sense, '--ade', 't3']);
   const line = output.split('\n').find(row => row.startsWith('  opencode'));
@@ -190,12 +188,57 @@ it.each(['notify', 'narrow', 'stop'] as const)('shows the effective %s threshold
   if (strategy === 'narrow') expect(line).toContain('implementer cap 1');
   if (strategy === 'stop') expect(line).toMatch(/affects .*implementer/);
   const check = ['config', 'check', '--bindings', '--ade', 't3'];
-  expect(await cli(check)).toContain(`Throttling: ${strategy} · 7d 29% left, below 30%`);
+  const fresh = await cli(check);
+  expect(fresh).toContain(`Throttling: ${strategy} · 7d 29% left, below 30%`);
+  if (strategy === 'narrow') {
+    assertNarrowRoles(fresh, false);
+    await withThrottle(config, config.id, () => undefined);
+    const stale = new Date(Date.now() - config.policy.capacityFreshMs - 1000).toISOString();
+    request.mockResolvedValue({ providers: [{ ...open, usageLimits: { checkedAt: stale, windows: [weekly] } }] });
+    assertNarrowRoles(await cli(check), true);
+  }
   for (const window of [{ modelIds: ['other'] }, { providerIds: ['opencode-console'] }]) {
     request.mockResolvedValue({ providers: [{ ...open, usageLimits: { checkedAt, windows: [{ ...weekly, ...window }] } }] });
     expect(await cli(check)).toContain('Throttling: unknown · applicable window unavailable');
   }
+  request.mockResolvedValue({ providers: [{ ...open, usageLimits: { checkedAt, windows: [{ ...weekly, providerIds: ['opencode-go'] }] } }] });
+  expect(await cli(check)).toContain(`Throttling: ${strategy} · 7d 29% left, below 30%`);
 });
+
+it('shows a retained narrow action through recovery and missing quota on the same verified route', async () => {
+  const open = openCodeProfile();
+  installWeeklyPolicy('opencode', 'narrow');
+  const reply = (usedPercent: number) => ({ providers: [{ ...open, usageLimits: {
+    checkedAt: new Date(Date.now()).toISOString(), windows: [{ id: 'weekly', kind: 'weekly', label: 'Weekly', usedPercent }],
+  } }] });
+  const request = t3().mockResolvedValue(reply(71));
+  await withThrottle(config, config.id, () => undefined);
+  const check = () => cli(['config', 'check', '--bindings', '--ade', 't3']);
+  const read = () => cli([...sense, '--ade', 't3']);
+  request.mockResolvedValue(reply(68));
+  const recovery = 'narrow · 7d 32% left, recovers at 35% · implementer cap 1';
+  expect(await check()).toContain(recovery);
+  expect(await read()).toContain(recovery);
+  request.mockResolvedValue({ providers: [open] });
+  const retained = 'narrow · 7d 29% left, below 30% · implementer cap 1 · last known';
+  expect(await read()).toContain(retained);
+  const missing = await check();
+  expect(missing).toContain(retained);
+  expect(missing.match(/implementer cap 1/g)).toHaveLength(1);
+  request.mockResolvedValue({ providers: [{ ...open, instanceId: 'open-other' }] });
+  expect(await read()).not.toContain('implementer cap');
+  expect(await check()).toContain('Throttling: unknown · matching quota unavailable');
+});
+
+function assertNarrowRoles(report: string, retained: boolean) {
+  const lines = report.split('\n');
+  const throttle = (role: string) => lines.slice(lines.findIndex(line => line.startsWith(`roles.${role}.profile`)) + 1)
+    .find(line => line.includes('Throttling:'));
+  const prefix = '  Throttling: narrow · 7d 29% left, below 30%';
+  const suffix = retained ? ' · last known' : '';
+  expect(throttle('implementer')).toBe(prefix + ' · implementer cap 1' + suffix);
+  expect(throttle('reviewer')).toBe(retained ? '  Throttling: unknown · quota snapshot is stale' : prefix);
+}
 
 it('does not use unavailable, expired, future or undated T3 usage as fresh account evidence', async () => {
   const now = Date.now();

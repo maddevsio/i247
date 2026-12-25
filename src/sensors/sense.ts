@@ -146,8 +146,8 @@ function observationSchema(settings: SensorConfig, builtin: (typeof builtinSenso
 type AcquiredReport = Awaited<ReturnType<typeof observeSense>>;
 
 /** Recover only owning projections retained in this report; custom or absent collectors remain unknown. */
-export function senseSnapshots(config: FactoryConfig, report: AcquiredReport, core: AdviceSnapshots['core'], now: number): AdviceSnapshots {
-  const observed = (id: string) => (!config.sensors?.[id]?.command || id === 'capacity' && report.sensors.some(sensor => sensor.id === id && sensor.data && 'source_selection' in sensor.data && sensor.data.source_selection === 'explicit'))
+export function senseSnapshots(config: FactoryConfig, report: AcquiredReport, core: AdviceSnapshots['core'], now: number, capacityOverride = false): AdviceSnapshots {
+  const observed = (id: string) => (!config.sensors?.[id]?.command || id === 'capacity' && capacityOverride)
     ? report.sensors.find(sensor => sensor.id === id && sensor.status === 'observed')?.data : undefined;
   const board = (observed('board') as ReturnType<typeof boardSensor.read> | undefined)?.snapshot ?? null;
   const threads = observed('thread-observation') as Awaited<ReturnType<typeof threadObservationSensor>> | undefined;
@@ -184,7 +184,8 @@ export async function sense(config: FactoryConfig, project: string, sensor?: str
   teamAdviceSettings(config);
   const report = supplied ? forAudience(config, supplied.report, role, sensor)
     : await observeSense(config, project, sensor, role, acquisition);
-  const snapshots = supplied?.snapshots ?? senseSnapshots(config, report, undefined, Date.parse(report.observedAt));
+  const override = acquisition?.capacity !== undefined;
+  const snapshots = supplied?.snapshots ?? senseSnapshots(config, report, undefined, Date.parse(report.observedAt), override);
   const result = augmentSenseReport(config, report, snapshots, role);
   const { capacity } = snapshots;
   if (supplied || acquisition?.shared || !capacity || (!capacity.products.length && !capacity.reason)) return result;

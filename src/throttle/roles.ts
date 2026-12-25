@@ -13,6 +13,10 @@ export function scopeThrottleBuckets(config: FactoryConfig, buckets: ThrottleBuc
   }
 }
 
+export function throttleRoleScope(config: FactoryConfig, role: string) {
+  return { affectedRoles: [role], narrowRoles: config.roles[role].permissions.includes('work.submit') ? [role] : [] };
+}
+
 /** CI has no model-provider role today; only GitHub quotas affect its lanes. */
 export function ciThrottleNarrow(status: ThrottleStatus | undefined): boolean {
   return status?.reasons.some(reason => reason.bucket.startsWith('github/') && !reason.visibilityOnly && reason.cap !== null) ?? false;

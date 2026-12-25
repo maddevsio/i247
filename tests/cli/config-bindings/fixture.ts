@@ -66,10 +66,10 @@ export function github(config: ReturnType<typeof fixture>, branch: typeof dev | 
   });
 }
 
-export async function check(config: ReturnType<typeof fixture> | string, format = 'json') {
+export async function check(config: ReturnType<typeof fixture> | string, format = 'json', selectors: string[] = []) {
   const path = join(directory.path, 'config.yaml');
   writeFileSync(path, typeof config === 'string' ? config : JSON.stringify(config));
   const output: string[] = [];
-  await runCli(['config', 'check', '--bindings', '--config', path, '--format', format], chunk => output.push(chunk));
+  await runCli(['config', 'check', '--bindings', '--config', path, '--format', format, ...selectors], chunk => output.push(chunk));
   return output.join('');
 }
