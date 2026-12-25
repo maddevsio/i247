@@ -1,47 +1,67 @@
-import { quotaWindowLabel } from '../capacity/render-capacity.js';
+import { quotaWindowLabel } from '../capacity/snapshot-display.js';
 import type { CapacitySnapshot } from '../capacity/schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
-import { projectedThrottle } from '../throttle/runtime.js';
+import { accountThresholds, projectedThrottle } from '../throttle/runtime.js';
 
 const isoMinuteEnd = 16;
 
-type Restriction = { windowMinutes: number; reset: string | null; action: string };
-type CapacityData = CapacitySnapshot & { capacityRestrictions?: Restriction[]; throttling?: Record<string, ThrottleStatus | undefined> };
+type Restriction = { provider?: string; roles?: string[]; windowMinutes: number; reset: string | null; action: string };
+type CapacityData = CapacitySnapshot & { accountThresholds?: ReturnType<typeof accountThresholds>; capacityRestrictions?: Restriction[]; throttling?: Record<string, ThrottleStatus | undefined> };
 
 /** Read-only display policy for the acquired OpenCode quota. */
 export function roleCapacityRestrictions(config: FactoryConfig, snapshot: CapacitySnapshot): Restriction[] {
   const reasons = projectedThrottle(config, snapshot)?.reasons ?? [];
-  return reasons.filter(reason => reason.bucket.startsWith('opencode/') && reason.remaining === 0)
-    .map(reason => ({ windowMinutes: Number(reason.bucket.split('/')[1]), reset: reason.reset, action: reason.selectedRemedy ?? reason.strategy }));
+  return reasons.filter(reason => snapshot.source === 'ade' ? !reason.visibilityOnly && !!reason.affectedRoles?.length && !reason.bucket.startsWith('github/')
+    : reason.bucket.startsWith('opencode/') && reason.remaining === 0)
+    .map(reason => ({ ...(snapshot.source === 'ade' && { provider: reason.bucket.split('/')[0], roles: reason.affectedRoles }), windowMinutes: Number(reason.bucket.split('/')[1]), reset: reason.reset, action: reason.selectedRemedy ?? reason.strategy }));
 }
 
 
 export function capacityProductBrief({ product, quota }: CapacitySnapshot['products'][number], status: string = quota.status) {
+  return `${product} ${capacityProductDetails(quota, status)}`;
+}
+
+function capacityProductDetails(quota: CapacitySnapshot['products'][number]['quota'], status: string) {
   const windows = quota.pools.flatMap(pool => pool.windows.map(window => {
-    return `${quotaWindowLabel(window.window_minutes, 'window')} ${window.remaining_percent === null ? 'unknown' : `${Math.round(window.remaining_percent)}% left`} ${window.state} reset ${window.resets_at ? `${window.resets_at.slice(0, isoMinuteEnd)}Z` : 'unknown'}`;
+    const duration = quotaWindowLabel(window.window_minutes, 'window');
+    const label = window.label ? `${window.label} ${duration}` : duration;
+    return `${label} ${window.remaining_percent === null ? 'unknown' : `${window.remaining_percent}% left`} ${window.state} reset ${window.resets_at ? `${window.resets_at.slice(0, isoMinuteEnd)}Z` : 'unknown'}`;
   }));
-  return `${product} ${status}${windows.length ? ` ${windows.join(' / ')}` : ''}`;
+  return `${status}${windows.length ? ` ${windows.join(' / ')}` : ''}`;
+}
+
+function displayedStatus(product: CapacitySnapshot['products'][number], restrictions: Restriction[] | undefined) {
+  const blocking = restrictions?.some(rule => !rule.provider || rule.provider === 'opencode');
+  return product.product === 'opencode' && blocking ? 'ordinary quota restricted' : product.quota.status;
+}
+
+function roleSuffix(roles: string[] | undefined) {
+  return roles?.length ? ' for ' + roles.join(', ') : '';
+}
+
+function capacityProductLines(data: CapacityData) {
+  return data.products.map(row => {
+    const status = displayedStatus(row, data.capacityRestrictions);
+    return capacityProductBrief(row, data.capacityRestrictions && row.quota.reason ? `${status} (${row.quota.reason})` : status);
+  });
+}
+
+function githubLines(data: CapacityData) {
+  const quota = (value: CapacityData['github']) => value ? `${value.remaining}/${value.limit}` : 'unknown';
+  return [`GitHub REST ${quota(data.github)}`, `GitHub GraphQL ${quota(data.githubGraphql)}`];
 }
 
 /** Stable quota values for sensor digests; observation times and ages are omitted. */
 export function capacityBrief(data: CapacityData) {
   const restrictions = data.capacityRestrictions;
-  const parts = data.products.map(product => {
-    if (!restrictions) return capacityProductBrief(product);
-    const { quota } = product;
-    const status = product.product === 'opencode' && restrictions.length ? 'ordinary quota restricted' : quota.status;
-    const cause = quota.reason ? ` (${quota.reason})` : '';
-    return capacityProductBrief(product, status + cause);
-  });
+  const parts = capacityProductLines(data);
   if (restrictions && data.reason) parts.push(`quota observation: ${data.reason}`);
-  for (const { windowMinutes, reset, action } of restrictions ?? []) {
+  for (const { provider, roles, windowMinutes, reset, action } of restrictions ?? []) {
     const hint = action === 'notify' ? ' (wait for reset or use a verified eligible alternative)' : '';
-    parts.push(`OpenCode ${quotaWindowLabel(windowMinutes, 'window')} blocking window, reset ${reset ?? 'unknown'}, policy action: ${action}${hint}`);
+    parts.push(`${provider ?? 'OpenCode'} ${quotaWindowLabel(windowMinutes, 'window')} blocking window, reset ${reset ?? 'unknown'}, policy action: ${action}${roleSuffix(roles)}${hint}`);
   }
-  for (const [label, quota] of [['REST', data.github], ['GraphQL', data.githubGraphql]] as const) {
-    parts.push(`GitHub ${label} ${quota ? `${quota.remaining}/${quota.limit}` : 'unknown'}`);
-  }
+  parts.push(...githubLines(data));
   for (const status of Object.values(data.throttling ?? {})) parts.push(`throttle ${status?.mode ?? 'unknown'}`);
   return parts.join(' · ');
 }

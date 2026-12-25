@@ -65,8 +65,7 @@ it('routes actual startup briefings using the recipient backend and role binding
   const orca = { backend: 'orca', sessionId: 'caller', send: '/orca-ide' } as const;
   const brief = (role: string, caller: Caller) =>
     readStartupBriefing(startupContext(config, role, config.id, undefined, undefined, false, caller)).communication;
-  expect(brief('implementer', orca)).toContain("`'/orca-ide' agent send 'orca-coordinator' '<message>' --environment local`");
-  expect(brief('coordinator', orca)).toContain("`'/orca-ide' agent send 'orca-supervisor' '<message>' --environment local`");
+  expect(brief('implementer', orca)).toContain("`'/orca-ide' agent send 'orca_session_id:orca-coordinator' '<message>' --environment local`");
   expect(brief('implementer', { backend: 't3', sessionId: 'caller' })).toContain('registered native chat orca-coordinator');
   expect(brief('implementer', { backend: null, sessionId: null })).toContain('using its registered session');
   expect(brief('implementer', { ...orca, send: false })).toContain('verify the Orca messaging capability');

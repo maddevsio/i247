@@ -12,7 +12,7 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 
 import { markdownEncoding } from './markdown-input.js';
 
-const booleans = new Set(['quiet', 'wait', 'dry-run', 'retry']);
+const booleans = new Set(['quiet', 'wait', 'dry-run', 'retry', 'refresh']);
 const integers = new Set(['issue', 'pr', 'row', 'max', 'run']);
 
 const flag = z.boolean();

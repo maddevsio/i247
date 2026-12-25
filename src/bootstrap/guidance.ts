@@ -99,8 +99,8 @@ export function workflowGuidance(context: StartupInputs) {
     nextCommand,
     next: `${nextCommand}; ` + entry + (role.permissions.includes('supervision.read') ? `Read briefing, then i247 handover read, then i247 board; ${supervision.duties}` : workerNext),
     prReadiness: readinessHandoff(context),
-    coordinationPolicy: role.permissions.includes('task.assign') && !role.permissions.includes('work.submit') && !decision ? coordinatorPolicy : null,
-    capacity: { source: config.capacitySource ? 'command' : 'builtin', quota: 'unknown', command: `i247 capacity${selector} --role ${roleId} --session ${context.ade.session}`, routing: 'i247 capacity shows current advisory provider observations'  },
+    coordinationPolicy: role.permissions.includes('task.assign') && !role.permissions.includes('work.submit') && !decision ? (context.ade.coordinationGuidance ?? coordinatorPolicy) : null,
+    capacity: { source: config.capacitySource ? 'command' : 'ade', quota: 'unknown', command: `i247 capacity${selector} --role ${roleId} --session ${context.ade.session}`, routing: 'i247 capacity shows current advisory provider observations'  },
   };
 }
 
@@ -163,13 +163,14 @@ function readinessHandoff(context: StartupInputs) {
   return { protocol: productDocumentationUrl('docs/worker-protocol.md'), start: 'i247 task-status --issue N', completion: decision ? `i247 ${decisionVerb} --role ${roleId} --session <bound-session> --issue N --pr N --verdict ${decision.verdicts.positive}|${decision.verdicts.negative} --notes decision.txt` : workerCompletion, check: 'i247 pr-status --pr N --issue N', delivery: role.permissions.includes('delivery.execute') && role.permissions.includes('github.update') ? 'i247 deliver --role <role> --session <bound-session> --pr N --issue N' : null, when: 'Follow the executable worker protocol for current assignment, input schema, explicit retry, CI and independent decisions. Only the assigned writer publishes; never fill another role’s verdict.' };
 }
 
-function communicationGuidance({ caller, roleId, role, config, project }: StartupInputs): string {
+function communicationGuidance({ caller, roleId, role, config, project, selector, ade }: StartupInputs): string {
   const human = resolveHumanContact(config, roleId);
   if (role.permissions.includes('supervision.read') && human !== 'none') return human === 'ask'
     ? 'Discuss product/technical questions directly with the human owner; relay owner decisions to the explicit workflow entry actors. Route routine work through the configured workflow.'
     : 'Inform the human owner without waiting for an answer; route questions and routine work through the explicit workflow entry actors.';
   if (caller) {
-    const contact = callerContact(caller, role, project);
+    const contact = ade.supervisorContact && role.permissions.includes('task.assign')
+      ? ade.supervisorContact(project, caller, selector) : callerContact(caller, role, project);
     const owner = humanContactGuidance(human);
     return `${contact} ${owner[0].toUpperCase()}${owner.slice(1)}.`;
   }

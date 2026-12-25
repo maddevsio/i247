@@ -118,10 +118,10 @@ it('prints drafts without prompting or writing in fresh and configured checkouts
   vi.mocked(createInterface).mockClear();
   try {
     process.chdir(directory.path);
-    let output = '';
-    await runInit(cliInput(['init', '--draft'], text => { output += text; }));
+    let output = await readDraft();
     expect(output).toContain('default branch: none observed');
     const draft: unknown = parse(output);
+    expect(draft).toHaveProperty('scheduling.command', 'auto');
     expect(draft).not.toHaveProperty('delivery.queue.commitAuthorName');
     expect(draft).not.toHaveProperty('delivery.queue.commitAuthorEmail');
     const config = parseConfig(draft, directory.path);
@@ -132,16 +132,40 @@ it('prints drafts without prompting or writing in fresh and configured checkouts
     expect(existsSync('i247.yaml')).toBe(false);
     const existing = Buffer.from('# Existing settings\r\nid: existing\r\n');
     writeFileSync('i247.yaml', existing);
-    output = '';
-    await runInit(cliInput(['init', '--draft'], text => { output += text; }));
+    output = await readDraft();
     expect(output).toContain('# Generated for team/project; default branch: trunk; source language: TypeScript.');
     expect(readFileSync('i247.yaml')).toEqual(existing);
     await expect(runInit(cliInput(['init'], () => {}))).rejects.toThrow('Refusing to overwrite');
     expect(readFileSync('i247.yaml')).toEqual(existing);
     expect(createInterface).not.toHaveBeenCalled();
+    verifiedOrcaCaller(directory.path);
+    output = await readDraft();
+    expect(output).toContain('Generated for the verified Orca ADE');
+    const orcaDraft: unknown = parse(output);
+    expect(orcaDraft).toMatchObject({ scheduling: { command: 'auto', schedules: { 'supervisor-tick': { backend: 'ade' } } } });
+    expect(readFileSync('i247.yaml')).toEqual(existing);
     await expect(runInit(cliInput(['init', '--draft', '--defaults'], () => {}))).rejects.toThrow('either');
-  } finally { process.chdir(cwd); directory.remove(); }
+  } finally { process.chdir(cwd); directory.remove(); vi.unstubAllEnvs(); }
 });
+
+async function readDraft() {
+  let output = '';
+  await runInit(cliInput(['init', '--draft'], text => { output += text; }));
+  return output;
+}
+
+function verifiedOrcaCaller(root: string) {
+  const cli = join(root, 'orca-ide');
+  writeFileSync(cli, '', { mode: 0o700 });
+  vi.stubEnv('ORCA_CLI_COMMAND', cli);
+  vi.stubEnv('ORCA_AGENT_SESSION_ID', 'chat');
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', undefined);
+  vi.stubEnv('T3CODE_THREAD_ID', undefined);
+  const repositoryProbe = vi.mocked(probe).getMockImplementation()!;
+  vi.mocked(probe).mockImplementation((command, args, ...rest) => command === cli
+    ? JSON.stringify({ ok: true, result: { runtime: { state: 'ready', reachable: true }, caller: { live: true, orcaSessionId: 'chat' } } })
+    : repositoryProbe(command, args, ...rest));
+}
 
 it.each(['y', 'n'])('honors interactive answer %s and closes its reader', async answer => {
   const directory = fixture();

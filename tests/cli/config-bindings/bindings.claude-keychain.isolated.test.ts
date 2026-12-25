@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { mockQuotaHttp } from '../../fixtures/quota-fixture.js';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { builtinCapacity } from '../../../src/capacity/native.js';
+import * as nativeQuota from '../../../src/capacity/native.js';
 import { check, directory, fixture, github } from './fixture.js';
 
 vi.mock('node:child_process', { spy: true });
@@ -22,8 +22,8 @@ it.each([
   { name: 'unusable file', service: defaultService, reads: 0, requests: 0, reason: 'credentials_unavailable' },
   { name: 'usable file', service: defaultService, reads: 0, requests: 1, reason: 'quota_observed' },
 ])('checks Claude bindings on Darwin with $name', async scenario => {
-  const actual = await vi.importActual<typeof import('../../../src/capacity/native.js')>('../../../src/capacity/native.js');
-  vi.mocked(builtinCapacity).mockImplementation(actual.builtinCapacity);
+  const collect = nativeQuota.builtinCapacity;
+  vi.spyOn(nativeQuota, 'builtinCapacity').mockImplementation(history => collect(history, new Set(['claude'])));
   const config = fixture('claude');
   github(config);
   vi.stubEnv('HOME', directory.path);
@@ -44,7 +44,7 @@ it.each([
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
   Object.defineProperty(process, 'platform', { ...platform, value: 'darwin' });
   let output: string;
-  try { output = await check(config); }
+  try { output = await check(config, 'json', ['--native']); }
   finally { Object.defineProperty(process, 'platform', platform); }
 
   expect(security).toHaveBeenCalledTimes(scenario.reads);

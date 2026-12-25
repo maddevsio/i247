@@ -34,11 +34,13 @@ function repositoryFacts(root: string) {
   return { ...repo, defaultBranch: repo.defaultBranchRef?.name ?? 'none observed', login, workflow: filename.split('/').at(-1)!, jobs };
 }
 
+export function bootstrapDocument() { return parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8')); }
+
 /** Render from the maintained example, preserving its field explanations. */
 export function renderInitialConfig(root: string, orcaDraft = false) {
   const facts = repositoryFacts(root);
   const id = facts.nameWithOwner.split('/')[1].toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^[^a-z]+/, 'project-');
-  const doc = parseDocument(readFileSync(new URL('../../i247.bootstrap.yaml', import.meta.url), 'utf8'));
+  const doc = bootstrapDocument();
   for (const key of ['runtimeSmoke', 't3', 'capacitySource']) doc.delete(key);
   const standard = bootstrapSchema.parse(doc.toJS());
   const planning = standard.workflow?.entry?.roles;
@@ -61,7 +63,7 @@ export function renderInitialConfig(root: string, orcaDraft = false) {
     contents: { kind: 'prompt', prompt: `Run one i247 ${role} pass for ${facts.nameWithOwner}. Read the role briefing from the project checkout and use the current handover and new events. ${action} If no action is ready, end the turn.` },
   });
   const supervisor = standard.topology.entrypoint;
-  doc.setIn([...prefix, 'scheduling'], { command: ['t3'], threads: {}, schedules: {
+  doc.setIn([...prefix, 'scheduling'], { command: 'auto', threads: {}, schedules: {
     [`${supervisor}-tick`]: tick(supervisor, 'Resolve actionable blockers and report material changes to the owner.'),
     [`${coordinator}-tick`]: tick(coordinator, 'Advance ready assignments, reviews and delivery within approved scope.'),
     flow: { backend: 'i247', owner: coordinator, timing: interval, audience: [coordinator], contents: { kind: 'sensors', sensors: ['flow'], condition: 'threshold' } },

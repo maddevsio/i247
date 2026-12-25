@@ -10,7 +10,7 @@ type Policy = Omit<Projection, 'buckets' | 'unresolved'> & Partial<Pick<Projecti
 type Snapshot = CapacitySnapshot & { throttling?: Record<string, Policy | undefined> };
 type Product = Snapshot['products'][number];
 export type QuotaAdviceDisplay = { language: string; timezone: string; details?: boolean; shownReset?: string | null };
-const names = { codex: 'Codex', claude: 'Claude', opencode: 'OpenCode', kimi: 'Kimi' };
+const names = { codex: 'Codex', claude: 'Claude', opencode: 'OpenCode', kimi: 'Kimi', cursor: 'Cursor', antigravity: 'Antigravity' };
 
 function quotaWindow(window: string, language: string) {
   const copy = localeMessages(language).advice.quota;

@@ -24,7 +24,7 @@ const provider = z.strictObject({
   windows: z.array(window).min(1).refine(values => new Set(values.map(value => value.windowMinutes)).size === values.length, 'Windows must be unique').meta({ operational: true }).describe("Whole-array provider quota window policy."),
 });
 export const throttleSchema = z.strictObject({
-  providers: z.partialRecord(z.enum(['codex', 'claude', 'opencode', 'kimi']), provider).default({}).describe("Per-provider throttle rules."),
+  providers: z.partialRecord(z.enum(['codex', 'claude', 'opencode', 'kimi', 'cursor', 'antigravity']), provider).default({}).describe("Per-provider throttle rules."),
   github: z.strictObject({ core: z.strictObject({ thresholds }).optional().describe("REST core threshold policy."), graphql: z.strictObject({ thresholds }).optional().describe("GraphQL primary-point threshold policy.") }).default({}).describe("GitHub capacity policy."),
 });
 export type ThrottleConfig = z.infer<typeof throttleSchema>;
@@ -39,6 +39,7 @@ const throttleReasonSchema = z.object({
   freshness: z.enum(['fresh', 'last_known', 'unknown']), visibilityOnly: z.boolean(),
   binding: z.string().nullable(),
   affectedRoles: z.array(z.string()).optional(),
+  displayRoutes: z.record(z.string(), z.string()).optional(),
 });
 export const throttleReasonsSchema = z.array(throttleReasonSchema);
 export type ThrottleReason = z.infer<typeof throttleReasonSchema>;

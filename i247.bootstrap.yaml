@@ -140,7 +140,7 @@ root: .
 # T3, Orca and ADE prompt schedules accept exactly one source. The next config
 # load reads the file. An existing timer needs explicit reconciliation.
 # scheduling:
-#   command: [t3]
+#   command: auto
 #   schedules:
 #     crd-tick:
 #       backend: t3

@@ -12,7 +12,8 @@ export function renderOrcaReport(report: OrcaStartupReport, next: string) {
     row.calendar && `calendar: ${row.calendar.expression} · ${row.calendar.timezone}`,
     row.next !== next && row.next, row.prompt && `prompt:\n${row.prompt}`, row.recurring && `recurring prompt:\n${row.recurring}`,
   ].filter(Boolean).join('\n')).join('\n');
-  return `installation: ${report.installation}\nlauncher: ${report.launcher}\ncaller observation: ${JSON.stringify(report.caller)}\nentrypoint: ${report.entrypoint}\ndeclared schedule owners: ${JSON.stringify(report.schedules)}\n${roles}\n${delegates}${report.settings}\nrecheck: ${report.retry}\n`;
+  const contact = report.supervisorContact ? `supervisor contact: ${report.supervisorContact}\n` : '';
+  return `installation: ${report.installation}\nlauncher: ${report.launcher}\ncaller observation: ${JSON.stringify(report.caller)}\nentrypoint: ${report.entrypoint}\ndeclared schedule owners: ${JSON.stringify(report.schedules)}\n${roles}\n${contact}${delegates}${report.settings}\nrecheck: ${report.retry}\n`;
 }
 
 export function orcaDiagnostics(selector: string) {

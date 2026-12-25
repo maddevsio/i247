@@ -115,13 +115,18 @@ export function transferSchedule(entry: ScheduleDeclaration): PortableDeclaratio
 export const scheduleDeclarationsSchema = z.record(role, scheduleDeclarationSchema);
 
 export const schedulingSchema = z.strictObject({
-  command: z.array(z.string().min(1)).min(1).meta({ operational: true }).describe('T3 CLI executable and prefix argv; bare t3 resolves through PATH then ~/.t3/bin/t3.'),
+  command: z.array(z.string().min(1)).min(1),
   alias: z.string().trim().min(1).default('[i247 scheduler · automation]').describe('Message prefix identifying the external sender.'),
   threads: z.record(z.string().min(1), z.string().min(1)).default({}).meta({ operational: true }).describe('Optional deliberate audience pins; absent roles resolve registered installation bindings.'),
   schedules: scheduleDeclarationsSchema,
 }).describe('Native ADE prompt schedules, explicitly pinned T3 and Orca wakeups, and i247 sensor work; actual scheduler identities and observations belong in installation state.');
 
-export const configuredSchedulingSchema = schedulingSchema.extend({ schedules: z.record(role, configuredSchedule) });
+export const configuredSchedulingSchema = schedulingSchema.extend({
+  command: z.union([z.literal('auto'), schedulingSchema.shape.command]).default('auto')
+    .meta({ operational: true })
+    .describe('Defaults to auto and uses standard T3 resolution when T3 is needed. An argv array overrides the T3 executable and prefix arguments.'),
+  schedules: z.record(role, configuredSchedule),
+});
 
 /** Capture prompt text once at the configuration boundary. Backends receive the normal inline shape. */
 export function materializeScheduling(root: string, scheduling: z.infer<typeof configuredSchedulingSchema> | undefined) {
@@ -131,5 +136,6 @@ export function materializeScheduling(root: string, scheduling: z.infer<typeof c
     if (contents.kind !== 'prompt' || contents.file === undefined) return [id, entry];
     return [id, { ...entry, contents: { kind: 'prompt', prompt: filePrompt(root, id, contents.file) } }];
   }));
-  return { ...scheduling, schedules: scheduleDeclarationsSchema.parse(schedules) };
+  const command = scheduling.command === 'auto' ? ['t3'] : scheduling.command;
+  return { ...scheduling, command, schedules: scheduleDeclarationsSchema.parse(schedules) };
 }

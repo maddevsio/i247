@@ -1,6 +1,6 @@
 {
   "name": "capacity",
-  "inputs": "--role id --session thread [--config path] [--format text|json]",
+  "inputs": "--role id --session thread [--ade orca|t3] [--native] [--refresh] [--instance-id id] [--config path] [--format text|json]",
   "description": "Read advisory capacity; use the selected configuration timing policy; absent observations stay unknown",
   "installation": true,
   "permission": "capacity.snapshot",

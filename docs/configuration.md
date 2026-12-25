@@ -80,7 +80,7 @@ from another directory. Absolute paths such as
 
 ```yaml
 scheduling:
-  command: [t3]
+  command: auto
   schedules:
     crd-tick:
       backend: t3
@@ -103,7 +103,7 @@ The equivalent inline configuration uses a YAML block scalar.
 
 ```yaml
 scheduling:
-  command: [t3]
+  command: auto
   schedules:
     crd-tick:
       backend: t3
@@ -251,6 +251,7 @@ Values describe schema defaults, rather than installation-specific policy.
 - `policy.taskWaitingLabel`: `"waiting"`
 - `priorities`: `[{"name":"critical","rank":100,"urgentMessages":true,"blocksOtherDeliveries":true,"ciPrecedence":true,"useCapacityReserve":true},{"name":"high","rank":80},{"name":"medium","rank":50},{"name":"low","rank":20}]`
 - `scheduling.alias`: `"[i247 scheduler · automation]"`
+- `scheduling.command`: `"auto"`
 - `scheduling.schedules.*.delivery`: `"queue"`
 - `scheduling.schedules.*.enabled`: `true`
 - `scheduling.schedules.*.graceSeconds`: `60`

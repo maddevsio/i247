@@ -74,7 +74,7 @@ export function showBriefing(invocation: CliContext) {
   const render = (alerts: sensors.BriefingAlert[]) => {
     context.sensorAlerts = alerts;
     const source = prettyJson(context) + '\n';
-    const rules = briefingRules(config, values.role!, values.project!, explicitConfig);
+    const rules = briefingRules(config, values.role!, values.project!, explicitConfig, caller);
     if (values['dry-run']) return renderBriefingPlan(invocation, config, source, task, rules, caller);
     if (mode.section) return write(renderBriefingSection(source, mode.section, rules, startupReportHint(config, values.config!, values.role!, values.issue)));
     if (values.format !== 'json' && context.configuration) write(context.configuration.text);

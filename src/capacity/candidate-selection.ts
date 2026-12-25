@@ -3,6 +3,7 @@ import type { ThrottleReason } from '../config/throttle-schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { CapacitySnapshot } from './schema.js';
 import { candidateBuckets } from './candidate-buckets.js';
+import { adeQuotaBinding, roleProfileQuota } from './profile-quota.js';
 
 /** Only fresh, complete quota observations establish eligibility; reset alone is not capacity. */
 export function selectCandidate(config: FactoryConfig, role: string, snapshot: CapacitySnapshot | undefined, now: number, restrictions?: ThrottleReason[]) {
@@ -16,8 +17,8 @@ export function selectCandidate(config: FactoryConfig, role: string, snapshot: C
   const reasons: string[] = [];
   for (const id of candidates) {
     const candidate = config.profiles[id];
-    const windows = buckets.filter(bucket => bucket.key.startsWith(candidate.provider + '/'));
-    const retained = latestReset(effective.filter(reason => reason.bucket.startsWith(candidate.provider + '/') && !reason.visibilityOnly
+    const { driver, windows, limits } = candidateEvidence(config, role, snapshot, candidate, buckets, effective, now, restrictions !== undefined);
+    const retained = latestReset(limits.filter(reason => reason.bucket.startsWith(driver + '/') && !reason.visibilityOnly
       && (reason.strategy === 'stop' || reason.strategy === 'narrow' && config.roles[role].permissions.includes('work.submit'))
       && (reason.reset === null || Date.parse(reason.reset) > now)));
     if (retained) {
@@ -29,6 +30,43 @@ export function selectCandidate(config: FactoryConfig, role: string, snapshot: C
     }
   }
   return { candidate: null, reasons, notice: 'No candidate has verified quota; assignment proceeds; assigned planning actor chooses launch explicitly' };
+}
+
+function candidateEvidence(config: FactoryConfig, role: string, snapshot: CapacitySnapshot | undefined,
+  candidate: { provider: string; model: string }, buckets: ReturnType<typeof candidateBuckets>,
+  effective: ThrottleReason[], now: number, persisted: boolean) {
+  if (snapshot?.source !== 'ade') return {
+    driver: candidate.provider,
+    windows: buckets.filter(bucket => bucket.key.startsWith(candidate.provider + '/')),
+    limits: effective,
+  };
+  const scoped = scopedCandidate(config, role, snapshot, candidate, now);
+  if (!scoped) return { driver: candidate.provider, windows: [], limits: [] };
+  const { driver, windows, binding } = scoped;
+  const limits = persisted ? effective.filter(reason => reason.binding === binding) : evaluateThrottle(windows, [], now).reasons;
+  return { driver, windows, limits };
+}
+
+function scopedCandidate(config: FactoryConfig, role: string, snapshot: CapacitySnapshot,
+  candidate: { provider: string; model: string }, now: number) {
+  const row = roleProfileQuota(config, role, snapshot, candidate);
+  const policy = config.capacity.throttle;
+  if (!row || !policy) return;
+  const binding = adeQuotaBinding(snapshot, row);
+  const windows = candidateBuckets(policy, { ...snapshot, products: [row] }, config.policy.capacityFreshMs, now)
+    .filter(bucket => bucket.key.startsWith(row.product + '/'))
+    .map(bucket => ({ ...bucket, binding }));
+  return { driver: row.product, windows, binding };
+}
+
+export function candidatePolicyBuckets(config: FactoryConfig, role: string, candidates: string[], snapshot: CapacitySnapshot, now: number) {
+  if (snapshot.source !== 'ade') return candidateBuckets(config.capacity.throttle!, snapshot, config.policy.capacityFreshMs, now);
+  const buckets = new Map<string, ReturnType<typeof candidateBuckets>[number]>();
+  for (const profile of candidates) {
+    const scoped = scopedCandidate(config, role, snapshot, config.profiles[profile], now);
+    for (const bucket of scoped?.windows ?? []) buckets.set(bucket.key + '/' + scoped!.binding, bucket);
+  }
+  return [...buckets.values()];
 }
 
 function lowReason(reason: ThrottleReason) {

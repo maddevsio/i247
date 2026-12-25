@@ -8,6 +8,7 @@ import type { FactoryConfig } from '../config/config.js';
 import { configCommandFlag } from '../config/source.js';
 import { inspectConfig } from './config-inspection.js';
 import { quote } from './process.js';
+import { firstDeliverySummary } from './hello-summary.js';
 import { inspectLocalState } from './local-state.js';
 
 interface OnboardingInspection {
@@ -44,7 +45,7 @@ function preparationIssue(exists: boolean, config: FactoryConfig | undefined, lo
 
 /** Route preparation and startup independently of role bindings or timer receipts. */
 export function runHello({ values, output }: CliContext) {
-  const { caller, path, localState, issue, gitCheck, route } = inspectOnboarding(values.config);
+  const { caller, path, exists, localState, issue, gitCheck, route } = inspectOnboarding(values.config);
   const selector = configCommandFlag(path);
   const next = `i247 ${route}${selector}`;
   const guidance = callerGuidance(caller, selector);
@@ -52,6 +53,7 @@ export function runHello({ values, output }: CliContext) {
   const checked = issue ?? 'Configuration is usable. Startup checks roles, schedules and any holds.';
   const ade = guidance.observation;
   const followUp = gitCheck ? [`Git ignore evidence is unknown. Run ${gitCheck} before proposing ignore changes.`] : [];
-  output({ route, config: path, ade: caller.backend, adeObservation: ade, checked, next, ...fallback && { fallback }, localState, steps: [checked, ...followUp] },
-    () => `config: ${path}\nade: ${ade}\nchecked: ${[checked, ...followUp].join('\n')}\nnext: ${next}\n${fallback ? `${fallback.label}: ${fallback.command}\n` : ''}`);
+  const summary = exists ? [] : firstDeliverySummary(dirname(path), caller);
+  output({ route, config: path, ade: caller.backend, adeObservation: ade, checked, next, ...fallback && { fallback }, localState, steps: [checked, ...followUp, ...summary] },
+    () => `config: ${path}\nade: ${ade}\nchecked: ${[checked, ...followUp].join('\n')}\n${summary.map(line => `${line}\n`).join('')}next: ${next}\n${fallback ? `${fallback.label}: ${fallback.command}\n` : ''}`);
 }

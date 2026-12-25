@@ -3,7 +3,8 @@ import { boardBrief } from './board-summary.js';
 import { hostLoadBrief } from './host-load.js';
 import { flowBrief } from './flow.js';
 import { durationBrief } from './duration-brief.js';
-import { capacityBrief } from './capacity-brief.js';
+import { snapshotLines } from '../capacity/snapshot-display.js';
+import type { capacityBrief } from './capacity-brief.js';
 import { timingBrief } from './timing-summary.js';
 import type { localFindingsSensor } from './local-findings.js';
 import { renderScheduleHealth } from '../schedules/schedule-health.js';
@@ -49,13 +50,16 @@ function keyNumbers(data: unknown, prefix = ''): string[] {
 type SenseReport = Awaited<ReturnType<typeof import('./sense.js').sense>>;
 
 function numericSensorSummary(sensor: SenseReport['sensors'][number]) {
-  if (sensor.id === 'capacity') return capacityBrief(sensor.data as Parameters<typeof capacityBrief>[0]);
   if (sensor.id === 'flow') return flowBrief(sensor.data as Parameters<typeof flowBrief>[0]);
   return timingBrief(sensor.id, sensor.data!);
 }
 
 function numericSensorLine(sensor: SenseReport['sensors'][number], language: string) {
   const actNow = actNowLabel(sensor.actNow);
+  if (sensor.id === 'capacity') {
+    const data = sensor.data as Parameters<typeof capacityBrief>[0];
+    return `capacity:\n  ${snapshotLines(data, data.accountThresholds).join('\n  ')}\n`;
+  }
   if (sensor.id === 'conflicts') {
     const brief = conflictsBrief(sensor.data, language);
     if (brief) return conflictsSenseLine(brief, actNow);

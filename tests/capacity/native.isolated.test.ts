@@ -1,8 +1,15 @@
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
 import * as processes from 'node:child_process';
-import { readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
+import { join } from 'node:path';
+import { configuration } from '../fixtures/fixture.js';
+import { runCli } from '../../src/cli/cli.js';
+import * as github from '../../src/github/process.js';
+import * as graphql from '../../src/github/graphql.js';
+import * as orcaUsage from '../../src/ade/orca/provider-usage.js';
+import * as t3Usage from '../../src/ade/t3/provider-usage.js';
 import * as ownerCapacityNative from '../../src/capacity/native.js';
 import * as ownerCapacitySchema from '../../src/capacity/schema.js';
 
@@ -50,4 +57,42 @@ it('observes only providers referenced by the selected configuration', async () 
   expect(snapshot.products.map(entry => entry.product)).toEqual(['claude']);
   expect(ownerNativeQuotaFixture.nativeState.get).toHaveBeenCalledOnce();
   expect(processes.spawn).not.toHaveBeenCalled();
+});
+
+it('reads all four native collectors through the capacity sensor without probing an ADE', async () => {
+  const { nativeState, reset } = ownerNativeQuotaFixture;
+  vi.spyOn(github, 'githubCore').mockReturnValue(null);
+  vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
+  const orca = vi.spyOn(orcaUsage, 'readOrcaProviderUsage');
+  const t3 = vi.spyOn(t3Usage, 'readT3ProviderUsage');
+  const config = configuration();
+  const path = join(nativeState.directory, 'capacity.yaml');
+  writeFileSync(path, JSON.stringify(config));
+  const opencode = join(nativeState.directory, 'data', 'opencode');
+  mkdirSync(opencode, { recursive: true });
+  writeFileSync(join(opencode, 'auth.json'), JSON.stringify({ 'opencode-go': { type: 'api', key: 'PRIVATE_GO' } }));
+  const kimi = join(nativeState.directory, '.kimi-code', 'credentials');
+  mkdirSync(kimi, { recursive: true });
+  writeFileSync(join(kimi, 'kimi-code.json'), JSON.stringify({ access_token: 'PRIVATE_KIMI', expires_at: null }));
+  const window = { percent: 15, status: 'ok', resetsAt: reset };
+  nativeState.httpReply.body = JSON.stringify({
+    five_hour: { utilization: 5, resets_at: reset },
+    usage: { rolling: window, weekly: window, monthly: window },
+    usages: { limit_5h: { used_ratio: 0.25, reset_time: reset } },
+  });
+  const output: string[] = [];
+  await runCli(['sense', '--sensor', 'capacity', '--native', '--refresh', '--config', path], value => output.push(value));
+  const result = output.join('');
+  expect(result).toContain('source: native (explicit)');
+  for (const provider of ['codex', 'claude', 'opencode', 'kimi']) {
+    expect(result).toMatch(new RegExp(`  ${provider} · .*% left · snapshot 0 s ago · refreshed`));
+  }
+  expect(result).not.toContain('PRIVATE');
+  expect(orca).not.toHaveBeenCalled();
+  expect(t3).not.toHaveBeenCalled();
+  rmSync(join(kimi, 'kimi-code.json'));
+  const partial: string[] = [];
+  await runCli(['sense', '--sensor', 'capacity', '--native', '--config', path], value => partial.push(value));
+  expect(partial.join('')).toMatch(/claude · [^\n]*% left[^]*kimi · credentials_unavailable/);
+  expect(github.githubCore).toHaveBeenCalledTimes(2);
 });

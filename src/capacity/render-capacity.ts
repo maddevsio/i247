@@ -1,5 +1,7 @@
 import type { ciOccupancyReport } from '../ci/occupancy.js';
 import type { capacitySnapshot } from './capacity.js';
+import { quotaWindowLabel, snapshotLines } from './snapshot-display.js';
+import { quotaSourceLines } from './source-display.js';
 import { text } from '../output/text.js';
 import { throttleLines } from '../throttle/output.js';
 import type { CapacitySnapshot } from './schema.js';
@@ -10,8 +12,6 @@ const isoDateEnd = 10;
 const isoHourStart = 11;
 const isoMinuteEnd = 16;
 const defaultReserve = 1_500;
-const minutesPerDay = 1_440;
-const minutesPerHour = 60;
 const creditsPerThousand = 1_000;
 const displayedResetExpiryLimit = 3;
 
@@ -21,15 +21,18 @@ function renderGithubQuota(label: string, quota: CapacitySnapshot['github']) {
   return `${label} ${quota.remaining}/${quota.limit} left · resets ${reset} UTC · ${quota.status ?? 'available'} · reserve ${quota.reserve ?? defaultReserve}`;
 }
 
-export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapshot>> & { ci_occupancy?: ReturnType<typeof ciOccupancyReport>; throttling?: Record<string, ThrottleStatus | undefined> }): string {
-  const providers = status.products.map(({ product, quota }) => {
-    // Each provider remains one physical line, even when it has multiple quota pools.
-    return `${product} ${quota.status} · ${capacityQuotaDetails(quota).join(' · ')}`;
-  });
-  providers.push(renderGithubQuota('github', status.github), renderGithubQuota('github graphql', status.githubGraphql));
+export function renderCapacity(status: Awaited<ReturnType<typeof capacitySnapshot>> & { ci_occupancy?: ReturnType<typeof ciOccupancyReport>; throttling?: Record<string, ThrottleStatus | undefined>; accountThresholds?: Parameters<typeof snapshotLines>[1] }): string {
+  const rows = status.source_selection ? snapshotLines(status, status.accountThresholds) : legacyCapacityLines(status);
   return text(`capacity ${status.status} · ${status.freshness}`, { ci_occupancy: status.ci_occupancy, reason: status.reason, detail: status.detail },
     'Use advisory observations with configured role candidates; unknown capacity stays unknown. --format json for full facts.')
-    .replace('\nnext:', `\n${[...providers, ...Object.values(status.throttling ?? {}).flatMap(throttleLines)].join('\n')}\nnext:`);
+    .replace('\nnext:', `\n${[...rows, ...Object.values(status.throttling ?? {}).flatMap(throttleLines)].join('\n')}\nnext:`);
+}
+
+function legacyCapacityLines(status: CapacitySnapshot) {
+  const providers = status.products.map(({ product, quota }) =>
+    `${product} ${quota.status} · ${capacityQuotaDetails(quota).join(' · ')}`);
+  const source = status.source === 'ade' ? quotaSourceLines(status) : [];
+  return [...source, ...providers, renderGithubQuota('github', status.github), renderGithubQuota('github graphql', status.githubGraphql)];
 }
 
 type Quota = CapacitySnapshot['products'][number]['quota'];
@@ -41,12 +44,6 @@ function quotaWords(language?: string) {
 
 function unknown(display: Display | undefined) {
   return quotaWords(display?.language).unknown;
-}
-
-export function quotaWindowLabel(minutes: number | null, window: string) {
-  if (minutes === null) return window;
-  if (minutes % minutesPerDay === 0) return `${minutes / minutesPerDay}d`;
-  return minutes % minutesPerHour === 0 ? `${minutes / minutesPerHour}h` : `${minutes}m`;
 }
 
 export function resetTime(value: string | null, display: Display) {

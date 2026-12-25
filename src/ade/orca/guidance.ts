@@ -1,3 +1,4 @@
+import { coordinatorPolicy } from '../../config/coordinator-policy.js';
 import type { Caller } from '../caller.js';
 import type { Session } from '../../model/session.js';
 import { orcaExecutable } from './executable.js';
@@ -5,6 +6,12 @@ import { quote } from '../../onboarding/process.js';
 
 export const orcaGuidance = {
   session: '<actual-Orca-session-id>',
+  coordination: {
+    ...coordinatorPolicy,
+    wakeup: ['Read configured native schedule owners with i247 schedule status. Reuse the observed schedule and its owner binding.'],
+    handoff: 'Use verified Orca supervised worker placement for an assigned specialist. Give the worker its configured briefing command and durable task, assignment and revision references. Route routine outcomes to the coordinator and scope or external-rights exceptions to the configured supervisor.',
+    recovery: 'After side effects settle, record canonical fact links, active owners, observed Orca session references, owned schedule state and next actions.',
+  },
   profileCatalog: 'the verified native Orca profile catalog',
   observation: 'Verify native Orca chat and workspace readback before recording a session binding.',
   standingWorkspace: 'Choose the existing project workspace for the standing role’s Chat or Chat + Reuse timer. This is the role’s own Git checkout. Use the same workspace for its chat and automation. The coordinator selects task worktrees later.',
@@ -18,9 +25,11 @@ export const orcaGuidance = {
       return `Reconcile the active Orca dispatch for ${role} before contacting its registered terminal ${recipient.sessionId}.`;
     }
     if (caller.backend === 'orca' && caller.send) {
-      return `Contact ${role} via \`${quote(caller.send)} agent send ${quote(recipient.sessionId)} '<message>' --environment local\`.`;
+      const cli = quote(caller.send);
+      const id = quote('orca_session_id:' + recipient.sessionId);
+      return `Contact ${role} via \`${cli} agent send ${id} '<message>' --environment local\`. Verify the destination transcript with \`${cli} agent read ${id} --environment local --json\`.`;
     }
-    return `Contact ${role} from Orca in its registered native chat ${recipient.sessionId}; verify the Orca messaging capability before sending.`;
+    return `Contact ${role} from Orca in its registered native chat ${recipient.sessionId}; verify the Orca messaging capability with Orca agent send --help before sending.`;
   },
   planningFallback: (selector: string) => ({ label: 'Optional Orca planning fallback', command: `i247 startup --ade orca${selector}` }),
   runtimeUnverified: 'Local Orca runtime is ready. Caller identity is unverified.',

@@ -1,3 +1,4 @@
+import type { inspectOrcaStartup } from './startup-observation.js';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -47,4 +48,11 @@ export function matchesOrcaProfile(observed: Profile | undefined, configured: Pr
   const { options: desired, ...expected } = configured;
   return isDeepStrictEqual(actual, expected)
     && isDeepStrictEqual(effectiveOrcaOptions(saved), effectiveOrcaOptions(desired));
+}
+
+export function observeOrcaChatProfile(host: ReturnType<typeof inspectOrcaStartup>, id: string, workspace: string, desired: Profile) {
+  const chat = host.chat(id);
+  if (chat?.orcaSessionId !== id || chat.places[0].worktreeId !== workspace || chat.places[0].agent !== desired.provider) return;
+  const profile = orcaChatProfile(id, workspace);
+  return { profile, matches: matchesOrcaProfile(profile, desired) };
 }

@@ -1,15 +1,13 @@
-Source SHA: [`a877666`](https://github.com/maddevsio/i247/commit/a877666a246cfef3e1dc3f9697dcb5464335d2c7)
-Integration SHA: [`a877666`](https://github.com/maddevsio/i247/commit/a877666a246cfef3e1dc3f9697dcb5464335d2c7)
+Source SHA: [`1e707bc`](https://github.com/maddevsio/i247/commit/1e707bcab2ffeab2c5a19620e660d23b6e65af96)
+Integration SHA: [`1e707bc`](https://github.com/maddevsio/i247/commit/1e707bcab2ffeab2c5a19620e660d23b6e65af96)
 
 ## Changes
 
-- Prepare v0.2.1 package version fields on dev ([PR #1199](https://github.com/maddevsio/i247/pull/1199), [issue #1198](https://github.com/maddevsio/i247/issues/1198), [`a877666`](https://github.com/maddevsio/i247/commit/a877666a246cfef3e1dc3f9697dcb5464335d2c7))
-- Observe Claude quota using macOS Keychain credentials ([PR #1197](https://github.com/maddevsio/i247/pull/1197), [issue #1190](https://github.com/maddevsio/i247/issues/1190), [`dce83dd`](https://github.com/maddevsio/i247/commit/dce83dd62447c036dab45bd2f76d172a17e15b55))
-- Discover the Orca CLI on macOS ([PR #1196](https://github.com/maddevsio/i247/pull/1196), [issue #1189](https://github.com/maddevsio/i247/issues/1189), [`892e183`](https://github.com/maddevsio/i247/commit/892e183d4a0d05d2a89c82c6cd8bac50609fa991))
-- Document supported Orca schedule intervals ([PR #1195](https://github.com/maddevsio/i247/pull/1195), [issue #1187](https://github.com/maddevsio/i247/issues/1187), [`ec7ddde`](https://github.com/maddevsio/i247/commit/ec7ddde305020e64edf419f5cc06ba1ab7662571))
-- Document full Check reruns for release candidates ([PR #1193](https://github.com/maddevsio/i247/pull/1193), [issue #1186](https://github.com/maddevsio/i247/issues/1186), [`e83d78d`](https://github.com/maddevsio/i247/commit/e83d78d4ed86812342c4466efb736f04e03d333a))
-- Stabilize compact role briefing budget tests ([PR #1192](https://github.com/maddevsio/i247/pull/1192), [issue #1185](https://github.com/maddevsio/i247/issues/1185), [`8d3e820`](https://github.com/maddevsio/i247/commit/8d3e820c9091424585dc5caf67f0f1e923b94ba1))
-- Show the coordinator READY command after a backlog edit ([PR #1191](https://github.com/maddevsio/i247/pull/1191), [issue #1184](https://github.com/maddevsio/i247/issues/1184), [`af325f6`](https://github.com/maddevsio/i247/commit/af325f62852968f57ad42f6841ff81bcf3e95d05))
-- Support calendar rules on native ADE schedules ([PR #1188](https://github.com/maddevsio/i247/pull/1188), [issue #1180](https://github.com/maddevsio/i247/issues/1180), [`b9a3bf9`](https://github.com/maddevsio/i247/commit/b9a3bf9fea708e1f550356f1ee4b9f74a48a26a1))
+- Bump package version to 0.2.2 ([PR #1213](https://github.com/maddevsio/i247/pull/1213), [issue #1211](https://github.com/maddevsio/i247/issues/1211), [`1e707bc`](https://github.com/maddevsio/i247/commit/1e707bcab2ffeab2c5a19620e660d23b6e65af96))
+- Read provider quotas from terminals and explicit sources ([PR #1210](https://github.com/maddevsio/i247/pull/1210), [issue #1209](https://github.com/maddevsio/i247/issues/1209), [`a2a1cab`](https://github.com/maddevsio/i247/commit/a2a1cab914c17ea443d16f7fb2a5c73338275e76))
+- Read provider quota from verified ADE snapshots ([PR #1208](https://github.com/maddevsio/i247/pull/1208), [issue #1202](https://github.com/maddevsio/i247/issues/1202), [`11bf2dc`](https://github.com/maddevsio/i247/commit/11bf2dcc892dee91cc54101975eca93024bb7e40))
+- Resolve the registered Orca supervisor contact in startup and briefing ([PR #1207](https://github.com/maddevsio/i247/pull/1207), [issue #1201](https://github.com/maddevsio/i247/issues/1201), [`1d8e3a7`](https://github.com/maddevsio/i247/commit/1d8e3a73a5c5b280421942a56509347fc5fa0b28))
+- Summarize first delivery in unconfigured hello ([PR #1206](https://github.com/maddevsio/i247/pull/1206), [issue #1203](https://github.com/maddevsio/i247/issues/1203), [`f80c6bb`](https://github.com/maddevsio/i247/commit/f80c6bb86490744b4e846f97c5c3d8962c044543))
+- Default scheduling command to portable auto ([PR #1205](https://github.com/maddevsio/i247/pull/1205), [issue #1204](https://github.com/maddevsio/i247/issues/1204), [`aece983`](https://github.com/maddevsio/i247/commit/aece9831b9be110a9b101f89bece0cb67fa2866e))
 
-Thanks to @i247-automation[bot], @nakylait, @blitz-1306 for contributing to this release!
+Thanks to @blitz-1306, @puzanov, @i247-automation[bot] for contributing to this release!

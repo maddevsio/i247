@@ -286,6 +286,19 @@ it('allows a host command override only when scheduling is configured', () => {
   expectInvalidOverride(config, { 'scheduling.command': [] });
 });
 
+it('sets scheduling command auto and refuses invalid argv without a write', async () => {
+  const s = operationalFixture.desiredScenario();
+  fs.writeFileSync(s.file, yaml.stringify({ ...s.config, scheduling: { command: ['/opt/t3', '--profile', 'factory'], schedules: {} } }));
+  const set = (value: string) => runCli(['config', 'set', '--config', s.file, '--role', 'coordinator', '--session', 'actual',
+    '--key', 'scheduling.command', '--value', value], () => {});
+  await set('auto');
+  expect(configFile.loadConfig(s.file).scheduling?.command).toEqual(['t3']);
+  const saved = fs.readFileSync(s.file, 'utf8');
+  expect(saved).toContain('command: auto');
+  expect(() => set('[]')).toThrow();
+  expect(fs.readFileSync(s.file, 'utf8')).toBe(saved);
+});
+
 it('edits desired stalled thresholds for the supervisor', async () => {
   const s = operationalFixture.desiredScenario();
   s.config.tasks.stall = { afterHours: 6, ownReturns: 3, externalReturns: 3 };

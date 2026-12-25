@@ -1,3 +1,4 @@
+import { expireQuotaWindows } from './freshness.js';
 import { isReadOnlyCapacity } from './observation-mode.js';
 import { millisecondsPerSecond } from '../model/time-units.js';
 import { storagePath } from '../platform/storage-path.js';
@@ -55,12 +56,6 @@ function saveHistory(directory: string, temporary: string, path: string, binding
     finally { try { fs.rmSync(temporary, { force: true }); } catch { /* Optional cleanup may fail alongside storage. */ } }
 }
 
-function expireWindows(quota: ProductQuota['quota']) {
-          for (const pool of quota.pools) for (const window of pool.windows) {
-            if (window.resets_at !== null && Date.parse(window.resets_at) <= Date.now()) Object.assign(window, { state: 'expired_window', used_percent: null, remaining_percent: null });
-          }
-}
-
 function recoverHistory(error: unknown, path: string, binding: string, product: ProductQuota['product'], historyMs: number): ProductQuota['quota'] {
     const reason = quotaReason(error);
     if (transient.has(reason)) {
@@ -69,7 +64,7 @@ function recoverHistory(error: unknown, path: string, binding: string, product: 
         const quota = saved.entry.quota;
         const age = quota.observed_at === null ? -1 : Date.now() - Date.parse(quota.observed_at);
         if (saved.binding === binding && saved.entry.product === product && quota.status === 'available' && age >= 0 && age <= historyMs) {
-          expireWindows(quota);
+          expireQuotaWindows(quota, Date.now());
           return { ...quota, status: 'unknown', reason, freshness: 'last_known', age_seconds: Math.floor(age / millisecondsPerSecond) };
         }
       } catch { /* Missing, corrupt or foreign history is never quota evidence. */ }

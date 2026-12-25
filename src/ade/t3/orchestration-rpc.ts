@@ -30,6 +30,8 @@ type DispatchCommand = { commandId: string; [key: string]: unknown } & (
 );
 type OrchestrationRequest =
   | { tag: 'scheduledTasks.subscribe'; payload: Record<string, never> }
+  | { tag: 'server.getConfig'; payload: Record<string, never> }
+  | { tag: 'server.refreshProviders'; payload: { limitsOnly: true; fresh: true; instanceId?: string } }
   | { tag: 'scheduledTasks.upsert' | 'scheduledTasks.setEnabled'; payload: object }
   | { tag: 'orchestration.dispatchCommand'; payload: DispatchCommand };
 
@@ -64,10 +66,14 @@ function exitResult(exit: z.infer<typeof exitSchema> | undefined, request: Orche
   const reading = tag === 'scheduledTasks.subscribe';
   if (tag === 'orchestration.dispatchCommand') confirmDispatchRefusal(exit, request.payload);
   if (exit?.cause?.some(reason => reason.error?._tag === 'EnvironmentAuthorizationError')) {
-    throw t3Refusal('AUTH_FAILED', `T3 denied orchestration:${reading ? 'read' : 'operate'} permission`);
+    const access = reading || tag === 'server.getConfig' ? 'read' : 'operate';
+    throw t3Refusal('AUTH_FAILED', `T3 denied orchestration:${access} permission`);
   }
   if (!reading && exit?._tag === 'Success' && exit.value !== undefined) return exit.value;
   if (reading) throw t3Refusal('INCOMPATIBLE', 'schedule subscription ended before a snapshot');
+  if (tag === 'server.getConfig' || tag === 'server.refreshProviders') {
+    throw t3Refusal('INCOMPATIBLE', `T3 rejected ${tag} or returned an invalid response`);
+  }
   const operation = tag === 'orchestration.dispatchCommand' ? 'message dispatch' : 'schedule write';
   throw t3Refusal('INCOMPATIBLE', `T3 rejected the ${operation} or returned an invalid receipt`);
 }
