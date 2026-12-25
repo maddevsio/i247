@@ -1,12 +1,12 @@
-import { config, directory, execute } from './capacity-command-fixture.js';
+import { config, directory, execute } from '../capacity-command-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, vi } from 'vitest';
-import { quote } from '../../src/onboarding/process.js';
-import { runCli } from '../../src/cli/cli.js';
-import * as transport from '../../src/ade/t3/read-transport.js';
-import * as session from '../../src/ade/t3/read-session.js';
-import * as rpc from '../../src/ade/t3/orchestration-rpc.js';
+import { quote } from '../../../src/onboarding/process.js';
+import { runCli } from '../../../src/cli/cli.js';
+import * as transport from '../../../src/ade/t3/read-transport.js';
+import * as session from '../../../src/ade/t3/read-session.js';
+import * as rpc from '../../../src/ade/t3/orchestration-rpc.js';
 
 let path: string;
 beforeEach(() => {

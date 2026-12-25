@@ -4,7 +4,7 @@ import { throttleKey } from '../../src/throttle/runtime.js';
 import { throttleStorePath } from '../../src/throttle/store.js';
 import { expect, it, vi } from 'vitest';
 import { config, directory, execute, external } from '../fixtures/capacity-command-fixture.js';
-import { cli, orca, sense, t3 } from '../fixtures/capacity-selection-fixture.js';
+import { cli, orca, sense, t3 } from '../fixtures/sensors/capacity-selection.js';
 import { quote } from '../../src/onboarding/process.js';
 import * as github from '../../src/github/process.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';

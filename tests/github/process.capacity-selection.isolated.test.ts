@@ -9,7 +9,7 @@ import { throttlePolicy } from '../fixtures/throttle-fixture.js';
 import * as transport from '../../src/ade/t3/read-transport.js';
 import * as orcaSettings from '../../src/ade/orca/launch-settings.js';
 
-import { cli, t3, orca, sense } from '../fixtures/capacity-selection-fixture.js';
+import { cli, t3, orca, sense } from '../fixtures/sensors/capacity-selection.js';
 
 const senseReport = z.object({ sensors: z.array(z.object({ data: capacityResultSchema })) });
 
