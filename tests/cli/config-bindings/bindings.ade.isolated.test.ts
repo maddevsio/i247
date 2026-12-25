@@ -11,6 +11,7 @@ it('reports distinct T3 instance quota, source, and observation age in both bind
   config.profiles.unavailable = { provider: 'unavailable-instance', model: 'model' };
   config.roles.implementer.candidates = ['backup', 'unavailable'];
   github(config);
+  delete config.capacitySource;
   const observedAt = '2026-11-10T12:00:00.000Z';
   const product = (account: string, used: number) => ({
     product: 'codex' as const, scope: { host: 'fixture-environment', account },
@@ -30,7 +31,7 @@ it('reports distinct T3 instance quota, source, and observation age in both bind
       source: 't3.provider_snapshot', observedAt, ageSeconds: 12 }),
     expect.objectContaining({ kind: 'quota', path: 'roles.implementer.candidates[1]', status: 'unknown', detail: 'timeout' }),
   ]));
-  expect(await check(config, 'text')).toContain('Quota: 85% remaining. t3.provider_snapshot · 2026-11-10T12:00:00.000Z · 12s old');
+  expect(await check(config, 'text')).toContain('Quota: 5h 85% left · snapshot 12 s ago');
 });
 
 it('shows only native applicable Antigravity quota for a matching prospective Orca profile', async () => {

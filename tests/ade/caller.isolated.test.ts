@@ -106,7 +106,11 @@ it('accepts a named override on PATH and skips the Linux shim on macOS', () => {
 it('shows verified command forms for registered compatible recipients', () => {
   const command = executable(join(root, "custom 'orca-ide'"));
   read.mockReturnValueOnce(status()).mockReturnValueOnce('Usage: orca-ide agent send <id> <text>\n--environment');
-  const caller = resolveCaller({ PATH: '', ORCA_AGENT_SESSION_ID: 'chat', ORCA_CLI_COMMAND: command });
+  const env = { PATH: '', ORCA_AGENT_SESSION_ID: 'chat', ORCA_CLI_COMMAND: command };
+  const caller = resolveCaller(env);
+  const named = { ...runtime, runtimeId: 'controlled-orca' };
+  read.mockReturnValueOnce(status(nativeChat, named)).mockReturnValueOnce('Usage: orca-ide agent send <id> <text>');
+  expect(resolveCaller(env)).toEqual({ backend: 'orca', sessionId: 'chat', runtimeId: 'controlled-orca', send: false });
   const t3 = { backend: 't3', sessionId: 't3-id' } as const;
   const orca = { backend: 'orca', sessionId: 'orca-id', surface: 'chat' } as const;
   expect(contactHint(caller, 'coordinator')).toBe('Confirm the registered recipient for coordinator before sending.');

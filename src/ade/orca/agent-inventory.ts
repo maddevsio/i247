@@ -12,6 +12,22 @@ const unsupported = z.object({ ok: z.literal(false), error: z.object({
   code: z.literal('capability_unsupported'), message: z.string(),
 }) });
 
+const catalog = z.object({ ok: z.literal(true), result: z.object({
+  agent: z.string(), origin: z.string(), models: z.array(z.object({ id: z.string().min(1) })).min(1),
+  listingInProgress: z.literal(false).optional(), waitExpired: z.literal(false).optional(),
+}) });
+
+export function observeOrcaModelCatalog(provider: string) {
+  const command = orcaExecutable(process.env);
+  if (!command) return;
+  const response = read(command, ['agent', 'models', '--agent', provider], modelCatalogTimeoutMs);
+  if (response?.status !== 0) return;
+  const parsed = catalog.safeParse(response.body);
+  if (parsed.success && parsed.data.result.agent === provider && parsed.data.result.origin !== 'unknown') {
+    return { models: parsed.data.result.models.map(model => model.id), complete: true };
+  }
+}
+
 function read(command: string, args: string[], timeout: number) {
   const result = spawnSync(command, [...args, '--environment', 'local', '--json'], {
     encoding: 'utf8', timeout, killSignal: 'SIGKILL', maxBuffer: 1048576, stdio: ['ignore', 'pipe', 'pipe'],

@@ -138,7 +138,6 @@ it('reports an unborn default and still observes profiles in a draft without Git
     expect.objectContaining({ kind: 'profile', status: 'confirmed' }),
   ]) as unknown });
   expect(process.exitCode).toBe(2);
-  expect(() => runCli(['config', 'check', '--native'], () => {})).toThrow("Unknown option '--native'");
 });
 
 it('keeps an absent named branch distinct from an unavailable fallback and an ambiguous Priority value', async () => {

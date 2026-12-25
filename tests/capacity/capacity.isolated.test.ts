@@ -17,7 +17,7 @@ function respondWithCapacity(raw: ReturnType<typeof external>) {
     const collect = vi.spyOn(await import('../../src/capacity/ade-snapshot.js'), 'adeCapacity').mockResolvedValue({ ...snapshot, products: [] });
     expect(await capacity.capacitySnapshot(config)).toEqual({ ...snapshot, github: null, githubGraphql: null });
     expect(collect).toHaveBeenCalledOnce();
-    expect(collect).toHaveBeenCalledWith(config, undefined);
+    expect(collect).toHaveBeenCalledWith(config, {});
   });
 
   it('includes live GitHub core quota alongside external observations without caching it', async () => {

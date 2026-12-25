@@ -1,9 +1,34 @@
 # Subscription capacity
 
-Reads require explicit startup `--role` and `--session`, with `capacity.snapshot` permission. Neither identity field has a default.
+Run `i247 sense --sensor capacity` from a native ADE chat, its integrated
+terminal, or a plain shell. i247 verifies the caller or terminal against the
+ADE. In a plain shell, it uses a single verified local source or a verified
+configured T3 environment. If both sources are available and the context leaves
+the choice open, select a source explicitly.
 
-`i247 capacity` uses the factory's TypeScript collectors by default. No Fleet
-checkout or Python executable is needed.
+```sh
+i247 sense --sensor capacity --ade orca
+i247 sense --sensor capacity --ade t3 --refresh
+i247 sense --sensor capacity --native
+i247 config check --bindings --ade t3
+```
+
+Use one of `--ade orca`, `--ade t3`, and `--native` per invocation. The
+`capacity` command accepts the same selectors and requires `--role` and
+`--session` with `capacity.snapshot` permission. It also accepts
+`--refresh --instance-id <id>` for a specific T3 provider instance.
+
+The report shows the source, account-specific quota where the ADE verifies the
+account, and the age of each observation. A refresh compares the provider's
+timestamps and keeps unchanged stale observations marked last known. Orca uses
+its account reader's refresh throttle. Profile diagnostics report account, model
+catalog and quota evidence separately. Configured external collectors retain
+their capacity behavior when the invocation leaves the source unselected.
+
+## Native collectors
+
+Explicit `--native` uses the local TypeScript collectors for Codex, Claude,
+OpenCode Go and Kimi.
 
 Codex starts `codex app-server --listen stdio://` in the system temporary directory,
 initializes the protocol, then reads the account with `refreshToken: false` and
@@ -134,7 +159,7 @@ retry after failures. No live provider calls are made by these tests.
 For a live check from another directory:
 
 ```sh
-cd /tmp && <checkout>/bin/i247 capacity --role coordinator --session capacity-reader
+i247 sense --sensor capacity --config /path/to/i247.yaml
 ```
 
 The first built-in smoke on 2026-11-11 returned `source: builtin`, `cached: false`

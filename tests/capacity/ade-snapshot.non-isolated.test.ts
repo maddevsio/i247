@@ -6,7 +6,7 @@ import * as t3 from '../../src/ade/t3/provider-usage.js';
 import { adeCapacity } from '../../src/capacity/ade-snapshot.js';
 import { configuration } from '../fixtures/fixture.js';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 const now = Date.parse('2026-11-10T12:00:00.000Z');
 const windows = { usedPercent: 100, windowMinutes: 0, resetsAt: null };
@@ -56,18 +56,24 @@ it('keeps an empty Orca reading unknown and refuses an instance selector before 
 
 it('keeps stale, failed and unavailable T3 evidence unknown', async () => {
   vi.spyOn(Date, 'now').mockReturnValue(now);
-  vi.spyOn(caller, 'resolveCaller').mockReturnValue({ backend: 't3', sessionId: 'local' });
+  vi.stubEnv('T3CODE_THREAD_ID', 'local');
   const config = configuration();
   const checkedAt = new Date(now - config.policy.capacityFreshMs - 1).toISOString();
   const provider = { driver: 'codex', instanceId: 'work', installed: true, enabled: true, usageLimits: {
     checkedAt, windows: [{ id: 'weekly', label: 'Weekly', kind: 'weekly' as const, usedPercent: 25 }],
   } };
-  const read = vi.spyOn(t3, 'readT3ProviderUsage').mockResolvedValueOnce({ environmentId: 'fixture', providers: [
-    provider,
-    { ...provider, instanceId: 'failed', usageLimits: { ...provider.usageLimits, unavailable: { reason: 'probeFailed' } } },
-  ] }).mockRejectedValueOnce(new Error('controlled failure'));
+  let failed = false;
+  const read = vi.spyOn(t3, 'readT3ProviderUsage').mockImplementation(async (_thread, _environment, _refresh, authenticated) => {
+    authenticated?.();
+    if (failed) throw new Error('controlled failure');
+    return { environmentId: 'fixture', providers: [
+      provider,
+      { ...provider, instanceId: 'failed', usageLimits: { ...provider.usageLimits, unavailable: { reason: 'probeFailed' } } },
+    ] };
+  });
   const snapshot = await adeCapacity(config);
   expect(snapshot.products.filter(row => row.product === 'codex').map(row => row.quota.status)).toEqual(['unknown', 'unknown']);
+  failed = true;
   expect(await adeCapacity(config)).toMatchObject({ status: 'unknown', reason: 'command_failed' });
   expect(read).toHaveBeenCalledTimes(2);
 });
@@ -83,7 +89,43 @@ it('keeps a WSL account separate from the ordinary Orca host reading', async () 
 
 it('leaves quota unknown without a verified ADE caller', async () => {
   vi.spyOn(caller, 'resolveCaller').mockReturnValue({ backend: null, sessionId: null });
+  vi.spyOn(caller, 'observeLocalOrca').mockReturnValue({ reason: 'Controlled runtime unavailable' });
+  vi.spyOn(t3, 'readT3ProviderUsage').mockRejectedValue(new Error('Controlled runtime unavailable'));
   const read = vi.spyOn(orca, 'readOrcaProviderUsage');
   expect(await adeCapacity(configuration())).toMatchObject({ status: 'unknown', reason: 'unconnected', products: [] });
   expect(read).not.toHaveBeenCalled();
+});
+
+it('keeps the host default, saved credential problems and an unattributed inactive reading separate', async () => {
+  const activeReading = { status: 'ok' as const, updatedAt: now, session: windows, usageMetadata: {
+    readingAccount: { runtime: 'host' as const, accountId: null, wslDistro: null },
+  } };
+  orcaBoundary({ rateLimits: {
+    codex: activeReading, inactiveCodexAccounts: [
+      { accountId: 'backup', rateLimits: activeReading },
+    ],
+  }, codex: {
+    accounts: [{ id: 'backup', signedOutAt: now }, { id: 'wsl', managedHomeRuntime: 'wsl' }],
+    activeAccountIdsByRuntime: { host: null }, activeAccountId: 'wsl',
+    systemDefault: { hasAuth: true },
+  } }).mockResolvedValue(standard);
+  const rows = (await adeCapacity(configuration())).products.filter(row => row.product === 'codex');
+  expect(rows).toMatchObject([
+    { scope: { account: 'backup', selected_for_launch: false }, account_status: 'unauthenticated',
+      quota: { reason: 'quota_unavailable_for_account' } },
+    { scope: { account: 'system-default', selected_for_launch: true }, account_status: 'authenticated',
+      quota: { status: 'available' } },
+  ]);
+});
+
+it('reports missing default authentication separately from an empty account inventory', async () => {
+  orcaBoundary({
+    rateLimits: {}, codex: { accounts: [], activeAccountId: null, systemDefault: { hasAuth: false } },
+    claude: { accounts: [], activeAccountId: null }, opencode: { accounts: [], activeAccountId: null },
+  }).mockResolvedValue(undefined);
+  const rows = (await adeCapacity(configuration())).products;
+  expect(rows.slice(0, 2)).toMatchObject([
+    { scope: { account: 'system-default', selected_for_launch: false }, account_status: 'unauthenticated' },
+    { product: 'claude', quota: { status: 'unknown', reason: 'provider_error' } },
+  ]);
 });

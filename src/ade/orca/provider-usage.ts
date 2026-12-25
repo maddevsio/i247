@@ -15,7 +15,7 @@ const rateWindow = z.object({
 });
 const reading = z.object({
   status: z.enum(['idle', 'fetching', 'ok', 'error', 'unavailable']),
-  updatedAt: timestamp,
+  updatedAt: timestamp.nullish().catch(undefined),
   session: rateWindow.nullish(),
   weekly: rateWindow.nullish(),
   monthly: rateWindow.nullish(),
@@ -35,7 +35,10 @@ const reading = z.object({
     authProvenance: z.string().optional(),
   }).optional(),
 });
+const inactive = z.array(z.object({ accountId: z.string(), rateLimits: reading.nullable() }));
 const providers = z.object({
+  inactiveCodexAccounts: inactive.optional(),
+  inactiveClaudeAccounts: inactive.optional(),
   cursor: reading.nullish(),
   antigravity: reading.nullish(),
   claude: reading.nullish(),
@@ -52,17 +55,35 @@ const antigravityLaunch = z.object({
   agyAdcAuth: z.literal(true).optional(),
   resolvedWslDistro: z.string().optional(),
 });
+const inventory = z.object({
+  accounts: z.array(z.object({
+    id: z.string(), displayName: z.string().optional(), label: z.string().optional(), signedOutAt: timestamp.optional(),
+    needsSignIn: z.literal(true).optional(), mismatchedLogin: z.object({}).optional(), runsOnSystemDefault: z.literal(true).optional(),
+    managedHomeRuntime: z.enum(['host', 'wsl']).optional(), managedAuthRuntime: z.enum(['host', 'wsl']).optional(),
+  })),
+  activeAccountId: z.string().nullable(),
+  systemDefault: z.object({ hasAuth: z.boolean() }).optional(),
+  systemDefaultNeedsSignIn: z.enum(['missing', 'expired']).optional(),
+  activeAccountIdsByRuntime: z.object({ host: z.string().nullable() }).optional(),
+});
 const response = z.object({
   ok: z.literal(true),
-  result: z.object({ rateLimits: providers, antigravity: antigravityLaunch.optional() }),
+  _meta: z.object({ runtimeId: z.string() }).optional(),
+  result: z.object({
+    rateLimits: providers, antigravity: antigravityLaunch.optional(),
+    codex: inventory.optional(), claude: inventory.optional(), opencode: inventory.optional(),
+    inactiveCodexAccounts: inactive.optional(), inactiveClaudeAccounts: inactive.optional(),
+  }),
 });
 
 /** The account CLI refreshes stale usage within Orca's own throttles. */
-export async function readOrcaProviderUsage() {
+export async function readOrcaProviderUsage(runtimeId?: string) {
   const command = orcaExecutable(process.env);
   if (!command) throw new Error('Orca account CLI unavailable');
   const { stdout } = await promisify(execFile)(command, ['account', 'list', '--json'], {
     timeout, maxBuffer: outputLimit, encoding: 'utf8', killSignal: 'SIGKILL',
   });
-  return response.parse(JSON.parse(stdout)).result;
+  const parsed = response.parse(JSON.parse(stdout));
+  if (runtimeId && parsed._meta && runtimeId !== parsed._meta.runtimeId) throw new Error('Orca account runtime changed');
+  return parsed.result;
 }

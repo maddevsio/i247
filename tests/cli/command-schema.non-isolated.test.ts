@@ -27,7 +27,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', async
     const selectors: Record<string, string | boolean> = entry.name === 'update' ? { ...selectorSamples, check: false } : selectorSamples;
     const sample = Object.fromEntries(Object.entries(commandFields(entry.name)).map(([key, schema]) => {
       let value: boolean | string = selectors[key] ?? 'example';
-      if (['rollback', 'draft', 'override-config-ade'].includes(key)) value = false;
+      if (['rollback', 'draft', 'override-config-ade', 'native'].includes(key)) value = false;
       else if (key === 'command') value = subcommand;
       else if (['id', 'replacement-id'].includes(key)) value = '0007';
       else if (key === 'config') value = fixtureFile.path;
@@ -40,7 +40,7 @@ it.each(commandCatalog)('uses one schema for both request modes of $name', async
       return [key, value];
     }));
     if (entry.name === 'adr') for (const key of ['id', 'replacement-id', 'tag', 'status']) delete sample[key];
-    if (entry.name === 'config') delete sample.bindings;
+    if (entry.name === 'config') for (const key of ['bindings', 'ade', 'native']) delete sample[key];
     const { role, session, ...body } = sample;
     const identity = { ...(role ? { role } : {}), ...(session ? { session } : {}) };
     const request = jsonFileFixture(body);

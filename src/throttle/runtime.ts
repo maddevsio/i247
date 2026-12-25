@@ -4,6 +4,8 @@ import { commandPhase, commandWaiting } from '../platform/command-progress.js';
 import { repositoryStorageKey } from '../github/repository-alias.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
+import { observeThrottleDisplay } from './display-projection.js';
+import { adeQuotaBinding, roleProfileQuota } from '../capacity/profile-quota.js';
 import { capacitySnapshot } from '../capacity/capacity.js';
 import type { CapacitySnapshot } from '../capacity/schema.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -11,7 +13,7 @@ import { evaluateThrottle, type ThrottleBucket } from './evaluate.js';
 import { configuredThrottleBuckets } from './ade-buckets.js';
 import { throttleLines } from './output.js';
 import type { ThrottleLevel, ThrottleReason, ThrottleStatus } from '../config/throttle-schema.js';
-import { readThrottleState, saveThrottleState, withThrottleStore } from './store.js';
+import { readThrottleState, saveThrottleState, throttleStorePath, withThrottleStore } from './store.js';
 import { throttleSource } from './source.js';
 
 import { scopeThrottleBuckets, ciThrottleNarrow } from './roles.js';
@@ -98,6 +100,31 @@ export function projectedThrottle(config: FactoryConfig, snapshot: CapacitySnaps
     [bucket.key, bucket.levels.filter(level => !confirmed.has(bucket.key + '/' + level.id))
       .map(({ belowPercent, strategy }) => ({ belowPercent, strategy }))]));
   return { ...status, buckets: buckets.map(bucket => bucket.key), unresolved };
+}
+
+export function accountThresholds(config: FactoryConfig, snapshot: CapacitySnapshot) {
+  if (!config.capacity.throttle) return [];
+  const scopes: ReadonlyMap<string | null, string | null> = snapshot.source === 'ade' ? accountScopes(config, snapshot) : new Map<string | null, string | null>();
+  const now = Date.now();
+  const buckets = configuredThrottleBuckets(config, snapshot, now, now, true);
+  return observeThrottleDisplay(buckets, readDisplayThrottleHistory(config), now).filter(reason => !reason.bucket.startsWith('github/'))
+    .map(reason => ({ ...reason, account: scopes.get(reason.binding) ?? null }));
+}
+
+function accountScopes(config: FactoryConfig, snapshot: CapacitySnapshot) {
+  return new Map(Object.entries(config.roles).flatMap(([role, definition]) => {
+    const row = roleProfileQuota(config, role, snapshot, config.profiles[definition.profile], true);
+    return row?.scope ? [[adeQuotaBinding(snapshot, row), row.scope.account] as const] : [];
+  }));
+}
+
+/** Advisory reads use the same persisted hysteresis without updating admission state. */
+export function readDisplayThrottleHistory(config: FactoryConfig) {
+  try {
+    return readThrottleState(throttleStorePath(throttleKey(config, config.id)), digest(config, config.id));
+  } catch {
+    return [];
+  }
 }
 
 export function requireThrottle(config: FactoryConfig, projectId: string): ThrottleStatus | undefined {

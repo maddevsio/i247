@@ -1,5 +1,6 @@
 import { VerbRefusal } from '../model/verb-refusal.js';
-import { resolveCaller } from '../ade/caller.js';
+import { selectAde } from './ade-selection.js';
+import type { CapacityOptions } from './source-selection.js';
 import { readOrcaLaunchSettings } from '../ade/orca/launch-settings.js';
 import { readOrcaProviderUsage } from '../ade/orca/provider-usage.js';
 import { readT3ProviderUsage } from '../ade/t3/provider-usage.js';
@@ -21,7 +22,7 @@ function window(used: number, minutes: number | null, reset: string | null, labe
   };
 }
 
-function quota(source: Product['quota']['source'], observed_at: string, windows: Window[], usable: boolean): Product['quota'] {
+function quota(source: Product['quota']['source'], observed_at: string | null, windows: Window[], usable: boolean): Product['quota'] {
   return {
     ...failedQuota('provider_error'), source, observed_at,
     status: usable && windows.length ? 'available' : 'unknown',
@@ -31,22 +32,88 @@ function quota(source: Product['quota']['source'], observed_at: string, windows:
   };
 }
 
-async function orcaProducts(runtimeId: string | undefined): Promise<Product[]> {
-  const [{ rateLimits: readings, antigravity }, settings] = await Promise.all([
-    readOrcaProviderUsage(), readOrcaLaunchSettings(runtimeId),
-  ]);
-  return products.map(product => {
+async function orcaProducts(usage: Awaited<ReturnType<typeof readOrcaProviderUsage>>,
+  runtimeId?: string, host?: string): Promise<Product[]> {
+  const { rateLimits: readings, antigravity } = usage;
+  const settings = await readOrcaLaunchSettings(runtimeId);
+  const inactive = { codex: readings.inactiveCodexAccounts ?? usage.inactiveCodexAccounts,
+    claude: readings.inactiveClaudeAccounts ?? usage.inactiveClaudeAccounts, opencode: undefined };
+  return products.flatMap(product => {
     const reading = readings[product === 'opencode' ? 'opencodeGo' : product];
-    if (!reading) return { product, quota: failedQuota('provider_error') };
-    const pools = orcaPools(reading);
-    const windows = pools.map(entry => ({
-      ...window(entry.usedPercent, entry.windowMinutes || null, iso(entry.resetsAt), entry.name), ...(entry.group !== undefined && { group: entry.group }),
-    }));
-    const meta = reading.usageMetadata;
-    const scope = orcaScope(product, meta, antigravity, standardOrcaLaunch(settings, product));
-    return { product, ...(scope && { scope }), quota: quota('orca.account_list', iso(reading.updatedAt)!, windows,
-      reading.status === 'ok' && meta?.readingAccount?.runtime !== 'wsl' && !meta?.unverifiableOwner && !meta?.apiKeyBilling) };
+    const standard = standardOrcaLaunch(settings, product);
+    const inventory = product === 'codex' || product === 'claude' || product === 'opencode' ? usage[product] : undefined;
+    if (product in inactive && inventory) return orcaAccounts(product, inventory, reading ?? undefined,
+      inactive[product as keyof typeof inactive], standard, host ?? 'local');
+    if (!reading) return [{ product, quota: failedQuota('credentials_unavailable') }];
+    const scope = orcaScope(product, reading.usageMetadata, antigravity, standard, host);
+    return [{ product, ...(scope && { scope }),
+      ...(reading.status === 'ok' && { account_status: 'authenticated' as const }), quota: orcaQuota(reading) }];
   });
+}
+
+type OrcaUsage = Awaited<ReturnType<typeof readOrcaProviderUsage>>;
+
+function orcaAccounts(product: Product['product'], inventory: NonNullable<OrcaUsage['codex']>,
+  activeReading: OrcaReading | undefined, inactive: OrcaUsage['inactiveCodexAccounts'], standard: boolean, host: string): Product[] {
+  const active = inventory.activeAccountIdsByRuntime ? inventory.activeAccountIdsByRuntime.host : inventory.activeAccountId;
+  const accounts = inventory.accounts.filter(row => row.managedHomeRuntime !== 'wsl' && row.managedAuthRuntime !== 'wsl');
+  const readingAccount = orcaReadingAccount(activeReading?.usageMetadata);
+  const rows: Product[] = accounts.map(account => {
+    const candidate = account.id === readingAccount ? activeReading : inactive?.find(row => row.accountId === account.id)?.rateLimits;
+    const evidence = orcaReadingAccount(candidate?.usageMetadata);
+    const reading = evidence && evidence !== account.id ? undefined : candidate;
+    const label = account.displayName ?? account.label;
+    return {
+      product, scope: { host, account: account.id, ...(label && { label }), selected_for_launch: standard && active === account.id && !account.runsOnSystemDefault },
+      account_status: orcaAccountStatus(account),
+      quota: reading ? orcaQuota(reading) : failedQuota('quota_unavailable_for_account'),
+    };
+  });
+  const defaultRow = orcaDefault(product, inventory, readingAccount === 'system-default' ? activeReading : undefined,
+    host, standard && active === null);
+  if (defaultRow) rows.push(defaultRow);
+  return rows.length ? rows : [orcaUnattributed(product, inventory, activeReading, active)];
+}
+
+function orcaUnattributed(product: Product['product'], inventory: NonNullable<OrcaUsage['codex']>,
+  reading: OrcaReading | undefined, active: string | null): Product {
+  if (product === 'opencode' && !inventory.accounts.length && inventory.activeAccountId === null && active === null
+    && reading?.status === 'ok' && !reading.usageMetadata?.readingAccount && !reading.usageMetadata?.account?.id) {
+    const quota = orcaQuota(reading);
+    if (quota.status === 'available') return { product, quota: { ...quota, reason: 'account_unattributed' } };
+  }
+  return { product, quota: failedQuota('provider_error') };
+}
+
+function orcaAccountStatus(account: NonNullable<OrcaUsage['codex']>['accounts'][number]) {
+  return account.signedOutAt !== undefined || account.needsSignIn || account.mismatchedLogin ? 'unauthenticated' : 'authenticated';
+}
+
+function orcaDefault(product: Product['product'], inventory: NonNullable<OrcaUsage['codex']>, reading: OrcaReading | undefined,
+  host: string, selected: boolean): Product | undefined {
+  if (!reading && !inventory.systemDefault && !inventory.systemDefaultNeedsSignIn) return;
+  const unavailable = inventory.systemDefaultNeedsSignIn || inventory.systemDefault?.hasAuth === false;
+  const authenticated = inventory.systemDefault?.hasAuth || reading?.status === 'ok';
+  const account = authenticated ? 'authenticated' : 'unknown';
+  return {
+    product, scope: { host, account: 'system-default', selected_for_launch: selected }, account_status: unavailable ? 'unauthenticated' : account,
+    quota: reading ? orcaQuota(reading) : failedQuota('quota_unavailable_for_account'),
+  };
+}
+
+function orcaReadingAccount(meta: OrcaReading['usageMetadata']) {
+  if (!meta?.readingAccount) return meta?.account?.id;
+  return meta.readingAccount.runtime === 'host' ? meta.readingAccount.accountId ?? 'system-default' : undefined;
+}
+
+function orcaQuota(reading: OrcaReading) {
+  const windows = orcaPools(reading).map(entry => ({
+    ...window(entry.usedPercent, entry.windowMinutes || null, iso(entry.resetsAt), entry.name),
+    ...(entry.group !== undefined && { group: entry.group }),
+  }));
+  const meta = reading.usageMetadata;
+  return quota('orca.account_list', iso(reading.updatedAt ?? null), windows,
+    reading.status === 'ok' && meta?.readingAccount?.runtime !== 'wsl' && !meta?.unverifiableOwner && !meta?.apiKeyBilling);
 }
 
 type OrcaReading = NonNullable<Awaited<ReturnType<typeof readOrcaProviderUsage>>['rateLimits']['codex']>;
@@ -61,11 +128,11 @@ function orcaPools(reading: OrcaReading) {
 
 type OrcaAntigravity = Awaited<ReturnType<typeof readOrcaProviderUsage>>['antigravity'];
 
-function orcaScope(product: Product['product'], meta: OrcaReading['usageMetadata'], antigravity: OrcaAntigravity, standard: boolean) {
+function orcaScope(product: Product['product'], meta: OrcaReading['usageMetadata'], antigravity: OrcaAntigravity, standard: boolean, executionHost = 'local') {
   const account = meta?.readingAccount;
-  const host = account?.runtime === 'wsl' ? undefined : 'local';
+  const host = account?.runtime === 'wsl' ? undefined : executionHost;
   const cursorCli = product === 'cursor' && cursorLaunchAuthority(meta);
-  const readingAccount = account ? account.accountId ?? 'system-default' : meta?.account?.id;
+  const readingAccount = orcaReadingAccount(meta);
   const identity = cursorCli ? 'cursor-host-cli' : readingAccount;
   const selectedForLaunch = standard && (cursorCli || product === 'antigravity' && selectedAntigravity(antigravity, identity));
   return host && identity ? { host, account: identity, selected_for_launch: selectedForLaunch } : undefined;
@@ -91,42 +158,109 @@ function iso(time: number | null) {
   return time === null ? null : new Date(time).toISOString();
 }
 
-async function t3Products(thread: string, environment: string | undefined, refresh?: { instanceId?: string }): Promise<Product[]> {
-  const { environmentId, providers } = await readT3ProviderUsage(thread, environment, refresh);
+function t3Products({ environmentId, providers }: Awaited<ReturnType<typeof readT3ProviderUsage>>): Product[] {
   return products.flatMap(product => {
-    const matching = providers.filter(provider => provider.driver === product);
+    const matching = providers.filter(provider => t3ProductName(provider) === product);
     return matching.length ? matching.map(provider => t3Product(product, environmentId, provider))
-      : [{ product, quota: failedQuota('provider_error') }];
+      : [{ product, quota: failedQuota('cli_not_found') }];
   });
 }
 
 type T3Provider = Awaited<ReturnType<typeof readT3ProviderUsage>>['providers'][number];
 
-function t3Product(product: Product['product'], host: string, provider: T3Provider): Product {
-  const scope = { host, account: provider.instanceId };
-  const limits = provider.usageLimits;
-  if (!limits) return { product, scope, quota: failedQuota('provider_error') };
-  const windows = limits.windows.map(entry => window(entry.usedPercent, entry.windowDurationMins || durations[entry.kind],
-    entry.resetsAt ?? null, entry.label, entry.modelIds));
-  return { product, scope, quota: quota('t3.provider_snapshot', limits.checkedAt, windows,
-    provider.enabled && provider.installed && provider.availability !== 'unavailable' && !limits.unavailable && !limits.needsUsageAccess) };
+function t3ProductName(provider: T3Provider) {
+  if (provider.driver === 'claudeAgent') return 'claude';
+  if (provider.driver === 'acpRegistry' || provider.driver === 'acp') return provider.instanceId === 'acpRegistry_kimi_code' ? 'kimi' : undefined;
+  return provider.driver;
 }
 
-export async function adeCapacity(config: FactoryConfig, refresh?: { instanceId?: string }): Promise<CapacitySnapshot> {
-  const caller = resolveCaller();
-  if (refresh?.instanceId && caller.backend !== 't3') throw new VerbRefusal('An instance-scoped refresh requires a verified T3 caller');
-  const snapshot: CapacitySnapshot = { ...(caller.backend && { ade: caller.backend, caller_session: caller.sessionId }), source: 'ade', status: 'unknown',
-    reason: 'unconnected', observed_at: null, freshness: 'unknown', cached: false, products: [] };
-  if (!caller.backend) return snapshot;
+function t3Product(product: Product['product'], host: string, provider: T3Provider): Product {
+  const account = t3AccountStatus(provider);
+  const row = { product, scope: { host, account: provider.instanceId },
+    ...(account && { account_status: account }),
+    ...(provider.models && { catalog: { models: provider.models.map(model => model.slug), complete: provider.models.length > 0 && !provider.catalogDigest } }),
+  };
+  const limits = provider.usageLimits;
+  const unavailable = t3QuotaUnavailable(provider);
+  if (unavailable || !limits) return { ...row, quota: failedQuota(unavailable ?? 'credentials_unavailable') };
+  const windows = limits.windows.map(entry => ({
+    ...window(entry.usedPercent, entry.windowDurationMins || durations[entry.kind], entry.resetsAt ?? null, entry.label, entry.modelIds),
+    ...(entry.providerIds && { provider_ids: entry.providerIds }),
+  }));
+  return { ...row, quota: quota('t3.provider_snapshot', limits.checkedAt ?? null, windows,
+    !limits.unavailable && !limits.needsUsageAccess) };
+}
+
+function t3QuotaUnavailable(provider: T3Provider) {
+  if (!provider.enabled) return 'account_disabled';
+  if (!provider.installed) return 'cli_not_found';
+  if (provider.auth?.status === 'unauthenticated') return 'not_logged_in';
+  if (provider.availability === 'unavailable') return 'credentials_unavailable';
+  if (provider.auth?.status === 'authenticated' && (!provider.usageLimits || provider.usageLimits.unavailable?.reason === 'unsupported')) {
+    return 'quota_unavailable_from_ade';
+  }
+}
+
+function t3AccountStatus(provider: T3Provider) {
+  if (!provider.enabled || !provider.installed || provider.availability === 'unavailable') return 'unauthenticated';
+  return provider.auth?.status;
+}
+
+function sourceReason(ambiguous: boolean | undefined, ade: CapacitySnapshot['ade']): CapacitySnapshot['reason'] {
+  if (ambiguous) return 'ambiguous';
+  return ade ? 'command_failed' : 'unconnected';
+}
+
+export async function adeCapacity(config: FactoryConfig, options: CapacityOptions = {}): Promise<CapacitySnapshot> {
+  const { reading, ambiguous } = await selectAde(config, options);
+  const ade = reading?.ade ?? options.ade;
+  const snapshot: CapacitySnapshot = { ...(ade && { ade, source_selection: options.ade ? 'explicit' : 'auto' }),
+    source: 'ade', status: 'unknown', reason: sourceReason(ambiguous, ade),
+    observed_at: null, freshness: 'unknown', cached: false, products: [] };
+  if (options.instanceId && reading?.ade !== 't3') throw new VerbRefusal('An instance-scoped refresh requires a verified T3 caller');
+  if (!reading?.usage) return snapshot;
+  if (reading.context.session) snapshot.caller_session = reading.context.session;
   try {
-    snapshot.products = caller.backend === 'orca' ? await orcaProducts(caller.runtimeId) : await t3Products(caller.sessionId, config.t3?.environmentId, refresh);
-    snapshot.reason = null;
-    snapshot.freshness = 'fresh';
-    current(snapshot, Date.now(), config.policy.capacityFreshMs);
-    const hasAvailableQuota = snapshot.products.some(entry => entry.quota.status === 'available');
-    snapshot.status = hasAvailableQuota ? 'available' : 'unknown';
+    snapshot.products = reading.ade === 'orca'
+      ? await orcaProducts(reading.usage, reading.context.runtimeId, reading.context.host)
+      : t3Products(reading.usage);
+    finalizeSnapshot(config, snapshot, reading.ade);
+    if (options.refresh) {
+      await refreshSnapshot(config, snapshot, reading, options.instanceId);
+      finalizeSnapshot(config, snapshot, reading.ade);
+    }
   } catch {
     snapshot.reason = 'command_failed';
   }
   return snapshot;
+}
+
+function finalizeSnapshot(config: FactoryConfig, snapshot: CapacitySnapshot, ade: NonNullable<CapacitySnapshot['ade']>) {
+  snapshot.reason = null;
+  const now = Date.now();
+  const times = snapshot.products.flatMap(row => {
+    const value = row.quota.observed_at;
+    return value && Date.parse(value) <= now ? [value] : [];
+  });
+  snapshot.observed_at = times.toSorted((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+  snapshot.freshness = snapshot.observed_at ? 'fresh' : 'unknown';
+  current(snapshot, now, config.policy.capacityFreshMs);
+  snapshot.status = snapshot.products.some(entry => entry.quota.status === 'available') ? 'available' : 'unknown';
+  if (snapshot.products.some(row => row.quota.pools.length && row.quota.freshness === 'last_known')) {
+    snapshot.refresh_command = `i247 sense --sensor capacity --ade ${ade} --refresh`;
+  } else delete snapshot.refresh_command;
+}
+
+async function refreshSnapshot(config: FactoryConfig, snapshot: CapacitySnapshot,
+  reading: NonNullable<Awaited<ReturnType<typeof selectAde>>['reading']>, instanceId?: string) {
+  const products = reading.ade === 't3'
+    ? t3Products(await readT3ProviderUsage(reading.context.session, config.t3?.environmentId, { instanceId }))
+    : await orcaProducts(await readOrcaProviderUsage(reading.context.runtimeId), reading.context.runtimeId, reading.context.host);
+  snapshot.refresh = products.map(row => {
+    const before = snapshot.products.find(previous => previous.product === row.product && previous.scope?.account === row.scope?.account);
+    const prior = before?.quota.observed_at;
+    const after = row.quota.observed_at;
+    return { product: row.product, account: row.scope?.account ?? null, advanced: after !== null && (!prior || Date.parse(after) > Date.parse(prior)) };
+  });
+  snapshot.products = products;
 }

@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
 import * as processes from 'node:child_process';
 import { expect, it, vi } from 'vitest';
-import { codexQuota } from '../../src/capacity/codex.js';
+import { codexQuota, collectCodex } from '../../src/capacity/codex.js';
 import { readCodexLimits } from '../../src/capacity/codex-session.js';
 
 it.each(['EACCES', 'ENOENT'])('bounds Codex startup failures %s', async code => {
@@ -102,4 +102,16 @@ it('refuses a Codex reset read when the account changes before consumption', asy
   const consume = vi.fn(() => 'controlled-reset');
   await expect(readCodexLimits(consume)).rejects.toMatchObject({ reason: 'credential_changed' });
   expect(consume).not.toHaveBeenCalled();
+});
+
+it('retains the same signed-in Codex account after the quota RPC fails', async () => {
+  const { nativeState, codexReply, message } = ownerNativeQuotaFixture;
+  const first = await collectCodex();
+  nativeState.reply = value => {
+    if (value.method === 'account/rateLimits/read') message({ id: 2, error: { code: 429 } });
+    else codexReply(value);
+  };
+  expect((await collectCodex()).quota).toMatchObject({
+    freshness: 'last_known', observed_at: first.quota.observed_at, reason: 'rpc_error',
+  });
 });
