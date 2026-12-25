@@ -199,8 +199,8 @@ it('requests only T3 usage refresh for the exact instance and reads the resultin
   vi.stubEnv('ORCA_TERMINAL_HANDLE', undefined);
   vi.stubEnv('T3CODE_THREAD_ID', id);
   vi.stubEnv('TERM_PROGRAM', undefined);
-  execute.mockReturnValue({ status: 0, stdout: JSON.stringify({ thread: { threadId: id, archived: false } }),
-    stderr: '', pid: 1, output: [], signal: null });
+  execute.mockReturnValue({ status: null, stdout: '', stderr: '', pid: 1, output: [], signal: 'SIGTERM',
+    error: Object.assign(new Error('thread show timed out'), { code: 'ETIMEDOUT' }) });
   vi.spyOn(transport, 'discoverT3Reader').mockResolvedValue({
     home: directory, origin: new URL('http://127.0.0.1:12345'),
     descriptor: { environmentId: 'fixture-environment', serverVersion: '0.1.17', orchestrationProtocolVersion: 2 },
@@ -243,6 +243,7 @@ it('requests only T3 usage refresh for the exact instance and reads the resultin
   const refreshed = await capacityCliSnapshot([...args, ...refresh]);
   const unchanged = await capacityCliSnapshot([...args, ...refresh]);
   assertT3Requests(request.mock.calls.map(([, , command]) => command));
+  expect(ordinary).toMatchObject({ ade: 't3', source_selection: 'auto', caller_session: id });
   expect(ordinary.products[0].quota.observed_at).toBe(previous);
   expect(unchanged.products[0].quota.observed_at).toBe(checkedAt);
   assertT3Matrix(refreshed, checkedAt);
@@ -253,7 +254,6 @@ it('requests only T3 usage refresh for the exact instance and reads the resultin
 
 async function assertT3Terminal(path: string) {
   await assertCapacitySense(path, 't3');
-  execute.mockClear();
   vi.stubEnv('TERM_PROGRAM', 't3code');
   vi.stubEnv('T3CODE_THREAD_ID', undefined);
   await assertCapacitySense(path, 't3');

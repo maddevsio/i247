@@ -42,18 +42,19 @@ function terminalContext(runtime: OrcaRuntime, handle: string): OrcaContext | un
 
 async function callerReading(config: FactoryConfig) {
   const handle = process.env.ORCA_TERMINAL_HANDLE?.trim();
+  const session = process.env.T3CODE_THREAD_ID?.trim();
   const t3Terminal = process.env.TERM_PROGRAM === 't3code';
-  if (handle && !t3Terminal) {
+  if (session || t3Terminal) {
+    if (handle || process.env.ORCA_AGENT_SESSION_ID?.trim()) return;
+    const reading = await t3Read(config, { session });
+    return reading.authenticated ? reading : undefined;
+  }
+  if (handle) {
     const runtime = observeLocalOrca();
     const context = terminalContext(runtime, handle);
     return context && orcaRead(context);
   }
-  if (t3Terminal) {
-    const reading = await t3Read(config, {});
-    return reading.authenticated ? reading : undefined;
-  }
   const caller = resolveCaller();
-  if (caller.backend === 't3') return t3Read(config, { session: caller.sessionId });
   if (caller.backend !== 'orca') return;
   return orcaRead({ session: caller.sessionId, runtimeId: caller.runtimeId });
 }

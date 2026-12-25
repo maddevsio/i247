@@ -10,6 +10,7 @@ import * as github from '../../src/github/process.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
 import { observeOrcaModelCatalog } from '../../src/ade/orca/agent-inventory.js';
 import { readOrcaProviderUsage } from '../../src/ade/orca/provider-usage.js';
+import * as projection from '../../src/ade/t3/thread-projection.js';
 import { throttlePolicy } from '../fixtures/throttle-fixture.js';
 
 vi.mock('node:child_process', { spy: true });
@@ -119,6 +120,9 @@ it('requires Orca runtime identity and matching catalog evidence', async () => {
   await expect(readOrcaProviderUsage('controlled-orca')).resolves.toEqual({ rateLimits: {} });
   await expect(readOrcaProviderUsage('different-runtime')).rejects.toThrow('Orca account runtime changed');
   expect(observeOrcaModelCatalog('opencode')).toBeUndefined();
+  const reply = execute.getMockImplementation()!;
+  execute.mockImplementationOnce((...args) => ({ ...reply(...args), status: 2 }));
+  expect(observeOrcaModelCatalog('codex')).toBeUndefined();
 });
 
 it('keeps undated unattributed Orca data last known and empty usage unavailable', async () => {
@@ -157,4 +161,29 @@ it('keeps a failed quota read attributed to an authenticated T3 terminal', async
   vi.stubEnv('TERM_PROGRAM', 't3code');
   const terminal = await cli(sense);
   expect(terminal).toMatch(/ade: t3 \(auto-detected\)\n {2}Quota source unavailable/);
+});
+
+it('requires the authenticated T3 projection to match the inherited thread', async () => {
+  orca();
+  const request = t3().mockResolvedValue({ providers: [] });
+  const thread = vi.spyOn(projection, 'boundedThread');
+  const id = 'native-thread';
+  vi.stubEnv('T3CODE_THREAD_ID', id);
+  thread.mockResolvedValue({ projection: { thread: { id: 'different-thread' } } });
+  const ambiguous = 'Quota source: ambiguous';
+  expect(await cli(sense)).toContain(ambiguous);
+  expect(thread).toHaveBeenCalledOnce();
+  expect(thread.mock.calls[0][2]).toBe(id);
+  expect(request).toHaveBeenCalledOnce();
+
+  thread.mockClear().mockResolvedValue({ projection: { thread: { id } } });
+  for (const marker of ['ORCA_AGENT_SESSION_ID', 'ORCA_TERMINAL_HANDLE']) {
+    vi.stubEnv(marker, 'conflicting-orca-marker');
+    expect(await cli(sense)).toContain(ambiguous);
+    vi.stubEnv(marker, undefined);
+  }
+  expect(thread).not.toHaveBeenCalled();
+  request.mockRejectedValue(new Error('quota snapshot read failed after thread verification'));
+  expect(await cli(sense)).toMatch(/ade: t3 \(auto-detected\)\n {2}Quota source unavailable/);
+  expect(execute.mock.calls.some(([, args]) => args?.[0] === 'thread')).toBe(false);
 });
