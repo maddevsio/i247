@@ -155,12 +155,17 @@ it('prints external expired and unknown balances alongside available GitHub limi
   expect(output).toContain('GitHub REST 701/5000');
 });
 
-it('keeps a failed quota read attributed to an authenticated T3 terminal', async () => {
+it('uses the authenticated T3 terminal even when it inherits a stale thread ID or fails to read quota', async () => {
   orca();
-  t3().mockRejectedValue(new Error('quota snapshot read failed after authentication'));
+  const request = t3().mockResolvedValueOnce({ providers: [] })
+    .mockRejectedValue(new Error('quota snapshot read failed after authentication'));
+  const thread = vi.spyOn(projection, 'boundedThread').mockRejectedValue(new Error('stale thread'));
   vi.stubEnv('TERM_PROGRAM', 't3code');
-  const terminal = await cli(sense);
-  expect(terminal).toMatch(/ade: t3 \(auto-detected\)\n {2}Quota source unavailable/);
+  vi.stubEnv('T3CODE_THREAD_ID', 'stale-thread');
+  expect(await cli(sense)).toContain('ade: t3 (auto-detected)');
+  expect(await cli(sense)).toMatch(/ade: t3 \(auto-detected\)\n {2}Quota source unavailable/);
+  expect(thread).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledTimes(2);
 });
 
 it('requires the authenticated T3 projection to match the inherited thread', async () => {
