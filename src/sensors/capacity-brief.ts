@@ -1,13 +1,13 @@
-import { quotaWindowLabel } from '../capacity/render-capacity.js';
+import { quotaWindowLabel } from '../capacity/snapshot-display.js';
 import type { CapacitySnapshot } from '../capacity/schema.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
-import { projectedThrottle } from '../throttle/runtime.js';
+import { accountThresholds, projectedThrottle } from '../throttle/runtime.js';
 
 const isoMinuteEnd = 16;
 
 type Restriction = { provider?: string; roles?: string[]; windowMinutes: number; reset: string | null; action: string };
-type CapacityData = CapacitySnapshot & { capacityRestrictions?: Restriction[]; throttling?: Record<string, ThrottleStatus | undefined> };
+type CapacityData = CapacitySnapshot & { accountThresholds?: ReturnType<typeof accountThresholds>; capacityRestrictions?: Restriction[]; throttling?: Record<string, ThrottleStatus | undefined> };
 
 /** Read-only display policy for the acquired OpenCode quota. */
 export function roleCapacityRestrictions(config: FactoryConfig, snapshot: CapacitySnapshot): Restriction[] {

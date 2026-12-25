@@ -26,7 +26,7 @@ function currentQuota(quota: CapacitySnapshot['products'][number]['quota'], fres
   expireQuotaWindows(quota, now);
 }
 
-function expireQuotaWindows(quota: CapacitySnapshot['products'][number]['quota'], now: number) {
+export function expireQuotaWindows(quota: CapacitySnapshot['products'][number]['quota'], now: number) {
   for (const pool of quota.pools) {
     for (const window of pool.windows) {
       if (window.resets_at !== null && Date.parse(window.resets_at) <= now) {

@@ -49,9 +49,9 @@ it('reports the same exhausted OpenCode 7d observation to both roles and the due
       expect(report.sensors[0]).toMatchObject({ data: { ...snapshot,
         capacityRestrictions: [{ windowMinutes: 10080, reset: weeklyReset, action: 'notify' }] }, actNow: false, thresholds: [] });
       const output = renderSense(report);
-      expect(output).toContain('opencode ordinary quota restricted 5h 80% left open');
-      expect(output).toContain(`OpenCode 7d blocking window, reset ${weeklyReset}, policy action: notify (wait for reset or use a verified eligible alternative)`);
-      expect(output).toContain('kimi unknown (credentials_unavailable)');
+      expect(output).toContain('opencode · 5h 80% left');
+      expect(output).toContain(`notify · 7d 0% left, below`);
+      expect(output).toContain('kimi · credentials_unavailable');
       expect(output).not.toMatch(/credits|assignment blocked/);
     }
     const options = { driver: { send: (message: DigestMessage) => { sent.push(message); } }, now: () => throttleNow };
@@ -77,7 +77,7 @@ it('reports the same exhausted OpenCode 7d observation to both roles and the due
     expect(supplied.sensors).toEqual(bounded.sensors);
     expect(isolate).toHaveBeenCalledOnce();
     const full = renderSense(await sense(config, config.id, undefined, 'coordinator'));
-    expect(full).toContain('opencode ordinary quota restricted');
+    expect(full).toContain('opencode · 5h 80% left');
     expect(full).toContain('probe: count=1');
   } finally { close(); }
 });
@@ -89,7 +89,7 @@ it('uses current policy for the action and keeps missing reset and unavailable c
     config.capacity.throttle!.providers.opencode!.onThreshold = ['stop'];
     openCode.pools[0].windows[1].resets_at = null;
     const current = () => sense(config, config.id, 'capacity', 'coordinator');
-    expect(renderSense(await current())).toContain('OpenCode 7d blocking window, reset unknown, policy action: stop');
+    expect(renderSense(await current())).toContain('stop · 7d 0% left, below');
     snapshot.products[0].quota.pools[0].windows[0] = quotaWindow(10080, 100, weeklyReset);
     openCode.pools[0].windows[1] = quotaWindow(10080, 99, weeklyReset);
     expect((await current()).sensors[0].data).toMatchObject({ capacityRestrictions: [] });
@@ -100,10 +100,10 @@ it('uses current policy for the action and keeps missing reset and unavailable c
     const report = await current();
     expect(report.sensors[0].data).toMatchObject({ capacityRestrictions: [] });
     const output = renderSense(report);
-    expect(output).toContain('opencode unavailable (rate_limit_backoff)');
-    expect(output).toContain('quota observation: stale');
+    expect(output).toContain('rate_limit_backoff');
+    expect(output).toContain('last known');
     expect(output).not.toContain('blocking window');
     delete config.capacity.throttle;
-    expect(renderSense(await current())).toContain('opencode unavailable (rate_limit_backoff)');
+    expect(renderSense(await current())).toContain('rate_limit_backoff');
   } finally { close(); }
 });

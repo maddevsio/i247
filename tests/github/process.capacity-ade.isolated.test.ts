@@ -51,13 +51,14 @@ async function assertCapacitySense(path: string, ade: 'orca' | 't3') {
   const args = ['sense', '--sensor', 'capacity', '--config', path];
   await cli.runCli([...args, '--format', 'text'], value => output.push(value));
   await cli.runCli([...args, '--format', 'json'], value => output.push(value));
-  expect(output[0]).toContain(`capacity:\n  ade: ${ade}\n  codex `);
+  expect(output[0]).toContain(`capacity:\n  ade: ${ade} (auto-detected)\n  codex `);
+  expect(output[0]).not.toContain('act-now');
   const codexLines = output[0].split('\n').filter(line => line.startsWith('  codex '));
   expect(codexLines).toHaveLength(ade === 't3' ? 2 : 1);
-  expect(output[0]).toContain('  GitHub REST unknown · GraphQL unknown\nact-now=no\n');
+  expect(output[0]).toContain('  GitHub REST unknown · GraphQL unknown\n');
   if (ade === 't3') {
-    expect(codexLines[0]).toContain('codex [codex-first] available');
-    expect(codexLines[1]).toContain('codex [codex-second] available');
+    expect(codexLines[0]).toContain('codex [codex-first] · 7d 75% left');
+    expect(codexLines[1]).toContain('codex [codex-second] · 7d 75% left');
   }
   const report = capacitySenseReport.parse(JSON.parse(output[1]));
   expect(report.sensors[0]).toMatchObject({ id: 'capacity', status: 'observed', data: { ade } });
@@ -73,13 +74,12 @@ it('reads six Orca provider snapshots through the CLI with the host observation 
   const sessionId = 'controlled-orca-session';
   const runtimeId = 'controlled-orca-runtime';
   vi.stubEnv('ORCA_CLI_COMMAND', accountCli);
-  vi.stubEnv('ORCA_AGENT_SESSION_ID', sessionId);
-  vi.stubEnv('ORCA_TERMINAL_HANDLE', undefined);
-  vi.stubEnv('T3CODE_THREAD_ID', undefined);
+  orcaTerminalEnvironment();
   const status = { ok: true, result: { runtime: { state: 'ready', reachable: true, runtimeId },
     caller: { live: true, orcaSessionId: sessionId } } };
   execute.mockImplementation((_command, args) => {
-    const stdout = args?.[0] === 'status' ? JSON.stringify(status) : '';
+    const terminal = { ok: true, result: { terminal: { handle: 'controlled-terminal', connected: true, executionHostId: 'local' } } };
+    const stdout = args?.[0] === 'status' ? JSON.stringify(status) : JSON.stringify(terminal);
     return { status: 0, stdout, stderr: '', pid: 1, output: [], signal: null };
   });
   const reading = { status: 'ok', updatedAt: observedAt, weekly: { usedPercent: 75.5, windowMinutes: 10080, resetsAt: null } };
@@ -124,8 +124,21 @@ it('reads six Orca provider snapshots through the CLI with the host observation 
     expect(row.quota.observed_at).toBe(new Date(observedAt).toISOString());
     expect(row.quota.pools[0].windows.every(window => window.remaining_percent === 24.5)).toBe(true);
   }
-  assertOrcaCandidates(snapshot, sessionId, observedAt);
+  assertOrcaTerminal(snapshot, sessionId, observedAt);
 });
+
+function orcaTerminalEnvironment() {
+  vi.stubEnv('ORCA_AGENT_SESSION_ID', undefined);
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', 'controlled-terminal');
+  vi.stubEnv('TERM_PROGRAM', undefined);
+  vi.stubEnv('T3CODE_THREAD_ID', undefined);
+}
+
+function assertOrcaTerminal(snapshot: z.infer<typeof capacityResultSchema>, sessionId: string, observedAt: number) {
+  expect(execute.mock.calls.some(([, args]) => args?.join(' ') === 'terminal show --terminal controlled-terminal --environment local --json')).toBe(true);
+  expect(snapshot.caller_session).toBeUndefined();
+  assertOrcaCandidates({ ...snapshot, caller_session: sessionId }, sessionId, observedAt);
+}
 
 function assertOrcaCandidates(snapshot: z.infer<typeof capacityResultSchema>, sessionId: string, observedAt: number) {
   const binding = bindings.resolveBinding(config, 'coordinator');
@@ -185,6 +198,7 @@ it('requests only T3 usage refresh for the exact instance and reads the resultin
   vi.stubEnv('ORCA_AGENT_SESSION_ID', undefined);
   vi.stubEnv('ORCA_TERMINAL_HANDLE', undefined);
   vi.stubEnv('T3CODE_THREAD_ID', id);
+  vi.stubEnv('TERM_PROGRAM', undefined);
   execute.mockReturnValue({ status: 0, stdout: JSON.stringify({ thread: { threadId: id, archived: false } }),
     stderr: '', pid: 1, output: [], signal: null });
   vi.spyOn(transport, 'discoverT3Reader').mockResolvedValue({
@@ -219,8 +233,8 @@ it('requests only T3 usage refresh for the exact instance and reads the resultin
     ...provider, usageLimits: provider.usageLimits && { ...provider.usageLimits, checkedAt: previous },
   })) };
   const request = vi.spyOn(rpc, 't3OrchestrationRequest').mockResolvedValueOnce(earlier)
-    .mockResolvedValueOnce({ providers: [] }).mockResolvedValueOnce(snapshotReply)
-    .mockResolvedValueOnce({ providers: [] }).mockResolvedValueOnce(snapshotReply);
+    .mockResolvedValueOnce(earlier).mockResolvedValueOnce({ providers: [] }).mockResolvedValueOnce(snapshotReply)
+    .mockResolvedValueOnce(snapshotReply).mockResolvedValueOnce({ providers: [] }).mockResolvedValue(snapshotReply);
   const path = join(directory, 't3.yaml');
   writeFileSync(path, stringify(config));
   const args = ['capacity', '--config', path, '--role', 'coordinator', '--session', 'reader', '--format', 'json'];
@@ -232,14 +246,26 @@ it('requests only T3 usage refresh for the exact instance and reads the resultin
   expect(ordinary.products[0].quota.observed_at).toBe(previous);
   expect(unchanged.products[0].quota.observed_at).toBe(checkedAt);
   assertT3Matrix(refreshed, checkedAt);
-  request.mockResolvedValue(snapshotReply);
-  await assertCapacitySense(path, 't3');
+  expect(refreshed.refresh?.some(row => row.advanced)).toBe(true);
+  expect(unchanged.refresh?.some(row => row.advanced)).toBe(false);
+  await assertT3Terminal(path);
 });
+
+async function assertT3Terminal(path: string) {
+  await assertCapacitySense(path, 't3');
+  execute.mockClear();
+  vi.stubEnv('TERM_PROGRAM', 't3code');
+  vi.stubEnv('T3CODE_THREAD_ID', undefined);
+  await assertCapacitySense(path, 't3');
+  expect(execute.mock.calls.some(([, args]) => args?.[0] === 'thread')).toBe(false);
+}
 
 function assertT3Requests(requests: Parameters<typeof rpc.t3OrchestrationRequest>[2][]) {
   expect(requests).toEqual([
     { tag: 'server.getConfig', payload: {} },
+    { tag: 'server.getConfig', payload: {} },
     { tag: 'server.refreshProviders', payload: { instanceId: 'codex-second', limitsOnly: true, fresh: true } },
+    { tag: 'server.getConfig', payload: {} },
     { tag: 'server.getConfig', payload: {} },
     { tag: 'server.refreshProviders', payload: { instanceId: 'codex-second', limitsOnly: true, fresh: true } },
     { tag: 'server.getConfig', payload: {} },

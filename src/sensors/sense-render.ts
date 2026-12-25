@@ -3,7 +3,8 @@ import { boardBrief } from './board-summary.js';
 import { hostLoadBrief } from './host-load.js';
 import { flowBrief } from './flow.js';
 import { durationBrief } from './duration-brief.js';
-import { capacityBrief } from './capacity-brief.js';
+import { snapshotLines } from '../capacity/snapshot-display.js';
+import type { capacityBrief } from './capacity-brief.js';
 import { timingBrief } from './timing-summary.js';
 import type { localFindingsSensor } from './local-findings.js';
 import { renderScheduleHealth } from '../schedules/schedule-health.js';
@@ -57,7 +58,7 @@ function numericSensorLine(sensor: SenseReport['sensors'][number], language: str
   const actNow = actNowLabel(sensor.actNow);
   if (sensor.id === 'capacity') {
     const data = sensor.data as Parameters<typeof capacityBrief>[0];
-    return `capacity:\n  ade: ${data.ade ?? 'unknown'}\n  ${capacityBrief(data, '\n  ')}\nact-now=${actNow}\n`;
+    return `capacity:\n  ${snapshotLines(data, data.accountThresholds).join('\n  ')}\n`;
   }
   if (sensor.id === 'conflicts') {
     const brief = conflictsBrief(sensor.data, language);

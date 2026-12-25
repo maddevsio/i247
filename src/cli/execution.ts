@@ -1,6 +1,7 @@
 import { authorize } from '../config/authorization.js';
+import { quotaSelectors, validateCapacityOptions } from '../capacity/source-selection.js';
 import { capacitySnapshot } from '../capacity/capacity.js';
-import { throttleCapacity } from '../throttle/runtime.js';
+import { accountThresholds, throttleCapacity } from '../throttle/runtime.js';
 import { loadConfig } from '../config/file.js';
 import * as cliOutput from './render-cli.js';
 import * as occupancy from '../ci/occupancy.js';
@@ -17,9 +18,10 @@ export function showCliCapacity(context: CliContext) {
   const config = loadConfig(values.config);
   authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
   const instanceId = values['instance-id'];
-  if (instanceId && !values.refresh) throw new VerbRefusal('--instance-id requires --refresh');
-  const observation = values.refresh ? capacitySnapshot(config, values.project, { instanceId }) : throttleCapacity(config, values.project);
-  return observation.then(snapshot => { const result = { ...snapshot, ci_occupancy: occupancy.ciOccupancyReport(config, values.project) }; output(result, () => cliOutput.renderCapacity(result)); });
+  const options = { ade: quotaSelectors.ade.parse(values.ade), native: values.native, refresh: values.refresh, instanceId };
+  validateCapacityOptions(options);
+  const observation = Object.values(options).some(Boolean) ? capacitySnapshot(config, values.project, options) : throttleCapacity(config, values.project);
+  return observation.then(snapshot => { const result = { ...snapshot, ci_occupancy: occupancy.ciOccupancyReport(config, values.project) }; output(result, () => cliOutput.renderCapacity({ ...result, accountThresholds: accountThresholds(config, snapshot) })); });
 
 }
 

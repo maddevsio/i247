@@ -23,15 +23,18 @@ const provider = z.object({
   enabled: z.boolean(),
   installed: z.boolean(),
   availability: z.enum(['available', 'unavailable']).optional(),
+  auth: z.object({ status: z.enum(['authenticated', 'unauthenticated', 'unknown']) }).optional(),
+  models: z.array(z.object({ slug: id })).optional().catch(undefined),
+  catalogDigest: id.optional(),
   usageLimits: z.object({
-    checkedAt: z.iso.datetime(),
+    checkedAt: z.iso.datetime().nullish().catch(undefined),
     windows: z.array(z.unknown()).transform(rows => rows.flatMap(row => {
       const parsed = usageWindow.safeParse(row);
       return parsed.success ? [parsed.data] : [];
     })),
     needsUsageAccess: z.literal(true).optional(),
     unavailable: z.object({ reason: z.enum(['unsupported', 'probeFailed']) }).optional(),
-  }).optional(),
+  }).optional().catch(undefined),
 });
 
 const config = z.object({ providers: z.array(z.unknown()) });
@@ -39,17 +42,14 @@ const caller = z.object({ projection: z.object({ thread: z.object({
   id, archivedAt: z.iso.datetime().nullish(), deletedAt: z.iso.datetime().nullish(),
 }) }) });
 
-export async function readT3ProviderUsage(threadId: string, environmentId: string | undefined,
+export async function readT3ProviderUsage(threadId: string | undefined, environmentId: string | undefined,
   refresh?: { instanceId?: string }) {
   const { home, origin, descriptor } = await discoverT3Reader();
   if (environmentId && environmentId !== descriptor.environmentId) {
     throw t3Refusal('UNAVAILABLE', 'provider usage environment does not match the configured T3 environment');
   }
   return withT3Session(home, async token => {
-    const thread = caller.parse(await boundedThread(origin, token, threadId)).projection.thread;
-    if (thread.id !== threadId || thread.archivedAt || thread.deletedAt) {
-      throw t3Refusal('THREAD_NOT_FOUND', 'provider usage caller is unavailable on this T3 environment');
-    }
+    if (threadId) await verifyThread(origin, token, threadId);
     if (refresh) await t3OrchestrationRequest(origin, token, {
       tag: 'server.refreshProviders', payload: { ...refresh, limitsOnly: true, fresh: true },
     });
@@ -60,4 +60,11 @@ export async function readT3ProviderUsage(threadId: string, environmentId: strin
     });
     return { environmentId: descriptor.environmentId, providers };
   }, refresh ? ['read', 'operate'] : 'read');
+}
+
+async function verifyThread(origin: URL, token: string, threadId: string) {
+  const thread = caller.parse(await boundedThread(origin, token, threadId)).projection.thread;
+  if (thread.id !== threadId || thread.archivedAt || thread.deletedAt) {
+    throw t3Refusal('THREAD_NOT_FOUND', 'provider usage caller is unavailable on this T3 environment');
+  }
 }

@@ -8,7 +8,7 @@ function profileQuota(snapshot: CapacitySnapshot, profile: { provider: string; m
   if (snapshot.source !== 'ade') return snapshot.products.find(row => row.product === profile.provider);
   const matches = snapshot.products.filter(row => snapshot.ade === 't3' ? row.scope?.account === profile.provider
     : localOrca && snapshot.ade === 'orca' && !Object.keys(profile.options ?? {}).length && row.product === profile.provider
-      && row.scope?.host === 'local' && row.scope.selected_for_launch === true);
+      && row.scope?.selected_for_launch === true);
   if (matches.length !== 1) return undefined;
   const [row] = matches;
   const pools = row.quota.pools.map(pool => ({
@@ -33,16 +33,26 @@ function appliesToModel(row: Product, window: Window, model: string) {
 export function adeQuotaBinding(snapshot: CapacitySnapshot, row: Product) {
   const applicability = row.quota.pools.flatMap(pool => pool.windows
     .map(({ label, group, model_ids }) => JSON.stringify([label, group, model_ids?.toSorted()]))).toSorted();
-  return 'ade:' + createHash('sha256').update(JSON.stringify([snapshot.ade, row.scope, applicability])).digest('hex');
+  const scope = row.scope && { host: row.scope.host, account: row.scope.account, selected_for_launch: row.scope.selected_for_launch };
+  return 'ade:' + createHash('sha256').update(JSON.stringify([snapshot.ade, scope, applicability])).digest('hex');
+}
+
+export function roleProfileObservation(config: FactoryConfig, role: string, snapshot: CapacitySnapshot,
+  profile: { provider: string; model: string; options?: Record<string, unknown> }, diagnostic = false) {
+  if (snapshot.source === 'ade') {
+    const bound = resolveBinding(config, role).session;
+    if (bound && (bound.backend !== snapshot.ade || bound.backend === 'orca' && !diagnostic)) return;
+  }
+  return profileQuota(snapshot, profile, diagnostic || nativeOrcaParent(config, role, snapshot));
 }
 
 export function roleProfileQuota(config: FactoryConfig, role: string, snapshot: CapacitySnapshot,
   profile: { provider: string; model: string; options?: Record<string, unknown> }) {
-  if (snapshot.source === 'ade') {
-    const bound = resolveBinding(config, role);
-    if (bound.session && (bound.session.backend !== snapshot.ade || bound.session.backend === 'orca')) return;
-  }
-  return profileQuota(snapshot, profile, nativeOrcaParent(config, role, snapshot));
+  const row = roleProfileObservation(config, role, snapshot, profile);
+  if (row?.account_status === 'unauthenticated') return;
+  if (snapshot.ade === 't3' && row?.account_status !== undefined && row.account_status !== 'authenticated') return;
+  if (row?.catalog && !row.catalog.models.includes(profile.model)) return;
+  return row;
 }
 
 function nativeOrcaParent(config: FactoryConfig, role: string, snapshot: CapacitySnapshot | undefined) {

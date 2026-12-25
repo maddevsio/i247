@@ -1,3 +1,5 @@
+import { capacitySnapshot } from '../capacity/capacity.js';
+import type { CapacityOptions } from '../capacity/source-selection.js';
 import { withReadOnlyCapacity } from '../capacity/observation-mode.js';
 import { measureSensor, type SensorDiagnostic } from './sensor-diagnostics.js';
 import type { WorkerBoard } from './thread-observation/current-roster.js';
@@ -13,6 +15,7 @@ import { defaultSensorTimeoutMs, sensorConfigSchema, teamAdviceSettings, type Se
 import { evaluateTeamAdvice } from './team-advice.js';
 import type { boardSensor } from './board-summary.js';
 import { threadObservationSensor } from './thread-observation/sensor.js';
+import { accountThresholds } from '../throttle/runtime.js';
 import { roleCapacityRestrictions } from './capacity-brief.js';
 
 import { cliCommand, nodeEnvironment } from '../runtime/cli-command.js';
@@ -22,7 +25,7 @@ type AdviceSnapshots = Omit<Parameters<typeof evaluateTeamAdvice>[0], 'config' |
 type AdviceResult = ReturnType<typeof evaluateTeamAdvice>;
 type Acquisition = ({ shared: true; inline?: true; bounded?: never; workerBoard?: WorkerBoard | null }
   | { bounded: true; shared?: never; inline?: never }
-  | { inline: true; shared?: never; bounded?: never }) & { queueDeadline?: number; diagnostics?: (entry: SensorDiagnostic) => void; signal?: AbortSignal; readOnly?: boolean };
+  | { inline: true; shared?: never; bounded?: never }) & { queueDeadline?: number; diagnostics?: (entry: SensorDiagnostic) => void; signal?: AbortSignal; readOnly?: boolean; capacity?: CapacityOptions };
 
 /** Compose once from the caller's acquired cycle; absent snapshots never trigger retrieval. */
 export function augmentSenseReport<T extends object>(config: FactoryConfig, report: T, snapshots?: AdviceSnapshots, role?: string): T & { teamAdvice?: AdviceResult } {
@@ -83,9 +86,8 @@ function threadAcquisition(id: string, acquisition?: Acquisition, role?: string)
 
 function readObservation(config: FactoryConfig, project: string, id: string, settings: SensorConfig, targeted: boolean,
   role: string | undefined, acquisition: Acquisition | undefined, cost: ReturnType<typeof measureSensor>['cost']) {
-  if (id === 'capacity' && acquisition?.readOnly && (settings.command || config.capacitySource)) {
-    throw new VerbRefusal('Sensor capacity has no trusted read-only preview path');
-  }
+  if (acquisition?.capacity) return capacityObservation(config, project, settings, acquisition);
+  if (id === 'capacity' && acquisition?.readOnly) rejectUntrustedCapacity(config, settings);
   const { useWorker, rawShared } = observationWorker(settings, targeted, acquisition);
   const thread = threadAcquisition(id, acquisition, role);
   if (useWorker) return sensorProcess(config, project, id, rawShared, thread.board, role, { onCost: cost, signal: acquisition?.signal, readOnly: acquisition?.readOnly });
@@ -93,6 +95,19 @@ function readObservation(config: FactoryConfig, project: string, id: string, set
   if (thread.inline) return threadObservationSensor(config, project, thread.board, thread.deadline, role);
   const read = () => builtinSensors[id as keyof typeof builtinSensors].read(config, project);
   return acquisition?.readOnly ? withReadOnlyCapacity(read) : read();
+}
+
+function rejectUntrustedCapacity(config: FactoryConfig, settings: SensorConfig) {
+  if (settings.command || config.capacitySource) throw new VerbRefusal('Sensor capacity has no trusted read-only preview path');
+}
+
+function capacityObservation(config: FactoryConfig, project: string, settings: SensorConfig, acquisition: Acquisition) {
+  const options = acquisition.capacity!;
+  if (settings.command && !options.ade && !options.native) {
+    throw new VerbRefusal('Usage refresh requires a built-in capacity sensor or an explicit quota source');
+  }
+  const read = () => capacitySnapshot(config, project, options);
+  return acquisition.readOnly ? withReadOnlyCapacity(read) : read();
 }
 
 /** One observation per selected sensor; no schedules, writes or inferred missing values. */
@@ -105,7 +120,7 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
   const sensors = await Promise.all(selected.map(async ([id, settings]) => {
     const builtin = Object.hasOwn(builtinSensors, id) ? builtinSensors[id as keyof typeof builtinSensors] : undefined;
     if (!settings.command && !builtin) throw new VerbRefusal(`Sensor ${id} requires a command`);
-    const schema = settings.command ? commandOutput : builtin!.schema;
+    const schema = observationSchema(settings, builtin, acquisition);
     const timeout = settings.timeoutMs ?? defaultSensorTimeoutMs;
     const measurement = measureSensor(acquisition?.diagnostics, Boolean(settings.command), Boolean(config.githubReadiness?.ciSource));
     const explicit = Boolean(sensor && !acquisition?.bounded);
@@ -124,11 +139,15 @@ async function observeSense(config: FactoryConfig, project: string, sensor?: str
   return { version: 1, kind: 'sense', project, observedAt: new Date().toISOString(), sensors };
 }
 
+function observationSchema(settings: SensorConfig, builtin: (typeof builtinSensors)[keyof typeof builtinSensors] | undefined, acquisition?: Acquisition) {
+  return settings.command && !acquisition?.capacity ? commandOutput : builtin!.schema;
+}
+
 type AcquiredReport = Awaited<ReturnType<typeof observeSense>>;
 
 /** Recover only owning projections retained in this report; custom or absent collectors remain unknown. */
 export function senseSnapshots(config: FactoryConfig, report: AcquiredReport, core: AdviceSnapshots['core'], now: number): AdviceSnapshots {
-  const observed = (id: string) => !config.sensors?.[id]?.command
+  const observed = (id: string) => (!config.sensors?.[id]?.command || id === 'capacity' && report.sensors.some(sensor => sensor.id === id && sensor.data && 'source_selection' in sensor.data && sensor.data.source_selection === 'explicit'))
     ? report.sensors.find(sensor => sensor.id === id && sensor.status === 'observed')?.data : undefined;
   const board = (observed('board') as ReturnType<typeof boardSensor.read> | undefined)?.snapshot ?? null;
   const threads = observed('thread-observation') as Awaited<ReturnType<typeof threadObservationSensor>> | undefined;
@@ -170,7 +189,7 @@ export async function sense(config: FactoryConfig, project: string, sensor?: str
   const { capacity } = snapshots;
   if (supplied || acquisition?.shared || !capacity || (!capacity.products.length && !capacity.reason)) return result;
   const capacityRestrictions = roleCapacityRestrictions(config, capacity);
-  const data = builtinSensors.capacity.schema.parse({ ...capacity, capacityRestrictions });
+  const data = builtinSensors.capacity.schema.parse({ ...capacity, capacityRestrictions, accountThresholds: accountThresholds(config, capacity) });
   const sensors = result.sensors.map(sensor => sensor.id === 'capacity' ? { ...sensor, data } : sensor);
   return { ...result, sensors };
 }

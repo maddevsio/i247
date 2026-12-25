@@ -21,5 +21,5 @@ export function withThrottleCommand<T>(context: CliContext, operation: () => T |
 function directCapacity({ values }: CliContext, config: ReturnType<typeof loadConfig>) {
   if (!values.role || !values.session) throw new VerbRefusal('capacity requires role and session');
   authorize(config, { role: values.role, sessionId: values.session }, 'capacity.snapshot');
-  return values.refresh || values['instance-id'];
+  return values.refresh || values['instance-id'] || values.ade || values.native;
 }
