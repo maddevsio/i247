@@ -42,13 +42,16 @@ function t3() {
   return vi.spyOn(rpc, 't3OrchestrationRequest');
 }
 
-function orca() {
+function orca(models: string[] = []) {
   const accountCli = join(directory, 'orca-ide');
   const response = JSON.stringify({ ok: true, result: { rateLimits: {} } });
   writeFileSync(accountCli, `#!/bin/sh\n[ "$*" = "account list --json" ] || exit 2\nprintf '%s\\n' '${response}'\n`, { mode: 0o700 });
+  const responses = {
+    status: { ok: true, result: { runtime: { state: 'ready', reachable: true, runtimeId: 'controlled-orca' } } },
+    agent: { ok: true, result: { agent: 'codex', origin: 'cli', models: models.map(id => ({ id })) } },
+  };
   execute.mockImplementation((_command, args) => {
-    const stdout = args?.[0] === 'status'
-      ? JSON.stringify({ ok: true, result: { runtime: { state: 'ready', reachable: true, runtimeId: 'controlled-orca' } } }) : '';
+    const stdout = JSON.stringify(responses[args?.[0] as keyof typeof responses] ?? null);
     return { status: 0, stdout, stderr: '', pid: 1, output: [], signal: null };
   });
 }
@@ -120,7 +123,9 @@ it('keeps T3 account and catalog evidence independent of a usage-only refresh', 
 });
 
 it('keeps Orca account inventory and per-account refresh results distinct', async () => {
-  orca();
+  orca(['codex-model']);
+  config.profiles = { work: { provider: 'codex', model: 'codex-model' } };
+  configureRoles();
   const now = Date.now();
   const old = now - config.policy.capacityFreshMs - 1000;
   const reading = (updatedAt: number, usedPercent: number) => ({
@@ -148,6 +153,8 @@ fi
   const output = await cli([...sense, '--ade', 'orca', '--refresh']);
   expect(output).toMatch(/codex \[Work\] · selected · 7d 28% left · snapshot 0 s ago · refreshed\n {2}codex \[personal\] · 7d 79% left · last known/);
   expect(output).toContain('codex [backup] · quota unavailable for this account');
+  const profile = await cli(['config', 'check', '--bindings', '--ade', 'orca']);
+  expect(profile).toMatch(/Account: Work · signed in\n {2}Model: codex-model · found in ADE catalog[^\n]*\n {2}Quota: 7d 28% left/);
 });
 
 function configureRoles() {
