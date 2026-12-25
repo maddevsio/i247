@@ -1,19 +1,13 @@
-Source SHA: [`242e99e`](https://github.com/maddevsio/i247/commit/242e99e4b6745d47fa3d9ee35106542829475a2f)
-Integration SHA: [`242e99e`](https://github.com/maddevsio/i247/commit/242e99e4b6745d47fa3d9ee35106542829475a2f)
+Source SHA: [`1e707bc`](https://github.com/maddevsio/i247/commit/1e707bcab2ffeab2c5a19620e660d23b6e65af96)
+Integration SHA: [`1e707bc`](https://github.com/maddevsio/i247/commit/1e707bcab2ffeab2c5a19620e660d23b6e65af96)
 
 ## Changes
 
-- Handle blank separators in paginated release CI reads ([PR #1087](https://github.com/maddevsio/i247/pull/1087), [issue #1086](https://github.com/maddevsio/i247/issues/1086), [`242e99e`](https://github.com/maddevsio/i247/commit/242e99e4b6745d47fa3d9ee35106542829475a2f))
-- Adopt GitHub App config and remove obsolete installation guidance ([PR #1083](https://github.com/maddevsio/i247/pull/1083), [issue #1082](https://github.com/maddevsio/i247/issues/1082), [`aa4553b`](https://github.com/maddevsio/i247/commit/aa4553b90b318e7a788a96de1e395f1cda6ad901))
-- Support opt-in repository-scoped GitHub App identity ([PR #1080](https://github.com/maddevsio/i247/pull/1080), [issue #1077](https://github.com/maddevsio/i247/issues/1077), [`90b542d`](https://github.com/maddevsio/i247/commit/90b542dbefc4244420a35dc722f0ac71922aafe3))
-- Recover the schedule loop after runtime activation ([PR #1079](https://github.com/maddevsio/i247/pull/1079), [issue #1075](https://github.com/maddevsio/i247/issues/1075), [`b495155`](https://github.com/maddevsio/i247/commit/b495155e8e1aea46ede39e78649dcf04d165d646))
-- Generate release notes from merged pull requests ([PR #1078](https://github.com/maddevsio/i247/pull/1078), [issue #1076](https://github.com/maddevsio/i247/issues/1076), [`15abe9a`](https://github.com/maddevsio/i247/commit/15abe9ad2a3a7f80e292aa4b6e30b786cfe1be07))
+- Bump package version to 0.2.2 ([PR #1213](https://github.com/maddevsio/i247/pull/1213), [issue #1211](https://github.com/maddevsio/i247/issues/1211), [`1e707bc`](https://github.com/maddevsio/i247/commit/1e707bcab2ffeab2c5a19620e660d23b6e65af96))
+- Read provider quotas from terminals and explicit sources ([PR #1210](https://github.com/maddevsio/i247/pull/1210), [issue #1209](https://github.com/maddevsio/i247/issues/1209), [`a2a1cab`](https://github.com/maddevsio/i247/commit/a2a1cab914c17ea443d16f7fb2a5c73338275e76))
+- Read provider quota from verified ADE snapshots ([PR #1208](https://github.com/maddevsio/i247/pull/1208), [issue #1202](https://github.com/maddevsio/i247/issues/1202), [`11bf2dc`](https://github.com/maddevsio/i247/commit/11bf2dcc892dee91cc54101975eca93024bb7e40))
+- Resolve the registered Orca supervisor contact in startup and briefing ([PR #1207](https://github.com/maddevsio/i247/pull/1207), [issue #1201](https://github.com/maddevsio/i247/issues/1201), [`1d8e3a7`](https://github.com/maddevsio/i247/commit/1d8e3a73a5c5b280421942a56509347fc5fa0b28))
+- Summarize first delivery in unconfigured hello ([PR #1206](https://github.com/maddevsio/i247/pull/1206), [issue #1203](https://github.com/maddevsio/i247/issues/1203), [`f80c6bb`](https://github.com/maddevsio/i247/commit/f80c6bb86490744b4e846f97c5c3d8962c044543))
+- Default scheduling command to portable auto ([PR #1205](https://github.com/maddevsio/i247/pull/1205), [issue #1204](https://github.com/maddevsio/i247/issues/1204), [`aece983`](https://github.com/maddevsio/i247/commit/aece9831b9be110a9b101f89bece0cb67fa2866e))
 
-## Incompatible changes and migration
-
-- GitHub App authentication is opt-in. If you continue to use gh, no migration is required. Before switching the writer for a resource to an App, finish or reconcile outstanding publications on that resource using the previous GitHub identity. Then enable the App. Completed publication history remains readable. When adopting the new `github` block, move the full `githubReadiness` block to `github.readiness`, including `trustedApprovers` and any `bodyWriter` settings.
-
-- After updating, restart any scheduler loop started before this fix once through its stable launcher or supervisor. Verify that the replacement reports the new runtime SHA and completes a successful pass in `i247 schedule status`.
-- Rename `HARNESS_RUNTIME` to `I247_RUNTIME` in launch environments and `harnessSmoke` to `runtimeSmoke` in YAML. Keep the existing runtime directory and pointers. Replace `i247 harness-install` with `i247 install-from-source` and `i247 harness-rollback` with `i247 rollback`.
-
-Thanks to @i247-automation[bot], @blitz-1306, @puzanov for contributing to this release!
+Thanks to @blitz-1306, @puzanov, @i247-automation[bot] for contributing to this release!
