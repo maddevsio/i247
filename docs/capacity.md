@@ -30,20 +30,23 @@ credits per account. A scheduled quota-window reset is separate from the bank.
 The report labels retained credit and reset facts as last known. A fresh,
 matched throttling decision can show credit continuation or a planned reset.
 
-T3 Code 0.1.17's installed `ServerProviderUsageLimits` contract in
-`server.getConfig` exposes `resetCredits.availableCount`, its next expiry,
-and optional reset choices with expiries. Codex supplies the next expiry
-when known. Claude can supply grouped expiry choices. The contract has no
-usage-credit balance or availability flag. See the
+T3 Code 0.1.17's installed `ServerProviderUsageLimits` includes a reset
+bank but can advance `checkedAt` on a live window update that retains the
+previous bank. `server.getConfig` has no bank-specific observation time or
+usage-credit balance. Both fields stay unknown in i247. See the
 [T3 usage guide](https://github.com/pingdotgg/t3code/blob/7d83e0cad934/docs/user/usage.md).
 
 Orca 1.4.318's installed `account list --json` forwards the `accounts.list`
-rate-limit snapshot, including active and inactive account readings. Codex
-`extraUsage` with unit `credits` supplies availability, unlimited status,
-and balance. Unlimited records can use zero as a placeholder for balance.
-Codex and Claude `rateLimitResetCredits` supply the bank count and known
-expiries. Missing or unusable fields stay unknown. An ADE read does not
-query the native collectors to fill gaps.
+rate-limit snapshot, including active and inactive account readings. Direct
+Codex readings supply usage credits through `extraUsage` with unit `credits`
+and a reset bank through `rateLimitResetCredits`. Unlimited records can use
+zero as a placeholder for balance. A live-session merge can update windows
+without updating these facts. Claude's bank can also come from a separate
+grant cache, and the response does not establish the bank's observation time.
+Only direct, attributed Codex readings supply recovery facts. An expired bank
+entry contradicts a current availability summary and leaves the bank unknown,
+including when other observed expiries are in the future. Valid quota windows
+remain usable. An ADE read does not query native collectors to fill gaps.
 
 ## Native collectors
 

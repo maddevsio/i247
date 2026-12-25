@@ -125,20 +125,28 @@ function orcaQuota(reading: OrcaReading, attributed?: Product['product']) {
 type OrcaReading = NonNullable<Awaited<ReturnType<typeof readOrcaProviderUsage>>['rateLimits']['codex']>;
 
 function orcaRecovery(reading: OrcaReading, product: Product['product'] | undefined) {
-  const extra = product === 'codex' ? reading.extraUsage : undefined;
-  const bank = product === 'codex' || product === 'claude' ? reading.rateLimitResetCredits : undefined;
-  const expiries = bank?.credits?.flatMap(credit => credit.status === 'available' && credit.expiresAt != null
-    ? [new Date(credit.expiresAt).toISOString()] : []) ?? [];
+  // Orca's direct Codex usage fetch stamps the response. A live-session
+  // merge can instead advance updatedAt independently of the recovery facts.
+  // Claude's grant cache also has no bank observation time in account list.
+  if (product !== 'codex' || reading.usageMetadata?.source !== undefined) return;
+  const extra = reading.extraUsage;
   return {
     credits: extra && { has_credits: extra.enabled, unlimited: extra.unlimited ?? null,
       balance: extra.unlimited ? null : extra.balance ?? null },
-    resets: bank && { available_count: bank.availableCount, expires_at: resetExpiries(expiries, iso(bank.nextExpiresAt ?? null)) },
+    resets: orcaResetBank(reading.rateLimitResetCredits),
   };
 }
 
-function resetExpiries(expiries: string[], next?: string | null) {
-  if (!next || expiries.includes(next)) return expiries.sort();
-  return [next, ...expiries].sort().slice(0, quotaResetExpiryLimit);
+function orcaResetBank(bank: OrcaReading['rateLimitResetCredits']) {
+  if (!bank) return;
+  const expiries = bank.credits?.flatMap(credit => credit.status === 'available' && credit.expiresAt != null
+    ? [credit.expiresAt] : []) ?? [];
+  const next = bank.nextExpiresAt;
+  if (next != null && !expiries.includes(next)) expiries.push(next);
+  const now = Date.now();
+  if (expiries.some(expiry => expiry <= now)) return;
+  return { available_count: bank.availableCount, expires_at: expiries.sort((a, b) => a - b)
+    .slice(0, quotaResetExpiryLimit).map(expiry => new Date(expiry).toISOString()) };
 }
 
 function orcaPools(reading: OrcaReading) {
@@ -210,11 +218,8 @@ function t3Product(product: Product['product'], host: string, provider: T3Provid
     ...window(entry.usedPercent, entry.windowDurationMins || durations[entry.kind], entry.resetsAt ?? null, entry.label, entry.modelIds),
     ...(entry.providerIds && { provider_ids: entry.providerIds }),
   }));
-  const usable = !limits.unavailable && !limits.needsUsageAccess;
-  const bank = usable && limits.checkedAt && account === 'authenticated' ? limits.resetCredits : undefined;
-  const resets = bank ? { available_count: bank.availableCount,
-    expires_at: resetExpiries(bank.options?.flatMap(option => option.availableCount > 0 && option.expiresAt ? [option.expiresAt] : []) ?? [], bank.nextExpiresAt) } : undefined;
-  return { ...row, quota: quota('t3.provider_snapshot', limits.checkedAt ?? null, windows, usable, { resets }) };
+  return { ...row, quota: quota('t3.provider_snapshot', limits.checkedAt ?? null, windows,
+    !limits.unavailable && !limits.needsUsageAccess) };
 }
 
 function t3QuotaUnavailable(provider: T3Provider) {

@@ -1,5 +1,4 @@
 import { percentScale } from '../../model/percent.js';
-import { quotaResetExpiryLimit } from '../../capacity/schema.js';
 import { z } from 'zod';
 import { t3OrchestrationRequest } from './orchestration-rpc.js';
 import { withT3Session } from './read-session.js';
@@ -33,15 +32,7 @@ const provider = z.object({
       const parsed = usageWindow.safeParse(row);
       return parsed.success ? [parsed.data] : [];
     })),
-    // T3 ServerProviderUsageLimits carries reset credits separately from windows.
-    resetCredits: z.object({
-      availableCount: z.int().nonnegative(),
-      nextExpiresAt: z.iso.datetime().optional().catch(undefined),
-      options: z.array(z.object({
-        availableCount: z.int().nonnegative(),
-        expiresAt: z.iso.datetime().optional(),
-      })).max(quotaResetExpiryLimit).optional().catch(undefined),
-    }).nullish().catch(undefined),
+    // Live window updates can renew checkedAt while retaining the previous reset bank.
     needsUsageAccess: z.literal(true).optional(),
     unavailable: z.object({ reason: z.enum(['unsupported', 'probeFailed']) }).optional(),
   }).optional().catch(undefined),

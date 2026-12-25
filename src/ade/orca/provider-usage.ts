@@ -39,6 +39,7 @@ const reading = z.object({
       .max(quotaResetExpiryLimit).optional().catch(undefined),
   }).nullish().catch(undefined),
   usageMetadata: z.object({
+    source: z.unknown().optional(),
     readingAccount: z.object({
       accountId: z.string().nullable(), runtime: z.enum(['host', 'wsl']), wslDistro: z.string().nullable(),
     }).optional(),
