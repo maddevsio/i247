@@ -201,7 +201,7 @@ it('does not use unavailable, expired, future or undated T3 usage as fresh accou
     { ...provider('acpRegistry', 'acpRegistry_other'), usageLimits: { checkedAt: iso(0), windows: [weekly] } },
   ] });
   const output = await cli([...sense, '--ade', 't3']);
-  const rows = output.split('\n').filter(line => /^  (codex|claude|opencode) ·|^  codex \[/.test(line));
+  const rows = output.split('\n').filter(line => /^ {2}(codex|claude|opencode) ·|^ {2}codex \[/.test(line));
   expect(rows).toEqual([
     '  codex [codex-disabled] · account disabled',
     '  codex [codex-missing] · provider unavailable',
