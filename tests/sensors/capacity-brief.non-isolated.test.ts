@@ -29,7 +29,9 @@ it('shows a scoped provider action and named fractional window in the brief', ()
   } as never);
   expect(output).toContain('opencode ordinary quota restricted Monthly window 0.25% left');
   expect(output).toContain('policy action: notify for implementer');
-  expect(output).toContain('kimi unknown (provider_error)');
-  expect(output).toContain('quota observation: stale');
-  expect(output).toContain('OpenCode 7d blocking window, reset unknown, policy action: notify');
+  expect(output.split(' · ')).toEqual(expect.arrayContaining([
+    'kimi unknown (provider_error)',
+    'quota observation: stale',
+    'OpenCode 7d blocking window, reset unknown, policy action: notify (wait for reset or use a verified eligible alternative)',
+  ]));
 });
