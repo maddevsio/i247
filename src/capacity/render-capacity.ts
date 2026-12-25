@@ -35,7 +35,8 @@ function legacyCapacityLines(status: CapacitySnapshot) {
       ? `${product} [${scope.label ?? scope.account}]` : product;
     return `${label} ${quota.status} · ${capacityQuotaDetails(quota).join(' · ')}`;
   });
-  return [...quotaSourceLines(status), ...providers, renderGithubQuota('github', status.github), renderGithubQuota('github graphql', status.githubGraphql)];
+  const source = status.source === 'ade' ? quotaSourceLines(status) : [];
+  return [...source, ...providers, renderGithubQuota('github', status.github), renderGithubQuota('github graphql', status.githubGraphql)];
 }
 
 type Quota = CapacitySnapshot['products'][number]['quota'];
