@@ -659,6 +659,10 @@ jobs:
     permissions:
       actions: read
       contents: read
+      code-quality: write
+    outputs:
+      upload: ${{ steps.upload.outcome }}
+      telemetry: ${{ steps.processing.outputs.status }}
     steps:
       - name: Select coverage source
         id: source
@@ -711,6 +715,59 @@ jobs:
           if ! python3 .github/scripts/verify-coverage.py "$dir" "$SOURCE_RUN" "$SOURCE_ATTEMPT"; then
             echo 'Coverage skipped. The report was incomplete or did not match the selected attempt and delivered tree.' >> "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Summarize verified coverage availability
+      - name: Upload verified GitHub code coverage
+        id: upload
         if: steps.verify.outputs.verified == 'true'
-        run: echo 'Cobertura evidence verified. GitHub coverage publication is unavailable pending validator compatibility and owner approval.' >> "$GITHUB_STEP_SUMMARY"
+        continue-on-error: true
+        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1.4.4
+        with:
+          file: ${{ runner.temp }}/verified-coverage/cobertura-coverage.xml
+          label: code-coverage/i247
+          language: TypeScript
+          wait-for-processing-timeout: 160
+      - name: Record processing status
+        id: processing
+        if: steps.upload.outcome == 'success'
+        shell: bash
+        run: |
+          if jq -e '.status == "success"' <<< "${_COVERAGE_TELEMETRY_COMPLETED_REPORT:-}" >/dev/null; then
+            echo 'status=success' >> "$GITHUB_OUTPUT"
+          fi
+
+  coverage-upload-status:
+    needs: code-coverage
+    if: ${{ !cancelled() && needs.code-coverage.outputs.upload != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    continue-on-error: true
+    permissions:
+      actions: read
+      checks: read
+    steps:
+      - name: Summarize upload outcome
+        shell: bash
+        env:
+          UPLOAD_OUTCOME: ${{ needs.code-coverage.outputs.upload }}
+          PROCESSING: ${{ needs.code-coverage.outputs.telemetry }}
+        run: |
+          case "$UPLOAD_OUTCOME" in
+            failure) echo 'Coverage upload or processing failed.' ;;
+            skipped) echo 'Coverage upload skipped.' ;;
+            success)
+              # v1.4.4 records an API skip as a warning and has no processing output.
+              check_run=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+                --jq '.jobs[] | select(.name == "code-coverage") | .check_run_url | split("/") | last') || check_run=
+              if [[ "$check_run" =~ ^[1-9][0-9]*$ ]] && annotations=$(gh api --paginate "repos/$GITHUB_REPOSITORY/check-runs/$check_run/annotations"); then
+                if jq -es 'any(.[][]; .message | startswith("Skipped coverage processing"))' <<< "$annotations"; then
+                  echo 'GitHub skipped coverage processing.'
+                elif [[ "$PROCESSING" == success ]]; then
+                  echo 'GitHub processed the coverage report. Dashboard display is unverified.'
+                else
+                  echo 'Coverage upload finished with processing unconfirmed.'
+                fi
+              else
+                echo 'Coverage upload finished with processing unconfirmed.'
+              fi
+              ;;
+            *) echo 'Coverage upload outcome is unavailable.' ;;
+          esac >> "$GITHUB_STEP_SUMMARY"

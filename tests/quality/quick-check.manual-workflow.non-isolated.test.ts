@@ -22,7 +22,7 @@ const coverageJobSchema = z.looseObject({
 });
 const workflowSchema = z.object({
   env: z.record(z.string(), z.string()),
-  jobs: z.strictObject({ entry: checkJobSchema, tests: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), conformance: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), check: checkJobSchema, 'coverage-report': coverageJobSchema, 'code-coverage': z.looseObject({ steps: z.array(stepSchema) }) }),
+  jobs: z.strictObject({ entry: checkJobSchema, tests: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), conformance: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), check: checkJobSchema, 'coverage-report': coverageJobSchema, 'code-coverage': z.looseObject({ steps: z.array(stepSchema) }), 'coverage-upload-status': z.looseObject({ steps: z.array(stepSchema) }) }),
   on: z.looseObject({
     push: z.unknown(),
     workflow_dispatch: z.object({ inputs: z.record(z.string(), z.looseObject({ type: z.string() })) }),
@@ -32,6 +32,27 @@ const workflowSchema = z.object({
   concurrency: z.object({ group: z.string(), 'cancel-in-progress': z.string() }),
 });
 const releaseSchema = z.object({ jobs: z.record(z.string(), z.object({ steps: z.array(stepSchema) })) });
+const permissionMap = z.record(z.string(), z.string());
+const permissionWorkflow = z.object({
+  permissions: permissionMap.optional(),
+  jobs: z.record(z.string(), z.object({ permissions: permissionMap.optional() })),
+});
+const coverageScope = 'code-quality';
+const coverageException = '^unknown permission scope "code-quality"\\. all available permission scopes are ';
+const workflowPath = '.github/workflows/check.yml';
+const expectedActionlintConfig = { paths: { [workflowPath]: { ignore: [coverageException] } } };
+
+function expectCoveragePermissionBoundary(workflowInput: unknown, actionlintConfig: unknown) {
+  const candidate = permissionWorkflow.parse(workflowInput);
+  const permissions = [['workflow', candidate.permissions] as const,
+    ...Object.entries(candidate.jobs).map(([job, value]) => [job, value.permissions] as const)];
+  const grants = permissions.flatMap(([job, map]) => map && Object.hasOwn(map, coverageScope)
+    ? [{ job, value: map[coverageScope] }]
+    : []);
+  expect(grants).toEqual([{ job: 'code-coverage', value: 'write' }]);
+  expect(actionlintConfig).toEqual(expectedActionlintConfig);
+}
+
 const workflow = workflowSchema.parse(parse(readFileSync('.github/workflows/check.yml', 'utf8')));
 
 function workflowExpression(expression: string, ...parameters: string[]) {
@@ -113,12 +134,33 @@ it('limits coverage publication and its write permission to main pushes outside 
     if: "${{ !cancelled() && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}",
     needs: ['entry', 'check'],
     'continue-on-error': true,
-    permissions: { actions: 'read', contents: 'read' },
+    permissions: { actions: 'read', contents: 'read', 'code-quality': 'write' },
   });
-  const availability = job.steps.find(step => step.name === 'Summarize verified coverage availability');
-  expect(availability?.if).toBe("steps.verify.outputs.verified == 'true'");
-  expect(availability?.run).toContain('GitHub coverage publication is unavailable');
-  expect(job.steps.some(step => step.uses?.startsWith('actions/upload-code-coverage@'))).toBe(false);
+  const actionlintConfig: unknown = parse(readFileSync('.github/actionlint.yaml', 'utf8'));
+  expectCoveragePermissionBoundary(workflow, actionlintConfig);
+  for (const value of ['read', 'none']) {
+    const jobs = { ...workflow.jobs, 'code-coverage': { permissions: { [coverageScope]: value } } };
+    expect(() => expectCoveragePermissionBoundary({ ...workflow, jobs }, actionlintConfig)).toThrow();
+  }
+  const globalGrant = { ...workflow, permissions: { [coverageScope]: 'write' } };
+  const candidateGrant = { ...workflow, jobs: { ...workflow.jobs, tests: { permissions: { [coverageScope]: 'write' } } } };
+  for (const invalid of [globalGrant, candidateGrant]) {
+    expect(() => expectCoveragePermissionBoundary(invalid, actionlintConfig)).toThrow();
+  }
+  const broadMessage = { paths: { [workflowPath]: { ignore: ['unknown permission scope'] } } };
+  const broadPath = { paths: { '**': { ignore: [coverageException] } } };
+  for (const invalid of [broadMessage, broadPath]) {
+    expect(() => expectCoveragePermissionBoundary(workflow, invalid)).toThrow();
+  }
+  expect(job.steps.find(step => step.name === 'Check out trusted default-branch source')?.with).toEqual({
+    ref: '${{ github.sha }}',
+    'persist-credentials': false,
+  });
+  expect(job.steps.find(step => step.id === 'upload')).toMatchObject({
+    if: "steps.verify.outputs.verified == 'true'",
+    'continue-on-error': true,
+    with: { label: 'code-coverage/i247', language: 'TypeScript' },
+  });
   expect(workflow.jobs.check.steps.find(step => step.name === 'Summarize dispatch coverage eligibility')?.if)
     .toBe("github.event_name == 'workflow_dispatch'");
   expect(workflow.jobs.tests.steps.filter(step => step.run?.includes('make ci-check PHASE=tests'))).toHaveLength(1);

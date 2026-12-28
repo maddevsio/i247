@@ -1,0 +1,5 @@
+# Remove after the protected validators on dev and main both support code-quality.
+paths:
+  .github/workflows/check.yml:
+    ignore:
+      - '^unknown permission scope "code-quality"\. all available permission scopes are '
