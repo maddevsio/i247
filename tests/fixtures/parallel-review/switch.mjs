@@ -45,6 +45,8 @@ initial.githubReadiness.decisions.review.criterion = 'REVIEW';
 initial.workflow.stages.implementation.criteria = ['SCOPE'];
 initial.workflow.stages.ci.criteria = ['CI'];
 initial.workflow.stages.delivery.requires = ['SCOPE', 'CI', 'REVIEW'];
+// Use the simulated repository’s default branch regardless of the host project’s delivery target.
+delete initial.delivery.targetBranch;
 initial.delivery.freshness = 'head-contains-base';
 initial.root = root;
 function configured(value) {

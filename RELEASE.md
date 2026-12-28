@@ -1,13 +1,15 @@
-Source SHA: [`1e707bc`](https://github.com/maddevsio/i247/commit/1e707bcab2ffeab2c5a19620e660d23b6e65af96)
-Integration SHA: [`1e707bc`](https://github.com/maddevsio/i247/commit/1e707bcab2ffeab2c5a19620e660d23b6e65af96)
+Source SHA: [`2b4a1c2`](https://github.com/maddevsio/i247/commit/2b4a1c2be0f71f6cee56de46f6ff182e9383a445)
+Integration SHA: [`2b4a1c2`](https://github.com/maddevsio/i247/commit/2b4a1c2be0f71f6cee56de46f6ff182e9383a445)
 
 ## Changes
 
-- Bump package version to 0.2.2 ([PR #1213](https://github.com/maddevsio/i247/pull/1213), [issue #1211](https://github.com/maddevsio/i247/issues/1211), [`1e707bc`](https://github.com/maddevsio/i247/commit/1e707bcab2ffeab2c5a19620e660d23b6e65af96))
-- Read provider quotas from terminals and explicit sources ([PR #1210](https://github.com/maddevsio/i247/pull/1210), [issue #1209](https://github.com/maddevsio/i247/issues/1209), [`a2a1cab`](https://github.com/maddevsio/i247/commit/a2a1cab914c17ea443d16f7fb2a5c73338275e76))
-- Read provider quota from verified ADE snapshots ([PR #1208](https://github.com/maddevsio/i247/pull/1208), [issue #1202](https://github.com/maddevsio/i247/issues/1202), [`11bf2dc`](https://github.com/maddevsio/i247/commit/11bf2dcc892dee91cc54101975eca93024bb7e40))
-- Resolve the registered Orca supervisor contact in startup and briefing ([PR #1207](https://github.com/maddevsio/i247/pull/1207), [issue #1201](https://github.com/maddevsio/i247/issues/1201), [`1d8e3a7`](https://github.com/maddevsio/i247/commit/1d8e3a73a5c5b280421942a56509347fc5fa0b28))
-- Summarize first delivery in unconfigured hello ([PR #1206](https://github.com/maddevsio/i247/pull/1206), [issue #1203](https://github.com/maddevsio/i247/issues/1203), [`f80c6bb`](https://github.com/maddevsio/i247/commit/f80c6bb86490744b4e846f97c5c3d8962c044543))
-- Default scheduling command to portable auto ([PR #1205](https://github.com/maddevsio/i247/pull/1205), [issue #1204](https://github.com/maddevsio/i247/issues/1204), [`aece983`](https://github.com/maddevsio/i247/commit/aece9831b9be110a9b101f89bece0cb67fa2866e))
+- Prepare package version 0.2.3 ([PR #1231](https://github.com/maddevsio/i247/pull/1231), [issue #1230](https://github.com/maddevsio/i247/issues/1230), [`2b4a1c2`](https://github.com/maddevsio/i247/commit/2b4a1c2be0f71f6cee56de46f6ff182e9383a445))
+- Attest the four published i247 release assets ([PR #1229](https://github.com/maddevsio/i247/pull/1229), [issue #1225](https://github.com/maddevsio/i247/issues/1225), [`6d55007`](https://github.com/maddevsio/i247/commit/6d55007f62e1e24bb431ad358d1480cd18561b58))
+- Make contribution and community reporting paths discoverable ([PR #1228](https://github.com/maddevsio/i247/pull/1228), [issue #1224](https://github.com/maddevsio/i247/issues/1224), [`06263c8`](https://github.com/maddevsio/i247/commit/06263c8689bd7d8a3372a467259e766387e1225c))
+- Add repository security controls and verified coverage publication ([PR #1227](https://github.com/maddevsio/i247/pull/1227), [issue #1223](https://github.com/maddevsio/i247/issues/1223), [`2cf41b5`](https://github.com/maddevsio/i247/commit/2cf41b5120747ada3f5231419b99861fdce6dc05))
+- Configure read-only repository observer ([PR #1226](https://github.com/maddevsio/i247/pull/1226), [issue #1222](https://github.com/maddevsio/i247/issues/1222), [`a99a843`](https://github.com/maddevsio/i247/commit/a99a843e7db136ccb55015a9fb1512a04213a115))
+- Show how i247 is started on the README first screen ([PR #1220](https://github.com/maddevsio/i247/pull/1220), [issue #1219](https://github.com/maddevsio/i247/issues/1219), [`b961cb9`](https://github.com/maddevsio/i247/commit/b961cb947d448cc7b47a503cee4d271dea776beb))
+- Use GPT-6.3 Astra Medium for the supervisor and target dev for delivery ([PR #1221](https://github.com/maddevsio/i247/pull/1221), [`6c8f31c`](https://github.com/maddevsio/i247/commit/6c8f31c88c196137bbe54c686522acb505c7bf18))
+- Show usage credits and banked resets in capacity text ([PR #1215](https://github.com/maddevsio/i247/pull/1215), [issue #1212](https://github.com/maddevsio/i247/issues/1212), [`d46443b`](https://github.com/maddevsio/i247/commit/d46443b6c53a62592efd1db8c147499eb7721aa9))
 
-Thanks to @blitz-1306, @puzanov, @i247-automation[bot] for contributing to this release!
+Thanks to @blitz-1306, @puzanov for contributing to this release!

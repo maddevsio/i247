@@ -4,6 +4,11 @@ policy:
   ciWaitInitial: 30s
   ciWaitMax: 30s
 profiles:
+  gpt-6-3-astra-medium-default:
+    provider: codex
+    model: gpt-6.3-astra
+    effort: medium
+    options: { serviceTier: default }
   gpt-6-2-sol-low-priority:
     provider: codex
     model: gpt-6.2-sol
@@ -28,7 +33,7 @@ roles:
     alias: "sup"
     language: ru
     agentLanguage: en
-    profile: gpt-6-2-sol-low-priority
+    profile: gpt-6-3-astra-medium-default
     permissions:
       - capacity.snapshot
       - github.update
@@ -58,6 +63,13 @@ roles:
       - task.ready
       - delivery.execute
       - capacity.reset
+  observer:
+    placement: standalone
+    alias: obs
+    language: en
+    human: none
+    profile: gpt-6-2-sol-low-priority
+    permissions: []
   implementer:
     placement: delegate
     parent: coordinator
@@ -117,7 +129,7 @@ topology:
   entrypoint: supervisor
 id: i247
 ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
-delivery: { strategy: batch, freshness: merge-result, batch: { max: 3 } }
+delivery: { strategy: batch, freshness: merge-result, batch: { max: 3 }, targetBranch: dev }
 tasks:
   {
     driver: native,
@@ -302,6 +314,15 @@ scheduling:
           For this recurring tick, read i247 briefing --role coordinator for current role rules.
           Check i247 board and reconcile worker replies, review and CI.
           Choose permitted work within known capacity and yield when waiting.
+    observer-tick:
+      backend: ade
+      owner: coordinator
+      audience: [observer]
+      enabled: true
+      interval: 6h
+      contents:
+        kind: prompt
+        file: prompts/observer-tick.md
 supervision: { featureFreeze: false }
 supervisor: {}
 deliveryAuthority:

@@ -21,11 +21,11 @@ jobs:
       sha: ${{ steps.release.outputs.sha }}
       version: ${{ steps.release.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
       - id: release
@@ -39,22 +39,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.resolve.outputs.sha }}
           path: candidate
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
       - env:
           RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
           RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
         run: node --experimental-strip-types tools/release/pack.ts "$PWD/candidate" "$RUNNER_TEMP/i247-release" "$RELEASE_SHA" "$RELEASE_VERSION"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: i247-release
           path: ${{ runner.temp }}/i247-release/
@@ -67,23 +67,67 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      release-id: ${{ steps.publish.outputs.release-id }}
+      digests: ${{ steps.publish.outputs.digests }}
     concurrency:
       group: i247-release-${{ needs.resolve.outputs.version }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: i247-release
           path: ${{ runner.temp }}/i247-release
-      - env:
+      - id: publish
+        env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
           RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
         run: node --experimental-strip-types tools/release/publish.ts "$RUNNER_TEMP/i247-release" "$RELEASE_SHA" "$RELEASE_VERSION"
+
+  attest:
+    needs: [resolve, publish]
+    if: needs.publish.outputs.release-id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Verify published release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+          RELEASE_ID: ${{ needs.publish.outputs.release-id }}
+          PACKAGE_DIGESTS: ${{ needs.publish.outputs.digests }}
+        run: |
+          node --experimental-strip-types tools/release/attest-inputs.ts "$RUNNER_TEMP/i247-published" \
+            "$RELEASE_SHA" "$RELEASE_VERSION" "$RELEASE_ID" "$PACKAGE_DIGESTS"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/i247-published/i247.tgz
+            ${{ runner.temp }}/i247-published/i247.tgz.sha256
+            ${{ runner.temp }}/i247-published/release.json
+            ${{ runner.temp }}/i247-published/install-i247.sh
+          push-to-registry: false
+          create-storage-record: false
+      - name: Report attestation failure
+        if: failure()
+        run: |
+          echo 'Release publication succeeded, but attestation failed. Inspect this job and retry only the failed jobs on this run.' >> "$GITHUB_STEP_SUMMARY"

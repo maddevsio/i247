@@ -52,7 +52,8 @@ it('reports the same exhausted OpenCode 7d observation to both roles and the due
       expect(output).toContain('opencode · 5h 80% left');
       expect(output).toContain(`notify · 7d 0% left, below`);
       expect(output).toContain('kimi · credentials_unavailable');
-      expect(output).not.toMatch(/credits|assignment blocked/);
+      expect(output).toContain('credits unknown · banked resets unknown');
+      expect(output).not.toMatch(/continue configured profile on credits|assignment blocked/);
     }
     const options = { driver: { send: (message: DigestMessage) => { sent.push(message); } }, now: () => throttleNow };
     await runSchedules(config, config.id, false, options);

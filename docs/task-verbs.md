@@ -360,9 +360,9 @@ i247 finding --role coordinator --session actual-thread-id \
   --class race --title 'Concurrent publication' --input-file finding.md --fixed-by '#123'
 ```
 
-Input contains the four nonempty sections from
-[the finding template](../.github/ISSUE_TEMPLATE/finding.md): Evidence, Impact,
-Immediate correction, Permanent fix. `findingClasses` in the project config
+Supply Markdown with four nonempty sections named Evidence, Impact, Immediate
+correction, and Permanent fix. In the example, `finding.md` is a file you
+provide. `findingClasses` in the project config
 validates classes before GitHub writes; see the
 [generated default classes](configuration.md#generated-schema-defaults). The verb matches findings of the same title and class across open and closed
 issues. A title without a class prefix is stored as Finding [class]: title.

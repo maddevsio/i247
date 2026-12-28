@@ -152,6 +152,7 @@ function ref(commit = sha) {
 function setupPublication() {
   releaseAssets();
   vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.stubEnv('GITHUB_OUTPUT', join(directory, 'out'));
   git.mockReturnValue(notes);
   pagesMock.mockReturnValue([]);
 }
@@ -170,9 +171,11 @@ describe('publication', () => {
       '-f', `name=i247 ${tag}`, '-F', 'draft=true', '-f', `body=Source SHA: ${sha}\n\n${notes}`);
     expect(gh.mock.calls.map(call => call[3])).toEqual([artifact, `${artifact}.sha256`, 'release.json', 'install-i247.sh'].map(name => join(directory, name)));
     expect(rest).toHaveBeenLastCalledWith('releases/1', '-X', 'PATCH', '-F', 'draft=false');
+    expect(readFileSync(join(directory, 'out'), 'utf8')).toMatch(/^release-id=1\ndigests=\[/u);
   });
 
   test('publishes one source identity and retains the prepared integration link', async () => {
+    vi.stubEnv('GITHUB_OUTPUT', undefined);
     const integration = `[\`bbbbbbb\`](https://github.com/maddevsio/i247/commit/${previous})`;
     git.mockReturnValueOnce(`Source SHA: ${integration}\nIntegration SHA: ${integration}\n\n${notes}`);
     rest.mockReturnValueOnce([ref()]).mockReturnValueOnce(existingRelease({ draft: true, assets: [] }))
@@ -187,7 +190,7 @@ describe('publication', () => {
     rest.mockReturnValue([ref()]);
     pagesMock.mockReturnValue([existingRelease()]);
     await import('../../tools/release/publish.ts');
-    expect(console.log).toHaveBeenCalledWith('release-url');
+    expect(() => readFileSync(join(directory, 'out'))).toThrow('ENOENT');
     expect(rest).toHaveBeenCalledTimes(1);
     expect(gh).not.toHaveBeenCalled();
   });
@@ -198,6 +201,7 @@ describe('publication', () => {
     pagesMock.mockReturnValue([existingRelease({ draft: true, assets: [{ name: artifact, digest: `sha256:${hash}` }] })]);
     await import('../../tools/release/publish.ts');
     expect(gh).toHaveBeenCalledTimes(3);
+    expect(readFileSync(join(directory, 'out'), 'utf8')).toContain('release-id=1\n');
     expect(rest).toHaveBeenLastCalledWith('releases/1', '-X', 'PATCH', '-F', 'draft=false');
   });
 

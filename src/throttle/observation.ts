@@ -44,7 +44,9 @@ function recent(observed: string | null, freshMs: number, now: number) {
 }
 
 function providerRemedy(name: string, provider: NonNullable<ThrottleConfig['providers']['codex']>, rule: WindowRule, quota: Quota | undefined, fresh: boolean, order: NonNullable<WindowRule['onThreshold']>) {
-  return { order, max: rule.maxPerWindow ?? provider.maxPerWindow ?? 1, resets: quota?.resets?.available_count ?? null, usable: ['codex', 'claude'].includes(name) && fresh,
+  // ADE account attribution does not establish an explicit reset ledger key.
+  const ade = quota?.source === 'orca.account_list' || quota?.source === 't3.provider_snapshot';
+  return { order, max: rule.maxPerWindow ?? provider.maxPerWindow ?? 1, resets: quota?.resets?.available_count ?? null, usable: !ade && ['codex', 'claude'].includes(name) && fresh,
     keep: rule.keepResets ?? provider.keepResets ?? 1, credits: creditAvailable(quota) && fresh };
 }
 

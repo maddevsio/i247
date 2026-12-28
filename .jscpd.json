@@ -57,7 +57,8 @@
       "tools/release/prepare.ts",
       "tools/release/resolve.ts",
       "tools/release/pack.ts",
-      "tools/release/publish.ts"
+      "tools/release/publish.ts",
+      "tools/release/attest-inputs.ts"
     ]
   },
   "ignorePattern": [

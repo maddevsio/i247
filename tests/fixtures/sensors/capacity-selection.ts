@@ -64,3 +64,10 @@ export function orca(models: string[] = [], result: object = { rateLimits: {} },
 }
 
 export const sense = ['sense', '--sensor', 'capacity'];
+
+export function configureCapacityRoles(profile: string) {
+  for (const role of Object.values(config.roles)) {
+    role.profile = profile;
+    delete role.candidates;
+  }
+}
