@@ -4,6 +4,11 @@ policy:
   ciWaitInitial: 30s
   ciWaitMax: 30s
 profiles:
+  gpt-6-3-astra-medium-default:
+    provider: codex
+    model: gpt-6.3-astra
+    effort: medium
+    options: { serviceTier: default }
   gpt-6-2-sol-low-priority:
     provider: codex
     model: gpt-6.2-sol
@@ -28,7 +33,7 @@ roles:
     alias: "sup"
     language: ru
     agentLanguage: en
-    profile: gpt-6-2-sol-low-priority
+    profile: gpt-6-3-astra-medium-default
     permissions:
       - capacity.snapshot
       - github.update
