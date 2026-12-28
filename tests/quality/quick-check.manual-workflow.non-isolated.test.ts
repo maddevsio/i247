@@ -22,7 +22,7 @@ const coverageJobSchema = z.looseObject({
 });
 const workflowSchema = z.object({
   env: z.record(z.string(), z.string()),
-  jobs: z.strictObject({ entry: checkJobSchema, tests: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), conformance: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), check: checkJobSchema, 'coverage-report': coverageJobSchema }),
+  jobs: z.strictObject({ entry: checkJobSchema, tests: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), conformance: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), check: checkJobSchema, 'coverage-report': coverageJobSchema, 'code-coverage': z.looseObject({ steps: z.array(stepSchema) }), 'coverage-upload-status': z.looseObject({ steps: z.array(stepSchema) }) }),
   on: z.looseObject({
     push: z.unknown(),
     workflow_dispatch: z.object({ inputs: z.record(z.string(), z.looseObject({ type: z.string() })) }),
@@ -31,7 +31,31 @@ const workflowSchema = z.object({
   'run-name': z.string(),
   concurrency: z.object({ group: z.string(), 'cancel-in-progress': z.string() }),
 });
-const workflow = workflowSchema.parse(parse(readFileSync('.github/workflows/check.yml', 'utf8')));
+const releaseSchema = z.object({ jobs: z.record(z.string(), z.object({ steps: z.array(stepSchema) })) });
+const permissionMap = z.record(z.string(), z.string());
+const permissionWorkflow = z.object({
+  permissions: permissionMap.optional(),
+  jobs: z.record(z.string(), z.object({ permissions: permissionMap.optional() })),
+});
+const coverageScope = 'code-quality';
+const coverageException = '^unknown permission scope "code-quality"\\. all available permission scopes are ';
+const workflowPath = '.github/workflows/check.yml';
+const expectedActionlintConfig = { paths: { [workflowPath]: { ignore: [coverageException] } } };
+
+function expectCoveragePermissionBoundary(workflowInput: unknown, actionlintConfig: unknown) {
+  const candidate = permissionWorkflow.parse(workflowInput);
+  const permissions = [['workflow', candidate.permissions] as const,
+    ...Object.entries(candidate.jobs).map(([job, value]) => [job, value.permissions] as const)];
+  const grants = permissions.flatMap(([job, map]) => map && Object.hasOwn(map, coverageScope)
+    ? [{ job, value: map[coverageScope] }]
+    : []);
+  expect(grants).toEqual([{ job: 'code-coverage', value: 'write' }]);
+  expect(actionlintConfig).toEqual(expectedActionlintConfig);
+}
+
+const workflowText = readFileSync(workflowPath, 'utf8');
+const rawWorkflow: unknown = parse(workflowText);
+const workflow = workflowSchema.parse(rawWorkflow);
 
 function workflowExpression(expression: string, ...parameters: string[]) {
   return new Function(...parameters, `return ${expression}`) as (...args: unknown[]) => unknown;
@@ -59,7 +83,7 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   expect(steps.filter(step => gates.some(name => step.run === `make ci-check PHASE=${name}`)).map(step => step.run)).toEqual(gates.map(name => `make ci-check PHASE=${name}`));
   expect(install.if).toBe("steps.delivered.outputs.shortpass != 'true'");
   for (const name of gates) expect(steps.find(step => step.run === `make ci-check PHASE=${name}`)?.if).toBe(['organisation', 'adr'].includes(name) ? "steps.delivered.outputs.shortpass != 'true'" : "steps.delivered.outputs.shortpass != 'true' && (steps.plan.outputs.selective != 'true')");
-  expect(workflow.jobs.tests.steps.find(step => step.run === 'make ci-check PHASE=tests')!.env).toEqual({ VITEST_MAX_WORKERS: "${{ github.event.repository.private == false && '3' || '2' }}" });
+  expect(workflow.jobs.tests.steps.find(step => step.run?.includes('make ci-check PHASE=tests'))!.env).toEqual({ VITEST_MAX_WORKERS: "${{ github.event.repository.private == false && '3' || '2' }}" });
   expect(install.run).toContain('NPM_CONFIG_CACHE="$CACHE_ROOT" NPM_CONFIG_PREFER_OFFLINE=true make ci-check PHASE=install');
   expect(install.run).not.toContain('npm ci --cache');
   expect(install.run?.match(/make ci-check PHASE=install/g)).toHaveLength(1);
@@ -70,7 +94,7 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   }
   expect(steps.findIndex(step => step.name?.includes('Verify candidate identity'))).toBeLessThan(steps.findIndex(step => step.id === 'local'));
   expect(steps.indexOf(install)).toBeLessThan(steps.findIndex(step => step.run === 'make ci-check PHASE=adr'));
-  expect(steps.find(step => step.uses === 'actions/setup-node@v4')?.with).toEqual({ 'node-version': '22' });
+  expect(steps.find(step => step.uses?.startsWith('actions/setup-node@'))?.with).toEqual({ 'node-version': '22' });
   expect(workflow.jobs.check.steps.find(step => step.name === 'Generated check summary')).toMatchObject({ if: "always() && needs.entry.outputs.shortpass != 'true'", run: 'make ci-check PHASE=summary' });
   expect(workflow.jobs.conformance.steps.find(step => step.run === 'make ci-check PHASE=conformance')).toMatchObject({ run: 'make ci-check PHASE=conformance' });
   expect(workflow.jobs.conformance.if).toContain("needs.entry.outputs.conformance == 'true'");
@@ -84,9 +108,15 @@ it('keeps stable required job, explicit title inputs and one structured summary 
 it('bounds the shared runner job and network setup, identity verification and artifact upload steps', () => {
   const job = workflow.jobs.entry;
   expect(job['timeout-minutes']).toBe(20);
-  for (const step of job.steps.filter(step => ['actions/checkout@v4', 'actions/setup-node@v4', 'actions/cache/restore@v4', 'actions/cache/save@v4', 'actions/upload-artifact@v4'].includes(String(step.uses)) || ['Install locked dependencies', 'Verify candidate identity'].includes(String(step.name)))) {
+  for (const step of job.steps.filter(step => ['actions/checkout', 'actions/setup-node', 'actions/cache/restore', 'actions/cache/save', 'actions/upload-artifact'].includes(String(step.uses).split('@', 1)[0]) || ['Install locked dependencies', 'Verify candidate identity'].includes(String(step.name)))) {
     expect(step['timeout-minutes']).toBe(5);
   }
+  const pinnedReference = /^[^@]+@[a-f0-9]{40}$/;
+  const release = releaseSchema.parse(parse(readFileSync('.github/workflows/release.yml', 'utf8')));
+  for (const job of [...Object.values(workflow.jobs), ...Object.values(release.jobs)]) {
+    for (const reference of job.steps.flatMap(step => step.uses ?? [])) expect(reference).toMatch(pinnedReference);
+  }
+  expect('actions/checkout@v4').not.toMatch(pinnedReference);
 });
 
 it('limits coverage publication and its write permission to main pushes outside the required check', () => {
@@ -101,6 +131,43 @@ it('limits coverage publication and its write permission to main pushes outside 
     'continue-on-error': true,
     permissions: { actions: 'read', contents: 'write' },
   });
+  const job = workflow.jobs['code-coverage'];
+  expect(job).toMatchObject({
+    if: "${{ !cancelled() && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}",
+    needs: ['entry', 'check'],
+    'continue-on-error': true,
+    permissions: { actions: 'read', contents: 'read', 'code-quality': 'write' },
+  });
+  const actionlintConfig: unknown = parse(readFileSync('.github/actionlint.yaml', 'utf8'));
+  expectCoveragePermissionBoundary(rawWorkflow, actionlintConfig);
+  for (const value of ['read', 'none']) {
+    const jobs = { ...workflow.jobs, 'code-coverage': { permissions: { [coverageScope]: value } } };
+    expect(() => expectCoveragePermissionBoundary({ ...workflow, jobs }, actionlintConfig)).toThrow();
+  }
+  const duplicateGrant: unknown = parse(workflowText.replace(/^permissions:\n/m, 'permissions:\n  code-quality: write\n'));
+  // The authorized job stays intact when the extra grant appears at workflow level.
+  expect(() => expectCoveragePermissionBoundary(duplicateGrant, actionlintConfig)).toThrow();
+  const candidateGrant = { ...workflow, jobs: { ...workflow.jobs, tests: { permissions: { [coverageScope]: 'write' } } } };
+  expect(() => expectCoveragePermissionBoundary(candidateGrant, actionlintConfig)).toThrow();
+  const broadMessage = { paths: { [workflowPath]: { ignore: ['unknown permission scope'] } } };
+  const broadPath = { paths: { '**': { ignore: [coverageException] } } };
+  for (const invalid of [broadMessage, broadPath]) {
+    expect(() => expectCoveragePermissionBoundary(rawWorkflow, invalid)).toThrow();
+  }
+  expect(job.steps.find(step => step.name === 'Check out trusted default-branch source')?.with).toEqual({
+    ref: '${{ github.sha }}',
+    'persist-credentials': false,
+  });
+  expect(job.steps.find(step => step.id === 'upload')).toMatchObject({
+    if: "steps.verify.outputs.verified == 'true'",
+    'continue-on-error': true,
+    with: { label: 'code-coverage/i247', language: 'TypeScript' },
+  });
+  expect(workflow.jobs.check.steps.find(step => step.name === 'Summarize dispatch coverage eligibility')?.if)
+    .toBe("github.event_name == 'workflow_dispatch'");
+  expect(workflow.jobs.tests.steps.filter(step => step.run?.includes('make ci-check PHASE=tests'))).toHaveLength(1);
+  expect(workflow.jobs.tests.steps.find(step => step.name === 'Retain Cobertura evidence')?.with?.name)
+    .toBe('ci-cobertura-${{ github.run_id }}-${{ github.run_attempt }}');
 });
 
 it('retains the tuple title and selects the exact merge artifact before identity and installation', () => {

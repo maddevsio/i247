@@ -66,8 +66,8 @@ it('executes the shipped cache scripts with real locked npm installs, refetch an
     await verifyFailedInstall(scenario);
     env.GITHUB_REF = 'refs/pull/18/merge';
     expect(await select()).toBe('false');
-    expect(steps.find(step => step.uses === 'actions/cache/restore@v4')?.if).toBe("steps.delivered.outputs.shortpass != 'true' && (steps.local.outputs.hint != 'true')");
-    expect(steps.find(step => step.uses === 'actions/cache/save@v4')?.with?.path).toContain('_cacache');
+    expect(steps.find(step => step.uses?.startsWith('actions/cache/restore@'))?.if).toBe("steps.delivered.outputs.shortpass != 'true' && (steps.local.outputs.hint != 'true')");
+    expect(steps.find(step => step.uses?.startsWith('actions/cache/save@'))?.with?.path).toContain('_cacache');
     await files.mkdir('dist', { recursive: true });
     await files.writeFile('dist/npm-cache-scenarios.json', JSON.stringify({ source: 'real npm ci; loopback registry; local archive copy, not GitHub cloud', node: process.version, timings }, null, 2));
   } finally {
