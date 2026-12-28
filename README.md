@@ -120,16 +120,8 @@ Use `i247 <verb> --help` or `--schema` for command inputs and
 
 ## Contribute
 
-Use [GitHub Issues](https://github.com/maddevsio/i247/issues) to report a
-problem or propose a change. Include the expected result, what happened, and
-relevant command output with credentials removed.
-
-To submit a change, follow the [repository quality guide](docs/code-quality.md),
-run `make setup` and `make quick`, and open a PR from your branch. Link the issue
-if there is one and list the checks you ran and their results. Maintainers
-coordinate independent review, full CI and product acceptance where required.
-
-Agents assigned through i247 follow the [agent instructions](AGENTS.md).
+See the [contribution guidelines](CONTRIBUTING.md) to report a bug, propose a
+change, or submit a pull request.
 
 ## License
 
