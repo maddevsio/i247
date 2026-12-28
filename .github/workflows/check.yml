@@ -174,7 +174,7 @@ jobs:
         timeout-minutes: 5
         id: cloud
         if: steps.delivered.outputs.shortpass != 'true' && (steps.local.outputs.hint != 'true')
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/i247-npm-cloud/_cacache
           key: ${{ steps.local.outputs.key }}
