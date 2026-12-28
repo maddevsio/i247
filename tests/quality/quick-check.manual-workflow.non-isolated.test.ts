@@ -53,7 +53,9 @@ function expectCoveragePermissionBoundary(workflowInput: unknown, actionlintConf
   expect(actionlintConfig).toEqual(expectedActionlintConfig);
 }
 
-const workflow = workflowSchema.parse(parse(readFileSync('.github/workflows/check.yml', 'utf8')));
+const workflowText = readFileSync(workflowPath, 'utf8');
+const rawWorkflow: unknown = parse(workflowText);
+const workflow = workflowSchema.parse(rawWorkflow);
 
 function workflowExpression(expression: string, ...parameters: string[]) {
   return new Function(...parameters, `return ${expression}`) as (...args: unknown[]) => unknown;
@@ -137,20 +139,20 @@ it('limits coverage publication and its write permission to main pushes outside 
     permissions: { actions: 'read', contents: 'read', 'code-quality': 'write' },
   });
   const actionlintConfig: unknown = parse(readFileSync('.github/actionlint.yaml', 'utf8'));
-  expectCoveragePermissionBoundary(workflow, actionlintConfig);
+  expectCoveragePermissionBoundary(rawWorkflow, actionlintConfig);
   for (const value of ['read', 'none']) {
     const jobs = { ...workflow.jobs, 'code-coverage': { permissions: { [coverageScope]: value } } };
     expect(() => expectCoveragePermissionBoundary({ ...workflow, jobs }, actionlintConfig)).toThrow();
   }
-  const globalGrant = { ...workflow, permissions: { [coverageScope]: 'write' } };
+  const duplicateGrant: unknown = parse(workflowText.replace(/^permissions:\n/m, 'permissions:\n  code-quality: write\n'));
+  // The authorized job stays intact when the extra grant appears at workflow level.
+  expect(() => expectCoveragePermissionBoundary(duplicateGrant, actionlintConfig)).toThrow();
   const candidateGrant = { ...workflow, jobs: { ...workflow.jobs, tests: { permissions: { [coverageScope]: 'write' } } } };
-  for (const invalid of [globalGrant, candidateGrant]) {
-    expect(() => expectCoveragePermissionBoundary(invalid, actionlintConfig)).toThrow();
-  }
+  expect(() => expectCoveragePermissionBoundary(candidateGrant, actionlintConfig)).toThrow();
   const broadMessage = { paths: { [workflowPath]: { ignore: ['unknown permission scope'] } } };
   const broadPath = { paths: { '**': { ignore: [coverageException] } } };
   for (const invalid of [broadMessage, broadPath]) {
-    expect(() => expectCoveragePermissionBoundary(workflow, invalid)).toThrow();
+    expect(() => expectCoveragePermissionBoundary(rawWorkflow, invalid)).toThrow();
   }
   expect(job.steps.find(step => step.name === 'Check out trusted default-branch source')?.with).toEqual({
     ref: '${{ github.sha }}',
