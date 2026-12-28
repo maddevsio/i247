@@ -63,6 +63,13 @@ roles:
       - task.ready
       - delivery.execute
       - capacity.reset
+  observer:
+    placement: standalone
+    alias: obs
+    language: en
+    human: none
+    profile: gpt-6-2-sol-low-priority
+    permissions: []
   implementer:
     placement: delegate
     parent: coordinator
@@ -307,6 +314,15 @@ scheduling:
           For this recurring tick, read i247 briefing --role coordinator for current role rules.
           Check i247 board and reconcile worker replies, review and CI.
           Choose permitted work within known capacity and yield when waiting.
+    observer-tick:
+      backend: ade
+      owner: coordinator
+      audience: [observer]
+      enabled: true
+      interval: 6h
+      contents:
+        kind: prompt
+        file: prompts/observer-tick.md
 supervision: { featureFreeze: false }
 supervisor: {}
 deliveryAuthority:
