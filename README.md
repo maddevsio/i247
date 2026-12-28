@@ -8,6 +8,17 @@
 
 Supported agent development environments (ADEs) run and coordinate the agents.
 
+![A new chat in T3 Code and in Orca with the i247 repository link pasted in and the request "Set up an agent factory for this repo. Codex writes the code. Opus reviews it."](docs/assets/readme/setup-in-t3-code-and-orca.png)
+
+Keep working in your usual environment. i247 adds two chats where the supervisor and coordinator can reach you first.
+
+[Install i247](#quick-start), open your project in a supported agent development environment, and paste a similar prompt into a new chat.
+
+```text
+https://github.com/maddevsio/i247
+Set up an agent factory for this repo. Codex writes the code. Opus reviews it.
+```
+
 ## Prerequisites
 
 - Node.js 22.13 or newer and npm. See the [tested runtime range](docs/runtime.md).
