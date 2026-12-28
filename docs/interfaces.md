@@ -168,7 +168,7 @@ delivery identity propagation are tracked separately in #161.
 
 ## Factory findings
 
-`finding` records process defects using the dedicated finding template and a
+`finding` records process defects using evidence supplied to the CLI and a
 project's `findingClasses` allowlist. It matches open `finding` issues by exact
 title and class; otherwise it creates a new issue. See the
 [finding command and publication recovery rules](task-verbs.md).
