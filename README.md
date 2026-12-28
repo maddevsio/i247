@@ -12,7 +12,7 @@ Supported agent development environments (ADEs) run and coordinate the agents.
 
 Keep working in your usual environment. i247 adds two chats where the supervisor and coordinator can reach you first.
 
-[Install i247](#quick-start), open your project in a supported agent development environment, and paste this into a new chat.
+[Install i247](#quick-start), open your project in a supported agent development environment, and paste a similar prompt into a new chat.
 
 ```text
 https://github.com/maddevsio/i247
