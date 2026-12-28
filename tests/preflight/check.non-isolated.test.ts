@@ -49,12 +49,12 @@ it('uses configured decision purposes and supports projects without a workflow',
   expect(checkPreflight(plan + '\nask reviewer', planner).wrongContact).toEqual(['ask reviewer']);
   const renamed = structuredClone(live);
   delete renamed.scheduling;
-  renameRoles(renamed, { supervisor: 'observer', coordinator: 'planner' });
+  renameRoles(renamed, { supervisor: 'steward', coordinator: 'planner' });
   const renamedPlanner = preflightExpectations(renamed, 'planner', 'i247', 'i247.yaml');
-  expect(checkPreflight('ask observer; ask supervisor', renamedPlanner).wrongContact).toEqual(['ask supervisor']);
-  renamed.roles.secondObserver = renamed.roles.observer;
-  renamed.topology.actors = { ...renamed.topology.actors, secondObserver: { placement: 'standalone' } };
-  expect(checkPreflight('ask observer', preflightExpectations(renamed, 'planner', 'i247', 'i247.yaml')).wrongContact).toEqual(['ask observer']);
+  expect(checkPreflight('ask steward; ask supervisor', renamedPlanner).wrongContact).toEqual(['ask supervisor']);
+  renamed.roles.secondSteward = renamed.roles.steward;
+  renamed.topology.actors = { ...renamed.topology.actors, secondSteward: { placement: 'standalone' } };
+  expect(checkPreflight('ask steward', preflightExpectations(renamed, 'planner', 'i247', 'i247.yaml')).wrongContact).toEqual(['ask steward']);
   const project = live;
   project.workflow!.stages.review.owner = { decision: 'acceptance' };
   project.githubReadiness!.decisions!.acceptance = { ...project.githubReadiness!.decisions!.review, roles: ['acceptor'] };

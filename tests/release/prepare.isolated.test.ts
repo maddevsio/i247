@@ -2,7 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { run } from '../../scripts/build/launcher-state.mjs';
 import { api, github, pages } from '../../tools/release/github.ts';
@@ -177,6 +177,8 @@ test.each(['matched', 'different'])('handles a release App repository that is %s
     writeFileSync(join(project.path, 'i247.yaml'), JSON.stringify({
       ...factory, roles, context: {}, github: { readiness, identity: { bot } },
     }));
+    mkdirSync(join(project.path, 'prompts'));
+    copyFileSync('prompts/observer-tick.md', join(project.path, 'prompts/observer-tick.md'));
     vi.spyOn(process, 'cwd').mockReturnValue(project.path);
     vi.stubEnv('I247_GITHUB_IDENTITY', 'bot');
     if (target === 'different') {
