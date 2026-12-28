@@ -122,7 +122,7 @@ topology:
   entrypoint: supervisor
 id: i247
 ci: { runners: 2, precedence: cancel-when-saturated, localCheck: quick }
-delivery: { strategy: batch, freshness: merge-result, batch: { max: 3 } }
+delivery: { strategy: batch, freshness: merge-result, batch: { max: 3 }, targetBranch: dev }
 tasks:
   {
     driver: native,
