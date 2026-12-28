@@ -1,17 +1,14 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../../scripts/build/launcher-state.mjs';
 import { publishedNotes } from './notes.ts';
 import { repository } from '../../src/release/version.ts';
 import { api, github, pages } from './github.ts';
+import { files, validateAssets } from './assets.ts';
 
 type Asset = { id: number; name: string; digest?: string | null; state: string; size: number };
 type Release = { id: number; body: string | null; tag_name: string; draft: boolean; target_commitish: string; assets: Asset[]; html_url: string };
 type Ref = { ref: string; object: { sha: string } };
-
-const files = ['i247.tgz', 'i247.tgz.sha256', 'release.json', 'install-i247.sh'];
-const hash = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
 
 function releaseIdentity(release: Release, tag: string, sha: string) {
   if (release.body?.split('\n')[0] !== `Source SHA: ${sha}`) {
@@ -37,11 +34,11 @@ function clearStarter(release: Release, asset: Asset, tag: string, sha: string) 
   github('api', `repos/${repository}/releases/assets/${confirmed.id}`, '-X', 'DELETE');
 }
 
-function uploadAssets(release: Release, tag: string, sha: string, output: string) {
-  for (const name of files) {
+function uploadAssets(release: Release, tag: string, sha: string, output: string, digests: string[]) {
+  for (const [index, name] of files.entries()) {
     const file = join(output, name);
     const current = release.assets.find(asset => asset.name === name);
-    if (current && current.digest === `sha256:${hash(file)}`) continue;
+    if (current && current.digest === `sha256:${digests[index]}`) continue;
     if (current) clearStarter(release, current, tag, sha);
     github('release', 'upload', tag, file, '--repo', repository);
   }
@@ -49,13 +46,7 @@ function uploadAssets(release: Release, tag: string, sha: string, output: string
 
 const [, , output, sha, version] = process.argv;
 const tag = `v${version}`;
-const metadata = JSON.parse(readFileSync(join(output, 'release.json'), 'utf8')) as { sha: string; version: string; artifact: string; sha256: string; installer?: { protocol: number; sha256: string } };
-const digest = hash(join(output, files[0]));
-if (metadata.sha !== sha || metadata.version !== version || metadata.artifact !== files[0] || metadata.sha256 !== digest
-  || metadata.installer?.protocol !== 1 || metadata.installer.sha256 !== hash(join(output, files[3]))
-  || readFileSync(join(output, files[1]), 'utf8') !== `${digest}  ${files[0]}\n`) {
-  throw new Error('Release assets do not match the approved revision, version and digest');
-}
+const digests = validateAssets(output, sha, version);
 
 const [ref] = api<Ref[]>(`git/matching-refs/tags/${tag}`).filter(item => item.ref === `refs/tags/${tag}`);
 if (ref && ref.object.sha !== sha) throw new Error(`Version ${tag} is already tagged at ${ref.object.sha}; expected ${sha}`);
@@ -74,6 +65,10 @@ if (existing && !existing.draft) {
   const notes = run(process.cwd(), 'git', ['show', `${sha}:RELEASE.md`]);
   const draft = existing ?? api<Release>('releases', '-f', `tag_name=${tag}`, '-f', `target_commitish=${sha}`,
     '-f', `name=i247 ${tag}`, '-F', 'draft=true', '-f', `body=${publishedNotes(notes, sha)}`);
-  uploadAssets(draft, tag, sha, output);
-  console.log(api<Release>(`releases/${draft.id}`, '-X', 'PATCH', '-F', 'draft=false').html_url);
+  uploadAssets(draft, tag, sha, output, digests);
+  const published = api<Release>(`releases/${draft.id}`, '-X', 'PATCH', '-F', 'draft=false');
+  console.log(published.html_url);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `release-id=${published.id}\ndigests=${JSON.stringify(digests)}\n`);
+  }
 }
