@@ -97,10 +97,11 @@ jobs:
           git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"
           git checkout --detach "$EXPECTED_MERGE"
       - name: Set up Node.js 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         timeout-minutes: 5
         with:
           node-version: '22'
+          package-manager-cache: false
       - name: "${{ inputs.candidate_batch && format('Verify candidate identity · Batch PR {0}', inputs.candidate_batch) || inputs.expected_merge && format('Verify candidate identity · PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base) || 'Verify candidate identity' }}"
         timeout-minutes: 5
         run: make ci-check PHASE=identity
@@ -174,7 +175,7 @@ jobs:
         timeout-minutes: 5
         id: cloud
         if: steps.delivered.outputs.shortpass != 'true' && (steps.local.outputs.hint != 'true')
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/i247-npm-cloud/_cacache
           key: ${{ steps.local.outputs.key }}
@@ -245,7 +246,7 @@ jobs:
       - name: Save immutable cloud backup
         timeout-minutes: 5
         if: steps.delivered.outputs.shortpass != 'true' && (success() && steps.cloud.outputs.cache-hit != 'true')
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/i247-npm-cloud/_cacache
           key: ${{ steps.local.outputs.key }}
@@ -302,12 +303,13 @@ jobs:
           git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"
           git checkout --detach "$EXPECTED_MERGE"
       - name: Set up Node.js 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         timeout-minutes: 5
         with:
           node-version: '22'
+          package-manager-cache: false
       - name: Restore entry report
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ci-entry-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}
@@ -420,12 +422,13 @@ jobs:
           git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"
           git checkout --detach "$EXPECTED_MERGE"
       - name: Set up Node.js 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         timeout-minutes: 5
         with:
           node-version: '22'
+          package-manager-cache: false
       - name: Restore entry report
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ci-entry-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}
@@ -481,29 +484,30 @@ jobs:
           git checkout --detach "$EXPECTED_MERGE"
       - name: Set up Node.js 22
         if: needs.entry.outputs.shortpass != 'true'
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         timeout-minutes: 5
         with:
           node-version: '22'
+          package-manager-cache: false
       - name: "${{ inputs.candidate_batch && format('Verify candidate identity · Batch PR {0}', inputs.candidate_batch) || inputs.expected_merge && format('Verify candidate identity · PR #{0} · merge {1} · head {2} · base {3} · Checks', inputs.candidate_pr, inputs.expected_merge, inputs.expected_sha, inputs.expected_base) || 'Verify candidate identity' }}"
         if: needs.entry.outputs.shortpass != 'true'
         timeout-minutes: 5
         run: make ci-check PHASE=identity
       - name: Restore entry report
         if: needs.entry.outputs.shortpass != 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ci-entry-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}
       - name: Restore test report
         if: always() && (needs.tests.result == 'success' || needs.tests.result == 'failure')
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ci-tests-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/branches/tests
       - name: Restore conformance report
         if: always() && (needs.conformance.result == 'success' || needs.conformance.result == 'failure')
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ci-conformance-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/branches/conformance
@@ -554,7 +558,7 @@ jobs:
       - name: Download this run's report
         if: needs.check.outputs.coverage-source == ''
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ci-result-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/coverage-report

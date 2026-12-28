@@ -94,7 +94,6 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   }
   expect(steps.findIndex(step => step.name?.includes('Verify candidate identity'))).toBeLessThan(steps.findIndex(step => step.id === 'local'));
   expect(steps.indexOf(install)).toBeLessThan(steps.findIndex(step => step.run === 'make ci-check PHASE=adr'));
-  expect(steps.find(step => step.uses?.startsWith('actions/setup-node@'))?.with).toEqual({ 'node-version': '22' });
   expect(workflow.jobs.check.steps.find(step => step.name === 'Generated check summary')).toMatchObject({ if: "always() && needs.entry.outputs.shortpass != 'true'", run: 'make ci-check PHASE=summary' });
   expect(workflow.jobs.conformance.steps.find(step => step.run === 'make ci-check PHASE=conformance')).toMatchObject({ run: 'make ci-check PHASE=conformance' });
   expect(workflow.jobs.conformance.if).toContain("needs.entry.outputs.conformance == 'true'");
@@ -115,6 +114,9 @@ it('bounds the shared runner job and network setup, identity verification and ar
   const release = releaseSchema.parse(parse(readFileSync('.github/workflows/release.yml', 'utf8')));
   for (const job of [...Object.values(workflow.jobs), ...Object.values(release.jobs)]) {
     for (const reference of job.steps.flatMap(step => step.uses ?? [])) expect(reference).toMatch(pinnedReference);
+    for (const step of job.steps.filter(step => step.uses?.startsWith('actions/setup-node@'))) {
+      expect(step.with).toEqual({ 'node-version': '22', 'package-manager-cache': false });
+    }
   }
   expect('actions/checkout@v4').not.toMatch(pinnedReference);
 });
