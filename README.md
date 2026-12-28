@@ -4,22 +4,20 @@
 [![Coverage](https://github.com/maddevsio/i247/blob/coverage-report/coverage.svg?raw=true)](https://github.com/maddevsio/i247/blob/coverage-report/README.md)
 [![Check on main](https://github.com/maddevsio/i247/actions/workflows/check.yml/badge.svg?branch=main&event=push)](https://github.com/maddevsio/i247/actions/workflows/check.yml?query=branch%3Amain+event%3Apush)
 
-i247 turns T3 Code or Orca into a software factory while you keep working in it as usual. You just get two more chats where the agents message you first.
+**i247** (*Izdeliye 247*, “Product No. 247”) turns approved GitHub issues into tested pull requests with independent review and product acceptance. You set priorities in a chat with the supervisor. The coordinator assigns the work and tracks each pull request through delivery.
 
-![A new chat in T3 Code and in Orca with the i247 repository link pasted in and the request "Set up an agent factory for this repo. Codex writes the code. Opus reviews it."](docs/assets/readme/setup-in-t3-code-and-orca.png)
-
-To start, paste this into a new chat in T3 Code or Orca:
+Open your repository in a supported agent development environment (ADE). Paste this example into a new chat and adjust the names to match your setup.
 
 ```text
 https://github.com/maddevsio/i247
 Set up an agent factory for this repo. Codex writes the code. Opus reviews it.
 ```
 
-<sub>The picture is an illustration on a made-up project, `shop-api`.</sub>
+The agent uses [`i247 hello`](#set-up-a-project) to inspect your project and propose a setup for your approval. If you need to install i247 first, follow the [quick start](#quick-start).
 
-**Изделие 247** (*Izdeliye 247*, “Product No. 247”) provides portable project configuration, dynamic rules, sensors, plugins and CLI tools for running a 24/7 agent factory. People set direction, and agents follow a shared workflow that turns approved GitHub issues into tested pull requests with independent review and product acceptance.
+![The same setup request in a T3 Code thread and an Orca chat](docs/assets/readme/setup-in-t3-code-and-orca.png)
 
-Supported agent development environments (ADEs) run and coordinate the agents.
+*Example setup in T3 Code (left) and Orca (right) for a fictional project, `shop-api`.*
 
 ## Prerequisites
 
@@ -44,8 +42,8 @@ For the shell examples, set `ORCA_CLI` to the command you can run directly
 path, including a custom `ORCA_CLI_COMMAND` path if configured).
 
 Run `i247 briefing --role <role>` from the native chat
-and use `i247 startup` to inspect launch readiness. Managed placement, messaging
-and schedules use the existing T3 workflows.
+and use `i247 startup` to inspect launch readiness. Available actions depend on the ADE
+and the roles bound to it.
 
 Linux and macOS are supported natively. Use WSL on Windows.
 
