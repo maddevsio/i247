@@ -4,6 +4,12 @@
 [![Coverage](https://github.com/maddevsio/i247/blob/coverage-report/coverage.svg?raw=true)](https://github.com/maddevsio/i247/blob/coverage-report/README.md)
 [![Check on main](https://github.com/maddevsio/i247/actions/workflows/check.yml/badge.svg?branch=main&event=push)](https://github.com/maddevsio/i247/actions/workflows/check.yml?query=branch%3Amain+event%3Apush)
 
+**Изделие 247** (*Izdeliye 247*, “Product No. 247”) provides portable project configuration, dynamic rules, sensors, plugins and CLI tools for running a 24/7 agent factory. People set direction, and agents follow a shared workflow that turns approved GitHub issues into tested pull requests with independent review and product acceptance.
+
+Supported agent development environments (ADEs) run and coordinate the agents.
+
+![A new chat in T3 Code and in Orca with the i247 repository link pasted in and the request "Set up an agent factory for this repo. Codex writes the code. Opus reviews it."](docs/assets/readme/setup-in-t3-code-and-orca.png)
+
 Keep working in your usual environment. i247 adds two chats where the supervisor and coordinator can reach you first.
 
 [Install i247](#quick-start), open your project in a supported agent development environment, and paste this into a new chat.
@@ -12,14 +18,6 @@ Keep working in your usual environment. i247 adds two chats where the supervisor
 https://github.com/maddevsio/i247
 Set up an agent factory for this repo. Codex writes the code. Opus reviews it.
 ```
-
-**Изделие 247** (*Izdeliye 247*, “Product No. 247”) provides portable project configuration, dynamic rules, sensors, plugins and CLI tools for running a 24/7 agent factory. People set direction, and agents follow a shared workflow that turns approved GitHub issues into tested pull requests with independent review and product acceptance.
-
-Supported agent development environments (ADEs) run and coordinate the agents.
-
-![A new chat in T3 Code and in Orca with the i247 repository link pasted in and the request "Set up an agent factory for this repo. Codex writes the code. Opus reviews it."](docs/assets/readme/setup-in-t3-code-and-orca.png)
-
-<sub>One setup request in two supported environments, T3 Code and Orca. The example project, `shop-api`, is fictional.</sub>
 
 ## Prerequisites
 
