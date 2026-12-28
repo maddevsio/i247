@@ -6,14 +6,13 @@ import { text } from '../output/text.js';
 import { throttleLines } from '../throttle/output.js';
 import type { CapacitySnapshot } from './schema.js';
 import type { ThrottleStatus } from '../config/throttle-schema.js';
-import { compactQuotaMessages, localeMessages } from '../locales/locale-catalog.js';
+import { compactQuotaMessages } from '../locales/locale-catalog.js';
+import { creditValue, renderResets, resetTime, quotaWords, unknown, type Display } from './quota-fact-display.js';
+export { resetTime } from './quota-fact-display.js';
 const isoMonthStart = 5;
-const isoDateEnd = 10;
 const isoHourStart = 11;
 const isoMinuteEnd = 16;
 const defaultReserve = 1_500;
-const creditsPerThousand = 1_000;
-const displayedResetExpiryLimit = 3;
 
 function renderGithubQuota(label: string, quota: CapacitySnapshot['github']) {
   if (!quota) return `${label} unknown`;
@@ -36,32 +35,6 @@ function legacyCapacityLines(status: CapacitySnapshot) {
 }
 
 type Quota = CapacitySnapshot['products'][number]['quota'];
-type Display = { language: string; timezone: string };
-
-function quotaWords(language?: string) {
-  return localeMessages(language ?? 'en').quota;
-}
-
-function unknown(display: Display | undefined) {
-  return quotaWords(display?.language).unknown;
-}
-
-export function resetTime(value: string | null, display: Display) {
-  if (value === null) return unknown(display);
-  return localeMessages(display.language).resetTime(value, display.timezone);
-}
-
-function creditValue(credits: NonNullable<Quota['pools'][number]['credits']>, display: Display | undefined) {
-  const words = quotaWords(display?.language);
-  if (credits.unlimited === true) return words.credit.unlimited;
-  if (credits.balance != null) {
-    const value = credits.balance;
-    return !display && value >= creditsPerThousand ? `${(value / creditsPerThousand).toFixed(1)}K` : String(value);
-  }
-  if (credits.has_credits === true) return words.credit.available;
-  return credits.has_credits === false ? words.credit.none : words.unknown;
-}
-
 export function capacityWindowLine(window: Quota['pools'][number]['windows'][number], display: Display | undefined, unspecifiedLabel?: string) {
   const words = quotaWords(display?.language);
   const label = quotaWindowLabel(window.window_minutes, unspecifiedLabel ?? words.window.label);
@@ -72,12 +45,6 @@ export function capacityWindowLine(window: Quota['pools'][number]['windows'][num
   }
   const copy = compactQuotaMessages;
   return `${label}: ${window.remaining_percent === null ? words.unknown : `${window.remaining_percent}% ${copy.left}`}${window.state === 'open' ? '' : `, ${window.state === 'exhausted' ? copy.exhausted : copy.expired}`}${window.resets_at === null ? '' : `, ${copy.resets} ${window.resets_at.slice(isoMonthStart, isoMinuteEnd).replace('T', ' ')}Z`}`;
-}
-
-function renderResets(resets: Quota['resets'], display: Display | undefined) {
-  const label = display ? quotaWords(display.language).resets : compactQuotaMessages.resets;
-  const expiries = resets?.expires_at.slice(0, displayedResetExpiryLimit).map(value => display ? resetTime(value, display) : value.slice(isoMonthStart, isoDateEnd)) ?? [];
-  return `${label}: ${resets?.available_count ?? unknown(display)}${expiries.length ? ` (${expiries.join(', ')})` : ''}`;
 }
 
 /** Shared quota facts; SUP adds local times and source-order pool ordinals, never source identities. */

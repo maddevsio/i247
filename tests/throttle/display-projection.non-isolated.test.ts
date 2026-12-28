@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { thresholdLine } from '../../src/capacity/snapshot-display.js';
 import { observeThrottleDisplay } from '../../src/throttle/display-projection.js';
+import { throttleBucket, throttleNow } from '../fixtures/throttle-fixture.js';
 import { evaluateThrottle, type ThrottleBucket } from '../../src/throttle/evaluate.js';
 
 it('retains a legacy action for its verified role and exact window', () => {
@@ -23,4 +24,18 @@ it('retains a legacy action for its verified role and exact window', () => {
   const legacy = { ...reasons[0], strategy: 'stop' as const, cap: null, remaining: null };
   const [retained] = observeThrottleDisplay([current], [legacy], now);
   expect(thresholdLine(retained)).toContain('7d balance unavailable, recovers at 35%');
+});
+
+it('drops an old ADE reset plan when its next observation is stale', () => {
+  const bucket = throttleBucket(0);
+  const original: ThrottleBucket = {
+    ...bucket, levels: bucket.levels.slice(-1), binding: 'ade:verified-window',
+    affectedRoles: ['implementer'], displayRoutes: { implementer: 'verified-route' },
+    remedy: { order: ['reset', 'stop'], resets: 3, keep: 1, credits: false, usable: true },
+  };
+  const { reasons } = evaluateThrottle([original], [], throttleNow);
+  expect(reasons[0].strategy).toBe('reset');
+  const stale = { ...original, fresh: false, remedy: { ...original.remedy!, usable: false } };
+  expect(observeThrottleDisplay([stale], reasons, throttleNow)).toEqual([]);
+  expect(evaluateThrottle([stale], reasons, throttleNow).reasons).toEqual([]);
 });

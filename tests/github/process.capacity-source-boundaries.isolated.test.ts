@@ -4,7 +4,7 @@ import { throttleKey } from '../../src/throttle/runtime.js';
 import { throttleStorePath } from '../../src/throttle/store.js';
 import { expect, it, vi } from 'vitest';
 import { config, directory, execute, external } from '../fixtures/capacity-command-fixture.js';
-import { cli, orca, sense, t3 } from '../fixtures/sensors/capacity-selection.js';
+import { configureCapacityRoles, cli, orca, sense, t3 } from '../fixtures/sensors/capacity-selection.js';
 import { quote } from '../../src/onboarding/process.js';
 import * as github from '../../src/github/process.js';
 import { sensorConfigSchema } from '../../src/config/sensor-config.js';
@@ -53,10 +53,7 @@ it('uses the explicit built-in source for a configured command sensor and allows
 
 it('keeps signed-out, unknown-account and incomplete-catalog evidence out of applicable policy', async () => {
   config.profiles = { chosen: { provider: 'codex', model: 'configured-model' } };
-  for (const role of Object.values(config.roles)) {
-    role.profile = 'chosen';
-    delete role.candidates;
-  }
+  configureCapacityRoles('chosen');
   config.capacity.throttle = throttlePolicy();
   const checkedAt = new Date(Date.now()).toISOString();
   const provider = {
@@ -76,7 +73,7 @@ it('keeps signed-out, unknown-account and incomplete-catalog evidence out of app
   expect(await cli([...sense, '--ade', 't3'])).not.toContain('implementer cap');
   request.mockResolvedValue({ providers: [{ ...provider, models: undefined }] });
   expect(await profiles()).toContain('catalog unavailable or incomplete');
-  expect(await cli([...sense, '--ade', 't3'])).toContain('codex ·');
+  expect(await cli([...sense, '--ade', 't3'])).toContain('codex [codex] ·');
 });
 
 it('preserves stale observations when a selected ADE fails to refresh', async () => {
@@ -87,7 +84,7 @@ it('preserves stale observations when a selected ADE fails to refresh', async ()
   }] }).mockRejectedValueOnce(new Error('refresh failed'));
   const text = await cli([...sense, '--ade', 't3', '--refresh']);
   expect(text).toContain('Quota source unavailable');
-  expect(text).toContain('Custom period 75% left · last known');
+  expect(text).toContain('Custom period 75% left · credits unknown · banked resets unknown · last known');
 });
 
 it('renders the selected source through authorized capacity and still supports configured commands', async () => {
