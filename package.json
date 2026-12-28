@@ -1,6 +1,6 @@
 {
   "name": "i247",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -33,25 +33,24 @@
     "precheck": "node --import tsx src/quality/local-check-main.ts"
   },
   "dependencies": {
-    "cron-parser": "5.11.0",
+    "cron-parser": "5.12.0",
     "graphql": "16.13.1",
     "rrule": "2.8.1",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@rolldown/binding-wasm32-wasi": "1.2.18",
-    "@types/node": "22.20.5",
-    "@vitest/coverage-v8": "5.1.0",
-    "eslint-plugin-unicorn": "80.0.0",
-    "eslint-plugin-zod": "5.3.0",
+    "@types/node": "22.20.8",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint-plugin-unicorn": "81.0.2",
+    "eslint-plugin-zod": "5.6.2",
     "jscpd": "5.4.3",
-    "oxc-parser": "0.159.0",
-    "oxlint": "1.94.0",
-    "oxlint-tsgolint": "7.0.2007",
-    "tsx": "4.23.15",
-    "typescript": "7.0.2",
-    "vitest": "5.1.0"
+    "oxc-parser": "0.164.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   },
   "files": [
     "bin/i247.mjs",
