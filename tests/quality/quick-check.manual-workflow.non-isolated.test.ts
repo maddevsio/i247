@@ -94,6 +94,7 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   }
   expect(steps.findIndex(step => step.name?.includes('Verify candidate identity'))).toBeLessThan(steps.findIndex(step => step.id === 'local'));
   expect(steps.indexOf(install)).toBeLessThan(steps.findIndex(step => step.run === 'make ci-check PHASE=adr'));
+  expect(steps.some(step => step.uses?.startsWith('actions/setup-node@'))).toBe(true);
   expect(workflow.jobs.check.steps.find(step => step.name === 'Generated check summary')).toMatchObject({ if: "always() && needs.entry.outputs.shortpass != 'true'", run: 'make ci-check PHASE=summary' });
   expect(workflow.jobs.conformance.steps.find(step => step.run === 'make ci-check PHASE=conformance')).toMatchObject({ run: 'make ci-check PHASE=conformance' });
   expect(workflow.jobs.conformance.if).toContain("needs.entry.outputs.conformance == 'true'");
