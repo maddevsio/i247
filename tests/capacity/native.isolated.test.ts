@@ -184,6 +184,7 @@ function replyWithLimits(result: object) {
 }
 
 function nativeConfig(config: ReturnType<typeof configuration>) {
+  vi.spyOn(github, 'githubExec').mockReturnValue(JSON.stringify({ total_count: 0, workflow_runs: [] }));
   vi.spyOn(github, 'githubCore').mockReturnValue(null);
   vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
   const path = join(ownerNativeQuotaFixture.nativeState.directory, 'capacity.yaml');
