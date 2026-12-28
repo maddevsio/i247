@@ -53,7 +53,7 @@ concurrency:
   group: ${{ github.event_name == 'push' && format('check-push-{0}', github.ref_name) || format('check-dispatch-{0}', inputs.candidate_ref || github.run_id) }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 permissions:
-  checks: write
+  checks: read
   actions: read
   contents: read
   pull-requests: read
@@ -82,7 +82,7 @@ jobs:
     steps:
       # Network setup must release the shared runner promptly when hung.
       - name: Check out candidate source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         timeout-minutes: 5
         with:
           ref: ${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}
@@ -97,7 +97,7 @@ jobs:
           git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"
           git checkout --detach "$EXPECTED_MERGE"
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         timeout-minutes: 5
         with:
           node-version: '22'
@@ -174,7 +174,7 @@ jobs:
         timeout-minutes: 5
         id: cloud
         if: steps.delivered.outputs.shortpass != 'true' && (steps.local.outputs.hint != 'true')
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/i247-npm-cloud/_cacache
           key: ${{ steps.local.outputs.key }}
@@ -245,7 +245,7 @@ jobs:
       - name: Save immutable cloud backup
         timeout-minutes: 5
         if: steps.delivered.outputs.shortpass != 'true' && (success() && steps.cloud.outputs.cache-hit != 'true')
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/i247-npm-cloud/_cacache
           key: ${{ steps.local.outputs.key }}
@@ -258,7 +258,7 @@ jobs:
         run: make ci-check PHASE=branch-metrics
       - name: Retain entry evidence
         if: steps.delivered.outputs.shortpass != 'true' && always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         timeout-minutes: 5
         with:
           name: ci-entry-${{ github.run_id }}-${{ github.run_attempt }}
@@ -287,7 +287,7 @@ jobs:
     steps:
       # Network setup must release the shared runner promptly when hung.
       - name: Check out candidate source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         timeout-minutes: 5
         with:
           ref: ${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}
@@ -302,12 +302,12 @@ jobs:
           git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"
           git checkout --detach "$EXPECTED_MERGE"
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         timeout-minutes: 5
         with:
           node-version: '22'
       - name: Restore entry report
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ci-entry-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}
@@ -327,7 +327,31 @@ jobs:
       - name: Run tests with full coverage
         env:
           VITEST_MAX_WORKERS: ${{ github.event.repository.private == false && '3' || '2' }}
-        run: make ci-check PHASE=tests
+        run: |
+          rm -f coverage/cobertura-coverage.xml
+          make ci-check PHASE=tests
+      - name: Stage Cobertura evidence
+        if: success()
+        id: cobertura
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/cobertura"
+          mkdir "$dir"
+          cp coverage/{cobertura-coverage.xml,coverage-summary.json} "$dir"
+          jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg tree "$(git rev-parse 'HEAD^{tree}')" '{run: $run, attempt: $attempt, tree: $tree}' > "$dir/source.json"
+      - name: Retain Cobertura evidence
+        if: steps.cobertura.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        timeout-minutes: 5
+        with:
+          name: ci-cobertura-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cobertura/
+          if-no-files-found: error
+          retention-days: 7
       - name: Build CLI
         run: make ci-check PHASE=build
       - name: Verify built CLI smoke in full test results
@@ -341,7 +365,7 @@ jobs:
         run: make ci-check PHASE=branch-metrics
       - name: Retain tests evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         timeout-minutes: 5
         with:
           name: ci-tests-${{ github.run_id }}-${{ github.run_attempt }}
@@ -362,7 +386,7 @@ jobs:
       - name: Retain test log and timing
         timeout-minutes: 5
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: check-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/test-diagnostics/
@@ -381,7 +405,7 @@ jobs:
     steps:
       # Network setup must release the shared runner promptly when hung.
       - name: Check out candidate source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         timeout-minutes: 5
         with:
           ref: ${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}
@@ -396,12 +420,12 @@ jobs:
           git fetch --no-tags --no-write-fetch-head origin "$EXPECTED_MERGE"
           git checkout --detach "$EXPECTED_MERGE"
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         timeout-minutes: 5
         with:
           node-version: '22'
       - name: Restore entry report
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ci-entry-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}
@@ -416,7 +440,7 @@ jobs:
         run: make ci-check PHASE=branch-metrics
       - name: Retain conformance evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         timeout-minutes: 5
         with:
           name: ci-conformance-${{ github.run_id }}-${{ github.run_attempt }}
@@ -432,13 +456,16 @@ jobs:
     outputs:
       coverage-source: ${{ needs.entry.outputs.coverage-source }}
     steps:
+      - name: Summarize dispatch coverage eligibility
+        if: github.event_name == 'workflow_dispatch'
+        run: echo 'Coverage skipped. Dispatch runs have the workflow ref/SHA without PR association, and the tested merge tree may differ from the PR head.' >> "$GITHUB_STEP_SUMMARY"
       - name: Reuse delivered tree verification
         if: needs.entry.result == 'success' && needs.entry.outputs.shortpass == 'true'
         run: echo 'Reused verified delivered tree.'
       # Network setup must release the shared runner promptly when hung.
       - name: Check out candidate source
         if: needs.entry.outputs.shortpass != 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         timeout-minutes: 5
         with:
           ref: ${{ inputs.expected_merge && format('refs/pull/{0}/merge', inputs.candidate_pr) || github.sha }}
@@ -454,7 +481,7 @@ jobs:
           git checkout --detach "$EXPECTED_MERGE"
       - name: Set up Node.js 22
         if: needs.entry.outputs.shortpass != 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         timeout-minutes: 5
         with:
           node-version: '22'
@@ -464,19 +491,19 @@ jobs:
         run: make ci-check PHASE=identity
       - name: Restore entry report
         if: needs.entry.outputs.shortpass != 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ci-entry-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}
       - name: Restore test report
         if: always() && (needs.tests.result == 'success' || needs.tests.result == 'failure')
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ci-tests-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/branches/tests
       - name: Restore conformance report
         if: always() && (needs.conformance.result == 'success' || needs.conformance.result == 'failure')
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ci-conformance-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/branches/conformance
@@ -507,7 +534,7 @@ jobs:
       - name: Retain structured result
         timeout-minutes: 5
         if: needs.entry.outputs.shortpass != 'true' && (always())
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ci-result-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/ci-result.json
@@ -527,7 +554,7 @@ jobs:
       - name: Download this run's report
         if: needs.check.outputs.coverage-source == ''
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ci-result-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/coverage-report
@@ -621,3 +648,126 @@ jobs:
           if [[ "$main" == "$GITHUB_SHA" ]]; then
             git push origin HEAD:refs/heads/coverage-report
           fi
+
+
+  code-coverage:
+    needs: [entry, check]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+      code-quality: write
+    outputs:
+      upload: ${{ steps.upload.outcome }}
+      telemetry: ${{ steps.processing.outputs.status }}
+    steps:
+      - name: Select coverage source
+        id: source
+        shell: bash
+        env:
+          COVERAGE_SOURCE: ${{ needs.check.outputs.coverage-source }}
+          CHECK_RESULT: ${{ needs.check.result }}
+          SELECTIVE: ${{ needs.entry.outputs.selective }}
+          SHORTPASS: ${{ needs.entry.outputs.shortpass }}
+        run: |
+          set -euo pipefail
+          if [[ "$CHECK_RESULT" != success || "$SELECTIVE" == true ]]; then
+            echo 'Coverage skipped. A successful full default-branch Check is required.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          run=$GITHUB_RUN_ID
+          attempt=$GITHUB_RUN_ATTEMPT
+          if [[ "$SHORTPASS" == true ]]; then
+            prefix="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"
+            source=${COVERAGE_SOURCE#"$prefix"}
+            if [[ "$source" == "$COVERAGE_SOURCE" || ! "$source" =~ ^([1-9][0-9]*)/attempts/([1-9][0-9]*)$ ]]; then
+              echo 'Coverage missing or stale. The reused verification does not identify an exact run and attempt.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            run=${BASH_REMATCH[1]}
+            attempt=${BASH_REMATCH[2]}
+          fi
+          printf 'run=%s\nattempt=%s\n' "$run" "$attempt" >> "$GITHUB_OUTPUT"
+      - name: Check out trusted default-branch source
+        if: steps.source.outputs.run != ''
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify exact Cobertura evidence
+        if: steps.source.outputs.run != ''
+        id: verify
+        continue-on-error: true
+        shell: bash
+        env:
+          SOURCE_RUN: ${{ steps.source.outputs.run }}
+          SOURCE_ATTEMPT: ${{ steps.source.outputs.attempt }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/verified-coverage"
+          if ! gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "ci-cobertura-$SOURCE_RUN-$SOURCE_ATTEMPT" --dir "$dir"; then
+            echo 'Coverage missing or expired for the selected run and attempt.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! python3 .github/scripts/verify-coverage.py "$dir" "$SOURCE_RUN" "$SOURCE_ATTEMPT"; then
+            echo 'Coverage skipped. The report was incomplete or did not match the selected attempt and delivered tree.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload verified GitHub code coverage
+        id: upload
+        if: steps.verify.outputs.verified == 'true'
+        continue-on-error: true
+        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1.4.4
+        with:
+          file: ${{ runner.temp }}/verified-coverage/cobertura-coverage.xml
+          label: code-coverage/i247
+          language: TypeScript
+          wait-for-processing-timeout: 160
+      - name: Record processing status
+        id: processing
+        if: steps.upload.outcome == 'success'
+        shell: bash
+        run: |
+          if jq -e '.status == "success"' <<< "${_COVERAGE_TELEMETRY_COMPLETED_REPORT:-}" >/dev/null; then
+            echo 'status=success' >> "$GITHUB_OUTPUT"
+          fi
+
+  coverage-upload-status:
+    needs: code-coverage
+    if: ${{ !cancelled() && needs.code-coverage.outputs.upload != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    continue-on-error: true
+    permissions:
+      actions: read
+      checks: read
+    steps:
+      - name: Summarize upload outcome
+        shell: bash
+        env:
+          UPLOAD_OUTCOME: ${{ needs.code-coverage.outputs.upload }}
+          PROCESSING: ${{ needs.code-coverage.outputs.telemetry }}
+        run: |
+          case "$UPLOAD_OUTCOME" in
+            failure) echo 'Coverage upload or processing failed.' ;;
+            skipped) echo 'Coverage upload skipped.' ;;
+            success)
+              # v1.4.4 records an API skip as a warning and has no processing output.
+              check_run=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+                --jq '.jobs[] | select(.name == "code-coverage") | .check_run_url | split("/") | last') || check_run=
+              if [[ "$check_run" =~ ^[1-9][0-9]*$ ]] && annotations=$(gh api --paginate "repos/$GITHUB_REPOSITORY/check-runs/$check_run/annotations"); then
+                if jq -es 'any(.[][]; .message | startswith("Skipped coverage processing"))' <<< "$annotations"; then
+                  echo 'GitHub skipped coverage processing.'
+                elif [[ "$PROCESSING" == success ]]; then
+                  echo 'GitHub processed the coverage report. Dashboard display is unverified.'
+                else
+                  echo 'Coverage upload finished with processing unconfirmed.'
+                fi
+              else
+                echo 'Coverage upload finished with processing unconfirmed.'
+              fi
+              ;;
+            *) echo 'Coverage upload outcome is unavailable.' ;;
+          esac >> "$GITHUB_STEP_SUMMARY"
