@@ -22,7 +22,7 @@ const coverageJobSchema = z.looseObject({
 });
 const workflowSchema = z.object({
   env: z.record(z.string(), z.string()),
-  jobs: z.strictObject({ entry: checkJobSchema, tests: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), conformance: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), check: checkJobSchema, 'coverage-report': coverageJobSchema, 'code-coverage': z.looseObject({ steps: z.array(stepSchema) }), 'coverage-upload-status': z.looseObject({ steps: z.array(stepSchema) }) }),
+  jobs: z.strictObject({ entry: checkJobSchema, tests: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), conformance: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), check: checkJobSchema, 'coverage-report': coverageJobSchema, 'code-coverage': z.looseObject({ steps: z.array(stepSchema) }) }),
   on: z.looseObject({
     push: z.unknown(),
     workflow_dispatch: z.object({ inputs: z.record(z.string(), z.looseObject({ type: z.string() })) }),
@@ -113,13 +113,12 @@ it('limits coverage publication and its write permission to main pushes outside 
     if: "${{ !cancelled() && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}",
     needs: ['entry', 'check'],
     'continue-on-error': true,
-    permissions: { actions: 'read', contents: 'read', 'code-quality': 'write' },
+    permissions: { actions: 'read', contents: 'read' },
   });
-  expect(job.steps.find(step => step.id === 'upload')).toMatchObject({
-    if: "steps.verify.outputs.verified == 'true'",
-    'continue-on-error': true,
-    with: { label: 'code-coverage/i247', language: 'TypeScript' },
-  });
+  const availability = job.steps.find(step => step.name === 'Summarize verified coverage availability');
+  expect(availability?.if).toBe("steps.verify.outputs.verified == 'true'");
+  expect(availability?.run).toContain('GitHub coverage publication is unavailable');
+  expect(job.steps.some(step => step.uses?.startsWith('actions/upload-code-coverage@'))).toBe(false);
   expect(workflow.jobs.check.steps.find(step => step.name === 'Summarize dispatch coverage eligibility')?.if)
     .toBe("github.event_name == 'workflow_dispatch'");
   expect(workflow.jobs.tests.steps.filter(step => step.run?.includes('make ci-check PHASE=tests'))).toHaveLength(1);

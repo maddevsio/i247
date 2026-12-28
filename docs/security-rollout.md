@@ -15,8 +15,10 @@ Read-only repository observations on 2026-12-28. The maintainer handles live set
 | CodeQL default setup | Configured. The open-alert query returned findings. | Maintainer triages privately. |
 | GitHub Code Quality | Configured for JavaScript and TypeScript. Coverage display is pending a qualifying default-branch upload. | Supervisor verifies the dashboard against the published source report and checks the first eligible comparison after owner-approved release. |
 
-## Coverage publication
+## Coverage evidence
 
-Check retains Cobertura XML and the Vitest line summary from the same full test invocation as an artifact named by run and attempt. A successful default-branch push takes the current attempt or the attempt named by delivered-tree verification. The upload requires an exact Git tree, tracked source filenames and matching line totals. Older, expired or selective runs can lack the artifact. Batch prefix checks can cover an earlier tree for delivery while the full batch report remains ineligible for that earlier tree.
+Check retains Cobertura XML and the Vitest line summary from the same full test invocation as an artifact named by run and attempt. A successful default-branch push takes the current attempt or the attempt named by delivered-tree verification. The read-only verification job requires an exact Git tree, tracked source filenames and matching line totals. Older, expired or selective runs can lack the artifact. Batch prefix checks can cover an earlier tree for delivery while the full batch report remains ineligible for that earlier tree.
 
 A [representative dispatch run](https://github.com/maddevsio/i247/actions/runs/52347357489) has no associated PR in the Actions API. Its run ref and SHA are the workflow's `dev` ref and commit; the independently checked-out merge is a different SHA. The pinned coverage action uses the run ref and SHA for dispatch and has no explicit PR input. Check reports these runs as skipped. The default-branch coverage baseline must exist before any eligible comparison can be verified.
+
+GitHub coverage publication remains unavailable. The protected Check uses actionlint 1.7.12, which rejects the required `code-quality: write` permission. Activation requires the protected workflow validator to accept that permission and the owner to approve the upload. After activation, a qualifying push to the default branch must supply a verified report. SUP then verifies the dashboard against that report. An eligible PR comparison also needs a supported association between the tested source and the PR head.
