@@ -48,6 +48,61 @@ The publisher recognizes a merged internal `release/*` PR with a change to
 uses that commit throughout packaging and publication. A later push to
 `main` does not change the selected SHA.
 
+## Verify release provenance before use
+
+Use a [GitHub CLI with attestation support](https://cli.github.com/manual/gh_attestation_verify)
+that accepts all flags below. In Bash, set the desired tag and resolve its
+commit directly from GitHub. The publisher creates lightweight tags at the
+checked commit. The manifest is not needed to choose the expected source.
+
+```bash
+(
+  set -euo pipefail
+  tag=vX.Y.Z
+  repo=maddevsio/i247
+  TAG_COMMIT_SHA=$(git ls-remote --exit-code "https://github.com/$repo.git" "refs/tags/$tag" | cut -f1)
+  [[ "$TAG_COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]]
+  assets=$(mktemp -d)
+  gh release download "$tag" --repo "$repo" --dir "$assets" \
+    --pattern i247.tgz --pattern i247.tgz.sha256 --pattern release.json --pattern install-i247.sh
+  for name in i247.tgz i247.tgz.sha256 release.json install-i247.sh; do
+    FILE="$assets/$name"
+    gh attestation verify "$FILE" --repo maddevsio/i247 \
+      --signer-workflow maddevsio/i247/.github/workflows/release.yml \
+      --source-digest "$TAG_COMMIT_SHA" --deny-self-hosted-runners
+  done
+  printf 'Verified all four assets in %s\n' "$assets"
+)
+```
+
+A failed command means verification is incomplete. Missing evidence, an
+unsupported CLI, a different workflow or source commit, and changed bytes
+all prevent a successful verification. Provenance verification is optional
+and the existing checksum and installation procedures still apply.
+
+### Check and recover attestation
+
+Publication and attestation have separate jobs. The attestation job downloads
+the four published files, compares them with the validated package from the
+same run, and requires the workflow source, successful Check SHA and release
+tag to match before signing. A later main push can cause a source mismatch
+even when publication succeeded. An existing published version is skipped
+by the signer.
+
+If the attestation job fails after publication, inspect its summary and
+verify that the original inputs are still available and unchanged. For a
+transient failure, select **Re-run failed jobs** on the same successful
+publication run so the retry reuses its source revision, release identity
+and package digests. If the original identities or bytes cannot be verified,
+record the provenance gap. Never republish, move the tag or sign a different
+revision to recover.
+
+After the next separately owner-approved release, run the verification
+commands on four fresh downloads. Record the tag, independently resolved
+commit, workflow run and per-file verification result. Controlled tests
+exercise the gate before rollout. Live verification is complete only after
+all four files from that release pass.
+
 ## Verify a downloaded archive
 
 Keep the downloaded release assets outside a fresh source checkout. Verify the
