@@ -189,3 +189,27 @@ i247 task-start --config "$CONFIG" --role implementer --session "$SESSION" --iss
 Hand off the start receipt, PR, exact head and local check result via the same
 publication route described above. Independent decision workers verify their own
 placement and exact detached candidate before publishing a verdict. See the [verified Orca and T3 pilot deliveries](onboarding.md#prepare-a-local-orca-pilot).
+
+## Retire a released checkout without a PR
+
+Closing an issue and releasing its assignment preserve the checkout. If a
+managed issue was closed as not planned without a published PR, the released
+implementer can explicitly retire the original checkout. Run this command from
+the primary checkout with the original session and the absolute bound path.
+
+```sh
+i247 task-cleanup --config "$PRIMARY/i247.yaml" --role implementer --session "$SESSION" --issue "$ISSUE" --checkout "$WORKTREE"
+```
+
+The command checks the original assignment and checkout binding. It refuses
+pending or ambiguous PR publication, open PRs from the branch, a same-name
+remote branch, or unavailable evidence. The local tip must be reachable from
+the live configured delivery base. Dirty, locked, missing or replaced
+worktrees, reused branches and bindings held by another task also refuse.
+A published PR follows the existing merged-PR cleanup path.
+
+The command saves the removal plan before changing Git. If the worktree has
+already disappeared after a partial removal, retry from the primary checkout
+using the same command without `--checkout`. The saved plan pins the refs and
+SHA, and a changed ref or replacement path refuses. A completed retry reports
+`nothing to remove; finish`.
