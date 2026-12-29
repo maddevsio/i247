@@ -14,8 +14,10 @@ export const checkoutCommands = ['task-start', 'task-impl', 'review', 'decide', 
 
 const identitySchema = z.strictObject({ repository: z.string(), issue: z.number(), assignmentId: z.string(), role: z.string(), sessionId: z.string() });
 type Identity = z.infer<typeof identitySchema>;
+const mergedPlan = z.strictObject({ sha: commitShaSchema, head: commitShaSchema, pr: githubNumberSchema, done: z.boolean() });
+const noPullPlan = z.strictObject({ kind: z.literal('no-pr'), sha: commitShaSchema, baseRef: z.string().startsWith('refs/heads/'), baseSha: commitShaSchema, done: z.boolean() });
 const recordSchema = z.strictObject({ identity: identitySchema, path: z.string(), token: z.string(), branch: z.string().startsWith('refs/heads/').nullable(),
-  plan: z.strictObject({ sha: commitShaSchema, head: commitShaSchema, pr: githubNumberSchema, done: z.boolean() }).nullable() });
+  plan: z.union([mergedPlan, noPullPlan]).nullable() });
 type CheckoutRecord = z.infer<typeof recordSchema>;
 
 /** All process paths come from the trusted checkout and Git's own worktree list. */
@@ -25,15 +27,19 @@ export function taskCheckout(identity: Identity, checkout = process.cwd()) {
   const invoke = (root: string, args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const common = fs.realpathSync(resolve(cwd, invoke(cwd, ['rev-parse', '--git-common-dir'])));
   const git = (...args: string[]) => invoke(common, args);
-  const remote = git('remote', 'get-url', 'origin');
-  if (![`https://github.com/${identity.repository}.git`, `https://github.com/${identity.repository}`, `git@github.com:${identity.repository}.git`].map(repositoryAlias).includes(repositoryAlias(remote))) throw new VerbRefusal('Checkout repository does not match task');
+  const verifiedOrigin = () => {
+    const remote = git('remote', 'get-url', 'origin');
+    if (![`https://github.com/${identity.repository}.git`, `https://github.com/${identity.repository}`, `git@github.com:${identity.repository}.git`].map(repositoryAlias).includes(repositoryAlias(remote))) throw new VerbRefusal('Checkout repository does not match task');
+    return remote;
+  };
+  verifiedOrigin();
   const trees = () => git('worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map(block => {
     const fields = block.split('\0');
     const field = (prefix: string) => fields.find(value => value.startsWith(prefix))?.slice(prefix.length);
     const path = field('worktree ');
     const sha = field('HEAD ');
     if (path === undefined || sha === undefined) throw new VerbRefusal('Incomplete Git worktree record');
-    return { path, branch: field('branch '), sha };
+    return { path, branch: field('branch '), sha, locked: fields.some(value => value === 'locked' || value.startsWith('locked ')) };
   });
   const file = join(common, 'factory-checkouts', createHash('sha256').update(JSON.stringify(identity)).digest('hex') + '.json');
   const record = fs.existsSync(file) ? recordSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))) : null;
@@ -56,7 +62,7 @@ export function taskCheckout(identity: Identity, checkout = process.cwd()) {
     return [info.dev, info.ino, info.birthtimeNs].join(':');
   };
   const release = () => fs.rmSync(file);
-  return { cwd, git, trees, record, save, reservations, fingerprint, release, identity };
+  return { cwd, common, git, trees, record, save, reservations, fingerprint, release, identity, verifiedOrigin };
 }
 
 /** Called only after canonical ownership validation by the owner's own verbs. */
