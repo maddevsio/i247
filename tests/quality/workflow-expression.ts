@@ -8,7 +8,7 @@ const fields = new Set([
   'inputs.candidate_batch', 'inputs.merge_short_sha', 'inputs.expected_merge', 'inputs.expected_sha',
   'inputs.expected_base', 'inputs.candidate_short_sha', 'inputs.base_short_sha', 'inputs.candidate_pr',
   'inputs.runner_lane', 'inputs.candidate_ref', 'github.event.repository.private', 'github.ref_name',
-  'github.event_name', 'github.run_id', 'vars.CI_CANDIDATE_RUNS_ON', 'vars.CI_RUNS_ON',
+  'github.repository', 'github.ref', 'github.event_name', 'github.run_id', 'vars.CI_CANDIDATE_RUNS_ON', 'vars.CI_RUNS_ON',
 ]);
 
 function unsupported(): never {
@@ -49,6 +49,7 @@ function compileCall(node: Extract<Expression, { type: 'CallExpression' }>): Rea
   if (node.optional || node.callee.type !== 'Identifier') return unsupported();
   const args = node.arguments.map(argument => argument.type === 'SpreadElement' ? unsupported() : compile(argument));
   const [first, ...rest] = args;
+  if (node.callee.name === 'cancelled' && args.length === 0) return context => readField(context, ['cancelled']);
   if (node.callee.name === 'format' && first) return context => format(first(context), rest.map(read => read(context)));
   if (node.callee.name === 'fromJSON' && args.length === 1) return context => jsonRunner(first(context));
   return unsupported();
@@ -77,6 +78,10 @@ function compile(node: Expression): Read {
   }
   if (node.type === 'LogicalExpression' || node.type === 'BinaryExpression') return compileOperator(node);
   if (node.type === 'CallExpression') return compileCall(node);
+  if (node.type === 'UnaryExpression' && node.operator === '!') {
+    const operand = compile(node.argument);
+    return context => !operand(context);
+  }
   return unsupported();
 }
 

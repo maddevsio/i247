@@ -23,7 +23,7 @@ const coverageJobSchema = z.looseObject({
 });
 const workflowSchema = z.object({
   env: z.record(z.string(), z.string()),
-  jobs: z.strictObject({ entry: checkJobSchema, tests: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), conformance: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), check: checkJobSchema, 'coverage-report': coverageJobSchema, 'code-coverage': z.looseObject({ steps: z.array(stepSchema) }), 'coverage-upload-status': z.looseObject({ steps: z.array(stepSchema) }) }),
+  jobs: z.strictObject({ entry: checkJobSchema, tests: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), conformance: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), check: checkJobSchema, 'coverage-report': coverageJobSchema, coverage: coverageJobSchema }),
   on: z.looseObject({
     push: z.unknown(),
     workflow_dispatch: z.object({ inputs: z.record(z.string(), z.looseObject({ type: z.string() })) }),
@@ -50,7 +50,7 @@ function expectCoveragePermissionBoundary(workflowInput: unknown, actionlintConf
   const grants = permissions.flatMap(([job, map]) => map && Object.hasOwn(map, coverageScope)
     ? [{ job, value: map[coverageScope] }]
     : []);
-  expect(grants).toEqual([{ job: 'code-coverage', value: 'write' }]);
+  expect(grants).toEqual([{ job: 'coverage', value: 'write' }]);
   expect(actionlintConfig).toEqual(expectedActionlintConfig);
 }
 
@@ -124,24 +124,30 @@ it('limits coverage publication and its write permission to main pushes outside 
   expect(workflow.jobs.check.permissions).toBeUndefined();
   expect(workflow.jobs.check.outputs['coverage-source']).toBe('${{ needs.entry.outputs.coverage-source }}');
   expect(workflow.jobs['coverage-report']).toMatchObject({
-    needs: 'check',
-    if: "${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}",
+    needs: 'coverage',
     'runs-on': 'ubuntu-latest',
-    'timeout-minutes': 5,
     'continue-on-error': true,
-    permissions: { actions: 'read', contents: 'write' },
   });
-  const job = workflow.jobs['code-coverage'];
+  expect(workflow.jobs['coverage-report'].steps.find(step => step.id === 'github-coverage'))
+    .toMatchObject({ 'continue-on-error': true });
+  const job = workflow.jobs.coverage;
   expect(job).toMatchObject({
-    if: "${{ !cancelled() && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}",
-    needs: ['entry', 'check'],
+    needs: 'check',
     'continue-on-error': true,
-    permissions: { actions: 'read', contents: 'read', 'code-quality': 'write' },
   });
+  expect(job.permissions).toEqual({ actions: 'read', contents: 'read', 'code-quality': 'write' });
+  expect(workflow.jobs['coverage-report'].permissions).toEqual({ actions: 'read', checks: 'read', contents: 'write' });
+  expect(workflow.jobs.check.outputs).toMatchObject({
+    selective: '${{ needs.entry.outputs.selective }}',
+    shortpass: '${{ needs.entry.outputs.shortpass }}',
+  });
+  expect(workflowText).not.toMatch(/coverage-upload-status|\.name == "code-coverage"|verify-coverage\.py/);
+  expect(workflow.jobs.check.steps.find(step => step.name === 'Verify successful required jobs')?.run)
+    .toContain('test "$HOL_VERIFIED" = true');
   const actionlintConfig: unknown = parse(readFileSync('.github/actionlint.yaml', 'utf8'));
   expectCoveragePermissionBoundary(rawWorkflow, actionlintConfig);
   for (const value of ['read', 'none']) {
-    const jobs = { ...workflow.jobs, 'code-coverage': { permissions: { [coverageScope]: value } } };
+    const jobs = { ...workflow.jobs, 'coverage': { permissions: { [coverageScope]: value } } };
     expect(() => expectCoveragePermissionBoundary({ ...workflow, jobs }, actionlintConfig)).toThrow();
   }
   const duplicateGrant: unknown = parse(workflowText.replace(/^permissions:\n/m, 'permissions:\n  code-quality: write\n'));
@@ -154,12 +160,12 @@ it('limits coverage publication and its write permission to main pushes outside 
   for (const invalid of [broadMessage, broadPath]) {
     expect(() => expectCoveragePermissionBoundary(rawWorkflow, invalid)).toThrow();
   }
-  expect(job.steps.find(step => step.name === 'Check out trusted default-branch source')?.with).toEqual({
+  expect(job.steps.find(step => step.name === 'Check out trusted source')?.with).toEqual({
     ref: '${{ github.sha }}',
     'persist-credentials': false,
   });
   expect(job.steps.find(step => step.id === 'upload')).toMatchObject({
-    if: "steps.verify.outputs.verified == 'true'",
+    if: "steps.verify.outputs.verified == 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)",
     'continue-on-error': true,
     with: { label: 'code-coverage/i247', language: 'TypeScript' },
   });
