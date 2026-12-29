@@ -364,6 +364,22 @@ jobs:
           cp coverage/{cobertura-coverage.xml,coverage-summary.json} "$dir"
           jq -n --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
             --arg tree "$(git rev-parse 'HEAD^{tree}')" '{run: $run, attempt: $attempt, tree: $tree}' > "$dir/source.json"
+      - name: Test the repository coverage verifier
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          npm ci --prefix .github/scripts/coverage-tooling --ignore-scripts --no-audit --no-fund
+          node --experimental-strip-types --test .github/scripts/coverage-tooling/verify-coverage.test.ts
+      - name: Verify the Vitest Cobertura artifact
+        if: steps.cobertura.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ''
+        run: |
+          GITHUB_OUTPUT="$(mktemp)" node --experimental-strip-types .github/scripts/coverage-tooling/verify-coverage.ts \
+            "$RUNNER_TEMP/cobertura" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
       - name: Retain Cobertura evidence
         if: steps.cobertura.outcome == 'success'
         continue-on-error: true
@@ -477,6 +493,8 @@ jobs:
     runs-on: ${{ fromJSON(github.event.repository.private == false && '["ubuntu-latest"]' || inputs.runner_lane == 'candidate' && vars.CI_CANDIDATE_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
     timeout-minutes: 10
     outputs:
+      selective: ${{ needs.entry.outputs.selective }}
+      shortpass: ${{ needs.entry.outputs.shortpass }}
       coverage-source: ${{ needs.entry.outputs.coverage-source }}
     steps:
       - name: Summarize dispatch coverage eligibility
@@ -567,118 +585,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  coverage-report:
+  coverage:
     needs: check
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    continue-on-error: true
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - name: Download this run's report
-        if: needs.check.outputs.coverage-source == ''
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ci-result-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/coverage-report
-      - name: Render coverage badge and report
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          COVERAGE_SOURCE: ${{ needs.check.outputs.coverage-source }}
-        run: |
-          set -euo pipefail
-          run_id=$GITHUB_RUN_ID
-          attempt=$GITHUB_RUN_ATTEMPT
-          report_dir="$RUNNER_TEMP/coverage-report"
-          if [[ "$COVERAGE_SOURCE" =~ /actions/runs/([0-9]+)/attempts/([0-9]+)$ ]]; then
-            run_id=${BASH_REMATCH[1]}
-            attempt=${BASH_REMATCH[2]}
-            report_dir="$RUNNER_TEMP/coverage-source"
-            gh run download "$run_id" --name "ci-result-$run_id-$attempt" --dir "$report_dir" || true
-          fi
-          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id/attempts/$attempt"
-          coverage=$(jq -ce --arg run "$run_id" --arg attempt "$attempt" '
-              select(.run == $run and .attempt == $attempt)
-              | .stages[] | select(.name == "tests") | .metrics
-              | [.statements, .branches, .functions, .lines]
-              | map(if type == "number" and . >= 0 and . <= 100 then . else null end)
-            ' "$report_dir/ci-result.json" 2>/dev/null) || coverage='[null,null,null,null]'
-          pct=$(jq -r 'if any(.[]; . == null) then "unavailable" else "\(min)%" end' <<< "$coverage")
-          case "$pct" in
-            100%) color='#237a39' ;;
-            unavailable) color='#555' ;;
-            *) color='#9e381c' ;;
-          esac
-          width=$((62 + 10 + 7 * ${#pct}))
-          value_center=$(((62 + width) / 2))
-          output="$RUNNER_TEMP/coverage-site"
-          mkdir -p "$output"
-          cat > "$output/coverage.svg" <<SVG
-          <svg xmlns="http://www.w3.org/2000/svg" width="$width" height="20" role="img" aria-label="Coverage: $pct">
-            <title>Coverage: $pct</title>
-            <defs>
-              <clipPath id="round"><rect width="$width" height="20" rx="3"/></clipPath>
-              <linearGradient id="shade" x2="0" y2="100%">
-                <stop stop-color="#fff" stop-opacity=".1"/>
-                <stop offset="1" stop-color="#000" stop-opacity=".1"/>
-              </linearGradient>
-            </defs>
-            <g clip-path="url(#round)">
-              <rect width="62" height="20" fill="#444d56"/>
-              <rect x="62" width="$((width - 62))" height="20" fill="$color"/>
-              <rect width="$width" height="20" fill="url(#shade)"/>
-            </g>
-            <g fill="#fff" font-family="DejaVu Sans,Verdana,Geneva,sans-serif" font-size="11" text-anchor="middle">
-              <text x="31" y="14">Coverage</text>
-              <text x="$value_center" y="14">$pct</text>
-            </g>
-          </svg>
-          SVG
-          {
-            printf '# Coverage\n\n**%s**\n\n' "$pct"
-            printf 'The badge shows the minimum of statement, branch, function and line coverage. All four metrics are required.\n\n'
-            printf '| Metric | Coverage |\n| --- | ---: |\n'
-            jq -r '["Statements", "Branches", "Functions", "Lines"] as $names
-              | to_entries[] | "| \($names[.key]) | \(if .value == null then "unavailable" else "\(.value)%" end) |"' <<< "$coverage"
-            printf '\nMain revision: `%s`\n\nSource: [Check report](%s)\n' "$GITHUB_SHA" "$run_url"
-          } > "$output/README.md"
-
-      - name: Publish coverage badge and report
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          workspace=$(mktemp -d)
-          cd "$workspace"
-          # Keep the badge and its evidence together on a dedicated report branch.
-          gh auth setup-git
-          git init -q --initial-branch=coverage-report site
-          cd site
-          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          if [[ -n $(git ls-remote origin refs/heads/coverage-report) ]]; then
-            git fetch --no-tags --depth=1 origin refs/heads/coverage-report
-            git switch --detach FETCH_HEAD
-          fi
-          cp "$RUNNER_TEMP/coverage-site/"{README.md,coverage.svg} .
-          git add README.md coverage.svg
-          if git diff --cached --quiet; then exit 0; fi
-          git -c user.name=github-actions\[bot\] -c user.email=41898282+github-actions\[bot\]@users.noreply.github.com \
-            commit -qm 'Publish Check coverage'
-          main=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [[ "$main" == "$GITHUB_SHA" ]]; then
-            git push origin HEAD:refs/heads/coverage-report
-          fi
-
-
-  code-coverage:
-    needs: [entry, check]
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    if: ${{ !cancelled() && github.repository == 'maddevsio/i247' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true
@@ -686,64 +595,84 @@ jobs:
       actions: read
       contents: read
       code-quality: write
+    env:
+      GH_TOKEN: ''
     outputs:
+      run: ${{ steps.source.outputs.run }}
+      attempt: ${{ steps.source.outputs.attempt }}
+      eligible: ${{ steps.source.outputs.eligible }}
       upload: ${{ steps.upload.outcome }}
+      reason: ${{ steps.verify.outputs.reason || steps.source.outputs.reason || ((steps.parser.outcome == 'failure' || steps.node.outcome == 'failure' || steps.checkout.outcome == 'failure' || steps.verify.outcome == 'failure') && 'coverage setup failed' || '') }}
       telemetry: ${{ steps.processing.outputs.status }}
     steps:
-      - name: Select coverage source
+      - name: Resolve coverage source
         id: source
         shell: bash
         env:
           COVERAGE_SOURCE: ${{ needs.check.outputs.coverage-source }}
           CHECK_RESULT: ${{ needs.check.result }}
-          SELECTIVE: ${{ needs.entry.outputs.selective }}
-          SHORTPASS: ${{ needs.entry.outputs.shortpass }}
+          SELECTIVE: ${{ needs.check.outputs.selective }}
+          SHORTPASS: ${{ needs.check.outputs.shortpass }}
         run: |
           set -euo pipefail
-          if [[ "$CHECK_RESULT" != success || "$SELECTIVE" == true ]]; then
-            echo 'Coverage skipped. A successful full default-branch Check is required.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           run=$GITHUB_RUN_ID
           attempt=$GITHUB_RUN_ATTEMPT
           if [[ "$SHORTPASS" == true ]]; then
             prefix="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/"
             source=${COVERAGE_SOURCE#"$prefix"}
             if [[ "$source" == "$COVERAGE_SOURCE" || ! "$source" =~ ^([1-9][0-9]*)/attempts/([1-9][0-9]*)$ ]]; then
-              echo 'Coverage missing or stale. The reused verification does not identify an exact run and attempt.' >> "$GITHUB_STEP_SUMMARY"
+              printf 'eligible=false\nreason=exact source attempt unavailable\n' >> "$GITHUB_OUTPUT"
               exit 0
             fi
             run=${BASH_REMATCH[1]}
             attempt=${BASH_REMATCH[2]}
           fi
+          [[ "$run" =~ ^[1-9][0-9]*$ && "$attempt" =~ ^[1-9][0-9]*$ ]]
           printf 'run=%s\nattempt=%s\n' "$run" "$attempt" >> "$GITHUB_OUTPUT"
-      - name: Check out trusted default-branch source
-        if: steps.source.outputs.run != ''
+          if [[ "$CHECK_RESULT" == success && "$SELECTIVE" != true ]]; then
+            echo 'eligible=true' >> "$GITHUB_OUTPUT"
+          else
+            printf 'eligible=false\nreason=successful full Check required\n' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check out trusted source
+        id: checkout
+        if: steps.source.outputs.eligible == 'true'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Verify exact Cobertura evidence
-        if: steps.source.outputs.run != ''
+      - name: Set up Node.js 22
+        id: node
+        if: steps.source.outputs.eligible == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install locked coverage parser
+        id: parser
+        env:
+          GH_TOKEN: ''
+        if: steps.source.outputs.eligible == 'true'
+        run: npm ci --prefix .github/scripts/coverage-tooling --ignore-scripts --no-audit --no-fund
+      - name: Verify Cobertura evidence
+        if: steps.source.outputs.eligible == 'true'
         id: verify
-        continue-on-error: true
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           SOURCE_RUN: ${{ steps.source.outputs.run }}
           SOURCE_ATTEMPT: ${{ steps.source.outputs.attempt }}
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/verified-coverage"
-          if ! gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "ci-cobertura-$SOURCE_RUN-$SOURCE_ATTEMPT" --dir "$dir"; then
-            echo 'Coverage missing or expired for the selected run and attempt.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          if ! timeout 90s gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "ci-cobertura-$SOURCE_RUN-$SOURCE_ATTEMPT" --dir "$dir"; then
+            echo 'reason=Cobertura evidence unavailable' >> "$GITHUB_OUTPUT"
+          elif ! node --experimental-strip-types .github/scripts/coverage-tooling/verify-coverage.ts "$dir" "$SOURCE_RUN" "$SOURCE_ATTEMPT"; then
+            echo 'reason=Cobertura evidence invalid' >> "$GITHUB_OUTPUT"
           fi
-          if ! python3 .github/scripts/verify-coverage.py "$dir" "$SOURCE_RUN" "$SOURCE_ATTEMPT"; then
-            echo 'Coverage skipped. The report was incomplete or did not match the selected attempt and delivered tree.' >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Upload verified GitHub code coverage
+      - name: Upload coverage to GitHub
         id: upload
-        if: steps.verify.outputs.verified == 'true'
+        if: steps.verify.outputs.verified == 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         continue-on-error: true
         uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1.4.4
         with:
@@ -753,47 +682,156 @@ jobs:
           wait-for-processing-timeout: 160
       - name: Record processing status
         id: processing
-        if: steps.upload.outcome == 'success'
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
         shell: bash
         run: |
           if jq -e '.status == "success"' <<< "${_COVERAGE_TELEMETRY_COMPLETED_REPORT:-}" >/dev/null; then
             echo 'status=success' >> "$GITHUB_OUTPUT"
           fi
 
-  coverage-upload-status:
-    needs: code-coverage
-    if: ${{ !cancelled() && needs.code-coverage.outputs.upload != '' }}
+  coverage-report:
+    needs: coverage
+    if: ${{ !cancelled() && github.repository == 'maddevsio/i247' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 10
     continue-on-error: true
     permissions:
       actions: read
       checks: read
+      contents: write
+    env:
+      GH_TOKEN: ''
+      SOURCE_RUN: ${{ needs.coverage.outputs.run }}
+      SOURCE_ATTEMPT: ${{ needs.coverage.outputs.attempt }}
     steps:
-      - name: Summarize upload outcome
+      - name: Check out trusted report tooling
+        timeout-minutes: 1
+        if: ${{ !cancelled() }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node.js 22
+        timeout-minutes: 1
+        if: ${{ !cancelled() }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify GitHub processing
+        id: github-coverage
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
         shell: bash
         env:
-          UPLOAD_OUTCOME: ${{ needs.code-coverage.outputs.upload }}
-          PROCESSING: ${{ needs.code-coverage.outputs.telemetry }}
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD_OUTCOME: ${{ needs.coverage.outputs.upload }}
+          PROCESSING: ${{ needs.coverage.outputs.telemetry }}
+          REASON: ${{ needs.coverage.outputs.reason }}
+          COVERAGE_RESULT: ${{ needs.coverage.result }}
         run: |
-          case "$UPLOAD_OUTCOME" in
-            failure) echo 'Coverage upload or processing failed.' ;;
-            skipped) echo 'Coverage upload skipped.' ;;
-            success)
-              # v1.4.4 records an API skip as a warning and has no processing output.
-              check_run=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
-                --jq '.jobs[] | select(.name == "code-coverage") | .check_run_url | split("/") | last') || check_run=
-              if [[ "$check_run" =~ ^[1-9][0-9]*$ ]] && annotations=$(gh api --paginate "repos/$GITHUB_REPOSITORY/check-runs/$check_run/annotations"); then
-                if jq -es 'any(.[][]; .message | startswith("Skipped coverage processing"))' <<< "$annotations"; then
-                  echo 'GitHub skipped coverage processing.'
+          set -euo pipefail
+          status='Skipped'
+          reason=${REASON:-upload did not run}
+          if [[ "$UPLOAD_OUTCOME" == failure ]]; then
+            status=Failed reason='upload failed'
+          elif [[ "$UPLOAD_OUTCOME" == success ]]; then
+            status='Processing unconfirmed' reason='annotations unavailable'
+            # Look up the upload job from this attempt even when its artifact was reused.
+            endpoint="repos/$GITHUB_REPOSITORY"
+            jobs="$endpoint/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"
+            check_run=$(timeout 35s gh api --paginate "$jobs" --jq '.jobs[] | select(.name == "coverage" and .status == "completed") | .check_run_url | split("/") | last') || check_run=
+            if [[ "$check_run" =~ ^[1-9][0-9]*$ ]] && annotations=$(timeout 35s gh api --paginate "$endpoint/check-runs/$check_run/annotations" --jq '@json'); then
+              if skipped=$(node --experimental-strip-types .github/scripts/coverage-report.ts annotations <<< "$annotations" 2>/dev/null); then
+                reason='processing evidence unavailable'
+                if [[ "$skipped" == true ]]; then
+                  status=Skipped reason='GitHub skipped processing'
                 elif [[ "$PROCESSING" == success ]]; then
-                  echo 'GitHub processed the coverage report. Dashboard display is unverified.'
-                else
-                  echo 'Coverage upload finished with processing unconfirmed.'
+                  status=Processed reason=
                 fi
-              else
-                echo 'Coverage upload finished with processing unconfirmed.'
               fi
-              ;;
-            *) echo 'Coverage upload outcome is unavailable.' ;;
-          esac >> "$GITHUB_STEP_SUMMARY"
+            fi
+          elif [[ "$REASON" == 'coverage setup failed' || ( "${COVERAGE_RESULT:-}" == failure && -z "$REASON" ) ]]; then
+            status=Failed reason='coverage setup failed'
+          fi
+          printf 'status=%s\nreason=%s\n' "$status" "$reason" >> "$GITHUB_OUTPUT"
+      - name: Read coverage metrics
+        timeout-minutes: 2
+        id: metrics
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/coverage-source"
+          if [[ "$SOURCE_RUN" =~ ^[1-9][0-9]*$ && "$SOURCE_ATTEMPT" =~ ^[1-9][0-9]*$ ]]; then
+            if ! timeout 70s gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "ci-result-$SOURCE_RUN-$SOURCE_ATTEMPT" --dir "$dir"; then
+              rm -f "$dir/ci-result.json"
+            fi
+          fi
+          node --experimental-strip-types .github/scripts/coverage-report.ts metrics
+      - name: Generate README badge
+        run: node --experimental-strip-types .github/scripts/coverage-report.ts badge
+      - name: Generate Markdown report
+        run: node --experimental-strip-types .github/scripts/coverage-report.ts report
+      - name: Publish badge and report
+        timeout-minutes: 2
+        id: publish
+        if: ${{ success() && github.ref == 'refs/heads/main' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          workspace=$(mktemp -d)
+          cd "$workspace"
+          gh auth setup-git
+          git init -q --initial-branch=coverage-report
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          report=$(git ls-remote origin refs/heads/coverage-report)
+          if [[ -n "$report" ]]; then
+            git fetch --no-tags --depth=1 origin refs/heads/coverage-report
+            git switch --detach FETCH_HEAD
+          fi
+          cp "$RUNNER_TEMP/coverage-site/"{README.md,coverage.svg} .
+          git add README.md coverage.svg
+          report_status=Unchanged
+          badge_status=Unchanged
+          if ! git diff --cached --quiet -- README.md; then report_status=Updated; fi
+          if ! git diff --cached --quiet -- coverage.svg; then badge_status=Updated; fi
+          if [[ "$report_status" == Updated || "$badge_status" == Updated ]]; then
+            git -c user.name=github-actions\[bot\] -c user.email=41898282+github-actions\[bot\]@users.noreply.github.com commit -qm 'Publish Check coverage'
+          fi
+          main=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [[ "$main" != "$GITHUB_SHA" ]]; then
+            report_status='Skipped · main advanced'
+            badge_status=$report_status
+          elif [[ "$report_status" == Updated || "$badge_status" == Updated ]]; then
+            git push origin HEAD:refs/heads/coverage-report
+          fi
+          printf 'report=%s\nbadge=%s\n' "$report_status" "$badge_status" >> "$GITHUB_OUTPUT"
+      - name: Write coverage summary
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          COVERAGE_METRICS: ${{ steps.metrics.outputs.metrics }}
+          GITHUB_COVERAGE_STATUS: ${{ steps.github-coverage.outputs.status }}
+          GITHUB_COVERAGE_REASON: ${{ steps.github-coverage.outputs.reason }}
+          PUBLIC_REPORT_STATUS: ${{ steps.publish.outputs.report }}
+          PUBLIC_BADGE_STATUS: ${{ steps.publish.outputs.badge }}
+          PUBLIC_OUTCOME: ${{ steps.publish.outcome }}
+        run: |
+          if [[ -f .github/scripts/coverage-report.ts ]]; then
+            node --experimental-strip-types .github/scripts/coverage-report.ts summary && exit 0
+          fi
+          status=${GITHUB_COVERAGE_STATUS:-Processing unconfirmed}
+          if [[ -n "$GITHUB_COVERAGE_REASON" ]]; then status+=" · $GITHUB_COVERAGE_REASON"; fi
+          source=unavailable
+          base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          if [[ "$SOURCE_RUN" =~ ^[1-9][0-9]*$ && "$SOURCE_ATTEMPT" =~ ^[1-9][0-9]*$ ]]; then
+            source="[Check $SOURCE_RUN · attempt $SOURCE_ATTEMPT]($base/actions/runs/$SOURCE_RUN/attempts/$SOURCE_ATTEMPT)"
+          fi
+          printf '## Coverage\n\nMain revision: %s\n\nSource: %s\n\n[Public coverage report](%s/blob/coverage-report/README.md)\n\nStatements: unavailable\n\nBranches: unavailable\n\nFunctions: unavailable\n\nLines: unavailable\n\nGitHub coverage: %s\n\nPublic report: Skipped · report tooling unavailable\n\nREADME badge: Skipped · report tooling unavailable\n' \
+            "$GITHUB_SHA" "$source" "$base" "$status" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,8 @@
+{
+  "name": "i247-coverage-tooling",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@rgrove/parse-xml": "5.2.1"
+  }
+}

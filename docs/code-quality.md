@@ -221,3 +221,23 @@ pinned repository profile with consistent points and finding counts. The Check s
 severity counts and safe locations. Raw scanner output stays in the temporary
 workspace and the gate publishes only sanitized evidence. These tools are for
 this repository's development checks.
+
+## Coverage publication
+
+The advisory Check jobs run in order on main pushes in this repository:
+`check → coverage → coverage-report`. The required Check and HOL gate run
+before publication. The publication jobs are skipped on dev and dispatch runs.
+
+The `coverage` job verifies Cobertura against the checked-out tree before uploading
+to GitHub Code Quality. Full runs use their own attempt and delivered-tree reuse
+uses the exact source attempt recorded by Check. The Node 22 verifier and its
+locked XML parser are repository tooling. The parser accepts Vitest's Cobertura
+DOCTYPE without resolving it or expanding DTD entities.
+
+The `coverage-report` job checks GitHub processing for the current upload attempt
+and reads the four metrics independently from the selected source. The README
+badge shows their minimum, or gray unavailable when evidence is incomplete.
+The job writes the badge and report to the `coverage-report` branch while the
+main revision still matches, then records both destinations in one summary.
+An upload, annotation, or publication failure is recorded independently of
+the other destination.
