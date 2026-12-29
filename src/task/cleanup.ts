@@ -1,3 +1,4 @@
+import { deleteOwnedBranch } from './cleanup-ref.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
 import type { BodyState } from '../publication/github-body.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
@@ -11,7 +12,7 @@ import { authorize, type Actor } from '../config/authorization.js';
 import type { FactoryConfig } from '../config/config.js';
 import { github, readinessForIssue } from '../pr/observation.js';
 import { taskCheckout } from './checkout.js';
-import { observeUnpublishedBase } from './cleanup-without-pr.js';
+import { observeUnpublishedBase, verifyUnpublishedRemainder } from './cleanup-without-pr.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 const localBranchPrefix = 'refs/heads/';
@@ -144,7 +145,7 @@ function verifyUnpublished(owned: OwnedCleanup, settings: CleanupCandidate['sett
   if (prior && (!('kind' in prior) || prior.baseRef !== plan.baseRef || prior.baseSha !== plan.baseSha)) throw new VerbRefusal('Live delivery base differs from cleanup plan');
   if (context.reservations(record.path, branch).length) throw new VerbRefusal('Checkout or branch is bound to another task/session');
   const target = observeCleanupTarget(owned, context.trees());
-  requireRemovableDirectory(record.path, target);
+  requireRemovableDirectory(context, record, target);
   const refs = () => localUnpublishedRef(context, branch);
   const ref = refs();
   if (target && (!ref || realpathSync(record.path) !== record.path)) throw new VerbRefusal('Bound worktree directory or local branch changed; cleanup refused');
@@ -157,9 +158,9 @@ function matchesWorktreeTip(target: ReturnType<typeof observeCleanupTarget>, bra
   return !target || ((target.branch ?? null) === branch && target.sha === sha);
 }
 
-function requireRemovableDirectory(path: string, target: ReturnType<typeof observeCleanupTarget>) {
+function requireRemovableDirectory(context: OwnedCleanup['context'], record: OwnedCleanup['record'], target: ReturnType<typeof observeCleanupTarget>) {
   if (target?.locked) throw new VerbRefusal('Bound worktree is locked; cleanup refused');
-  if (!target && lstatSync(path, { throwIfNoEntry: false })) throw new VerbRefusal('Bound worktree directory was replaced or is unregistered; cleanup refused');
+  if (!target && lstatSync(record.path, { throwIfNoEntry: false })) requireOriginalDirectory(context, record);
 }
 
 function localUnpublishedRef(context: OwnedCleanup['context'], branch: string) {
@@ -191,7 +192,7 @@ function removeOwnedCheckout(owned: OwnedCleanup, local: ReturnType<typeof verif
   if (remaining) {
     if (remaining !== sha) throw new VerbRefusal('Local branch changed after removal; cleanup refused');
     const branch = record.branch!;
-    if (recheck) git('-C', main, 'update-ref', '--no-deref', '-d', branch, sha);
+    if (recheck) deleteOwnedBranch(main, branch, sha);
     else git('-C', main, 'branch', '-D', '--', branch.slice(localBranchPrefix.length));
     if (refs()) throw new Error('Branch deletion readback failed; retry task-cleanup');
     removed.push(branch.slice(localBranchPrefix.length));
@@ -204,7 +205,7 @@ function removeOwnedCheckout(owned: OwnedCleanup, local: ReturnType<typeof verif
 function removeWorktree(owned: OwnedCleanup, local: ReturnType<typeof verifyPreservedWork>) {
   const { context, main } = owned;
   if ('kind' in local.plan) {
-    if (!local.target) return false;
+    if (!local.target) return recoverRemainder(owned, local);
     context.git('-C', main, 'worktree', 'remove', '--', local.target.path);
     if (lstatSync(local.target.path, { throwIfNoEntry: false })) throw new VerbRefusal('Worktree removal readback failed; retry cleanup');
     return true;
@@ -218,7 +219,7 @@ function removeWorktree(owned: OwnedCleanup, local: ReturnType<typeof verifyPres
   return true;
 }
 
-function recoverRemainder({ context, record }: OwnedCleanup, { refs, sha }: ReturnType<typeof verifyPreservedWork>) {
+function recoverRemainder({ context, record }: OwnedCleanup, { refs, sha, plan }: ReturnType<typeof verifyPreservedWork>) {
   const { path, branch } = record;
   // Git can drop the registration before it finishes deleting the checkout.
   const directory = lstatSync(path, { throwIfNoEntry: false });
@@ -228,13 +229,18 @@ function recoverRemainder({ context, record }: OwnedCleanup, { refs, sha }: Retu
   if (branch && trees.some(tree => tree.branch === branch)) throw new VerbRefusal('Branch is in use by another worktree');
   const remaining = refs();
   if (remaining && remaining !== sha) throw new VerbRefusal('Local branch changed after removal; cleanup refused');
-  try {
-    if (!directory.isDirectory() || realpathSync(path) !== path || context.fingerprint(path) !== record.token) throw new Error('reused path');
-  } catch {
-    throw new VerbRefusal('Bound worktree directory was replaced or is unavailable; cleanup refused');
-  }
+  requireOriginalDirectory(context, record);
+  if ('kind' in plan) verifyUnpublishedRemainder(context.common, path, sha);
   makeDirectoriesWritable(path);
   rmSync(path, { recursive: true });
   if (lstatSync(path, { throwIfNoEntry: false })) throw new VerbRefusal('Worktree removal readback failed; retry cleanup');
   return true;
+}
+
+function requireOriginalDirectory(context: OwnedCleanup['context'], { path, token }: OwnedCleanup['record']) {
+  try {
+    if (!lstatSync(path).isDirectory() || realpathSync(path) !== path || context.fingerprint(path) !== token) throw new Error('reused path');
+  } catch {
+    throw new VerbRefusal('Bound worktree directory was replaced or is unavailable; cleanup refused');
+  }
 }

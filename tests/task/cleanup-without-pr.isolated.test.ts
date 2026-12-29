@@ -10,7 +10,7 @@ import { githubFixture, pendingPublicationState } from '../fixtures/github-fixtu
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
-async function releasedCheckout(behind = false) {
+async function releasedCheckout(behind = false, tracked = false) {
   const actual = await vi.importActual<typeof import('node:child_process')>('node:child_process');
   const directory = temporaryDirectory('released-checkout-');
   onTestFinished(directory.remove);
@@ -25,8 +25,9 @@ async function releasedCheckout(behind = false) {
   git('commit', '--allow-empty', '-m', 'Base');
   git('worktree', 'add', '-b', 'task/8', worker);
   if (behind) git('commit', '--allow-empty', '-m', 'Advance dev');
-  git('clone', '--bare', '--single-branch', '-b', 'dev', main, remote);
   git('switch', '-c', 'primary');
+  if (tracked) commitTrackedDirectory(git, worker);
+  git('clone', '--bare', '--single-branch', '-b', 'dev', main, remote);
   // Keep the fixture artifacts outside the managed worktree.
   const f = githubFixture();
   vi.mocked(checkout.bindTaskCheckout).mockRestore();
@@ -44,6 +45,12 @@ async function releasedCheckout(behind = false) {
   const controls = { openPull: false, offline: false, beforeGit: vi.fn<(args: readonly string[]) => void>() };
   onTestFinished(() => { vi.restoreAllMocks(); });
   vi.mocked(execFileSync).mockImplementation((program, args, options) => {
+    if (program === process.execPath) {
+      expect(args?.[3]).toMatch(/\/cleanup-ref\.js$/);
+      controls.beforeGit(['update-ref', args![5]]);
+      const sourceArgs = args!.map(arg => arg.replace(/\/cleanup-ref\.js$/, '/cleanup-ref.ts'));
+      return actual.execFileSync(program, ['--import', 'tsx', ...sourceArgs], { ...options, cwd: join(import.meta.dirname, '../..') });
+    }
     if (program === 'git') controls.beforeGit(args!);
     if (program === 'git' && args?.[0] === 'ls-remote') {
       if (controls.offline) throw new Error('offline');
@@ -65,8 +72,18 @@ async function releasedCheckout(behind = false) {
   return { worker, main, remote, git, f, start, close, release, cleanup, output, controls, receiptPath, receipt };
 }
 
-async function readyCheckout(behind = false) {
-  const fixture = await releasedCheckout(behind);
+function commitTrackedDirectory(git: (...args: string[]) => string, worker: string) {
+  const nested = join(worker, 'tracked');
+  fs.mkdirSync(nested);
+  fs.writeFileSync(join(nested, 'file'), 'preserved in dev');
+  fs.writeFileSync(join(worker, 'root-file'), 'removed by initial Git cleanup');
+  git('-C', worker, 'add', 'tracked', 'root-file');
+  git('-C', worker, 'commit', '-m', 'Add tracked directory');
+  git('branch', '-f', 'dev', 'task/8');
+}
+
+async function readyCheckout(behind = false, tracked = false) {
+  const fixture = await releasedCheckout(behind, tracked);
   await fixture.start();
   fixture.close();
   await fixture.release();
@@ -167,7 +184,7 @@ it('resumes a partially removed checkout and refuses replacement paths and refs'
   expect(receipt().plan).toMatchObject({ sha: original, done: false });
   controls.beforeGit.mockReset();
   fs.mkdirSync(worker);
-  await expect(cleanup()).rejects.toThrow('replaced or is unregistered');
+  await expect(cleanup()).rejects.toThrow('directory was replaced');
   fs.rmdirSync(worker);
   git('commit', '--allow-empty', '-m', 'Replacement');
   const replacement = git('rev-parse', 'HEAD');
@@ -180,7 +197,7 @@ it('resumes a partially removed checkout and refuses replacement paths and refs'
   controls.beforeGit.mockImplementation(args => {
     if (args.includes('update-ref')) git('update-ref', 'refs/heads/task/8', replacement);
   });
-  await expect(cleanup()).rejects.toThrow('update-ref');
+  await expect(cleanup()).rejects.toThrow('Local branch changed or could not be locked');
   expect(git('rev-parse', 'task/8')).toBe(replacement);
   git('branch', '-f', 'task/8', original);
   controls.beforeGit.mockReset();
@@ -243,4 +260,45 @@ it('refuses a symlink put in place of the worktree during the live ref check', a
   });
   await expect(cleanup(worker)).rejects.toThrow('directory or local branch changed');
   expect(receipt().plan).toBeNull();
+});
+
+it('resumes when real Git unregisters a worktree with a read-only tracked directory', async () => {
+  const fixture = await readyCheckout(false, true);
+  const { git, worker, cleanup, receipt, output } = fixture;
+  const nested = join(worker, 'tracked');
+  fs.chmodSync(nested, 0o555);
+  try {
+    await expect(cleanup(worker)).rejects.toThrow();
+    expect(fs.existsSync(join(nested, 'file'))).toBe(true);
+    expect(git('worktree', 'list')).not.toContain(worker);
+    expect(receipt().plan).toMatchObject({ done: false });
+  } finally {
+    fs.chmodSync(nested, 0o755);
+  }
+  const metadata = join(worker, '.git');
+  fs.mkdirSync(metadata);
+  await expect(cleanup()).rejects.toThrow('Unexpected Git metadata');
+  fs.rmdirSync(metadata);
+  const untracked = join(worker, 'recent-local-data');
+  fs.writeFileSync(untracked, 'preserve this file');
+  await expect(cleanup()).rejects.toThrow('remainder contains local changes');
+  expect(fs.readFileSync(untracked, 'utf8')).toBe('preserve this file');
+  fs.unlinkSync(untracked);
+  const tracked = join(nested, 'file');
+  fs.writeFileSync(tracked, 'changed after partial removal');
+  await expect(cleanup()).rejects.toThrow('remainder contains local changes');
+  fs.writeFileSync(tracked, 'preserved in dev');
+  await cleanup();
+  expect(output.mock.lastCall?.[0]).toContain(`Removed ${worker} and task/8; finish`);
+  expect(fs.existsSync(worker)).toBe(false);
+});
+
+it('preserves a symbolic replacement with the recorded SHA at transaction entry', async () => {
+  const { cleanup, worker, git, receipt, controls } = await readyCheckout();
+  controls.beforeGit.mockImplementation(args => {
+    if (args[0] === 'update-ref') git('symbolic-ref', 'refs/heads/task/8', 'refs/heads/dev');
+  });
+  await expect(cleanup(worker)).rejects.toThrow('changed type or tip');
+  expect(git('symbolic-ref', 'refs/heads/task/8')).toBe('refs/heads/dev');
+  expect(receipt().plan).toMatchObject({ done: false });
 });

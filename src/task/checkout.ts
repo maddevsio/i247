@@ -62,7 +62,7 @@ export function taskCheckout(identity: Identity, checkout = process.cwd()) {
     return [info.dev, info.ino, info.birthtimeNs].join(':');
   };
   const release = () => fs.rmSync(file);
-  return { cwd, git, trees, record, save, reservations, fingerprint, release, identity, verifiedOrigin };
+  return { cwd, common, git, trees, record, save, reservations, fingerprint, release, identity, verifiedOrigin };
 }
 
 /** Called only after canonical ownership validation by the owner's own verbs. */

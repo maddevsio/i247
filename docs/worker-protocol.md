@@ -211,5 +211,8 @@ A published PR follows the existing merged-PR cleanup path.
 The command saves the removal plan before changing Git. If the worktree has
 already disappeared after a partial removal, retry from the primary checkout
 using the same command without `--checkout`. The saved plan pins the refs and
-SHA, and a changed ref or replacement path refuses. A completed retry reports
+SHA. If Git unregistered the worktree but left files behind, retry from the
+primary checkout after restoring directory access. Cleanup checks the original
+directory fingerprint and refuses new or modified files. A changed ref or
+replacement path also refuses. A completed retry reports
 `nothing to remove; finish`.
