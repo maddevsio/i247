@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -44,12 +45,12 @@ it.each([
   if (failure === 'bad-json') writeFileSync(ownerNativeQuotaFixture.nativeState.credentialPath, '{PRIVATE');
   if (failure === 'schema') writeFileSync(ownerNativeQuotaFixture.nativeState.credentialPath, '{}');
   if (failure === 'empty') ownerNativeQuotaFixture.credential('');
-  if (failure === 'expired') ownerNativeQuotaFixture.credential('PRIVATE_TOKEN', ownerNativeQuotaFixture.now + 30000);
+  if (failure === 'expired') ownerNativeQuotaFixture.credential(ownerNativeQuotaFixture.nativeState.accessToken, ownerNativeQuotaFixture.now + 30000);
   if (failure === 'oversize') writeFileSync(ownerNativeQuotaFixture.nativeState.credentialPath, 'PRIVATE'.repeat(10000));
   if (failure === 'directory') { rmSync(ownerNativeQuotaFixture.nativeState.credentialPath); mkdirSync(ownerNativeQuotaFixture.nativeState.credentialPath); }
   if (failure === 'symlink') { rmSync(ownerNativeQuotaFixture.nativeState.credentialPath); symlinkSync(join(ownerNativeQuotaFixture.nativeState.directory, 'missing'), ownerNativeQuotaFixture.nativeState.credentialPath); }
   if (failure.startsWith('changed')) ownerNativeQuotaFixture.nativeState.httpReply.beforeResponse = () => {
-    if (failure === 'changed') ownerNativeQuotaFixture.credential('PRIVATE_CHANGED'); else rmSync(ownerNativeQuotaFixture.nativeState.credentialPath);
+    if (failure === 'changed') ownerNativeQuotaFixture.credential(randomUUID()); else rmSync(ownerNativeQuotaFixture.nativeState.credentialPath);
   };
   expect((await ownerCapacityClaude.collectClaude()).quota.reason).toBe(expectedReason);
 });
@@ -61,7 +62,7 @@ it.each(['{PRIVATE', '{}', '{"five_hour":{"utilization":"PRIVATE"}}'])('rejects 
 
 it('supports flat null windows, fractional rounding, expiry and a HOME credential path', async () => {
   ownerNativeQuotaFixture.useHomeCredentials('relative-ignored');
-  writeFileSync(ownerNativeQuotaFixture.nativeState.credentialPath, JSON.stringify({ claudeAiOauth: { accessToken: 'PRIVATE_TOKEN' } }));
+  writeFileSync(ownerNativeQuotaFixture.nativeState.credentialPath, JSON.stringify({ claudeAiOauth: { accessToken: ownerNativeQuotaFixture.nativeState.accessToken } }));
   ownerNativeQuotaFixture.nativeState.httpReply.body = JSON.stringify({ limits: [], five_hour: null, seven_day: { utilization: 99.9, resets_at: null } });
   expect((await ownerCapacityClaude.collectClaude()).quota.pools[0].windows[0]).toMatchObject({ used_percent: 99, remaining_percent: 1, window_minutes: 10080 });
   ownerNativeQuotaFixture.nativeState.httpReply.body = JSON.stringify({ limits: [
@@ -112,10 +113,10 @@ it('retains Claude quota on 429, but fences two users in the same organization a
   expect((await ownerCapacityClaude.collectClaude()).quota).toMatchObject({ status: 'unknown', reason: 'provider_rate_limited', freshness: 'last_known', age_seconds: 10, observed_at: success.quota.observed_at, pools: success.quota.pools });
   expect(readFileSync(path, 'utf8')).toBe(saved);
   writeFileSync(accountPath, JSON.stringify({ oauthAccount: { organizationUuid, accountUuid: 'user-b' } }));
-  ownerNativeQuotaFixture.credential('PRIVATE_OTHER');
+  ownerNativeQuotaFixture.credential(randomUUID());
   expect((await ownerCapacityClaude.collectClaude()).quota).toMatchObject({ reason: 'provider_rate_limited', observed_at: null, freshness: null, pools: [] });
   vi.setSystemTime(ownerNativeQuotaFixture.now + 70000);
-  ownerNativeQuotaFixture.credential('PRIVATE_TOKEN', ownerNativeQuotaFixture.now + 200000); ownerNativeQuotaFixture.nativeState.httpReply.status = 401;
+  ownerNativeQuotaFixture.credential(ownerNativeQuotaFixture.nativeState.accessToken, ownerNativeQuotaFixture.now + 200000); ownerNativeQuotaFixture.nativeState.httpReply.status = 401;
   expect((await ownerCapacityClaude.collectClaude()).quota).toMatchObject({ reason: 'provider_unauthorized', observed_at: null });
 });
 
@@ -126,7 +127,7 @@ it.each([429, 200, 'network'])('rejects Claude account changes during HTTP %s be
   const original = readFileSync(path, 'utf8');
   ownerNativeQuotaFixture.nativeState.httpReply.status = typeof status === 'number' ? status : 200;
   ownerNativeQuotaFixture.nativeState.httpReply.error = status === 'network';
-  ownerNativeQuotaFixture.nativeState.httpReply.beforeResponse = () => ownerNativeQuotaFixture.credential('PRIVATE_B');
+  ownerNativeQuotaFixture.nativeState.httpReply.beforeResponse = () => ownerNativeQuotaFixture.credential(randomUUID());
   const result = await ownerCapacityClaude.collectClaude();
   expect(result.quota).toMatchObject({ status: 'unknown', reason: 'credential_changed', freshness: null, observed_at: null, pools: [] });
   expect(readFileSync(path, 'utf8')).toBe(original);

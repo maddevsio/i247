@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { bind, changeRecord, common, directory, f, file, fixtureFile, gitState, main, own, readCheckout, run, trees } from '../fixtures/task/cleanup.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -151,7 +152,7 @@ it('reports the remaining branch deletion as JSON after a restarted partial clea
 
 it('refuses a recreated path even with the same branch and SHA, and missing worktree directories', () => {
   const token = readCheckout().token;
-  changeRecord({ token: 'previous-directory-instance' });
+  changeRecord({ token: randomUUID() });
   expect(() => run()).toThrow('directory was replaced'); expect(() => bind()).toThrow('already bound');
   expect(removedCalls()).toHaveLength(0);
   changeRecord({ token }); gitState.failure = 'remove'; expect(() => run()).toThrow('uncertain');

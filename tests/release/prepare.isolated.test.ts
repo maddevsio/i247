@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto';
+import { randomUUID, generateKeyPairSync } from 'node:crypto';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -188,15 +188,18 @@ test.each(['matched', 'different'])('handles a release App repository that is %s
     }
     const key = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' });
     vi.stubEnv('I247_RELEASE_FIXTURE_KEY', String(key));
-    vi.stubGlobal('fetch', vi.fn()
+    const installation = randomUUID();
+    const fetch = vi.fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(Response.json({ id: 456, app_id: 123, app_slug: 'release-fixture' }))
-      .mockResolvedValueOnce(Response.json({ token: 'release-fixture-token', expires_at: '2099-01-01T01:00:00Z' }))
-      .mockResolvedValueOnce(Response.json({ total_count: 1, repositories: [{ id: 789, full_name: 'maddevsio/i247' }] })));
+      .mockResolvedValueOnce(Response.json({ token: installation, expires_at: '2099-01-01T01:00:00Z' }))
+      .mockResolvedValueOnce(Response.json({ total_count: 1, repositories: [{ id: 789, full_name: 'maddevsio/i247' }] }));
+    vi.stubGlobal('fetch', fetch);
     proposal('', '');
     command.mockReturnValueOnce(dev).mockReturnValue('');
     vi.mocked(pages).mockReturnValueOnce([]).mockReturnValueOnce([pull(17, 'App identity', '## Notes\n\nMigration: Set up the new writer.\n\n## Final acceptance\n')]);
     vi.mocked(github).mockReturnValueOnce('').mockReturnValueOnce('release-pr-url');
     await import('../../tools/release/prepare.ts');
+    expect(new Headers(fetch.mock.calls[2]?.[1]?.headers).get('authorization')).toBe(`Bearer ${installation}`);
     expect(github).toHaveBeenCalledWith('api', 'repos/maddevsio/i247/pulls', '--method', 'POST',
       '-f', 'base=main', '-f', expect.stringMatching(/^head=release\//), '-f', expect.stringMatching(/^title=Release/),
       '-f', expect.stringContaining('Set up the new writer.'), '--jq', '.html_url');

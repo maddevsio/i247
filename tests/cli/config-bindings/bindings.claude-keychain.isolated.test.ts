@@ -1,4 +1,5 @@
 import './mocks.js';
+import { randomUUID } from 'node:crypto';
 import * as processes from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { mockQuotaHttp } from '../../fixtures/quota-fixture.js';
@@ -12,7 +13,6 @@ vi.mock('node:https', { spy: true });
 
 const defaultService = 'Claude Code-credentials';
 const customService = 'Claude Code-credentials-0873cca0';
-const token = 'synthetic-claude-keychain-token';
 
 it.each([
   { name: 'default item', service: defaultService, reads: 2, requests: 1, reason: 'quota_observed' },
@@ -22,6 +22,8 @@ it.each([
   { name: 'unusable file', service: defaultService, reads: 0, requests: 0, reason: 'credentials_unavailable' },
   { name: 'usable file', service: defaultService, reads: 0, requests: 1, reason: 'quota_observed' },
 ])('checks Claude bindings on Darwin with $name', async scenario => {
+  const token = randomUUID();
+  const rotatedToken = randomUUID();
   const collect = nativeQuota.builtinCapacity;
   vi.spyOn(nativeQuota, 'builtinCapacity').mockImplementation(history => collect(history, new Set(['claude'])));
   const config = fixture('claude');
@@ -38,7 +40,7 @@ it.each([
   const security = vi.mocked(processes.execFileSync).mockImplementation(() => {
     if (scenario.name === 'missing custom item') throw new Error('synthetic Keychain error');
     const rotated = scenario.name === 'rotated custom token' && security.mock.calls.length === 2;
-    return credentials(rotated ? 'synthetic-rotated-token' : token);
+    return credentials(rotated ? rotatedToken : token);
   });
   const http = mockQuotaHttp(JSON.stringify({ five_hour: { utilization: 25 } }));
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
@@ -55,6 +57,7 @@ it.each([
   }
   expect(http.get).toHaveBeenCalledTimes(scenario.requests);
   expect(output).not.toContain(token);
+  expect(output).not.toContain(rotatedToken);
   expect(output).not.toContain('synthetic Keychain error');
   const quota = scenario.reason === 'quota_observed'
     ? { reason: 'quota_observed', remainingPercent: 75 }

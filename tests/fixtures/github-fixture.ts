@@ -2,7 +2,7 @@ import * as githubNative from '../../src/github/native.ts';
 import * as checkout from '../../src/task/checkout.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { vi, afterEach, onTestFinished } from 'vitest';
 import { nativeGithubFixture } from './native-github-fixture.js';
 import { temporaryDirectory } from './temp-directory.js';
@@ -20,7 +20,9 @@ import { issueInstallation } from './github-update/issue-installation.js';
 import { githubBodySchema, githubGraphqlInputSchema, githubIssuePatchSchema, githubLabelsInputSchema, readGithubInput } from './input/github-request.js';
 
 
-export const fixtureBot = { login: 'fixture[bot]', token: 'fixture-installation-token' };
+export function newFixtureBot() { return { login: 'fixture[bot]', token: randomUUID() }; }
+
+export const fixtureBot = newFixtureBot();
 
 export function fixtureCommentAuthor(options: ExecOptions) {
   return options?.env?.GH_TOKEN === fixtureBot.token ? fixtureBot.login : 'blitz-1306';

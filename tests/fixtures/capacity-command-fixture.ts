@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import * as processes from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,13 +14,13 @@ vi.mock('node:child_process', { spy: true });
 export const observed = '2026-11-10T12:00:00Z';
 export function external() {
   return { schema_version: 1, kind: 'agent_capacity_snapshot', advisory: true, generated_at: observed,
-    local_cli: [{ product: 'codex', account: { token: 'PRIVATE_ACCOUNT' }, quota: {
+    local_cli: [{ product: 'codex', account: { token: randomUUID() }, quota: {
       status: 'available', reason: null, source: 'codex.app_server.account_rate_limits_read', observed_at: observed,
       ordinary_usage_allowed: null, freshness: 'live', pools: [{ id: 'PRIVATE_POOL', windows: [{
         label: 'PRIVATE_LABEL', window_minutes: 300, used_percent: 30, remaining_percent: 70,
         resets_at: '2026-11-10T14:00:00Z', state: 'open',
       }] }],
-    } }], errors: [{ reason: 'PRIVATE_ERROR' }], token: 'PRIVATE_TOKEN' };
+    } }], errors: [{ reason: randomUUID() }], token: randomUUID() };
 }
 export let directory: string;
 

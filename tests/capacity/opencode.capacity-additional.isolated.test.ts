@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as https from 'node:https';
 import { DatabaseSync } from 'node:sqlite';
@@ -15,7 +16,10 @@ let kimiPath: string;
 let http: ReturnType<typeof mockQuotaHttp>;
 const now = Date.parse('2026-11-11T12:00:00Z');
 const reset = '2026-11-12T12:00:00Z';
-function kimiCredential(expires_at: number | null = now / 1000 + 60) { fs.writeFileSync(kimiPath, JSON.stringify({ access_token: 'PRIVATE_KIMI', expires_at, refresh_token: 'PRIVATE_REFRESH' })); }
+let kimiAccess: string;
+let kimiRefresh: string;
+
+function kimiCredential(expires_at: number | null = now / 1000 + 60) { fs.writeFileSync(kimiPath, JSON.stringify({ access_token: kimiAccess, expires_at, refresh_token: kimiRefresh })); }
 function openCodeUsage() { return { usage: { rolling: { percent: 15, status: 'ok', resetsAt: reset }, weekly: { percent: 80, status: 'rate-limited', resetsAt: reset }, monthly: { percent: 30, status: 'ok', resetsAt: reset } } }; }
 function database(values: unknown[], schema = 'CREATE TABLE credential(integration_id TEXT, active INTEGER, value TEXT)') {
   const path = join(data, 'opencode.db');
@@ -26,6 +30,8 @@ function database(values: unknown[], schema = 'CREATE TABLE credential(integrati
 beforeEach(() => {
   directory = quotaSandbox(now);
   data = join(directory, 'data', 'opencode'); fs.mkdirSync(data, { recursive: true });
+  kimiAccess = randomUUID();
+  kimiRefresh = randomUUID();
   kimiPath = join(directory, '.kimi-code', 'credentials', 'kimi-code.json'); fs.mkdirSync(join(directory, '.kimi-code', 'credentials'), { recursive: true });
   vi.stubEnv('XDG_DATA_HOME', join(directory, 'data')); vi.stubEnv('OPENCODE_DB', ''); vi.stubEnv('KIMI_API_KEY', '');
   http = mockQuotaHttp('{}');
@@ -123,18 +129,22 @@ it('rejects incomplete OpenCode usage and missing reset observations', async () 
 
 it('reads Kimi OAuth without writing credentials, preserves current windows and expires elapsed resets', async () => {
   kimiCredential(); const original = fs.readFileSync(kimiPath);
+  const extraMarker = randomUUID();
   http.reply.body = JSON.stringify({ usages: {
     limit_5h: { used_ratio: 0.25, reset_time: reset }, limit_7d: { used_ratio: 1, reset_time: now / 1000 },
     limit_month_total: { used_ratio: 0.1 }, limit_custom: { used_ratio: 0.2, reset_time: null },
-  }, booster_wallet: { token: 'PRIVATE' } });
+  }, booster_wallet: { token: extraMarker } });
   const result = await collectKimi();
   expect(result.quota).toMatchObject({ source: 'kimi.code_usages', status: 'available', pools: [{ windows: [
     { window_minutes: 300, used_percent: 25 }, { window_minutes: 10080, state: 'expired_window', remaining_percent: null },
     { window_minutes: null, used_percent: 10 }, { window_minutes: null, used_percent: 20 },
   ] }] });
   expect(fs.readFileSync(kimiPath)).toEqual(original);
+  expect(JSON.stringify(result)).not.toContain(kimiAccess);
+  expect(JSON.stringify(result)).not.toContain(kimiRefresh);
+  expect(JSON.stringify(result)).not.toContain(extraMarker);
   expect(JSON.stringify(result)).not.toContain('PRIVATE');
-  expect(https.get).toHaveBeenCalledWith('https://api.kimi.com/coding/v1/usages', expect.objectContaining({ headers: asymmetric.objectContaining({ authorization: 'Bearer PRIVATE_KIMI' }) }), expect.any(Function));
+  expect(https.get).toHaveBeenCalledWith('https://api.kimi.com/coding/v1/usages', expect.objectContaining({ headers: asymmetric.objectContaining({ authorization: `Bearer ${kimiAccess}` }) }), expect.any(Function));
   http.reply.status = 503;
   expect((await collectKimi()).quota.freshness).toBe('last_known');
 });
@@ -211,13 +221,13 @@ it.each(['sqlite', 'json'])('fences OpenCode %s credential switches during a fai
 
 it.each(['oauth', 'api-key'])('fences Kimi %s credential switches during a failed request', async source => {
   kimiCredential(source === 'oauth' ? null : now / 1000);
-  vi.stubEnv('KIMI_API_KEY', 'PRIVATE_A');
+  vi.stubEnv('KIMI_API_KEY', randomUUID());
   http.reply.body = JSON.stringify({ usages: { limit_5h: { used_ratio: 0.37 } } });
   await collectKimi();
   http.reply.status = 429;
   http.reply.beforeResponse = () => {
-    if (source === 'oauth') fs.writeFileSync(kimiPath, JSON.stringify({ access_token: 'PRIVATE_B' }));
-    else vi.stubEnv('KIMI_API_KEY', 'PRIVATE_B');
+    if (source === 'oauth') fs.writeFileSync(kimiPath, JSON.stringify({ access_token: randomUUID() }));
+    else vi.stubEnv('KIMI_API_KEY', randomUUID());
   };
   expect((await collectKimi()).quota).toMatchObject({ reason: 'credential_changed', observed_at: null, pools: [] });
 });

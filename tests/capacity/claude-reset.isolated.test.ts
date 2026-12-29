@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import * as test from 'vitest';
 import * as boundary from '../fixtures/native-quota-fixture.js';
@@ -7,7 +8,7 @@ import * as events from 'node:events';
 import * as fixture from '../fixtures/reset-fixture.js';
 import * as paths from 'node:path';
 
-const organisation = '00000000-0000-4000-8000-000000000001';
+let organisation: string;
 let response: unknown;
 let status: number;
 let sent: string[];
@@ -16,6 +17,7 @@ let usage: Record<string, unknown>;
 const consume = (retry = false) => fixture.consumeReset('claude', retry);
 
 test.beforeEach(() => {
+  organisation = randomUUID();
   files.writeFileSync(paths.join(boundary.nativeState.directory, '.claude.json'), JSON.stringify({ oauthAccount: { organizationUuid: organisation } }));
   usage = { five_hour: { utilization: 99, resets_at: boundary.reset }, cedar_ember: { eligible: true, next_grant_id: 'gift_1',
     grants: [{ id: 'gift_1', resets_left: 3, usable_now: true, paused: false, clears: ['seven_day', 'five_hour'], starts_at: null, ends_at: null }] } };
@@ -32,7 +34,7 @@ test.beforeEach(() => {
         incoming.emit('data', Buffer.from(typeof response === 'string' ? response : JSON.stringify(response)));
         incoming.emit('end'); outgoing.emit('close');
       });
-    }, destroy: () => { outgoing.emit('error', new Error('PRIVATE_TOKEN ' + organisation)); outgoing.emit('close'); } });
+    }, destroy: () => { outgoing.emit('error', new Error(`${boundary.nativeState.accessToken} ${organisation}`)); outgoing.emit('close'); } });
     return outgoing as unknown as ReturnType<typeof https.request>;
   });
 });
@@ -45,13 +47,16 @@ test.it('uses the internal contract with a stable crossing key and redacts outpu
   test.expect(request).toHaveProperty('request_id', test.expect.stringMatching(/^[A-Za-z0-9_-]{1,64}$/));
   const again = await consume(); test.expect(again).toMatchObject({ fallback: 'narrow' });
   test.expect(sent).toHaveLength(1);
-  test.expect(JSON.stringify([result, again])).not.toMatch(new RegExp('PRIVATE_TOKEN|' + organisation));
+  test.expect(JSON.stringify([result, again])).not.toMatch(new RegExp(`${boundary.nativeState.accessToken}|${organisation}`));
   test.expect(boundary.nativeState.get.mock.calls[0][0]).toContain('?cedar_ember=1&skip_spend=1');
 });
 
-test.it.each([{}, { result: 'future' }, { result: 'reset', secret: 'PRIVATE_TOKEN' }, { result: 'reset', resets_left: -1 }, '{broken'])('falls back on unrecognized responses %j and retries with the same key', async value => {
-  response = value;
-  test.expect(await consume()).toMatchObject({ outcome: 'unknown', fallback: 'narrow' });
+test.it.each([{}, { result: 'future' }, 'unknown-field', { result: 'reset', resets_left: -1 }, '{broken'])('falls back on unrecognized responses %j and retries with the same key', async value => {
+  const privateField = randomUUID();
+  response = value === 'unknown-field' ? { result: 'reset', secret: privateField } : value;
+  const result = await consume();
+  test.expect(result).toMatchObject({ outcome: 'unknown', fallback: 'narrow' });
+  test.expect(JSON.stringify(result)).not.toContain(privateField);
   test.expect(await consume()).toMatchObject({ fallback: 'narrow' });
   response = { result: 'already_used' };
   test.expect(await consume(true)).toMatchObject({ outcome: 'alreadyRedeemed', remainingBankedResets: null });
@@ -66,7 +71,7 @@ test.it.each([401, 403, 429, 500])('keeps HTTP %s errors sanitized and applies f
   status = value;
   const result = await consume();
   test.expect(result).toMatchObject({ fallback: 'narrow' });
-  test.expect(JSON.stringify(result)).not.toMatch(new RegExp('PRIVATE_TOKEN|' + organisation));
+  test.expect(JSON.stringify(result)).not.toMatch(new RegExp(`${boundary.nativeState.accessToken}|${organisation}`));
 });
 
 test.it('refuses expired credentials and ineligible or unavailable grants', async () => {
@@ -74,20 +79,20 @@ test.it('refuses expired credentials and ineligible or unavailable grants', asyn
     boundary.nativeState.httpReply.body = JSON.stringify({ ...usage, cedar_ember });
     test.expect(await consume()).toMatchObject({ fallback: 'narrow' });
   }
-  boundary.credential('PRIVATE_TOKEN', boundary.now);
+  boundary.credential(boundary.nativeState.accessToken, boundary.now);
   test.expect(await consume()).toMatchObject({ fallback: 'narrow' }); test.expect(sent).toEqual([]);
 });
 
 test.it.each(['token', 'organisation'])('fences %s changes after observation', async kind => {
   boundary.nativeState.httpReply.beforeResponse = () => {
-    if (kind === 'token') boundary.credential('PRIVATE_CHANGED');
+    if (kind === 'token') boundary.credential(randomUUID());
     else files.writeFileSync(paths.join(boundary.nativeState.directory, '.claude.json'), JSON.stringify({ oauthAccount: { organizationUuid: '00000000-0000-4000-8000-000000000002' } }));
   };
   test.expect(await consume()).toMatchObject({ fallback: 'narrow' }); test.expect(sent).toEqual([]);
 });
 
 test.it('bounds network failures, excessive output and timeout without leaking transport errors', async () => {
-  transport = outgoing => outgoing.emit('error', new Error('PRIVATE_TOKEN ' + organisation));
+  transport = outgoing => outgoing.emit('error', new Error(`${boundary.nativeState.accessToken} ${organisation}`));
   test.expect(await consume()).toMatchObject({ fallback: 'narrow' });
   response = 'x'.repeat(65537); transport = () => {};
   test.expect(await consume(true)).toMatchObject({ fallback: 'narrow' });
@@ -111,7 +116,7 @@ test.it.each([
 test.it('retains the pending request across token rotation for the same organisation', async () => {
   response = {};
   test.expect(await consume()).toMatchObject({ fallback: 'narrow' });
-  boundary.credential('PRIVATE_ROTATED'); response = { result: 'already_used' };
+  boundary.credential(randomUUID()); response = { result: 'already_used' };
   test.expect(await consume(true)).toMatchObject({ outcome: 'alreadyRedeemed' });
   test.expect(resetRequest.parse(JSON.parse(sent[0])).request_id).toBe(resetRequest.parse(JSON.parse(sent[1])).request_id);
 });

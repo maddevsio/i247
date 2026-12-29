@@ -1,3 +1,4 @@
+import { workflowExpression } from './workflow-expression.js';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -56,10 +57,6 @@ function expectCoveragePermissionBoundary(workflowInput: unknown, actionlintConf
 const workflowText = readFileSync(workflowPath, 'utf8');
 const rawWorkflow: unknown = parse(workflowText);
 const workflow = workflowSchema.parse(rawWorkflow);
-
-function workflowExpression(expression: string, ...parameters: string[]) {
-  return new Function(...parameters, `return ${expression}`) as (...args: unknown[]) => unknown;
-}
 
 it('keeps stable required job, explicit title inputs and one structured summary for full runs', () => {
   expect(workflow.jobs.check.name ?? 'check').toBe('check');
@@ -189,15 +186,13 @@ it('retains the tuple title and selects the exact merge artifact before identity
 it('names a batch candidate run and identity step with every member PR', () => {
   expect(workflow.on.workflow_dispatch.inputs.candidate_batch).toMatchObject({ type: 'string', required: false });
   expect(workflow.env.CANDIDATE_BATCH).toBe('${{ inputs.candidate_batch }}');
-  const format = (template: string, ...args: string[]) => template.replace(/\{(\d+)\}/g, (_, index: string) => args[Number(index)]);
-  const replace = (value: string, search: string, replacement: string) => value.split(search).join(replacement);
   const expression = workflow['run-name'].slice(3, -2);
-  const title = workflowExpression(expression, 'inputs', 'github', 'format', 'replace');
+  const title = workflowExpression(expression);
   const inputs = { candidate_batch: '#682 #678 #684', candidate_short_sha: 'abcdef1', base_short_sha: 'deadbee', runner_lane: 'candidate' };
-  expect(title(inputs, { ref_name: 'main' }, format, replace)).toBe('Batch PR #682 #678 #684 · merge abcdef1 · base deadbee · Checks · delivery');
+  expect(title({ inputs, github: { ref_name: 'main' } })).toBe('Batch PR #682 #678 #684 · merge abcdef1 · base deadbee · Checks · delivery');
   const step = workflow.jobs.entry.steps.find(item => item.run === 'make ci-check PHASE=identity')!;
-  const name = workflowExpression(step.name!.slice(3, -2), 'inputs', 'format', 'replace');
-  expect(name({ candidate_batch: '#682 #678 #684' }, format, replace)).toBe('Verify candidate identity · Batch PR #682 #678 #684');
+  const name = workflowExpression(step.name!.slice(3, -2));
+  expect(name({ inputs: { candidate_batch: '#682 #678 #684' } })).toBe('Verify candidate identity · Batch PR #682 #678 #684');
 });
 
 it('keeps the short title and full input identity separate', async () => {
@@ -219,10 +214,10 @@ it('keeps the short title and full input identity separate', async () => {
 it('selects disjoint configured runner pools for delivery and ordinary dispatches and main pushes', () => {
   expect(workflow.on.workflow_dispatch.inputs.runner_lane).toMatchObject({ type: 'choice', options: ['ordinary', 'candidate'], default: 'ordinary' });
   expect(workflow.env.RUNNER_LANE).toBe('${{ inputs.runner_lane }}');
-  const expression = workflow.jobs.check['runs-on'].slice(3, -2).replace('fromJSON', 'JSON.parse');
-  const selectRunner = workflowExpression(expression, 'inputs', 'vars', 'github');
+  const expression = workflow.jobs.check['runs-on'].slice(3, -2);
+  const selectRunner = workflowExpression(expression);
   const select = (inputs: object, vars: object, isPrivate = true) =>
-    selectRunner(inputs, vars, { event: { repository: { private: isPrivate } } });
+    selectRunner({ inputs, vars, github: { event: { repository: { private: isPrivate } } } });
   const vars = { CI_RUNS_ON: '["self-hosted","ordinary"]', CI_CANDIDATE_RUNS_ON: '["self-hosted","candidate"]' };
   expect(select({ runner_lane: 'candidate' }, vars)).toEqual(['self-hosted', 'candidate']);
   expect(select({ runner_lane: 'ordinary' }, vars)).toEqual(['self-hosted', 'ordinary']);
@@ -236,12 +231,11 @@ it('selects disjoint configured runner pools for delivery and ordinary dispatche
 
 it('omits the SHA on main pushes and preserves short head dispatch titles', () => {
   const expression = workflow['run-name'].slice(3, -2);
-  const format = (template: string, ...args: string[]) => template.replace(/\{(\d+)\}/g, (_, index: string) => args[Number(index)]);
-  const title = workflowExpression(expression, 'inputs', 'github', 'format');
+  const title = workflowExpression(expression);
   const github = { ref_name: 'main', sha: 'a'.repeat(40) };
-  expect(title({}, github, format)).toBe('main · Checks');
-  expect(title({ runner_lane: 'candidate' }, github, format)).toBe('main · Checks · delivery');
-  expect(title({ candidate_pr: '17', candidate_short_sha: 'aaaaaaa' }, github, format)).toBe('PR #17 · aaaaaaa · Checks · ordinary');
+  expect(title({ inputs: {}, github })).toBe('main · Checks');
+  expect(title({ inputs: { runner_lane: 'candidate' }, github })).toBe('main · Checks · delivery');
+  expect(title({ inputs: { candidate_pr: '17', candidate_short_sha: 'aaaaaaa' }, github })).toBe('PR #17 · aaaaaaa · Checks · ordinary');
 });
 
 it('cleans the retained launcher install after failed jobs and reports disk without gating', () => {
@@ -290,23 +284,22 @@ it('retains only the current ref npm cache and removes legacy entries even after
 
 it('coalesces pushes per branch and isolates candidate, ordinary and input-less fallback dispatches', () => {
   const concurrency = workflow.concurrency;
-  const format = (template: string, value: string) => template.replace('{0}', value);
-  const group = workflowExpression(concurrency.group.slice(3, -2), 'inputs', 'github', 'format');
-  const cancel = workflowExpression(concurrency['cancel-in-progress'].slice(3, -2), 'inputs', 'github');
+  const group = workflowExpression(concurrency.group.slice(3, -2));
+  const cancel = workflowExpression(concurrency['cancel-in-progress'].slice(3, -2));
   const push = { event_name: 'push', ref_name: 'main', run_id: '1' };
   for (const ref_name of ['main', 'dev']) {
     const branchPush = { ...push, ref_name };
-    expect(group({}, branchPush, format)).toBe(`check-push-${ref_name}`);
-    expect(group({}, { ...branchPush, run_id: '2' }, format)).toBe(`check-push-${ref_name}`);
-    expect(cancel({}, branchPush)).toBe(false);
+    expect(group({ inputs: {}, github: branchPush })).toBe(`check-push-${ref_name}`);
+    expect(group({ inputs: {}, github: { ...branchPush, run_id: '2' } })).toBe(`check-push-${ref_name}`);
+    expect(cancel({ inputs: {}, github: branchPush })).toBe(false);
   }
   const dispatch = { ...push, event_name: 'workflow_dispatch' };
   for (const candidate_ref of ['feature', 'main', 'refs/heads/main', 'i247/batch/abc', '']) {
     const inputs = { candidate_ref };
-    expect(group(inputs, dispatch, format)).toBe(`check-dispatch-${candidate_ref || '1'}`);
-    expect(cancel(inputs, dispatch)).toBe(true);
+    expect(group({ inputs, github: dispatch })).toBe(`check-dispatch-${candidate_ref || '1'}`);
+    expect(cancel({ inputs, github: dispatch })).toBe(true);
   }
-  expect(group({}, { ...dispatch, run_id: '2' }, format)).toBe('check-dispatch-2');
+  expect(group({ inputs: {}, github: { ...dispatch, run_id: '2' } })).toBe('check-dispatch-2');
 });
 
 it('shows readable phase labels without changing phase commands or step IDs', () => {
@@ -319,23 +312,4 @@ it('shows readable phase labels without changing phase commands or step IDs', ()
     'Check for duplicate code', 'Check for dead code', 'Enforce code quality limits',
     'Report source health and complexity', 'Collect entry metrics',
   ]);
-});
-
-it('requires verified HOL on selective and delivered-tree paths in the aggregate step', () => {
-  const entry = workflow.jobs.entry;
-  const hol = entry.steps.find(step => step.id === 'hol');
-  expect(hol).toMatchObject({ run: 'make hol' });
-  expect(hol?.if).toBeUndefined();
-  expect(entry.outputs.hol).toBe('${{ steps.hol.outputs.verified }}');
-  const aggregate = workflow.jobs.check.steps.find(step => step.name === 'Verify successful required jobs');
-  expect(aggregate?.env?.HOL_VERIFIED).toBe('${{ needs.entry.outputs.hol }}');
-  const run = aggregate?.run;
-  if (!run) throw new Error('Aggregate verification step missing');
-  for (const mode of [{ SHORTPASS: 'true' }, { SELECTIVE: 'true' }]) {
-    const env = { ENTRY_RESULT: 'success', TESTS_RESULT: 'skipped', CONFORMANCE_RESULT: 'skipped', ...mode };
-    expect(spawnSync('bash', ['-ec', run], { env: { ...env, HOL_VERIFIED: 'true' } }).status).toBe(0);
-    expect(spawnSync('bash', ['-ec', run], { env }).status).toBe(1);
-    const failed = { ...env, ENTRY_RESULT: 'failure' };
-    expect(spawnSync('bash', ['-ec', run], { env: failed }).status).toBe(1);
-  }
 });

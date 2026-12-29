@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import * as ownerNativeQuotaFixture from '../fixtures/native-quota-fixture.js';
@@ -30,6 +31,7 @@ it('collects both subscriptions without Fleet, retaining credits and separate wi
   expect(env.CAPACITY_TEST_ENV).toBe('preserved');
   for (const key of ['MAKEFLAGS', 'MFLAGS', 'MAKELEVEL']) { expect(env).not.toHaveProperty(key); expect(process.env[key]).toBe('inherited'); }
   expect(JSON.stringify(result)).not.toContain('PRIVATE');
+  expect(JSON.stringify(result)).not.toContain(ownerNativeQuotaFixture.nativeState.accessToken);
   expect(ownerNativeQuotaFixture.nativeState.sent).toEqual([
     { method: 'initialize', id: 0, params: { clientInfo: { name: 'project_24_7_capacity', version: '1' } } },
     { method: 'initialized', params: {} }, { method: 'account/read', id: 1, params: { refreshToken: false } },
@@ -37,7 +39,7 @@ it('collects both subscriptions without Fleet, retaining credits and separate wi
     { method: 'account/read', id: 3, params: { refreshToken: false } },
   ]);
   expect(ownerNativeQuotaFixture.nativeState.child.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL');
-  expect(ownerNativeQuotaFixture.nativeState.get).toHaveBeenCalledWith('https://api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1', expect.objectContaining({ headers: asymmetric.objectContaining({ authorization: 'Bearer PRIVATE_TOKEN' }) }), expect.any(Function));
+  expect(ownerNativeQuotaFixture.nativeState.get).toHaveBeenCalledWith('https://api.anthropic.com/api/oauth/usage?cedar_ember=1&skip_spend=1', expect.objectContaining({ headers: asymmetric.objectContaining({ authorization: `Bearer ${ownerNativeQuotaFixture.nativeState.accessToken}` }) }), expect.any(Function));
   expect(readFileSync(ownerNativeQuotaFixture.nativeState.credentialPath, 'utf8')).toBe(original);
 });
 
@@ -49,6 +51,7 @@ it('reports all missing observations as unknown and retries on the next call', a
   expect(result.products[0].quota.reason).toBe('cli_not_found');
   expect(result.products[1].quota.reason).toBe('credentials_unavailable');
   expect(JSON.stringify(result)).not.toContain('PRIVATE');
+  expect(JSON.stringify(result)).not.toContain(ownerNativeQuotaFixture.nativeState.accessToken);
   expect((await ownerCapacityNative.builtinCapacity()).cached).toBe(false);
   expect(processes.spawn).toHaveBeenCalledTimes(2);
 });
@@ -74,7 +77,8 @@ it('reads all four native collectors through the capacity sensor without probing
   writeFileSync(join(opencode, 'auth.json'), JSON.stringify({ 'opencode-go': { type: 'api', key: 'PRIVATE_GO' } }));
   const kimi = join(nativeState.directory, '.kimi-code', 'credentials');
   mkdirSync(kimi, { recursive: true });
-  writeFileSync(join(kimi, 'kimi-code.json'), JSON.stringify({ access_token: 'PRIVATE_KIMI', expires_at: null }));
+  const kimiAccess = randomUUID();
+  writeFileSync(join(kimi, 'kimi-code.json'), JSON.stringify({ access_token: kimiAccess, expires_at: null }));
   const window = { percent: 15, status: 'ok', resetsAt: reset };
   nativeState.httpReply.body = JSON.stringify({
     five_hour: { utilization: 5, resets_at: reset },
@@ -89,6 +93,7 @@ it('reads all four native collectors through the capacity sensor without probing
     expect(result).toMatch(new RegExp(`  ${provider} · .*% left · credits .* · banked resets unknown · snapshot 0 s ago · refreshed`));
   }
   expect(result).not.toContain('PRIVATE');
+  expect(result).not.toContain(kimiAccess);
   expect(orca).not.toHaveBeenCalled();
   expect(t3).not.toHaveBeenCalled();
   rmSync(join(kimi, 'kimi-code.json'));
