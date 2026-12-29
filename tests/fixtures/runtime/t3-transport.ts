@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,7 +33,7 @@ export const origin = 'http://127.0.0.1:3773';
 export const threadId = 'mcp:launch:thread%2Fid';
 export const requestedAt = '2026-11-24T19:00:00.000Z';
 export const descriptor = { environmentId: 'local-t3', serverVersion: '0.1.11', orchestrationProtocolVersion: 2 };
-export const session = { sessionId: 'session-fixture', token: 'private-bearer-fixture' };
+export let session: { sessionId: string; token: string };
 export const ticket = 'private-ws-ticket-fixture';
 export const threadPath = `/api/orchestration/threads/${encodeURIComponent(threadId)}/bounded`;
 export const projectedThread = (id: string) => ({ id, archivedAt: null, deletedAt: null });
@@ -93,6 +94,7 @@ export function sessionResult(method: string | undefined, callback: NativeCallba
 }
 
 beforeEach(async () => {
+  session = { sessionId: 'session-fixture', token: randomUUID() };
   root = await mkdtemp(join(tmpdir(), 'i247-t3-observe-'));
   userHome.mockReturnValue(root);
   await mkdir(join(root, 'userdata'));

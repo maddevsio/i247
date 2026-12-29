@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import * as net from 'node:net';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,7 @@ function settingsFixture() {
 it('accepts the authenticated local settings response only for the verified runtime and private metadata', async () => {
   const { directory, metadata, runtimeId } = await settingsFixture();
   const endpoint = join(directory, 'rpc.sock');
-  const authToken = 'synthetic-runtime-auth';
+  const authToken = randomUUID();
   const seen: z.infer<typeof request>[] = [];
   let replyRuntime = runtimeId;
   let responseMode: 'whole' | 'split' | 'wrong-id' | 'invalid' | 'oversize' = 'whole';

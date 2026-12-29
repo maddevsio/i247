@@ -77,6 +77,7 @@ jobs:
     outputs:
       coverage-source: ${{ steps.delivered.outputs.coverage_source }}
       shortpass: ${{ steps.delivered.outputs.shortpass }}
+      hol: ${{ steps.hol.outputs.verified }}
       selective: ${{ steps.plan.outputs.selective }}
       conformance: ${{ steps.plan.outputs.conformance }}
     steps:
@@ -140,6 +141,25 @@ jobs:
           CI_MAIN_PUSH_SEARCH_TIMEOUT_MS: ${{ vars.CI_MAIN_PUSH_SEARCH_TIMEOUT_MS }}
         timeout-minutes: 1
         run: node --experimental-strip-types src/ci/ci-runner-main.ts main-push
+      - name: Set up Python for HOL
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        timeout-minutes: 3
+        with:
+          python-version: '3.12'
+      - name: Verify repository with HOL Guard
+        id: hol
+        timeout-minutes: 9
+        env:
+          HOL_DELIVERED_RUN: ${{ steps.delivered.outputs.coverage_source }}
+        run: make hol
+      - name: Retain sanitized HOL evidence
+        timeout-minutes: 5
+        if: steps.hol.outputs.evidence != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: i247-hol-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.hol.outputs.evidence }}
+          if-no-files-found: error
       - name: Package source policy
         if: steps.delivered.outputs.shortpass != 'true'
         run: make package-check
@@ -526,6 +546,7 @@ jobs:
         if: always()
         env:
           ENTRY_RESULT: ${{ needs.entry.result }}
+          HOL_VERIFIED: ${{ needs.entry.outputs.hol }}
           TESTS_RESULT: ${{ needs.tests.result }}
           CONFORMANCE_RESULT: ${{ needs.conformance.result }}
           SELECTIVE: ${{ needs.entry.outputs.selective }}
@@ -533,6 +554,7 @@ jobs:
           SHORTPASS: ${{ needs.entry.outputs.shortpass }}
         run: |
           test "$ENTRY_RESULT" = success
+          test "$HOL_VERIFIED" = true
           if test "$SHORTPASS" != true && test "$SELECTIVE" != true; then test "$TESTS_RESULT" = success; fi
           if test "$SHORTPASS" != true && test "$CONFORMANCE_REQUIRED" = true; then test "$CONFORMANCE_RESULT" = success; fi
       - name: Retain structured result

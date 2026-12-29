@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { runCli } from '../../src/cli/cli.js';
 import { withGithubApp } from '../../src/github/accounting.js';
 import { actors } from '../fixtures/fixture.js';
-import { bodyTime, checkpointState, githubFixture } from '../fixtures/github-fixture.js';
+import { bodyTime, checkpointState, githubFixture, newFixtureBot } from '../fixtures/github-fixture.js';
 import { githubBodySchema, readGithubInput } from '../fixtures/input/github-request.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -19,7 +19,7 @@ it('opens and recovers an assigned PR using the scoped bot without making a seco
   fixture.setState(state);
   const gh = vi.mocked(execFileSync);
   const respond = gh.getMockImplementation()!;
-  const bot = { login: 'fixture[bot]', token: 'fixture-installation-token' };
+  const bot = newFixtureBot();
   const pull = { ...fixture.pull, user: { login: bot.login } };
   const existing: typeof pull[] = [];
   let wrongIssue = false;

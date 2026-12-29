@@ -47,7 +47,7 @@ it('runs the workflow short-pass command before install/build and exposes proces
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-it('keeps identity position and excludes all expensive steps on a short pass', () => {
+it('keeps identity position and allows HOL to verify a short pass', () => {
   const workflow = readFileSync('.github/workflows/check.yml', 'utf8');
   const steps = workflow.split(/^ {2}tests:/m)[0]!.split(/^ {6}- /m).slice(1);
   expect(steps[3]).toContain('Verify candidate identity');
@@ -57,5 +57,10 @@ it('keeps identity position and excludes all expensive steps on a short pass', (
   expect(steps[5]).toContain('name: Free disk before checks');
   expect(decision).toBe(6);
   expect(steps[decision]).not.toContain('continue-on-error:');
-  for (const item of steps.slice(decision + 1, -1)) expect(item).toContain("if: steps.delivered.outputs.shortpass != 'true'");
+  const [python, hol, evidence, ...remaining] = steps.slice(decision + 1, -1);
+  expect(python).toContain('name: Set up Python for HOL');
+  expect(hol).toContain('run: make hol');
+  expect(hol).not.toContain('if:');
+  expect(evidence).toContain("if: steps.hol.outputs.evidence != ''");
+  for (const item of remaining) expect(item).toContain("if: steps.delivered.outputs.shortpass != 'true'");
 });

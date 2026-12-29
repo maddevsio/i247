@@ -59,7 +59,9 @@ it('preserves v2 recovery observations through CLI JSON and cached restart witho
     expect(snapshot).toHaveProperty('products.0.quota.pools.length', 1);
     expect(snapshot).toHaveProperty('products.0.quota.pools.0.credits.balance', 35921.130636);
     expect(snapshot).toHaveProperty('cached', invocation === 1);
-    expect(output[invocation]).not.toContain('PRIVATE');
+    for (const marker of [raw.token, raw.local_cli[0].account.token, raw.errors[0].reason, 'PRIVATE']) {
+      expect(output[invocation]).not.toContain(marker);
+    }
   }
   expect(execute).toHaveBeenCalledOnce();
 });
