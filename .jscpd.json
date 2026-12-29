@@ -54,6 +54,7 @@
       "**/tests/fixtures/conformance/process.mjs",
       "**/commands/*/entry.ts",
       "**/local-check-main.ts",
+      "tools/hol/hol-main.ts",
       "tools/release/prepare.ts",
       "tools/release/resolve.ts",
       "tools/release/pack.ts",

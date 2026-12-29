@@ -101,7 +101,7 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   const health = steps.find(step => step.name === 'Report source health and complexity')!;
   expect(health.run).toBe('make ci-check PHASE=health-summary');
   expect(health.if).toContain("steps.install.outcome == 'success'");
-  expect(steps.filter(step => step.name?.startsWith('Retain'))).toHaveLength(1);
+  expect(steps.filter(step => step.name?.startsWith('Retain')).map(step => step.name)).toEqual(['Retain sanitized HOL evidence', 'Retain entry evidence']);
 });
 
 
@@ -312,11 +312,30 @@ it('coalesces pushes per branch and isolates candidate, ordinary and input-less 
 it('shows readable phase labels without changing phase commands or step IDs', () => {
   const steps = workflow.jobs.entry.steps;
   expect(steps.every(step => typeof step.name === 'string')).toBe(true);
-  expect(steps.filter(step => step.id).map(step => step.id)).toEqual(['delivered', 'plan', 'local', 'cloud', 'install']);
+  expect(steps.filter(step => step.id).map(step => step.id)).toEqual(['delivered', 'hol', 'plan', 'local', 'cloud', 'install']);
   expect(steps.filter(step => /^make ci-check PHASE=/.test(step.run ?? '')).map(step => step.name)).toEqual([
     expect.stringContaining('Verify candidate identity'), 'Plan required checks',
     'Check repository structure', 'Validate architecture decisions', 'Lint and type-check source and tests',
     'Check for duplicate code', 'Check for dead code', 'Enforce code quality limits',
     'Report source health and complexity', 'Collect entry metrics',
   ]);
+});
+
+it('requires verified HOL on selective and delivered-tree paths in the aggregate step', () => {
+  const entry = workflow.jobs.entry;
+  const hol = entry.steps.find(step => step.id === 'hol');
+  expect(hol).toMatchObject({ run: 'make hol' });
+  expect(hol?.if).toBeUndefined();
+  expect(entry.outputs.hol).toBe('${{ steps.hol.outputs.verified }}');
+  const aggregate = workflow.jobs.check.steps.find(step => step.name === 'Verify successful required jobs');
+  expect(aggregate?.env?.HOL_VERIFIED).toBe('${{ needs.entry.outputs.hol }}');
+  const run = aggregate?.run;
+  if (!run) throw new Error('Aggregate verification step missing');
+  for (const mode of [{ SHORTPASS: 'true' }, { SELECTIVE: 'true' }]) {
+    const env = { ENTRY_RESULT: 'success', TESTS_RESULT: 'skipped', CONFORMANCE_RESULT: 'skipped', ...mode };
+    expect(spawnSync('bash', ['-ec', run], { env: { ...env, HOL_VERIFIED: 'true' } }).status).toBe(0);
+    expect(spawnSync('bash', ['-ec', run], { env }).status).toBe(1);
+    const failed = { ...env, ENTRY_RESULT: 'failure' };
+    expect(spawnSync('bash', ['-ec', run], { env: failed }).status).toBe(1);
+  }
 });

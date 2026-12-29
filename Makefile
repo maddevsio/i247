@@ -35,6 +35,12 @@ conformance:
 check:
 	npm run check
 
+HOL_REF ?= HEAD
+.PHONY: hol
+hol: export HOL_REF := $(value HOL_REF)
+hol:
+	@node --disable-warning=ExperimentalWarning --experimental-strip-types tools/hol/hol-main.ts
+
 # Dependency-free hosted CI entry point.
 PHASE ?= gates
 ci-check: export PHASE := $(PHASE)
