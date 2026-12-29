@@ -4,7 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 export function run(root, command, args, options = {}) {
-  const result = spawnSync(command, args, { cwd: root, encoding: 'utf8', ...options });
+  const result = spawnSync(command, args, { cwd: root, encoding: 'utf8', ...options, shell: false });
   if (result.error || result.status !== 0) throw new Error(`Launcher command failed: ${command} ${args.join(' ')}`);
   return result.stdout;
 }

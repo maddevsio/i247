@@ -11,7 +11,7 @@ const root = process.cwd();
 const temp = mkdtempSync(join(tmpdir(), 'i247-package-'));
 let retained = false;
 function execute(command, args, cwd = root, env = {}) {
-  const result = spawnSync(command, args, { cwd, encoding: 'utf8', env: { ...process.env, npm_config_offline: 'true', ...env } });
+  const result = spawnSync(command, args, { cwd, encoding: 'utf8', env: { ...process.env, npm_config_offline: 'true', ...env }, shell: false });
   if (result.status !== 0) throw new Error(`${command} failed: ${result.stderr}`);
   return result.stdout;
 }

@@ -35,7 +35,10 @@ it.each(events)('posts $event as visible Markdown and plain JSON on the first wr
   const [{ body }] = comments();
   const [visible, marker] = body.split('\n\n');
   expect(visible).toBe(markdown);
-  expect(marker.match(/-->/g)).toEqual(['-->']);
+  const terminator = '-->';
+  expect(marker.endsWith(terminator)).toBe(true);
+  expect(marker.indexOf(terminator)).toBe(marker.lastIndexOf(terminator));
+  expect(marker).not.toContain('--!>');
   expect(marker).toContain('"v":1');
   expect(parseIssueEvent(body)).toEqual(event);
 });

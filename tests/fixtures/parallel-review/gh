@@ -18,5 +18,5 @@ else if (p.includes('/actions/workflows/')) value = {total_count:1,workflow_runs
 else if (p.includes('/attempts/')) value = {total_count:mode === 'pending' ? 0 : 1,jobs:mode === 'pending' ? [] : [job]};
 else if (p.endsWith('/actions/runs/42')) value = run;
 else if (p.includes('/compare/')) value = {behind_by:0};
-else {process.stderr.write('Unexpected fake gh endpoint: '+p+'\n');process.exit(1)}
+else {process.stderr.write('Unexpected fake gh endpoint: '+p+'\n');process.exit(1);}
 process.stdout.write(JSON.stringify(value));

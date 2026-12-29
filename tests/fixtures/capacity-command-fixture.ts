@@ -1,4 +1,3 @@
-vi.mock('node:child_process', { spy: true });
 import * as processes from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +7,8 @@ import * as githubProcess from '../../src/github/process.js';
 import * as observation from '../../src/pr/observation.js';
 import * as graphql from '../../src/github/graphql.js';
 import { configuration } from './fixture.js';
+
+vi.mock('node:child_process', { spy: true });
 
 export const observed = '2026-11-10T12:00:00Z';
 export function external() {
