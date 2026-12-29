@@ -101,15 +101,19 @@ it('supports flat scoped keys and rejects excessive account windows', async () =
   expect((await ownerCapacityClaude.collectClaude()).quota.reason).toBe('schema_mismatch');
 });
 
-it('returns Claude last-known success on 429, but refuses previous credentials or permanent authorization failures', async () => {
+it('retains Claude quota on 429, but fences two users in the same organization and permanent authorization failures', async () => {
+  const accountPath = join(ownerNativeQuotaFixture.nativeState.directory, '.claude.json');
+  const organizationUuid = '00000000-0000-4000-8000-000000000001';
+  writeFileSync(accountPath, JSON.stringify({ oauthAccount: { organizationUuid, accountUuid: 'user-a' } }));
   const success = await ownerCapacityClaude.collectClaude();
   const path = join(ownerNativeQuotaFixture.nativeState.directory, 'cache', 'i247', 'capacity', 'claude.json');
   const saved = readFileSync(path, 'utf8');
   vi.setSystemTime(ownerNativeQuotaFixture.now + 10000); ownerNativeQuotaFixture.nativeState.httpReply.status = 429;
   expect((await ownerCapacityClaude.collectClaude()).quota).toMatchObject({ status: 'unknown', reason: 'provider_rate_limited', freshness: 'last_known', age_seconds: 10, observed_at: success.quota.observed_at, pools: success.quota.pools });
   expect(readFileSync(path, 'utf8')).toBe(saved);
+  writeFileSync(accountPath, JSON.stringify({ oauthAccount: { organizationUuid, accountUuid: 'user-b' } }));
   ownerNativeQuotaFixture.credential('PRIVATE_OTHER');
-  expect((await ownerCapacityClaude.collectClaude()).quota.observed_at).toBeNull();
+  expect((await ownerCapacityClaude.collectClaude()).quota).toMatchObject({ reason: 'provider_rate_limited', observed_at: null, freshness: null, pools: [] });
   vi.setSystemTime(ownerNativeQuotaFixture.now + 70000);
   ownerNativeQuotaFixture.credential('PRIVATE_TOKEN', ownerNativeQuotaFixture.now + 200000); ownerNativeQuotaFixture.nativeState.httpReply.status = 401;
   expect((await ownerCapacityClaude.collectClaude()).quota).toMatchObject({ reason: 'provider_unauthorized', observed_at: null });

@@ -17,6 +17,7 @@ const transient = new Set(['rate_limit_backoff', 'provider_rate_limited', 'provi
 
 /** Persist successes only, fenced by a nonreversible provider/credential binding. */
 export async function quotaHistory(product: ProductQuota['product'], identity: string, collect: () => Promise<ProductQuota['quota']>, currentIdentity?: () => string | Promise<string>, historyMs = defaultPolicy.capacityHistoryMs): Promise<ProductQuota['quota']> {
+  // The cache stores this binding and compares it before reusing a quota snapshot.
   const binding = createHash('sha256').update(product + '\0' + identity).digest('hex');
   const configured = process.env.XDG_CACHE_HOME;
   const directory = join(storagePath(configured && isAbsolute(configured) ? configured : join(homedir(), '.cache')), 'capacity');

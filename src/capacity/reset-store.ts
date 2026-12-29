@@ -42,6 +42,7 @@ function readLedger(path: string): ResetLedger {
 }
 
 export function resetAccount(provider: string, identity: string): string {
+  // The ledger uses provider-scoped account and credential references to match saved attempts.
   return createHash('sha256').update(provider + '\0' + identity).digest('hex');
 }
 

@@ -4,8 +4,8 @@ import { temporaryDirectory } from './temp-directory.js';
 import { onTestFinished } from 'vitest';
 import { twoTargetConfigFile } from './config-examples.js';
 
-export function testBootstrapTargets() {
-  const targets = twoTargetConfigFile();
+export function testBootstrapTargets(prefix?: string) {
+  const targets = twoTargetConfigFile(prefix);
   onTestFinished(targets.remove);
   return targets;
 }
