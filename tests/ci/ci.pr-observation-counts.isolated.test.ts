@@ -1,5 +1,4 @@
 import type { BodyState } from '../../src/publication/github-body.js';
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 import { ciSnapshot } from '../../src/ci/ci.js';
 import { spawnSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -7,6 +6,8 @@ import { githubFixture } from '../fixtures/github-fixture.js';
 import { candidateSha, previousSha, nativeCiEvidence } from '../fixtures/fixture.js';
 import { observePr, readinessForIssue } from '../../src/pr/observation.js';
 import { confirmPrCheck, observeCi, publishReadiness, prCheck } from '../../src/pr/status.js';
+
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
 
 afterEach(() => vi.restoreAllMocks());
 

@@ -1,4 +1,4 @@
-import { generateKeyPairSync, verify } from 'node:crypto';
+import { randomUUID, generateKeyPairSync, verify } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,15 +30,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function replies(repository: string, installation = { id: 456, app_id: 123, app_slug: 'fixture' }, token = { token: 'fixture-token', expires_at: expires }) {
+function replies(repository: string, installation = { id: 456, app_id: 123, app_slug: 'fixture' }, token: { token: string; expires_at: string } = { token: randomUUID(), expires_at: expires }) {
   fetchBoundary.mockResolvedValueOnce(Response.json(installation)).mockResolvedValueOnce(Response.json(token))
     .mockResolvedValueOnce(Response.json({ total_count: 1, repositories: [{ id: 789, full_name: repository }] }));
+  return token.token;
 }
 
 it('keeps ordinary gh authentication when selection is absent', async () => {
   vi.stubEnv('I247_GITHUB_IDENTITY', undefined);
   vi.stubEnv('APP_KEY', undefined);
-  const environment = { GH_TOKEN: 'fixture-personal' };
+  const environment = { GH_TOKEN: randomUUID() };
   const active = () => githubEnvironment(environment);
   expect(await withSelectedGithubIdentity(project(), active)).toBe(environment);
   expect(await withSelectedGithubIdentity(undefined, active)).toBe(environment);
@@ -46,14 +47,14 @@ it('keeps ordinary gh authentication when selection is absent', async () => {
 });
 
 it('signs installation requests and scopes each invocation to its selected repository', async () => {
-  const personal = { GH_TOKEN: 'fixture-personal', GH_DEBUG: 'api' };
+  const personal = { GH_TOKEN: randomUUID(), GH_DEBUG: 'api' };
   for (const [repository, id] of [['acme/warehouse', '456'], ['another/project', '654']]) {
     vi.stubEnv('INSTALLATION_ID', id);
-    replies(repository, { id: Number(id), app_id: 123, app_slug: 'fixture' });
+    const installationToken = replies(repository, { id: Number(id), app_id: 123, app_slug: 'fixture' });
     await withSelectedGithubIdentity(project(repository), () => {
       expect(appLogin()).toBe('fixture[bot]');
-      expect(githubEnvironment(personal)).toEqual({ GH_HOST: 'github.com', GH_TOKEN: 'fixture-token' });
-      expect(githubEnvironment(undefined)?.GH_TOKEN).toBe('fixture-token');
+      expect(githubEnvironment(personal)).toEqual({ GH_HOST: 'github.com', GH_TOKEN: installationToken });
+      expect(githubEnvironment(undefined)?.GH_TOKEN).toBe(installationToken);
       expect(githubEnvironment(undefined)?.APP_KEY).toBeUndefined();
       expect(withGithubApp(null, () => githubEnvironment(personal))).toBe(personal);
     });
@@ -62,7 +63,7 @@ it('signs installation requests and scopes each invocation to its selected repos
     expect(token).toBe(`https://api.github.com/app/installations/${id}/access_tokens`);
     expect(second?.body).toBe(JSON.stringify({ repositories: [repository.split('/')[1]] }));
     expect(list).toBe('https://api.github.com/installation/repositories');
-    expect(new Headers(third?.headers).get('authorization')).toBe('Bearer fixture-token');
+    expect(new Headers(third?.headers).get('authorization')).toBe(`Bearer ${installationToken}`);
     const assertion = new Headers(first?.headers).get('authorization')!.slice('Bearer '.length);
     const [header, payload, signature] = assertion.split('.');
     expect(verify('RSA-SHA256', Buffer.from(`${header}.${payload}`), publicKey, Buffer.from(signature, 'base64url'))).toBe(true);
@@ -94,7 +95,7 @@ it.each([
   ['non-RSA key', () => vi.stubEnv('APP_KEY', generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }).toString())],
   ['wrong installation', () => replies('acme/warehouse', { id: 3, app_id: 123, app_slug: 'fixture' })],
   ['wrong app', () => replies('acme/warehouse', { id: 456, app_id: 3, app_slug: 'fixture' })],
-  ['expired token', () => replies('acme/warehouse', undefined, { token: 'invalid fixture', expires_at: clock.toISOString() })],
+  ['expired token', () => replies('acme/warehouse', undefined, { token: randomUUID(), expires_at: clock.toISOString() })],
   ['wrong repository', () => replies('acme/other')],
   ['access unavailable', () => fetchBoundary.mockResolvedValueOnce(new Response(null, { status: 404 }))],
 ])('fails closed before invoking the operation on %s', async (_, setup) => {

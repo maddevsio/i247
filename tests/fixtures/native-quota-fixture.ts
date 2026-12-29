@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import * as processes from 'node:child_process';
 import { EventEmitter } from 'node:events';
@@ -7,7 +8,7 @@ import { join } from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
 import { afterEach, beforeEach, vi, type MockInstance } from 'vitest';
 import * as ownerQuotaFixture from './quota-fixture.js';
-export const nativeState = {} as { directory: string; credentialPath: string; child: EventEmitter & { stdout: PassThrough; stdin: Writable; kill: ReturnType<typeof vi.fn> }; sent: Record<string, unknown>[]; reply: (message: Record<string, unknown>) => unknown; httpReply: { status: number | undefined; headers?: Record<string, string>; body: string; error?: boolean; never?: boolean; beforeResponse?: () => void }; request: EventEmitter & { destroy: ReturnType<typeof vi.fn> }; get: MockInstance<typeof https.get> };
+export const nativeState = {} as { directory: string; credentialPath: string; accessToken: string; child: EventEmitter & { stdout: PassThrough; stdin: Writable; kill: ReturnType<typeof vi.fn> }; sent: Record<string, unknown>[]; reply: (message: Record<string, unknown>) => unknown; httpReply: { status: number | undefined; headers?: Record<string, string>; body: string; error?: boolean; never?: boolean; beforeResponse?: () => void }; request: EventEmitter & { destroy: ReturnType<typeof vi.fn> }; get: MockInstance<typeof https.get> };
 
 
 vi.mock('node:child_process', { spy: true });
@@ -25,7 +26,7 @@ export const limits = { rateLimits: { primary: window, secondary: null, credits:
 
 export function message(value: unknown) { nativeState.child.stdout.write(JSON.stringify(value) + '\n'); }
 
-export function credential(token = 'PRIVATE_TOKEN', expiresAt: number | undefined = now + 60000) {
+export function credential(token: string = nativeState.accessToken, expiresAt: number | undefined = now + 60000) {
   writeFileSync(nativeState.credentialPath, JSON.stringify({ claudeAiOauth: { accessToken: token, expiresAt }, private: 'PRIVATE_SECRET' }));
 }
 
@@ -49,6 +50,7 @@ beforeEach(() => {
   vi.stubEnv('OPENCODE_DB', join(nativeState.directory, 'missing.db'));
   vi.stubEnv('KIMI_API_KEY', '');
   nativeState.credentialPath = join(nativeState.directory, '.credentials.json');
+  nativeState.accessToken = randomUUID();
   credential();
   nativeState.sent = [];
   nativeState.reply = codexReply;

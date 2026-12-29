@@ -7,8 +7,8 @@ import { imageAttachments, downloadAttachments } from '../../src/task/attachment
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-const url = 'https://images.example/a.png?one=1&two=2';
-const images = () => imageAttachments({ number: 8, body_html: `<img src="${url.replace('&', '&amp;')}">`, user: { login: 'author' }, created_at: '2026-11-12T00:00:00Z' }, []);
+const url = 'https://images.example/a.png?one=1&two=2&three=3';
+const images = () => imageAttachments({ number: 8, body_html: `<img src="${url.replaceAll('&', '&amp;')}">`, user: { login: 'author' }, created_at: '2026-11-12T00:00:00Z' }, []);
 
 it('extracts recorded full+json images with body/comment provenance and no duplicate tags', () => {
   const result = imageAttachments(recorded.issue, recorded.comments);

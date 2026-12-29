@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import * as graph from '../../src/github/graphql.js';
 import { withGithubApp } from '../../src/github/accounting.js';
 import { throwExternalFailure } from '../fixtures/input/external-failure.js';
@@ -187,7 +188,7 @@ it('replaces a stale READY event only with a fresh event from the ordinary trust
   issue.labels.push({ name: 'ready' });
   const original = vi.mocked(execFileSync).getMockImplementation()!;
   const login = 'trusted-owner';
-  const token = 'ready-fixture-token';
+  const token = randomUUID();
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
     expect(options?.env?.GH_TOKEN).not.toBe(token);
     if (args?.[1] === 'user') return JSON.stringify({ login });

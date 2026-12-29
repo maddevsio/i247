@@ -1,3 +1,4 @@
+import { workflowExpression } from './workflow-expression.js';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
@@ -22,7 +23,7 @@ const coverageJobSchema = z.looseObject({
 });
 const workflowSchema = z.object({
   env: z.record(z.string(), z.string()),
-  jobs: z.strictObject({ entry: checkJobSchema, tests: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), conformance: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), check: checkJobSchema, 'coverage-report': coverageJobSchema, 'code-coverage': z.looseObject({ steps: z.array(stepSchema) }), 'coverage-upload-status': z.looseObject({ steps: z.array(stepSchema) }) }),
+  jobs: z.strictObject({ entry: checkJobSchema, tests: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), conformance: z.looseObject({ needs: z.string(), if: z.string(), steps: z.array(stepSchema) }), check: checkJobSchema, 'coverage-report': coverageJobSchema, coverage: coverageJobSchema }),
   on: z.looseObject({
     push: z.unknown(),
     workflow_dispatch: z.object({ inputs: z.record(z.string(), z.looseObject({ type: z.string() })) }),
@@ -49,17 +50,13 @@ function expectCoveragePermissionBoundary(workflowInput: unknown, actionlintConf
   const grants = permissions.flatMap(([job, map]) => map && Object.hasOwn(map, coverageScope)
     ? [{ job, value: map[coverageScope] }]
     : []);
-  expect(grants).toEqual([{ job: 'code-coverage', value: 'write' }]);
+  expect(grants).toEqual([{ job: 'coverage', value: 'write' }]);
   expect(actionlintConfig).toEqual(expectedActionlintConfig);
 }
 
 const workflowText = readFileSync(workflowPath, 'utf8');
 const rawWorkflow: unknown = parse(workflowText);
 const workflow = workflowSchema.parse(rawWorkflow);
-
-function workflowExpression(expression: string, ...parameters: string[]) {
-  return new Function(...parameters, `return ${expression}`) as (...args: unknown[]) => unknown;
-}
 
 it('keeps stable required job, explicit title inputs and one structured summary for full runs', () => {
   expect(workflow.jobs.check.name ?? 'check').toBe('check');
@@ -101,7 +98,7 @@ it('keeps stable required job, explicit title inputs and one structured summary 
   const health = steps.find(step => step.name === 'Report source health and complexity')!;
   expect(health.run).toBe('make ci-check PHASE=health-summary');
   expect(health.if).toContain("steps.install.outcome == 'success'");
-  expect(steps.filter(step => step.name?.startsWith('Retain'))).toHaveLength(1);
+  expect(steps.filter(step => step.name?.startsWith('Retain')).map(step => step.name)).toEqual(['Retain sanitized HOL evidence', 'Retain entry evidence']);
 });
 
 
@@ -127,24 +124,30 @@ it('limits coverage publication and its write permission to main pushes outside 
   expect(workflow.jobs.check.permissions).toBeUndefined();
   expect(workflow.jobs.check.outputs['coverage-source']).toBe('${{ needs.entry.outputs.coverage-source }}');
   expect(workflow.jobs['coverage-report']).toMatchObject({
-    needs: 'check',
-    if: "${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}",
+    needs: 'coverage',
     'runs-on': 'ubuntu-latest',
-    'timeout-minutes': 5,
     'continue-on-error': true,
-    permissions: { actions: 'read', contents: 'write' },
   });
-  const job = workflow.jobs['code-coverage'];
+  expect(workflow.jobs['coverage-report'].steps.find(step => step.id === 'github-coverage'))
+    .toMatchObject({ 'continue-on-error': true });
+  const job = workflow.jobs.coverage;
   expect(job).toMatchObject({
-    if: "${{ !cancelled() && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}",
-    needs: ['entry', 'check'],
+    needs: 'check',
     'continue-on-error': true,
-    permissions: { actions: 'read', contents: 'read', 'code-quality': 'write' },
   });
+  expect(job.permissions).toEqual({ actions: 'read', contents: 'read', 'code-quality': 'write' });
+  expect(workflow.jobs['coverage-report'].permissions).toEqual({ actions: 'read', checks: 'read', contents: 'write' });
+  expect(workflow.jobs.check.outputs).toMatchObject({
+    selective: '${{ needs.entry.outputs.selective }}',
+    shortpass: '${{ needs.entry.outputs.shortpass }}',
+  });
+  expect(workflowText).not.toMatch(/coverage-upload-status|\.name == "code-coverage"|verify-coverage\.py/);
+  expect(workflow.jobs.check.steps.find(step => step.name === 'Verify successful required jobs')?.run)
+    .toContain('test "$HOL_VERIFIED" = true');
   const actionlintConfig: unknown = parse(readFileSync('.github/actionlint.yaml', 'utf8'));
   expectCoveragePermissionBoundary(rawWorkflow, actionlintConfig);
   for (const value of ['read', 'none']) {
-    const jobs = { ...workflow.jobs, 'code-coverage': { permissions: { [coverageScope]: value } } };
+    const jobs = { ...workflow.jobs, 'coverage': { permissions: { [coverageScope]: value } } };
     expect(() => expectCoveragePermissionBoundary({ ...workflow, jobs }, actionlintConfig)).toThrow();
   }
   const duplicateGrant: unknown = parse(workflowText.replace(/^permissions:\n/m, 'permissions:\n  code-quality: write\n'));
@@ -157,12 +160,12 @@ it('limits coverage publication and its write permission to main pushes outside 
   for (const invalid of [broadMessage, broadPath]) {
     expect(() => expectCoveragePermissionBoundary(rawWorkflow, invalid)).toThrow();
   }
-  expect(job.steps.find(step => step.name === 'Check out trusted default-branch source')?.with).toEqual({
+  expect(job.steps.find(step => step.name === 'Check out trusted source')?.with).toEqual({
     ref: '${{ github.sha }}',
     'persist-credentials': false,
   });
   expect(job.steps.find(step => step.id === 'upload')).toMatchObject({
-    if: "steps.verify.outputs.verified == 'true'",
+    if: "steps.verify.outputs.verified == 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)",
     'continue-on-error': true,
     with: { label: 'code-coverage/i247', language: 'TypeScript' },
   });
@@ -189,15 +192,13 @@ it('retains the tuple title and selects the exact merge artifact before identity
 it('names a batch candidate run and identity step with every member PR', () => {
   expect(workflow.on.workflow_dispatch.inputs.candidate_batch).toMatchObject({ type: 'string', required: false });
   expect(workflow.env.CANDIDATE_BATCH).toBe('${{ inputs.candidate_batch }}');
-  const format = (template: string, ...args: string[]) => template.replace(/\{(\d+)\}/g, (_, index: string) => args[Number(index)]);
-  const replace = (value: string, search: string, replacement: string) => value.split(search).join(replacement);
   const expression = workflow['run-name'].slice(3, -2);
-  const title = workflowExpression(expression, 'inputs', 'github', 'format', 'replace');
+  const title = workflowExpression(expression);
   const inputs = { candidate_batch: '#682 #678 #684', candidate_short_sha: 'abcdef1', base_short_sha: 'deadbee', runner_lane: 'candidate' };
-  expect(title(inputs, { ref_name: 'main' }, format, replace)).toBe('Batch PR #682 #678 #684 · merge abcdef1 · base deadbee · Checks · delivery');
+  expect(title({ inputs, github: { ref_name: 'main' } })).toBe('Batch PR #682 #678 #684 · merge abcdef1 · base deadbee · Checks · delivery');
   const step = workflow.jobs.entry.steps.find(item => item.run === 'make ci-check PHASE=identity')!;
-  const name = workflowExpression(step.name!.slice(3, -2), 'inputs', 'format', 'replace');
-  expect(name({ candidate_batch: '#682 #678 #684' }, format, replace)).toBe('Verify candidate identity · Batch PR #682 #678 #684');
+  const name = workflowExpression(step.name!.slice(3, -2));
+  expect(name({ inputs: { candidate_batch: '#682 #678 #684' } })).toBe('Verify candidate identity · Batch PR #682 #678 #684');
 });
 
 it('keeps the short title and full input identity separate', async () => {
@@ -219,10 +220,10 @@ it('keeps the short title and full input identity separate', async () => {
 it('selects disjoint configured runner pools for delivery and ordinary dispatches and main pushes', () => {
   expect(workflow.on.workflow_dispatch.inputs.runner_lane).toMatchObject({ type: 'choice', options: ['ordinary', 'candidate'], default: 'ordinary' });
   expect(workflow.env.RUNNER_LANE).toBe('${{ inputs.runner_lane }}');
-  const expression = workflow.jobs.check['runs-on'].slice(3, -2).replace('fromJSON', 'JSON.parse');
-  const selectRunner = workflowExpression(expression, 'inputs', 'vars', 'github');
+  const expression = workflow.jobs.check['runs-on'].slice(3, -2);
+  const selectRunner = workflowExpression(expression);
   const select = (inputs: object, vars: object, isPrivate = true) =>
-    selectRunner(inputs, vars, { event: { repository: { private: isPrivate } } });
+    selectRunner({ inputs, vars, github: { event: { repository: { private: isPrivate } } } });
   const vars = { CI_RUNS_ON: '["self-hosted","ordinary"]', CI_CANDIDATE_RUNS_ON: '["self-hosted","candidate"]' };
   expect(select({ runner_lane: 'candidate' }, vars)).toEqual(['self-hosted', 'candidate']);
   expect(select({ runner_lane: 'ordinary' }, vars)).toEqual(['self-hosted', 'ordinary']);
@@ -236,12 +237,11 @@ it('selects disjoint configured runner pools for delivery and ordinary dispatche
 
 it('omits the SHA on main pushes and preserves short head dispatch titles', () => {
   const expression = workflow['run-name'].slice(3, -2);
-  const format = (template: string, ...args: string[]) => template.replace(/\{(\d+)\}/g, (_, index: string) => args[Number(index)]);
-  const title = workflowExpression(expression, 'inputs', 'github', 'format');
+  const title = workflowExpression(expression);
   const github = { ref_name: 'main', sha: 'a'.repeat(40) };
-  expect(title({}, github, format)).toBe('main · Checks');
-  expect(title({ runner_lane: 'candidate' }, github, format)).toBe('main · Checks · delivery');
-  expect(title({ candidate_pr: '17', candidate_short_sha: 'aaaaaaa' }, github, format)).toBe('PR #17 · aaaaaaa · Checks · ordinary');
+  expect(title({ inputs: {}, github })).toBe('main · Checks');
+  expect(title({ inputs: { runner_lane: 'candidate' }, github })).toBe('main · Checks · delivery');
+  expect(title({ inputs: { candidate_pr: '17', candidate_short_sha: 'aaaaaaa' }, github })).toBe('PR #17 · aaaaaaa · Checks · ordinary');
 });
 
 it('cleans the retained launcher install after failed jobs and reports disk without gating', () => {
@@ -290,29 +290,28 @@ it('retains only the current ref npm cache and removes legacy entries even after
 
 it('coalesces pushes per branch and isolates candidate, ordinary and input-less fallback dispatches', () => {
   const concurrency = workflow.concurrency;
-  const format = (template: string, value: string) => template.replace('{0}', value);
-  const group = workflowExpression(concurrency.group.slice(3, -2), 'inputs', 'github', 'format');
-  const cancel = workflowExpression(concurrency['cancel-in-progress'].slice(3, -2), 'inputs', 'github');
+  const group = workflowExpression(concurrency.group.slice(3, -2));
+  const cancel = workflowExpression(concurrency['cancel-in-progress'].slice(3, -2));
   const push = { event_name: 'push', ref_name: 'main', run_id: '1' };
   for (const ref_name of ['main', 'dev']) {
     const branchPush = { ...push, ref_name };
-    expect(group({}, branchPush, format)).toBe(`check-push-${ref_name}`);
-    expect(group({}, { ...branchPush, run_id: '2' }, format)).toBe(`check-push-${ref_name}`);
-    expect(cancel({}, branchPush)).toBe(false);
+    expect(group({ inputs: {}, github: branchPush })).toBe(`check-push-${ref_name}`);
+    expect(group({ inputs: {}, github: { ...branchPush, run_id: '2' } })).toBe(`check-push-${ref_name}`);
+    expect(cancel({ inputs: {}, github: branchPush })).toBe(false);
   }
   const dispatch = { ...push, event_name: 'workflow_dispatch' };
   for (const candidate_ref of ['feature', 'main', 'refs/heads/main', 'i247/batch/abc', '']) {
     const inputs = { candidate_ref };
-    expect(group(inputs, dispatch, format)).toBe(`check-dispatch-${candidate_ref || '1'}`);
-    expect(cancel(inputs, dispatch)).toBe(true);
+    expect(group({ inputs, github: dispatch })).toBe(`check-dispatch-${candidate_ref || '1'}`);
+    expect(cancel({ inputs, github: dispatch })).toBe(true);
   }
-  expect(group({}, { ...dispatch, run_id: '2' }, format)).toBe('check-dispatch-2');
+  expect(group({ inputs: {}, github: { ...dispatch, run_id: '2' } })).toBe('check-dispatch-2');
 });
 
 it('shows readable phase labels without changing phase commands or step IDs', () => {
   const steps = workflow.jobs.entry.steps;
   expect(steps.every(step => typeof step.name === 'string')).toBe(true);
-  expect(steps.filter(step => step.id).map(step => step.id)).toEqual(['delivered', 'plan', 'local', 'cloud', 'install']);
+  expect(steps.filter(step => step.id).map(step => step.id)).toEqual(['delivered', 'hol', 'plan', 'local', 'cloud', 'install']);
   expect(steps.filter(step => /^make ci-check PHASE=/.test(step.run ?? '')).map(step => step.name)).toEqual([
     expect.stringContaining('Verify candidate identity'), 'Plan required checks',
     'Check repository structure', 'Validate architecture decisions', 'Lint and type-check source and tests',

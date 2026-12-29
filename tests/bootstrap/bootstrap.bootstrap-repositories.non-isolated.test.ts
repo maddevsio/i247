@@ -21,7 +21,7 @@ const onboardingSchema = z.looseObject({ next: commandTextSchema });
 const diagnosticsSchema = onboardingSchema.extend({ step: z.string().optional() });
 
 it('routes generated status and delivery handoffs to each selected repository', () => {
-  const { paths: targetConfigs } = testBootstrapTargets();
+  const { paths: targetConfigs } = testBootstrapTargets("operator's targets-");
   const transport = handoffTransport();
   try {
     for (const project of ['alpha', 'beta'] as const) {
@@ -30,7 +30,7 @@ it('routes generated status and delivery handoffs to each selected repository', 
       if (!readiness) throw new Error('Expected project readiness guidance');
       for (const handoff of [readiness.start, readiness.check]) {
         transport.reset();
-        const command = handoff.replace(/^i247 /, `'${process.cwd()}/bin/i247' --format json `).replace('--issue N', '--issue 8').replace('--pr N', '--pr 17')
+        const command = handoff.replace(/^i247 /, './bin/i247 --format json ').replace('--issue N', '--issue 8').replace('--pr N', '--pr 17')
           .replace('--sha <full-head-sha>', `--sha ${'a'.repeat(40)}`);
         expect(() => execFileSync('sh', ['-c', command], { env: transport.env, stdio: 'pipe', timeout: 30000 })).toThrow();
         expect(transport.calls()).toContain(`repos/example/${project}/`);

@@ -3,7 +3,7 @@ import * as nativeCi from '../../src/ci/ci.js';
 import { assertBudget } from '../fixtures/github-budget.js';
 import * as child from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { githubFixture } from '../fixtures/github-fixture.js';
+import { githubFixture, newFixtureBot } from '../fixtures/github-fixture.js';
 import { snapshotFixture } from '../fixtures/delivery-snapshot-fixture.js';
 import { nativeCiEvidence, previousSha } from '../fixtures/fixture.js';
 import { githubDelivery } from '../../src/delivery/github-delivery.js';
@@ -228,8 +228,13 @@ it.each(['head-contains-base', 'merge-result'] as const)('uses %s recovery polic
 });
 
 it('observes exact delivery facts without a human viewer lookup for a verified App', () => {
-  const app = { login: 'fixture[bot]', token: 'delivery-fixture-token' };
+  const app = newFixtureBot();
+  const transport = vi.mocked(child.execFileSync);
+  const callStart = transport.mock.calls.length;
   const snapshot = withGithubApp(app, () => githubDeliverySnapshot(settings(), 17));
+  const githubCalls = transport.mock.calls.slice(callStart).filter(([command]) => command === 'gh');
+  expect(githubCalls.some(([, args]) => args?.[1]?.endsWith('/pulls/17'))).toBe(true);
+  for (const [, , options] of githubCalls) expect(options?.env?.GH_TOKEN).toBe(app.token);
   expect(snapshot.head.sha).toBe(f.pull.head.sha);
   expect(snapshot.facts.metadata?.assignment?.active).toBe(true);
   expect(f.calls.some(call => call.endpoint === 'graphql' || call.endpoint === 'user')).toBe(false);

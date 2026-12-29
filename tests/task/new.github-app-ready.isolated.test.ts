@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { withGithubApp } from '../../src/github/accounting.js';
@@ -34,7 +35,7 @@ it.each(['unconfigured', 'trusted', 'untrusted', 'unexpected author'])('creates 
   }
   const personal = mode === 'untrusted' ? 'untrusted' : expectedApprover;
   const service = s.gh.getMockImplementation()!;
-  const bot = { login: 'fixture[bot]', token: 'scoped-fixture-token' };
+  const bot = { login: 'fixture[bot]', token: randomUUID() };
   s.gh.mockImplementation((command, args, options) => {
     const reply = readyObservation(s, personal, bot.token, args, options);
     if (reply) return reply;

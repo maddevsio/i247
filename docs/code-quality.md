@@ -196,3 +196,48 @@ scenarios. Avoid real Make/build/network except minimal Make wiring smoke.
 Mocks exercise real decisions; never add a parallel test-only implementation.
 Do not add coverage ignores, unused exports, test-only production facades,
 scanner suppressions or evade scan scope to satisfy the gates.
+
+## Repository HOL Guard
+
+The Check workflow requires HOL Guard for every candidate, including selective
+checks and delivered trees. It accepts a previous Check result only when the
+sanitized artifact names the same Git tree, scanner pin and policy and its
+exact originating run attempt succeeded. Otherwise it scans the current tree.
+The aggregate Check requires a verified HOL verdict even on a delivered-tree
+short-pass.
+
+Run `make hol` with Node.js 22, Python 3.12 (including venv and pip), Git, tar
+and curl. The TypeScript wrapper runs directly with Node, without npm install. Runtime
+installation needs access to GitHub and PyPI for the pinned action lock and
+hash-verified wheels. The scanner itself runs offline in an isolated
+environment. The selected Git commit supplies the tracked snapshot, while the
+current checkout supplies the gate implementation. Local changes are outside
+the scan. Select the original baseline with
+`make hol HOL_REF=b6a4c67dccc50176436b8676b520729a4bdf1cc3`.
+
+The catalog threshold is 75. This repository requires 100/100 and zero Critical
+or High findings. The report must contain every category and check from the
+pinned repository profile with consistent points and finding counts. The Check summary contains the revision, tree, version, score,
+severity counts and safe locations. Raw scanner output stays in the temporary
+workspace and the gate publishes only sanitized evidence. These tools are for
+this repository's development checks.
+
+## Coverage publication
+
+The advisory Check jobs run in order on main pushes in this repository:
+`check → coverage → coverage-report`. The required Check and HOL gate run
+before publication. The publication jobs are skipped on dev and dispatch runs.
+
+The `coverage` job verifies Cobertura against the checked-out tree before uploading
+to GitHub Code Quality. Full runs use their own attempt and delivered-tree reuse
+uses the exact source attempt recorded by Check. The Node 22 verifier and its
+locked XML parser are repository tooling. The parser accepts Vitest's Cobertura
+DOCTYPE without resolving it or expanding DTD entities.
+
+The `coverage-report` job checks GitHub processing for the current upload attempt
+and reads the four metrics independently from the selected source. The README
+badge shows their minimum, or gray unavailable when evidence is incomplete.
+The job writes the badge and report to the `coverage-report` branch while the
+main revision still matches, then records both destinations in one summary.
+An upload, annotation, or publication failure is recorded independently of
+the other destination.

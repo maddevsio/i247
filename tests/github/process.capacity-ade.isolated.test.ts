@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { config, directory, execute } from '../fixtures/capacity-command-fixture.js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,15 +17,15 @@ import * as session from '../../src/ade/t3/read-session.js';
 import * as projection from '../../src/ade/t3/thread-projection.js';
 import * as rpc from '../../src/ade/t3/orchestration-rpc.js';
 
-const orcaSettingsRequest = z.object({ id: z.string(), method: z.literal('settings.getAgentLaunch'),
-  authToken: z.literal('fixture-token') });
+const orcaSettingsRequest = z.object({ id: z.string(), method: z.literal('settings.getAgentLaunch'), authToken: z.string() });
 
 async function withOrcaSettings<T>(runtimeId: string, run: () => T | Promise<T>) {
   const endpoint = join(directory, 'settings.sock');
-  const authToken = 'fixture-token';
+  const authToken = randomUUID();
   const server = createServer(socket => {
     socket.once('data', chunk => {
       const row = orcaSettingsRequest.parse(JSON.parse(chunk.toString()));
+      expect(row.authToken).toBe(authToken);
       socket.end(JSON.stringify({ id: row.id, ok: true, _meta: { runtimeId }, result: { settings: {
         disabledTuiAgents: [], agentCmdOverrides: {}, agentDefaultArgs: {}, environmentNames: {},
       } } }) + '\n');

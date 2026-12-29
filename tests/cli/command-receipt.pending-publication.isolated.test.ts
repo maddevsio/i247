@@ -1,10 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import { withGithubApp } from "../../src/github/accounting.js";
 import { afterIssueFactsSaved } from '../fixtures/github-update/issue-installation.js';
 import { commandReceipt, finishCommand, refuseUnfinishedCommand } from '../../src/cli/command-receipt.js';
 import { expect, it, vi } from 'vitest';
 import { refusePendingPublication } from '../../src/publication/github-body.js';
 import { retirePublications, supersedePublications } from '../../src/publication/state.js';
-import { canonicalState, githubFixture, pendingPublicationState } from '../fixtures/github-fixture.js';
+import { canonicalState, githubFixture, newFixtureBot, pendingPublicationState } from '../fixtures/github-fixture.js';
 import { readinessForIssue } from '../../src/pr/observation.js';
 import { actors, candidateSha } from '../fixtures/fixture.js';
 
@@ -88,8 +89,9 @@ it('uses trusted actor identity for unfinished commands and permits finished or 
 });
 
 it('keeps pending writes with their GitHub identity and accepts completed history after handoff', () => {
+  const f = githubFixture();
   const state = canonicalState();
-  const writer = { login: 'fixture[bot]', token: 'fixture-token' };
+  const writer = newFixtureBot();
   const receipt = withGithubApp(writer, () => commandReceipt(actors.implementer, {
     verb: 'task-impl', issue: 8, pr: 17, head: candidateSha, alias: 'implementer-8', recovery: 'Retry original result',
   }, {}, state.updatedAt));
@@ -97,7 +99,18 @@ it('keeps pending writes with their GitHub identity and accepts completed histor
   state.requests.push(receipt);
   expect(() => refusePendingPublication(state, receipt.id)).toThrow('different GitHub identity');
   expect(() => refuseUnfinishedCommand(state, actors.implementer)).toThrow('different GitHub identity');
-  withGithubApp(writer, () => refusePendingPublication(state, receipt.id));
+  f.setState(state);
+  f.pull.state = 'closed';
+  const transport = vi.mocked(execFileSync);
+  const callStart = transport.mock.calls.length;
+  withGithubApp(writer, () => {
+    refusePendingPublication(state, receipt.id);
+    expect(retirePublications(readinessForIssue(f.config.githubReadiness!, 8), 8)).toBe(true);
+  });
+  const githubCalls = transport.mock.calls.slice(callStart).filter(([command]) => command === 'gh');
+  expect(githubCalls.some(([, args]) => args?.[1]?.endsWith('/pulls/17'))).toBe(true);
+  for (const [, , options] of githubCalls) expect(options?.env?.GH_TOKEN).toBe(writer.token);
+  expect(f.state().requests.find(request => request.id === receipt.id)?.publication?.status).toBe('superseded');
   receipt.publication.status = 'published';
   finishCommand(receipt, state.updatedAt, 0);
   refusePendingPublication(state, undefined, actors.implementer);

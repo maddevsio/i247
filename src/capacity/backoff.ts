@@ -13,6 +13,7 @@ export function providerBackoff(provider: string, identity: string, delay?: numb
   const configured = process.env.XDG_CACHE_HOME;
   const root = configured && isAbsolute(configured) ? configured : join(homedir(), '.cache');
   const directory = join(storagePath(root), 'provider-backoff');
+  // The provider and local identity select a deadline file and its lock before a request.
   const key = createHash('sha256').update(provider + '\0' + identity).digest('hex');
   const path = join(directory, `${key}.json`);
   if (isReadOnlyCapacity()) {

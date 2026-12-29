@@ -11,8 +11,8 @@ const bootstrapTemplate = z.looseObject({
 });
 
 /** Two independent configs and roots exercise the one-config/one-project contract. */
-export function twoTargetConfigFile() {
-  const temp = temporaryDirectory('example-targets-');
+export function twoTargetConfigFile(prefix = 'example-targets-') {
+  const temp = temporaryDirectory(prefix);
   const paths: Record<string, string> = {};
   mkdirSync(join(temp.path, 'examples'));
   const baseline = bootstrapTemplate.parse(parse(readFileSync('i247.bootstrap.yaml', 'utf8')));
