@@ -53,7 +53,7 @@ it.each([
   expect(read).toHaveBeenCalledTimes(2);
 });
 
-it('requires a unique local native Codex chat for a standalone Orca binding', () => {
+it('requires a unique local native chat for a standalone Orca binding', () => {
   const place = { kind: 'chat', agent: 'codex', hostId: 'local' };
   const chat = { backend: 'orca', sessionId: 'parent', surface: 'chat' } as const;
   read.mockReturnValueOnce(receipt({ kind: 'chat', orcaSessionId: 'parent', places: [place] }));
@@ -74,8 +74,8 @@ it.each([
 });
 
 it.each([
-  [{ surface: 'terminal' } as const, 'require a native Codex chat'],
-  [{ launchRef: { id: 'ctx_1' } }, 'require a native Codex chat'],
+  [{ surface: 'terminal' } as const, 'require a native chat'],
+  [{ launchRef: { id: 'ctx_1' } }, 'require a native chat'],
   [{ sessionId: 'different' }, 'session mismatch'],
 ])('refuses inconsistent standalone chat identity %j', (change, message) => {
   read.mockReturnValueOnce(receipt({ kind: 'chat', orcaSessionId: 'parent', places: [{ kind: 'chat', agent: 'codex', hostId: 'local' }] }));

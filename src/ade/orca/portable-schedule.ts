@@ -5,7 +5,7 @@ import { VerbRefusal } from '../../model/verb-refusal.js';
 import { matchesOrcaTiming, orcaScheduleTiming, orcaTimingArgs, unverifiedOrcaRule } from './schedule-timing.js';
 import { schedulePrecheck } from './schedule-precheck.js';
 import { orcaScheduleExecutable } from './schedule-host.js';
-import { matchesOrcaProfile, orcaChatProfile } from './chat-profile.js';
+import { observeOrcaChatProfile } from './chat-profile.js';
 import type { FactoryConfig } from '../../config/config.js';
 import { orcaIntervalRestriction, transferSchedule, type PortableDeclaration } from '../../config/schedule-config.js';
 import { coreStore } from '../../config/state/core-store.js';
@@ -53,16 +53,18 @@ function sameProject(root: string, workspace: string) {
 }
 
 type Context = { config: FactoryConfig; installation: string; cli: string; host: Host; launcher?: string; retry?: string };
-type Target = { id: string; schedule: PortableDeclaration; workspace: string; session?: string; recordedTimer?: string };
+type Target = { id: string; schedule: PortableDeclaration; workspace: string; session?: string; recordedTimer?: string; discovery?: boolean };
 type TimerNext = { next?: string; ready?: true };
-type Result = { next?: string; launch?: true; timer?: Timer; session?: never; runs?: never; ready?: never }
-  | (TimerNext & { timer: Timer; session: string; runs: Run[]; launch?: never; profileMismatch?: true });
+type SessionEvidence = { timer: Timer; session: string; runs: Run[]; launch?: never };
+type Result = { next: string; launch?: true; timer?: Timer; session?: never; runs?: never; ready?: never }
+  | (SessionEvidence & TimerNext & { profileMismatch?: never })
+  | (SessionEvidence & { profileMismatch: true; next: string; ready?: never });
 
 function timerGuidance(ctx: Context, target: Target) {
   const { installation, cli, config } = ctx;
   const { schedule, workspace } = target;
   const [role] = schedule.audience;
-  const start = ctx.launcher ?? 'i247';
+  const start = ctx.launcher ?? (process.env.I247_INVOKED_LAUNCHER ? quote(process.env.I247_INVOKED_LAUNCHER) : 'i247');
   const selector = invocationConfigFlag(config);
   const discovery = `You are the ${role} role. Read the startup briefing with ${start} briefing${selector} --role ${quote(role)} --section startup. Report this chat's session ID and wait for verified role binding.`;
   return { cli, role, name: `i247:${installation}:${role}`, profile: config.profiles[config.roles[role].profile],
@@ -77,7 +79,7 @@ export function inspectPortableTimer(ctx: Context, target: Target): Result {
   if (!inventory) return { next: 'Verify the complete Orca automation inventory before proceeding.' };
   const guidance = timerGuidance(ctx, target);
   const matches = inventory.filter(row => row.name === guidance.name || row.id === target.recordedTimer);
-  if (!matches.length && !target.recordedTimer && !target.session) return createPortableTimer(target, guidance, timing);
+  if (!matches.length && !target.recordedTimer && !target.session) return createPortableTimer(host, target, guidance, timing);
   const [match] = matches;
   if (matches.length !== 1 || (target.recordedTimer && match.id !== target.recordedTimer)) {
     return { next: `${target.id}: reconcile the existing workspace automation identity before retrying startup.` };
@@ -89,10 +91,15 @@ export function inspectPortableTimer(ctx: Context, target: Target): Result {
   return inspectSavedTimer(ctx, target, timer, guidance, timing);
 }
 
-function createPortableTimer(target: Target, guidance: ReturnType<typeof timerGuidance>, timing: NonNullable<ReturnType<typeof orcaScheduleTiming>>): Result {
+function createPortableTimer(host: Host, target: Target, guidance: ReturnType<typeof timerGuidance>, timing: NonNullable<ReturnType<typeof orcaScheduleTiming>>): Result {
   const { cli, name, profile, discovery, retry } = guidance;
   const args = ['--name', name, '--workspace', `id:${target.workspace}`, '--provider', profile.provider,
     ...orcaTimingArgs(timing), '--prompt', discovery];
+  const help = host.help(['automations', 'create']);
+  const flags = ['--workspace-mode', '--workspace', '--disabled', '--provider', '--reuse-session', '--trigger', '--timezone', '--prompt', '--name'];
+  if (!help || !flags.every(flag => help.split('\n').some(line => line.trimStart().startsWith(flag + ' ')))) {
+    return { launch: true, next: `The Orca CLI did not confirm disabled Workspace Automation creation with reuse. With owner authorization, use the Orca UI if it offers this operation: create one disabled, non-bot automation named ${name} for provider ${profile.provider} in existing workspace ${target.workspace}. Set Chat, Reuse session, and the configured cadence (${orcaTimingArgs(timing).slice(1).join(' ')}). Set this discovery prompt:\n${discovery}\nRerun ${retry} before any run. An eligible ordinary native chat is available for untimed work if Chat + Reuse is refused.` };
+  }
   const command = `${quote(cli)} automations create --environment local --json --workspace-mode existing --disabled --reuse-session ${args.map(quote).join(' ')}`;
   return { launch: true, next: `With the schedule owner's authorization, create the disabled workspace timer with ${command}. Rerun ${retry} to read back its ID and Chat + Reuse settings before running it.` };
 }
@@ -130,30 +137,42 @@ function verifyTimerSession(ctx: Context, target: Target, timer: Timer, runs: Ru
   if (latest?.status !== 'completed' || latest.sessionKind !== 'chat' || !session || (target.session && session !== target.session)) {
     return { timer, next: `Reconcile the existing run and reuse chat for ${timer.id} before retrying.` };
   }
-  const chat = ctx.host.chat(session);
-  if (chat?.orcaSessionId !== session || chat.places[0].worktreeId !== target.workspace || chat.places[0].agent !== timer.agentId) {
-    return { timer, next: `Verify the native role chat for ${timer.id} before binding it.` };
+  if (!verifyDiscovery(ctx.host, target, timer, latest, guidance.discovery, session)) {
+    return { timer, next: `Verify the completed manual discovery on disabled automation ${timer.id} in its configured workspace before binding.` };
   }
-  const observed = orcaChatProfile(session, target.workspace);
+  const observed = observeOrcaChatProfile(ctx.host, session, target.workspace, guidance.profile);
+  if (!observed) return { timer, next: `Verify the native role chat for ${timer.id} before binding it.` };
   const evidence = { timer, session, runs };
-  if (!matchesOrcaProfile(observed, guidance.profile)) return { ...evidence, profileMismatch: true as const,
-    next: profileMismatch(timer, session, observed, guidance) };
-  if (!target.session) return evidence;
-  return { ...evidence, ...workingTimer(target, evidence, guidance, schedulePrecheck(ctx.config, target.id, ctx.cli)) };
+  if (!observed.matches) return { ...evidence, profileMismatch: true as const,
+    next: profileMismatch(timer, session, observed.profile, guidance) };
+  if (!target.session || target.discovery) return evidence;
+  return { ...evidence, ...workingTimer(ctx, target, evidence, guidance) };
 }
 
-function profileMismatch(timer: Timer, session: string, observed: ReturnType<typeof orcaChatProfile>, guidance: ReturnType<typeof timerGuidance>) {
+function verifyDiscovery(host: Host, target: Target, timer: Timer, run: Run, prompt: string, session: string) {
+  if (run.workspaceId !== target.workspace) return false;
+  if (target.session && !target.discovery) return true;
+  if (timer.enabled || run.trigger !== 'manual' || timer.prompt !== prompt) return false;
+  const transcript = host.transcript(session);
+  return transcript?.orcaSessionId === session && transcript.entries.some(entry => entry.role === 'user' && entry.text?.trim() === prompt);
+}
+
+function profileMismatch(timer: Timer, session: string, observed: NonNullable<ReturnType<typeof observeOrcaChatProfile>>['profile'], guidance: ReturnType<typeof timerGuidance>) {
   if (timer.enabled) return `Disable automation ${timer.id} before repairing its exact reuse chat profile. Rerun ${guidance.retry}.`;
   return profileRepair({ ...guidance, session, observed, workspace: guidance.workspaceId, timer: timer.id });
 }
 
-function workingTimer(target: Target, evidence: { timer: Timer; session: string }, { cli, retry }: ReturnType<typeof timerGuidance>, precheck: string): TimerNext {
+function workingTimer(ctx: Context, target: Target, evidence: { timer: Timer; session: string }, { cli, retry }: ReturnType<typeof timerGuidance>): TimerNext {
+  const precheck = schedulePrecheck(ctx.config, target.id, ctx.cli);
   const { timer, session } = evidence;
   const prompt = target.schedule.contents.prompt;
   if (timer.prompt !== prompt || timer.precheck?.command !== precheck) {
     const edit = `${quote(cli)} automations edit ${quote(timer.id)} --environment local --json --prompt ${quote(prompt)} --precheck ${quote(precheck)}`;
     if (timer.enabled) return { next: `Disable verified automation ${timer.id} before correcting its prompt or admission command. Rerun ${retry}.` };
     return { next: `With the schedule owner's authorization, install the YAML prompt and STOP precheck on the same disabled automation: ${edit}. Rerun ${retry} before enabling.` };
+  }
+  if (!timer.enabled && target.recordedTimer === timer.id && !portableAdmissionOpen(ctx.config)) {
+    return { ready: true, next: `Keep automation ${timer.id} disabled while STOP or installation recovery is active.` };
   }
   if (!timer.enabled && target.recordedTimer === timer.id) return { ready: true,
     next: `With the schedule owner's authorization after role briefing, enable the verified timer with ${quote(cli)} automations edit ${quote(timer.id)} --environment local --json --enabled. Rerun ${retry} and observe a natural tick in ${session}.` };
@@ -224,7 +243,7 @@ function verifyPortableAdmission(config: FactoryConfig, id: string, schedule: Po
   if (!workspace || !matchingWorkingTimer(config, id, schedule, receipt, cli, timer, workspace, profile.provider)) {
     throw new VerbRefusal('Orca scheduled run skipped because the verified workspace timer or desired inputs changed.');
   }
-  if (!matchesOrcaProfile(orcaChatProfile(chat, workspace), profile)) {
+  if (!observeOrcaChatProfile(host, chat, workspace, profile)?.matches) {
     throw new VerbRefusal('Orca scheduled run skipped because the verified reuse chat or role profile changed.');
   }
 }

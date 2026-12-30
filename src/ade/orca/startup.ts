@@ -1,5 +1,4 @@
 import { orcaSupervisorContact } from './supervisor-contact.js';
-import { orcaStandaloneProfileProblem } from './standalone-profile.js';
 import { orcaGuidance } from './guidance.js';
 import { isAbsolute } from 'node:path';
 import { effectiveScheduleRevision } from '../../schedules/schedule-revision.js';
@@ -10,6 +9,7 @@ import { inspectPortableTimer, orcaStartupWorkspace, portableSchedule } from './
 import { profileRepair } from './startup-profile-repair.js';
 import { observeOrcaChatProfile } from './chat-profile.js';
 import type { Caller } from '../caller.js';
+import { encodeSettings } from '../profile.js';
 import { inspectOrcaStartup } from './startup-observation.js';
 import { observeT3ThreadLifecycle } from '../t3/thread-projection.js';
 import type { FactoryConfig } from '../../config/config.js';
@@ -32,7 +32,7 @@ type Evidence = { role: string; backend: 'orca' | 't3'; profile: Role['profile']
 export type OrcaStartupReport = {
   installation: string; launcher: string; caller: Caller; entrypoint: string; roles: Evidence[];
   retry: string; schedules: { id: string; backend: string; owner: string }[];
-  delegates: { role: string; parent: string; profile: Role['profile']; next: string }[];
+  delegates: { role: string; parent: string; profile: Role['profile']; profileEvidence: 'unknown'; next: string }[];
   settings: string;
   supervisorContact?: string;
 };
@@ -102,8 +102,6 @@ function observeOrcaRole(ctx: Context, role: Role, row: Evidence): Evidence {
   const sessionId = role.binding.session?.sessionId;
   const workspace = orcaStartupWorkspace(ctx.host, ctx.config.root, sessionId);
   if (!workspace.id) return { ...row, next: `${workspace.next} Rerun ${ctx.retry}.` };
-  const problem = orcaStandaloneProfileProblem(ctx.config, role.id);
-  if (problem) return { ...row, next: problem };
   const placement = { workspaceId: workspace.id };
   row = { ...row, ...placement };
   const entry = portableSchedule(ctx.config, role.id);
@@ -181,11 +179,8 @@ async function observeT3Role(row: Evidence, session: Session): Promise<Evidence>
 function observeChat(ctx: Context, role: Role, row: Evidence, placement: ChatPlacement, discovery: string) {
   const id = placement.sessionId ?? role.binding.session?.sessionId;
   if (id) return verifyChat(ctx, role, row, placement, id);
-  if (role.profile.provider === 'claude') {
-    return { ...row, next: `Choose an existing native Claude chat in workspace ${placement.workspaceId}. Verify ${role.profile.provider}/${role.profile.model} and the chat session ID, then run ${ctx.launcher} state bind ${ctx.selector} with the standalone placement receipt.` };
-  }
   const launch = ordinaryLaunch(ctx, role, placement.workspaceId, discovery);
-  if (launch.refusal) return { ...row, next: `${launch.refusal} Rerun ${ctx.retry} after resolving the route.` };
+  if (launch.refusal) return { ...row, next: `${launch.refusal} Choose an existing native ${role.profile.provider} chat in workspace ${placement.workspaceId}. Confirm its session ID with ${ctx.cli} agent show and check the effective settings in the Orca chat before state bind. Rerun ${ctx.retry} to recheck.` };
   return { ...row, action: 'launch' as const, prompt: discovery, next: `Inspect existing chats in ${placement.workspaceId} with ${ctx.cli} agent list --environment local --json before launching. ${launch.command} If a launch result is lost, inspect existing chats or use the original operation ID with --retry-launch. Rerun ${ctx.retry} with the same discovery prompt for readback.` };
 }
 
@@ -193,15 +188,17 @@ function ordinaryLaunch(ctx: Context, role: Role, workspace: string, discovery: 
   const help = ctx.host.help(['agent', 'launch']);
   const { provider, model, effort } = role.profile;
   if (!help?.includes('--surface') || !help.includes('--model') || (effort && !help.includes('--effort'))) {
-    return { refusal: 'Native Orca chat launch with the configured model and effort is unavailable on this host. Ask the OWNER to choose a compatible route before changing the profile.' };
+    return { refusal: 'Native Orca chat launch with the configured model and effort is unavailable on this host. Inspect an existing chat for effective settings.' };
   }
   const catalog = ctx.host.models(provider, workspace);
   const models = catalog?.agent === provider ? catalog.models : [];
   const choice = models.find(item => item.id === model);
-  if (!choice || (effort && !choice.efforts.some(item => item.value === effort))) {
+  const { problems } = encodeSettings({ selector: provider, model, effort },
+    { rawOptions: false, effort: { id: 'effort', values: choice?.efforts.map(item => item.value) } }, 'Orca workspace launch catalog');
+  if (!choice || problems.length) {
     const available = models.map(item => `${item.id} (${item.efforts.map(entry => entry.value).join(', ') || 'no explicit effort listed'})`);
     const alternatives = available.length ? ` Reported model and effort choices: ${available.join('; ')}.` : '';
-    return { refusal: `The exact Orca workspace model catalog did not confirm ${provider}/${model}${effort ? '/' + effort : ''}.${alternatives} Ask the OWNER to choose a supported profile or a compatible route for the current profile.` };
+    return { refusal: `The exact Orca workspace model catalog did not confirm ${provider}/${model}${effort ? '/' + effort : ''}.${alternatives}` };
   }
   const args = ['--agent', provider, '--worktree', `id:${workspace}`, '--model', choice.id,
     ...(effort ? ['--effort', effort] : []), '--prompt', discovery];
@@ -268,7 +265,8 @@ function managedRoute(ctx: Context, id: string) {
 function delegateGuidance(config: FactoryConfig) {
   return Object.entries(config.topology.actors).flatMap(([role, actor]) => actor.placement === 'delegate' ? [{
     role, parent: actor.parent!, profile: config.profiles[config.roles[role].profile],
-    next: `Wait for a task assignment under ${actor.parent} using the configured profile.`,
+    profileEvidence: 'unknown' as const,
+    next: `Wait for a task assignment under ${actor.parent}. Verify placement and inspect effective profile evidence in the assigned worker.`,
   }] : []);
 }
 

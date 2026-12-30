@@ -23,12 +23,17 @@ export const timerId = 'saved-timer';
 export const profile = { provider: 'codex', model: 'gpt-6.2-sol', effort: 'low', options: { serviceTier: 'priority' } };
 const envelope = (result: unknown) => JSON.stringify({ ok: true, result });
 export const discover = `You are the dispatcher role.`;
+const createFlags = ['--workspace-mode', '--workspace', '--disabled', '--provider', '--reuse-session', '--trigger', '--timezone', '--prompt', '--name'];
+const createHelp = createFlags.map(flag => flag + ' fixture flag').join('\n');
 export let fixture: ReturnType<typeof startupFixture>;
 export let orca: string;
 export const host = {
   timers: [] as { id: string; name: string }[], readback: {} as Record<string, unknown>, runs: [] as object[],
+  liveOptions: new Map<string, unknown>(),
+  createHelp: createHelp as string | undefined,
   models: undefined as unknown, briefing: '', sendHelp: undefined as string | undefined, editHelp: undefined as string | undefined, launchHelp: undefined as string | undefined, worktrees: undefined as unknown, orcaAgents: undefined as unknown,
   automationIndexAvailable: true, chatRead: undefined as Record<string, unknown> | undefined,
+  otherTimers: new Map<string, unknown>(), otherRuns: new Map<string, object[]>(),
   transcripts: new Map<string, unknown>(), otherChats: new Map<string, unknown>(), gitProjects: new Map<string, string>(),
   chatReply: undefined as Record<string, unknown> | undefined, beforeTimerRead: undefined as (() => void) | undefined,
 };
@@ -70,24 +75,31 @@ export function caller(backend?: 't3' | 'orca') {
 function orcaProbe(args: string[]) {
   const [command, operation] = args;
   switch (`${command} ${operation}`) {
-    case 'status --environment': return envelope({ runtime: { state: 'ready', reachable: true },
+    case 'status --environment': return envelope({ app: { running: true, pid: 42 }, runtime: { state: 'ready', reachable: true, runtimeId: 'fixture-runtime' },
       caller: selected === 'orca' ? { live: true, orcaSessionId: 'caller-chat' } : undefined });
     case 'worktree list': return envelope(host.worktrees);
     case 'automations list': return host.automationIndexAvailable ? envelope({ automations: host.timers }) : undefined;
-    case 'automations show': host.beforeTimerRead?.(); return envelope({ automation: host.readback });
-    case 'automations runs': return envelope({ runs: host.runs });
+    case 'automations show': return timerRead(args[2]);
+    case 'automations runs': return envelope({ runs: host.otherRuns.get(args[3]) ?? host.runs });
     case 'agent list': return envelope(host.orcaAgents);
     case 'agent show': return envelope(host.otherChats.get(args[2]) ?? host.chatRead);
     case 'agent read': return envelope(host.transcripts.get(args[2]) ?? host.chatReply ?? { kind: 'chat', orcaSessionId: session, entries: [{ role: 'assistant', text: host.briefing }] });
   }
 }
 
+function timerRead(id: string) {
+  host.beforeTimerRead?.();
+  return envelope({ automation: host.otherTimers.get(id) ?? host.readback });
+}
+
 function orcaHelp(operation: string) {
   if (operation === 'send') return host.sendHelp;
+  if (operation === 'create') return host.createHelp;
   return operation === 'edit' ? host.editHelp : host.launchHelp;
 }
 
 export function chatProfile(options: object, id = session, workspaceId = workspace, provider = 'codex') {
+  host.liveOptions.set(id, { current: { ...options, confirmed: Object.keys(options) } });
   const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
   const db = new DatabaseSync(join(fixture.root, 'agent-session-domain.db'));
   try {
@@ -109,8 +121,12 @@ beforeEach(() => {
   host.orcaAgents = { truncated: false, agents: [] };
   host.chatRead = { kind: 'chat', orcaSessionId: session, places: [{ kind: 'chat', hostId: 'local', agent: 'codex', worktreeId: workspace }] };
   host.otherChats.clear();
+  host.otherTimers.clear();
+  host.otherRuns.clear();
+  host.liveOptions.clear();
   host.transcripts.clear();
   host.sendHelp = undefined;
+  host.createHelp = createHelp;
   host.editHelp = undefined;
   host.launchHelp = undefined;
   host.models = undefined;
@@ -125,6 +141,7 @@ beforeEach(() => {
     worktrees: [{ id: workspace, path: fixture.root, hostId: 'local', isArchived: false, isBare: false }] };
   const ready = startupProbe('main');
   vi.mocked(probe).mockImplementation((command, args, directory) => {
+    if (command === process.execPath && args[0] === '-e') return JSON.stringify(host.liveOptions.get(args[5]));
     if (command === 'git' && args.includes('--git-common-dir')) return host.gitProjects.get(directory!);
     if (command === orca && args[1] === 'models') return envelope(host.models);
     if (command === orca) return args.includes('--help') ? orcaHelp(args[1]) : orcaProbe(args);
@@ -135,6 +152,16 @@ beforeEach(() => {
 });
 afterEach(() => fixture.remove());
 
+
+export function discoveryPrompt(next: string) {
+  const encoded = next.split("'--prompt' '")[1].split("'. Rerun")[0];
+  return encoded.replaceAll(String.raw`'\''`, "'");
+}
+
+export function recordDiscovery(text: string, chat = session) {
+  host.readback.prompt = text;
+  host.transcripts.set(chat, { kind: 'chat', orcaSessionId: chat, entries: [{ role: 'user', text }] });
+}
 
 export function completeRun(trigger: string) {
   return { id: `${trigger}-run`, automationId: timerId, status: 'completed', trigger, chatSessionId: session,

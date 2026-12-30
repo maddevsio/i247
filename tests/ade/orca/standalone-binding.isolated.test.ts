@@ -1,32 +1,29 @@
-import { createRequire } from 'node:module';
+import '../../fixtures/onboarding/startup-mocks.js';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { verifyOrcaStandaloneBinding } from '../../../src/ade/orca/standalone-binding.js';
+import { schedulePrecheck } from '../../../src/ade/orca/schedule-precheck.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
+import { orcaProfileModels } from '../../fixtures/config-fixture.js';
 import { loadConfig } from '../../../src/config/file.js';
-import { caller, chatProfile, configure, fixture, host, invoke, profile, role, session, startup, updateStartupConfig, workspace } from '../../fixtures/onboarding/startup-native.js';
+import { caller, chatProfile, completeRun, configure, discoveryPrompt, fixture, host, invoke, orca, profile, prompt, recordDiscovery, role, session, startup, timerId, updateStartupConfig, workspace } from '../../fixtures/onboarding/startup-native.js';
 
 type ChatObservation = { backend: string; sessionId: string; surface: string };
 
 const claude = { provider: 'claude', model: 'claude-fable-5-2', effort: 'medium' };
 
-function setup() {
+function setup(selected = claude) {
   configure('ade', false);
-  updateStartupConfig(config => { config.profiles.worker = claude; });
-  host.chatRead = { kind: 'chat', orcaSessionId: session, places: [{ kind: 'chat', hostId: 'local', agent: 'claude', worktreeId: workspace }] };
+  updateStartupConfig(config => { config.profiles.worker = selected; });
+  observeAgent(selected.provider);
   const bind = (observation: ChatObservation = { backend: 'orca', sessionId: session, surface: 'chat' }, target = role) =>
-    invoke(['state', 'bind', '--role', role, '--session', session, '--key', target, '--value', session,
+    invoke(['state', 'bind', '--role', role, '--session', session, '--key', target, '--value', observation.sessionId,
       '--text', 'Controlled native chat observation', '--placement', JSON.stringify({ kind: 'standalone', role: target, session: observation })]);
   return { bind, store: coreStore(loadConfig(fixture.path)) };
 }
 
 function saveProfile(model: string) {
-  chatProfile({ model, effort: claude.effort });
-  const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
-  const db = new DatabaseSync(join(fixture.root, 'agent-session-domain.db'));
-  try {
-    db.prepare("UPDATE agent_session_records SET record_json = json_set(record_json, '$.provider', ?) WHERE session_id = ?")
-      .run(claude.provider, session);
-  } finally { db.close(); }
+  chatProfile({ model, effort: claude.effort }, session, workspace, claude.provider);
 }
 
 it.each(['project root', 'linked worktree'] as const)('records a matching native Claude chat in the %s through state bind', async location => {
@@ -42,21 +39,14 @@ it.each(['project root', 'linked worktree'] as const)('records a matching native
   expect(result.orcaPlan?.roles[0]).toMatchObject({ binding: true, action: 'reuse', session: { sessionId: session } });
 });
 
-it('keeps the legacy Codex bind gate without workspace inventory or saved profile metadata', async () => {
-  const { bind, store } = setup();
-  configure('ade', true);
+it('requires workspace and live profile evidence for Codex too', async () => {
+  const { bind, store } = setup({ provider: 'codex', model: 'configured', effort: 'medium' });
+  const worktrees = host.worktrees;
   host.worktrees = undefined;
-  host.chatRead = { kind: 'chat', orcaSessionId: session, places: [{ kind: 'chat', hostId: 'local', agent: 'codex' }] };
-  await bind();
-  const registered = store.read()?.bindings[role];
-  expect(registered).toHaveProperty('session.sessionId', session);
-
-  observeAgent('claude');
-  await expect(bind()).rejects.toThrow('Orca chat unobserved or ambiguous');
-  observeAgent('codex');
-  host.chatRead = { ...host.chatRead, orcaSessionId: 'other-chat' };
-  await expect(bind()).rejects.toThrow('Orca chat session mismatch');
-  expect(store.read()?.bindings[role]).toEqual(registered);
+  await expect(bind()).rejects.toThrow('complete local Orca worktree readback');
+  host.worktrees = worktrees;
+  await expect(bind()).rejects.toThrow('Orca chat profile mismatch');
+  expect(store.read()?.bindings[role]).toBeUndefined();
 });
 
 function observeAgent(agent: string) {
@@ -70,22 +60,22 @@ function observeWorkspace(path: string, commonDir: string) {
 }
 
 it.each<[string, () => void, string, ChatObservation?, string?]>([
-  ['wrong provider', () => observeAgent(profile.provider), 'observed codex, configured claude'],
+  ['wrong provider', () => observeAgent(profile.provider), 'configured provider claude'],
   ['foreign Git project', () => observeWorkspace(join(fixture.root, 'foreign'), '/foreign/.git'), 'its Git project'],
-  ['wrong model', () => saveProfile('claude-other'), 'observed claude/claude-other, configured claude/claude-fable-5-2'],
-  ['Claude Chat + Reuse timer', () => {
+  ['wrong model', () => saveProfile('claude-other'), 'Orca chat profile mismatch'],
+  ['missing configured timer', () => {
     configure('ade', true);
     updateStartupConfig(config => { config.profiles.worker = claude; });
-  }, 'Workspace Automation Chat + Reuse requires Codex'],
+  }, 'reconcile the existing workspace automation identity'],
   ['different chat ID', () => {
     host.chatRead = { ...host.chatRead, orcaSessionId: 'another-chat' };
-  }, `Verify the exact local Orca chat ${session}`],
-  ['missing exact chat profile', () => {}, 'observed unknown/unknown'],
-  ['unsupported provider', () => {
+  }, 'verify the exact local chat and workspace ID'],
+  ['missing exact chat profile', () => {}, 'Orca chat profile mismatch'],
+  ['unconfirmed arbitrary provider', () => {
     const provider = 'unverified-provider';
     updateStartupConfig(config => { config.profiles.worker = { ...claude, provider }; });
     observeAgent(provider);
-  }, 'does not support provider unverified-provider'],
+  }, 'Orca chat profile mismatch'],
   ['terminal surface', () => {}, 'require a native chat', { backend: 'orca', sessionId: session, surface: 'terminal' }],
   ['unknown role', () => {}, 'requires a configured role: unknown-role', undefined, 'unknown-role'],
 ])('refuses %s before writing', async (_scenario, arrange, message, observation, target = role) => {
@@ -99,17 +89,90 @@ it('guides an unbound Claude role to an existing chat', async () => {
   setup();
   const result = await startup('--ade', 'orca');
   expect(result.orcaPlan?.roles[0]).toMatchObject({ binding: false, action: 'reconcile' });
-  expect(result.next).toContain('Choose an existing native Claude chat');
+  expect(result.next).toContain('Choose an existing native claude chat');
   expect(result.next).toContain('state bind');
 });
 
-it('keeps the startup refusal for a Claude Chat + Reuse timer', async () => {
-  setup();
-  configure('ade', true);
-  updateStartupConfig(config => { config.profiles.worker = claude; });
-  const result = await startup('--ade', 'orca');
-  expect(result.orcaPlan?.roles[0]?.binding).toBe(false);
-  expect(result.next).toContain('Unsupported route: the Orca Workspace Automation Chat + Reuse timer');
+it.each(Object.entries(orcaProfileModels))('binds a %s timer and rechecks the same chat with live settings', async (provider, model) => {
+  const { bind, store } = setup({ provider, model, effort: 'low' });
+  updateStartupConfig(config => { config.scheduling!.schedules.tick.enabled = true; });
+  const plan = await startup('--ade', 'orca');
+  expect(plan.next).toContain(`'--provider' '${provider}'`);
+  host.timers = [{ id: timerId, name: `i247:${store.read()!.installation.id}:${role}` }];
+  host.readback.agentId = provider;
+  recordDiscovery(discoveryPrompt(plan.next));
+  host.runs = [completeRun('manual')];
+
+  host.liveOptions.set(session, { models: [{ id: model }] });
+  await expect(bind()).rejects.toThrow('effective profile');
+  host.liveOptions.set(session, { current: { model, effort: 'low', confirmed: ['model'] } });
+  await expect(bind()).rejects.toThrow('effective profile');
+  host.liveOptions.set(session, { current: { model, effort: 'low', confirmed: ['model', 'effort'] } });
+  expect((await startup('--ade', 'orca')).orcaPlan?.roles[0]).toMatchObject({ action: 'bind', automationId: timerId });
+  await bind();
+  const first = (await startup('--ade', 'orca')).orcaPlan?.roles[0];
+  expect(first).toMatchObject({ action: 'reuse', automationId: timerId, session: { sessionId: session } });
+  host.transcripts.delete(session);
+  host.briefing = [...first!.prompt!.matchAll(/i247 (?:briefing|counterparts) [a-f0-9]{64}/g)].map(item => item[0]).join('\n');
+  const config = loadConfig(fixture.path);
+  Object.assign(host.readback, { prompt, precheck: { command: schedulePrecheck(config, 'tick', orca) } });
+  const apply = () => invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session]);
+  await apply();
+  expect((await startup('--ade', 'orca')).next).toContain('enable the verified timer');
+  host.readback.enabled = true;
+  await invoke(['schedule', 'admit', '--id', 'tick']);
+  host.runs = [completeRun('scheduled'), { ...completeRun('manual'), id: 'working-run' }, ...host.runs];
+  await apply();
+  const before = store.read();
+  verifyOrcaStandaloneBinding(config, role, { backend: 'orca', sessionId: session, surface: 'chat' });
+  expect((await startup('--ade', 'orca')).orcaPlan?.roles[0]).toMatchObject({
+    action: 'reuse', automationId: timerId, session: { sessionId: session },
+    runs: [{ id: 'scheduled-run', sessionId: session }],
+  });
+  expect(store.read()).toEqual(before);
+});
+
+it.each(Object.entries(orcaProfileModels))('accepts %s untimed with disabled and absent portable schedules', async (provider, model) => {
+  const { bind } = setup({ provider, model, effort: 'low' });
+  chatProfile({ model, effort: 'low' }, session, workspace, provider);
+  await bind();
+  expect((await startup('--ade', 'orca')).orcaPlan?.roles[0]).toMatchObject({ binding: true });
+  updateStartupConfig(config => { delete config.scheduling!.schedules.tick; });
+  expect((await startup('--ade', 'orca')).orcaPlan?.roles[0]).toMatchObject({ binding: true });
+});
+
+it('refuses a run that points to the other role’s chat in the same workspace', async () => {
+  const { bind, store } = setup();
+  updateStartupConfig(config => { config.scheduling!.schedules.tick.enabled = true; });
+  const plan = await startup('--ade', 'orca');
+  const peer = 'peer-chat';
+  host.otherChats.set(peer, { ...host.chatRead, orcaSessionId: peer });
+  host.timers = [{ id: timerId, name: `i247:${store.read()!.installation.id}:${role}` }];
+  host.readback.agentId = claude.provider;
+  recordDiscovery(discoveryPrompt(plan.next));
+  host.runs = [{ ...completeRun('manual'), workspaceId: 'foreign-workspace' }];
+  await expect(bind()).rejects.toThrow('completed manual discovery');
+  host.runs = [{ ...completeRun('manual'), chatSessionId: peer }];
+  chatProfile({ model: claude.model, effort: claude.effort }, peer, workspace, claude.provider);
+  host.transcripts.set(peer, { kind: 'chat', orcaSessionId: peer, entries: [{ role: 'user', text: 'Discovery for a different role' }] });
+  await expect(bind({ backend: 'orca', sessionId: peer, surface: 'chat' })).rejects.toThrow('completed manual discovery');
+  vi.stubEnv('I247_INVOKED_LAUNCHER', undefined);
+  host.runs = [completeRun('manual')];
+  await expect(bind()).rejects.toThrow('completed manual discovery');
+  expect(store.read()?.bindings[role]).toBeUndefined();
+});
+
+it('requires the local executable and initialized installation before binding an enabled timer', async () => {
+  const { bind } = setup();
+  updateStartupConfig(config => {
+    config.scheduling!.schedules.tick.enabled = true;
+    config.state.directory = join(fixture.root, 'uninitialized');
+  });
+  await expect(bind()).rejects.toThrow('Initialize the installation');
+  vi.stubEnv('PATH', '');
+  vi.stubEnv('ORCA_CLI_COMMAND', '');
+  vi.stubEnv('XDG_CONFIG_HOME', fixture.root);
+  await expect(bind()).rejects.toThrow('Register the local Orca CLI');
 });
 
 it('reads a bound Claude chat from verified T3 startup and recovers when the Orca observation differs', async () => {
@@ -133,4 +196,45 @@ it('reads a bound Claude chat from verified T3 startup and recovers when the Orc
   observeWorkspace(join(fixture.root, 'foreign'), '/foreign/.git');
   expect(await startup()).toMatchObject({ selectedADE: 't3', step: 'chat-observation' });
   expect(store.read()?.bindings[role]).toEqual(registered);
+});
+
+it('keeps timer roles independent when one provider awaits effective effort confirmation', async () => {
+  const kimi = { provider: 'kimi', model: 'kimi-code/k3', effort: 'low' };
+  const { store } = setup(kimi);
+  const peer = 'supervisor';
+  const peerTimer = 'peer-timer';
+  const peerChat = 'peer-chat';
+  updateStartupConfig(config => {
+    const tick = config.scheduling!.schedules.tick;
+    tick.enabled = true;
+    config.profiles.peer = claude;
+    config.roles[peer] = { ...config.roles[role], profile: 'peer' };
+    config.topology.actors = { ...config.topology.actors, [peer]: { placement: 'standalone' } };
+    config.scheduling!.schedules.peer = { ...tick, owner: peer, audience: [peer] };
+  });
+  const initial = (await startup('--ade', 'orca')).orcaPlan!;
+  const installation = store.read()!.installation.id;
+  host.timers = [{ id: timerId, name: `i247:${installation}:${role}` }, { id: peerTimer, name: `i247:${installation}:${peer}` }];
+  host.readback.agentId = kimi.provider;
+  recordDiscovery(discoveryPrompt(initial.roles[0].next!));
+  host.runs = [completeRun('manual')];
+  const peerPrompt = discoveryPrompt(initial.roles[1].next!);
+  host.otherTimers.set(peerTimer, { ...host.readback, id: peerTimer, agentId: claude.provider, prompt: peerPrompt });
+  host.otherRuns.set(peerTimer, [{ ...completeRun('manual'), id: 'peer-discovery', automationId: peerTimer, chatSessionId: peerChat }]);
+  host.otherChats.set(peerChat, { ...host.chatRead, orcaSessionId: peerChat,
+    places: [{ kind: 'chat', hostId: 'local', worktreeId: workspace, agent: claude.provider }] });
+  host.transcripts.set(peerChat, { kind: 'chat', orcaSessionId: peerChat, entries: [{ role: 'user', text: peerPrompt }] });
+  host.liveOptions.set(session, { current: { model: kimi.model, effort: kimi.effort, confirmed: ['model'] } });
+  chatProfile({ model: claude.model, effort: claude.effort }, peerChat, workspace, claude.provider);
+
+  const planned = (await startup('--ade', 'orca')).orcaPlan!;
+  expect(planned.roles[0]).toMatchObject({ role, automationId: timerId, binding: false, session: { sessionId: session } });
+  expect(planned.roles[0].next).toContain('Keep automation');
+  expect(planned.roles[1]).toMatchObject({ role: peer, automationId: peerTimer, action: 'bind', session: { sessionId: peerChat } });
+  await invoke(['state', 'bind', '--role', peer, '--session', peerChat, '--key', peer, '--value', peerChat, '--text', 'Verified controlled discovery',
+    '--placement', JSON.stringify({ kind: 'standalone', role: peer, session: { backend: 'orca', sessionId: peerChat, surface: 'chat' } })]);
+  expect((await startup('--ade', 'orca')).orcaPlan?.roles[1]).toMatchObject({ binding: true, action: 'reuse' });
+  expect(() => verifyOrcaStandaloneBinding(loadConfig(fixture.path), role, { backend: 'orca', sessionId: peerChat, surface: 'chat' }))
+    .toThrow('already bound to another role');
+  expect(store.read()?.bindings[role]).toBeUndefined();
 });

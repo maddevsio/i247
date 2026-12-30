@@ -1,4 +1,4 @@
-import { caller, chatProfile, completeRun, configure, discover, fixture, host, invoke, orca, profile, prompt, role, session, startup, timerId, updateStartupConfig, verifyChatChangeRefusal } from '../fixtures/onboarding/startup-native.js';
+import { caller, chatProfile, completeRun, configure, discover, discoveryPrompt, fixture, host, invoke, orca, profile, prompt, recordDiscovery, role, session, startup, timerId, updateStartupConfig, verifyChatChangeRefusal } from '../fixtures/onboarding/startup-native.js';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
@@ -82,9 +82,18 @@ it.each([
   const receipt = await invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session, ...override], 'text');
   expect(receipt).toContain(`verified Orca workspace timer ${timerId}`);
   expect((await startup(...flags)).next).toContain('enable the verified timer');
+  const config = loadConfig(fixture.path);
+  host.beforeTimerRead = () => setOwnerStop(config, 'owner-stop:target', 'fixture STOP during the enable readback');
+  expect((await startup(...flags)).next).toContain('disabled while STOP');
+  host.beforeTimerRead = undefined;
+  expect(await startup(...flags)).toMatchObject({ step: 'owner-resume' });
+  await expect(invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', session, ...override]))
+    .rejects.toThrow('STOP hold');
+  expect(host.readback.enabled).toBe(false);
+  resumeOwnerStop(config, 'owner-resume:target', 'fixture OWNER resumes before enable');
   Object.assign(host.readback, { enabled: true, nextRunAt: Date.now() + 300_000 });
-  host.runs = [completeRun('scheduled'), ...host.runs];
-  expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, runs: [{ origin: 'scheduled', sessionId: session }] });
+  host.runs = [completeRun('scheduled'), { ...completeRun('manual'), id: 'working-run' }, ...host.runs];
+  expect((await startup(...flags)).orcaPlan?.roles[0]).toMatchObject({ automationId: timerId, runs: [{ id: 'scheduled-run', origin: 'scheduled', sessionId: session }] });
   expect((await startup(...flags)).next).toContain('confirm the enabled timer');
   const text = await invoke(['startup', ...flags], 'text');
   expect(text).toContain(`automation: ${timerId}; tick delivery:`);
@@ -97,8 +106,10 @@ it.each([
     observations: [asymmetric.objectContaining({ schedulerId: timerId, contents: { kind: 'prompt', prompt } })] })]));
   expect(probe).not.toHaveBeenCalledWith(orca, asymmetric.arrayContaining(['automations', 'edit', timerId]), expect.anything(), expect.anything());
   host.timers[0].name = 'renamed after receipt';
+  const saved = coreStore(config).read();
   const repeated = await startup('--ade', 'orca', ...override);
   expect(repeated).toMatchObject({ step: 'orca-ready', orcaPlan: { roles: [{ automationId: timerId }] } });
+  expect(coreStore(config).read()).toEqual(saved);
   await verifyPortableAdmission(override, serviceTier);
   if (backend !== 't3') return;
   configure('t3', true, { timing: { kind: 'interval', intervalSeconds: 90 } });
@@ -129,7 +140,7 @@ async function prepareOrcaTimer(backend: 'ade' | 't3', serviceTier?: string,
   expect(next).toContain(discover);
   const installation = coreStore(fixture.config).read()!.installation.id;
   host.timers = [{ id: timerId, name: `i247:${installation}:${role}` }];
-  host.readback.prompt = next!.split("'--prompt' '")[1].split("'. Rerun")[0].replaceAll(String.raw`'\''`, "'");
+  recordDiscovery(discoveryPrompt(next!));
   return { flags, override, calendar };
 }
 
@@ -157,6 +168,7 @@ async function prepareOrcaReceipt(flags: string[], serviceTier: string | undefin
   registerBinding(fixture.config, role, session, 'fixture Orca chat', undefined, { backend: 'orca', sessionId: session, surface: 'chat' });
   const pending = (await startup(...flags)).orcaPlan?.roles[0];
   expect(pending?.calendar).toEqual(calendar);
+  host.transcripts.delete(session);
   host.briefing = [...pending!.prompt!.matchAll(/i247 (?:briefing|counterparts) [a-f0-9]{64}/g)].map(item => item[0]).join('\n');
   expect((await startup(...flags)).next).toContain('install the YAML prompt');
   Object.assign(host.readback, { prompt, precheck: { command: schedulePrecheck(loadConfig(fixture.path), 'tick', orca) } });

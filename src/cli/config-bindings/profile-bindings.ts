@@ -1,8 +1,9 @@
-import { resolveCaller } from '../../ade/caller.js';
 import { resolveBinding } from '../../config/state/bindings.js';
+import { verifyOrcaStandaloneBinding } from '../../ade/orca/standalone-binding.js';
+import { VerbRefusal } from '../../model/verb-refusal.js';
+import { resolveCaller } from '../../ade/caller.js';
 import { observeOrcaAgentInventory, observeOrcaModelCatalog } from '../../ade/orca/agent-inventory.js';
 import { unobservedProvider } from './unobserved-provider.js';
-import { orcaStandaloneProfileProblem } from '../../ade/orca/standalone-profile.js';
 import { withReadOnlyCapacity } from '../../capacity/observation-mode.js';
 import { subscriptionCapacity } from '../../capacity/capacity.js';
 import { adeCapacity, t3CapacityInventory } from '../../capacity/ade-snapshot.js';
@@ -32,9 +33,9 @@ export async function profileBindings(config: FactoryConfig, options: QuotaSelec
   const plan = profileApprovalPlan(config, state);
   const changed = new Set(plan.changes.map(row => row.role));
   const bindings = roles.flatMap(([role, definition]) => [
-    ...applyRouteProblem(observeProfile(config, role, `roles.${role}.profile`, definition.profile, snapshot, codex, observations),
-      orca ? orcaRouteProblem(config, role) : undefined)
-      .map(row => row.kind === 'profile' ? { ...row, ownerApproval: approvalStatus(record, changed.has(role), plan.required) } : row),
+    ...observeProfile(config, role, `roles.${role}.profile`, definition.profile, snapshot, codex, observations)
+      .map(row => row.kind === 'profile' ? { ...(orca ? orcaBoundProfile(config, role, row) : row),
+        ownerApproval: approvalStatus(record, changed.has(role), plan.required) } : row),
     ...(definition.candidates ?? []).flatMap((value, index) =>
       observeProfile(config, role, `roles.${role}.candidates[${index}]`, value, snapshot, codex, observations)
         .map(row => ({ ...row, required: false as const }))),
@@ -54,7 +55,8 @@ function providerObservations(snapshot: CapacitySnapshot, orca: boolean, provide
       if (row.scope?.selected_for_launch && providers.has(row.product)) row.catalog = observeOrcaModelCatalog(row.product);
     }
   }
-  const observed = new Set(['codex', ...snapshot.products.map(entry => entry.scope?.account && snapshot.ade === 't3' ? entry.scope.account : entry.product)]);
+  const observed = new Set(snapshot.products.map(entry => entry.scope?.account && snapshot.ade === 't3' ? entry.scope.account : entry.product));
+  if (!orca) observed.add('codex');
   const unobserved = [...providers].filter(provider => !observed.has(provider));
   const inventory = orca && unobserved.length ? observeOrcaAgentInventory() : undefined;
   return new Map(unobserved.map(provider => [provider, unobservedProvider(provider, inventory)]));
@@ -131,16 +133,19 @@ function quotaBinding(path: string, value: string, quota: ProductQuota['quota'] 
   return { ...row, status: 'confirmed', reason: remainingPercent === 0 ? 'quota_exhausted' : 'quota_observed', remainingPercent };
 }
 
-function applyRouteProblem([profile, quota]: Binding[], detail: string | undefined): Binding[] {
-  if (!detail) return [profile, quota];
-  return [{ ...profile, status: 'incompatible', reason: 'orca_standalone_route_unsupported',
-    detail: profile.detail ? `${detail} ${profile.detail}` : detail }, quota];
-}
-
-function orcaRouteProblem(config: FactoryConfig, role: string) {
-  if (config.topology.actors[role].placement !== 'standalone') return;
-  const problem = orcaStandaloneProfileProblem(config, role);
-  if (problem && resolveBinding(config, role).session?.backend !== 't3') return problem;
+function orcaBoundProfile(config: FactoryConfig, role: string, row: Binding): Binding {
+  if (config.topology.actors[role].placement !== 'standalone' || row.status === 'missing'
+    || row.reason === 'account_inaccessible' || row.reason === 'account_disabled') return row;
+  const binding = resolveBinding(config, role);
+  if (binding.session?.backend !== 'orca' || binding.mismatch || binding.registered?.status === 'stale') return row;
+  try {
+    verifyOrcaStandaloneBinding(config, role, binding.session);
+    return { ...row, status: 'confirmed', reason: 'profile_available', detail: 'The exact Orca chat confirmed the configured effective profile.' };
+  } catch (error) {
+    if (!(error instanceof VerbRefusal)) throw error;
+    return { ...row, status: 'unknown', reason: 'profile_unverified',
+      detail: `Inspect the bound Orca chat with startup --ade orca. ${error.message.split('\n')[0]}` };
+  }
 }
 
 function approvalStatus(record: CoreState['ownerProfiles'], changed: boolean, required: boolean): Binding['ownerApproval'] {

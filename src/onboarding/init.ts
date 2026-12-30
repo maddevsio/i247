@@ -1,8 +1,7 @@
 import { resolvedRoleProfiles } from '../state/owner-profiles.js';
 import { resolveCaller } from '../ade/caller.js';
-import { orcaStandaloneProfileProblem } from '../ade/orca/standalone-profile.js';
 import { z } from 'zod';
-import { parseConfig, type FactoryConfig } from '../config/config.js';
+import { parseConfig } from '../config/config.js';
 import type { CliContext } from '../cli/input.js';
 import { parse, parseDocument } from 'yaml';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -72,14 +71,12 @@ export function renderInitialConfig(root: string, orcaDraft = false) {
   for (const role of Object.keys(standard.roles)) doc.deleteIn(['roles', role, 'context']);
   doc.commentBefore = ` Generated for ${facts.nameWithOwner}; default branch: ${facts.defaultBranch}; source language: ${facts.primaryLanguage?.name ?? 'unknown'}.\n Artifact language defaults to en; edit language and provider profiles for your team.\n Review detected CI job names and the manual CI identity contract before bootstrap.\n No delivery authority or actual T3 thread identity is inferred.`;
   const config = parseConfig(doc.toJS(), root);
-  doc.commentBefore += orcaDraftHeader(config, [supervisor, coordinator], orcaDraft);
+  doc.commentBefore += orcaDraftHeader(orcaDraft);
   return { id, text: String(doc), roleProfiles: resolvedRoleProfiles(config) };
 }
 
-function orcaDraftHeader(config: FactoryConfig, roles: string[], orcaDraft: boolean) {
-  if (!orcaDraft) return '';
-  const problems = roles.map(role => orcaStandaloneProfileProblem(config, role)).filter(Boolean);
-  return ['\n Generated for the verified Orca ADE. Role profiles are proposals.', ...problems].join('\n ');
+function orcaDraftHeader(orcaDraft: boolean) {
+  return orcaDraft ? '\n Generated for the verified Orca ADE. Role profiles are proposals.' : '';
 }
 
 export async function runInit({ values, output }: CliContext) {

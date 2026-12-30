@@ -28,7 +28,7 @@ const worktreeSchema = z.object({ worktree: z.object({
 }) });
 const agentSchema = z.object({
   kind: z.literal('chat'), orcaSessionId: id,
-  places: z.tuple([z.object({ kind: z.literal('chat'), agent: z.literal('codex'), hostId: z.literal('local') })]),
+  places: z.tuple([z.object({ kind: z.literal('chat'), agent: id, hostId: z.literal('local') })]),
 });
 
 type OrcaSession = Extract<Session, { backend: 'orca' }>;
@@ -41,8 +41,8 @@ function observed<T>(schema: z.ZodType<T>, args: string[], recovery: string): T 
 }
 
 export function verifyOrcaChat(session: OrcaSession) {
-  if (session.surface !== 'chat' || session.launchRef) throw new VerbRefusal('Standalone Orca roles require a native Codex chat with no delegated launch reference');
-  const agent = observed(agentSchema, ['agent', 'show', session.sessionId], 'Orca chat unobserved or ambiguous; inspect the native Codex chat and re-brief before binding');
+  if (session.surface !== 'chat' || session.launchRef) throw new VerbRefusal('Standalone Orca roles require a native chat with no delegated launch reference');
+  const agent = observed(agentSchema, ['agent', 'show', session.sessionId], 'Orca chat unobserved or ambiguous; inspect the native chat and re-brief before binding');
   if (agent.orcaSessionId !== session.sessionId) throw new VerbRefusal('Orca chat session mismatch; reconcile the native chat before binding');
 }
 

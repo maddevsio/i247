@@ -1,3 +1,4 @@
+import { liveChatOptions } from './live-chat-options.js';
 import { z } from 'zod';
 import { probe } from '../../onboarding/process.js';
 
@@ -45,6 +46,7 @@ export function inspectOrcaStartup(cli: string) {
     timer: (id: string) => read(timer, ['automations', 'show', id])?.automation,
     runs: (id: string) => read(runs, ['automations', 'runs', '--id', id])?.runs,
     agents: (workspace: string) => read(agents, ['agent', 'list', '--worktree', `id:${workspace}`]),
+    chatOptions: (id: string) => liveChatOptions(cli, id),
     chat: (id: string) => read(chat, ['agent', 'show', id]),
     transcript: (id: string) => read(transcript, ['agent', 'read', id, '--limit', '100']),
     help: (args: string[]) => probe(cli, [...args, '--environment', 'local', '--help'], process.cwd(), timeoutMs),

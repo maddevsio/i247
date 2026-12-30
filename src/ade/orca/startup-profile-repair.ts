@@ -10,10 +10,16 @@ type Target = {
 
 export function profileRepair(target: Target) {
   const hold = target.timer ? ' Keep automation ' + target.timer + ' disabled until the profile matches.' : '';
-  return [
+  const summary = [
     'Persist the configured profile in the exact Orca chat ' + target.session + ' for ' + target.role + '.' + hold,
     'Observed ' + JSON.stringify(target.observed ?? null) + '. Required ' + JSON.stringify(target.profile) + '.',
-    'Run this step on the local Orca Desktop host. It reads the saved profile and reruns startup on success.',
+  ];
+  if (process.platform !== 'linux') return [...summary,
+    'Inspect and confirm the effective settings in this native chat using the Orca UI, then rerun ' + target.retry + '.',
+  ].join('\n');
+  return [
+    ...summary,
+    'Run this step on the local Orca Desktop host. It checks the effective profile and reruns startup after confirmation.',
     '',
     '```bash',
     "node - " + quote(JSON.stringify(target)) + " <<'NODE' && " + target.retry,
@@ -34,7 +40,7 @@ const { cli, role, session, workspace, timer, profile, retry } = JSON.parse(proc
 const { provider, model, effort, options = {} } = profile;
 const desired = { model, ...(effort && { effort }), ...options };
 const refusalAdvice = ' Preserve the YAML. Any change to the requested profile is an owner decision.'
-  + (timer ? ' Keep the timer disabled until startup verifies the stored profile.' : '');
+  + (timer ? ' Keep the timer disabled until startup verifies the effective profile.' : '');
 
 ${compatibilityAdvisory}
 ${effectiveOrcaOptions.toString()}
@@ -101,6 +107,7 @@ function verifyPlan() {
   check(owners?.length === 1 && row.role === role && row.session?.sessionId === session
     && row.session.backend === 'orca' && row.workspaceId === workspace && row.automationId === timer
     && isDeepStrictEqual(row.profile, profile), 'Startup no longer confirms exclusive ownership of this chat and configured profile.');
+  return row;
 }
 
 function verifyLocalTarget(runtimeId) {
@@ -143,13 +150,39 @@ function workspaceCatalog(runtimeId) {
   return response.result.models;
 }
 
-function verifyOptions(catalog, stored, runtimeId) {
-  check(Object.keys(options).every(key => key === 'serviceTier')
-    && Object.keys(effectiveOrcaOptions(stored)).every(key => Object.hasOwn(desired, key)),
-    'The configured or stored profile has options this repair cannot reconcile.');
-  if (Array.isArray(catalog?.listedModelIds) && catalog.listedModelIds.includes(model) && !missingChoice(catalog.models)) return;
-  const missing = missingChoice(workspaceCatalog(runtimeId));
-  check(!missing, 'The Orca workspace catalog did not confirm support for ' + missing + '.');
+function choices(catalog, runtimeId) {
+  const models = catalog?.models;
+  const live = Array.isArray(models) && models.length && models.every(item => typeof item?.id === 'string' && item.id);
+  if (!live) return workspaceCatalog(runtimeId);
+  if (!Array.isArray(catalog.listedModelIds)) return models;
+  check(models.some(item => item.id === model) === catalog.listedModelIds.includes(model),
+    'Orca model evidence conflicts. Reconcile the exact chat catalog before changing settings.');
+  return missingChoice(models) ? workspaceCatalog(runtimeId) : models;
+}
+
+function checkReadback(catalog, stored, key) {
+  const current = catalog?.current;
+  const confirmed = current?.confirmed?.includes(key);
+  if (confirmed && stored[key] !== undefined) {
+    check(current[key] === stored[key], 'Effective and saved ' + key + ' disagree. Reconcile this chat before changing settings.');
+  }
+  return confirmed && current[key] === desired[key];
+}
+
+function pending(key) {
+  return 'Effective ' + key + ' is pending confirmation. '
+    + (timer
+      ? 'Keep the same automation disabled. With owner authorization, verify it has a harmless discovery prompt before using Run now, then rerun startup. A working prompt is unsafe for this check.'
+      : 'Confirm this setting in the same native chat and rerun startup.');
+}
+
+function verifyChoice(key, catalog, runtimeId) {
+  const choice = choices(catalog, runtimeId).find(item => item?.id === model);
+  check(choice, 'The Orca session catalog did not confirm support for model ' + model + '.');
+  if (key === 'model') return;
+  const list = key === 'effort' ? choice.efforts : choice.serviceTiers;
+  check(Array.isArray(list) && list.length, pending(key));
+  check(list.some(item => item?.value === desired[key]), 'The Orca session catalog did not confirm support for ' + key + ' ' + desired[key] + '.');
 }
 
 async function main() {
@@ -177,11 +210,18 @@ async function main() {
     return response.result;
   }
 
-  verifyOptions(await call('agentSession.options', { sessionId: session }), persisted().options ?? {}, desktop.runtimeId);
+  check(Object.keys(options).every(key => key === 'serviceTier'),
+    'The configured profile has options this repair cannot reconcile.');
   const expected = effectiveOrcaOptions(desired);
-  for (const [key, value] of Object.entries(desired)) {
+  let catalog = await call('agentSession.options', { sessionId: session });
+  for (const [key, value] of Object.entries(expected)) {
     const current = persisted();
-    if (effectiveOrcaOptions(current.options)[key] === expected[key]) continue;
+    const stored = effectiveOrcaOptions(current.options);
+    check(Object.keys(stored).every(id => Object.hasOwn(expected, id)),
+      'The stored profile has options this repair cannot reconcile.');
+    if (checkReadback(catalog, stored, key)) continue;
+    check(stored[key] !== value, pending(key));
+    verifyChoice(key, catalog, desktop.runtimeId);
     verifyPlan();
     check(isDeepStrictEqual(status(), desktop), 'Orca restarted before the profile update.');
     verifyLocalTarget(desktop.runtimeId);
@@ -198,13 +238,14 @@ async function main() {
     } catch (error) {
       throw new Error('Orca did not confirm persisting ' + key + ' ' + value + ': ' + error.message + '. Rerun startup before retrying.');
     }
+    catalog = await call('agentSession.options', { sessionId: session });
+    check(checkReadback(catalog, persisted().options ?? {}, key), pending(key));
   }
   verifyLocalTarget(desktop.runtimeId);
-  const saved = persisted().options;
-  check(isDeepStrictEqual(effectiveOrcaOptions(saved), expected),
-    'The exact stored chat profile does not match. Required ' + JSON.stringify(desired)
-    + '; saved ' + JSON.stringify(saved) + '. Rerun startup before retrying.');
-  console.log(JSON.stringify({ sessionId: session, provider, ...saved }));
+  const verified = verifyPlan();
+  check(verified.action === 'bind' || verified.binding,
+    'Startup has not verified the effective profile. Follow its guidance for the same chat.');
+  console.log(JSON.stringify({ sessionId: session, provider, ...persisted().options }));
 }
 
 main().catch(error => { console.error(error.message + refusalAdvice); process.exitCode = 1; });`;
