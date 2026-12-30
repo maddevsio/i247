@@ -1,10 +1,11 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 
-export function verifyPackagedStartup(execute, binary, target) {
+export async function verifyPackagedStartup(execute, binary, target) {
   const help = execute(binary, ['startup', '--help'], target);
   const schema = execute(binary, ['startup', '--schema'], target);
   for (const surface of [help, schema]) {
@@ -62,14 +63,18 @@ export function verifyPackagedStartup(execute, binary, target) {
   }
   const discovery = timed.next.match(/'--prompt' '(.+)'. Rerun/)?.[1].replaceAll(String.raw`'\''`, "'");
   if (!discovery?.startsWith('You are the coordinator role.')) throw new Error('Packaged timer discovery prompt missing');
-  const desktopExecutable = join(desktop, 'fixture-desktop');
-  copyFileSync('/bin/sleep', desktopExecutable);
+  // The Linux probe discovers the native bundle beside the runtime executable.
+  const desktopExecutable = join(desktop, 'node');
+  copyFileSync(process.execPath, desktopExecutable);
   const client = join(desktop, 'resources', 'app.asar.unpacked/out/cli/runtime/client.js');
   mkdirSync(dirname(client), { recursive: true });
   writeFileSync(client, runtimeClientFixture);
-  const runtime = spawn(desktopExecutable, ['120'], { stdio: 'ignore' });
+  const runtime = spawn(desktopExecutable, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
   try {
-    if (!runtime.pid) throw new Error('Controlled Orca runtime did not start');
+    await once(runtime, 'spawn', { signal: AbortSignal.timeout(5000) });
+    if (process.platform === 'linux' && realpathSync('/proc/' + runtime.pid + '/exe') !== desktopExecutable) {
+      throw new Error('Controlled Orca runtime executable differs from its fixture bundle');
+    }
     verifyPackagedProfile(execute, binary, args, workspace, { ...env, I247_SMOKE_ORCA_INSTALLATION: installation,
       I247_SMOKE_ORCA_PID: String(runtime.pid), I247_SMOKE_ORCA_DISCOVERY: JSON.stringify(discovery),
       I247_SMOKE_ORCA_TRANSCRIPT: JSON.stringify({ kind: 'chat', orcaSessionId: 'timed-chat', entries: [{ role: 'user', text: discovery }] }),
@@ -95,8 +100,13 @@ function verifyPackagedProfile(execute, binary, args, workspace, env, profile) {
     }
     save(desired);
     if (inspect(unconfirmed).action === 'bind') throw new Error('Packaged startup bound a chat with unconfirmed options');
-    if (inspect(confirmed).action !== 'bind') throw new Error('Packaged startup did not proceed after effective profile confirmation');
-    if (!readFileSync(env.I247_SMOKE_ORCA_TRACE, 'utf8').includes('agentSession.options timed-chat')) {
+    const verified = inspect(confirmed);
+    const trace = readFileSync(env.I247_SMOKE_ORCA_TRACE, 'utf8').trim().split('\n');
+    if (verified.action !== 'bind') {
+      throw new Error('Packaged startup did not proceed after effective profile confirmation: '
+        + JSON.stringify({ role: verified, trace: trace.slice(-12) }));
+    }
+    if (!trace.includes('agentSession.options timed-chat')) {
       throw new Error('Packaged startup did not read options for the exact Orca chat');
     }
   } finally {

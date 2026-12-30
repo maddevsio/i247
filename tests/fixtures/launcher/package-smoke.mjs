@@ -63,7 +63,7 @@ esac
     JSON.parse(execute(binary, [verb, '--schema'], target));
     if (!execute(binary, [verb, '--help'], target).startsWith(`i247 ${verb}`)) throw new Error(`Missing help for ${verb}`);
   }
-  verifyPackagedStartup(execute, binary, target);
+  await verifyPackagedStartup(execute, binary, target);
   if (!execute(binary, ['init', '--draft'], target).includes('outside/target')) throw new Error('Installed init draft did not resolve the target');
   execute(binary, ['init', '--defaults'], target);
   const nested = join(target, 'nested'); mkdirSync(nested);
