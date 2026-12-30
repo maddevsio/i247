@@ -85,7 +85,7 @@ afterEach(() => {
 
 it('observes the bound recipient, reports exact creation parameters, and does not write', async () => {
   await diagnose();
-  expect(observe).toHaveBeenCalledExactlyOnceWith(thread.id);
+  expect(observe).toHaveBeenCalledExactlyOnceWith(thread.id, false);
   expect(JSON.parse(output)).toMatchObject({
     status: 'missing', candidates: [], desired: {
       title, prompt, threadId: thread.id, projectId: thread.projectId, schedule: matching.schedule,

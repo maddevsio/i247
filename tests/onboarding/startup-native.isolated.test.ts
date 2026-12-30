@@ -218,7 +218,7 @@ it.each(['ade', 'orca'] as const)('reuses the exact T3 continuation and keeps a 
     observations: [{ schedulerId: timer.id, nextRunAt: timer.nextRunAt }] });
   expect((await startup('--ade', 't3', ...override)).next).not.toContain('schedule apply');
   liveOptions = undefined;
-  expect((await startup('--ade', 't3', ...override)).next).toContain('T3 profile mismatch');
+  expect((await startup('--ade', 't3', ...override)).next).toContain('T3 profile could not be verified');
   if (backend !== 'ade') return;
   const config = loadConfig(fixture.path);
   config.t3 = { environmentId: 'another-t3' };

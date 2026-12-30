@@ -610,3 +610,24 @@ role, issue, work cycle and exact revision. Follow the repository setup policy
 and report any denied setup before proceeding. Existing configured T3 thread
 pins retain their meaning. See the [session binding contract](interfaces.md#ade-session-bindings)
 for the placement receipt and recovery steps.
+
+### Profile selectors and effective settings
+
+Keep the desired selector in `profiles`; an operation can resolve it to an exact
+account in the selected ADE and environment. An exact observed account remains the
+target even if it is signed out. If two accounts advertise the same alias, inspect
+both instance IDs and select the intended account before acting on that alias.
+Inspect and preserve any existing binding before selecting a different instance.
+
+Omitting effort leaves it unconstrained. When effort is requested, the effective
+host value must be observed to verify it. An explicit boolean option such as
+`false` is a requested value. Supported settings and their wire representation
+depend on the ADE and model. The existing T3 portable schedule path uses exact
+instance IDs and its existing mapped settings.
+
+If the bindings check exits nonzero, continue independent setup work such as
+checking repository policy, available roles and routes. Inspect incomplete evidence
+for the same target and defer only actions that require it. Missing quota telemetry
+leaves usage unknown under the existing quota policy. For a signed-out account or
+unsupported operation, identify the affected role and inspect supported alternatives
+before asking for the required authorization or choice.

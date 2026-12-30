@@ -1,4 +1,4 @@
-import { caller, configure, fixture, invoke, profile, prompt, role } from '../fixtures/onboarding/startup-native.js';
+import { caller, configure, fixture, invoke, profile, prompt, role, updateStartupConfig } from '../fixtures/onboarding/startup-native.js';
 import { asymmetric } from '../fixtures/assertions/asymmetric.js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { observeT3ScheduleDestination, writeT3Schedule } from '../../src/ade/t3/observe.js';
@@ -164,5 +164,69 @@ it('refuses to record a reused calendar timer when STOP arrives during T3 readba
   });
   await expect(apply()).rejects.toThrow('STOP before recording');
   expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
+  expect(writeT3Schedule).not.toHaveBeenCalled();
+});
+
+it('admits one timer write and records no receipt when its effective model changes on readback', async () => {
+  const before = snapshot([{ ...timer, enabled: false }]);
+  const after = snapshot([timer]);
+  after.thread.modelSelection.model = 'changed-model';
+  vi.mocked(observeT3ScheduleDestination).mockResolvedValueOnce(before).mockResolvedValueOnce(after);
+  const result = apply();
+  await expect(result).rejects.toThrow(/tick: mismatch.*T3 profile mismatch.*model: mismatch/s);
+  await expect(result).rejects.not.toThrow('parameters: undefined');
+  expect(writeT3Schedule).toHaveBeenCalledTimes(1);
+  expect(observeT3ScheduleDestination).toHaveBeenCalledTimes(2);
+  expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
+});
+
+it('classifies malformed option readback without attempting a timer write', async () => {
+  const base = snapshot([]);
+  vi.mocked(observeT3ScheduleDestination).mockResolvedValue({
+    ...base, thread: { ...base.thread, modelSelection: { ...base.thread.modelSelection, options: [{ id: 123, value: true }] } },
+  });
+  const diagnostic: unknown = JSON.parse(await invoke(['diagnostics', '--id', 'tick']));
+  expect(diagnostic).toHaveProperty('profile', asymmetric.arrayContaining([{
+    field: 'reasoningEffort', verdict: 'unknown', source: 'T3 bound thread model selection',
+    next: 'Inspect the effective profile for the same target before applying the affected action.',
+  }]));
+  await expect(apply()).rejects.toThrow('reasoningEffort: unknown');
+  expect(writeT3Schedule).not.toHaveBeenCalled();
+});
+
+
+it('reuses the retained Astra medium/default timer once the effective options are available', async () => {
+  const astra = { provider: 'codex', model: 'gpt-6.3-astra', effort: 'medium', options: { serviceTier: 'default' } };
+  updateStartupConfig(config => { config.profiles.worker = astra; });
+  const observed = snapshot([timer]);
+  const modelSelection = { instanceId: astra.provider, model: astra.model };
+  const read = vi.mocked(observeT3ScheduleDestination);
+  read.mockResolvedValue({ ...observed, thread: { ...observed.thread, modelSelection } });
+
+  const diagnostic = await invoke(['diagnostics', '--id', 'tick'], 'text');
+  expect(diagnostic).toContain('tick: unknown');
+  expect(diagnostic).toContain('T3 profile could not be verified');
+  expect(diagnostic).toContain('Continue inspecting other roles and schedules');
+  expect(diagnostic).not.toMatch(/mismatch|parameters:/);
+  await expect(apply()).rejects.toThrow('tick: unknown');
+  expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
+
+  const options = [{ id: 'reasoningEffort', value: astra.effort }, { id: 'serviceTier', value: astra.options.serviceTier }];
+  read.mockResolvedValue({ ...observed, thread: { ...observed.thread, modelSelection: { ...modelSelection, options } } });
+  await apply();
+  expect(JSON.parse(await apply())).toMatchObject({ action: 'reused', candidates: [{ task: { id: timer.id } }] });
+  expect(writeT3Schedule).not.toHaveBeenCalled();
+});
+
+it('uses observed effort despite an unrelated malformed option row', async () => {
+  const observed = snapshot([timer]);
+  const [effort, tier] = observed.thread.modelSelection.options;
+  const options = [effort, tier, { id: '', value: true }];
+  vi.mocked(observeT3ScheduleDestination).mockResolvedValue({
+    ...observed, thread: { ...observed.thread, modelSelection: { ...observed.thread.modelSelection, options } },
+  });
+  expect(JSON.parse(await apply())).toMatchObject({ action: 'reused' });
+  effort.value = 'medium';
+  await expect(apply()).rejects.toThrow(/tick: mismatch.*reasoningEffort: mismatch/s);
   expect(writeT3Schedule).not.toHaveBeenCalled();
 });

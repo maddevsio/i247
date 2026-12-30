@@ -68,17 +68,18 @@ export function observeT3(thread?: string) {
 
 const destination = z.object({ projection: z.object({ thread: threadLifecycle.extend({
   projectId: id,
-  modelSelection: z.object({ model: id }).passthrough(),
+  modelSelection: z.object({ model: id.optional() }).passthrough(),
   runtimeMode: z.enum(['approval-required', 'auto-accept-edits', 'auto', 'full-access']),
   interactionMode: z.enum(['default', 'plan']),
 }) }) });
 
-export async function observeT3ScheduleDestination(threadId: string) {
+export async function observeT3ScheduleDestination(threadId: string, allowMissingModel = false) {
   const { home, origin, descriptor } = await discoverT3Reader();
   return withT3Session(home, async token => {
     const result = destination.safeParse(await boundedThread(origin, token, threadId));
     if (!result.success || result.data.projection.thread.id !== threadId) throw t3Refusal('INCOMPATIBLE', 'invalid schedule recipient projection');
     const thread = result.data.projection.thread;
+    if (!thread.modelSelection.model && !allowMissingModel) throw t3Refusal('INCOMPATIBLE', 'invalid schedule recipient projection');
     if (thread.archivedAt || thread.deletedAt) throw t3Refusal('THREAD_NOT_FOUND', 'the bound schedule recipient is archived or deleted');
     return { environmentId: descriptor.environmentId, thread, ...await readSchedules(origin, token) };
   });

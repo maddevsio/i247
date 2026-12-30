@@ -44,7 +44,7 @@ it('guides setup for missing, invalid and valid configurations without writes', 
     writeFileSync(unprepared, stringify({ ...fixture.config, githubReadiness: undefined }));
     let guidance = '';
     await runCli(['setup', '--config', unprepared], text => { guidance += text; });
-    expect(guidance).toContain(`next: i247 config check --config '${unprepared}' --bindings`);
+    expect(guidance).toContain(`next: i247 config check --config '${unprepared}' --bindings\nUse the report even if the check exits nonzero and continue independent setup checks.`);
     const invalid = join(fixture.root, 'invalid.yaml');
     writeFileSync(invalid, 'invalid: true');
     for (const [path, next] of [[join(fixture.root, 'missing.yaml'), 'i247 init --draft'], [invalid, 'i247 config check'], [fixture.path, 'i247 startup']]) {
@@ -74,7 +74,8 @@ it('offers init when the current directory and its parents have no config', asyn
     const ciGuidance = steps.find(step => step.includes('Verify exact-candidate dispatch'));
     expect(ciGuidance).toMatch(/^Run i247 version with the verified launcher.*against docs\/manual-ci\.md#install-the-target-workflow.*use examples\/ci\/check\.yml/);
     expect(ciGuidance).not.toContain('https://');
-    expect(steps.join(' ')).toMatch(/init --draft.*profile catalog.*supported alternatives.*OWNER chooses.*unknown quota.*no commits.*suggestedBase SHA/s);
+    expect(steps.join(' ')).toMatch(/init --draft.*profile catalog.*exits nonzero.*no commits.*suggestedBase SHA/s);
+    expect(steps.join(' ')).toMatch(/missing quota telemetry.*continue identity.*incomplete settings.*defer only.*ambiguous accounts.*exact choices.*confirmed sign-out.*supported alternatives.*missing authorization or decision/is);
     expect(steps.find(step => step.includes("local i247 state report"))).toMatch(/nested files.*root-anchored patterns.*rerun setup/);
     expect(steps.find(step => step.includes('material blocker'))).toMatch(/actual refusal or missing contract.*what still works.*smallest supported remedy.*material choice or policy conflict/);
   } finally { process.chdir(cwd); directory.remove(); }
