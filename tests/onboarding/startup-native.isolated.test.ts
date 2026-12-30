@@ -1,4 +1,4 @@
-import { caller, chatProfile, completeRun, configure, discover, discoveryPrompt, fixture, host, invoke, orca, profile, prompt, recordDiscovery, role, session, startup, timerId, updateStartupConfig, verifyChatChangeRefusal } from '../fixtures/onboarding/startup-native.js';
+import { caller, chatProfile, completeRun, configure, discover, discoveryPrompt, fixture, host, invoke, orca, profile, prompt, recordDiscovery, role, session, startup, startupFromHello, timerId, updateStartupConfig, verifyChatChangeRefusal } from '../fixtures/onboarding/startup-native.js';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
@@ -128,7 +128,7 @@ async function prepareOrcaTimer(backend: 'ade' | 't3', serviceTier?: string,
   const override = backend === 't3' ? ['--override-config-ade'] : [];
   const flags = backend === 't3' ? ['--ade', 'orca', ...override] : [];
   caller('orca');
-  const prepared = await startup(...flags);
+  const prepared = flags.length ? await startup(...flags) : await startupFromHello();
   const next = prepared.orcaPlan?.roles[0].next;
   expect(prepared).toMatchObject({ selectedADE: 'orca', selectedConfig: fixture.path,
     nativeSchedules: [{ id: 'tick', declaredBackend: backend, effectiveBackend: 'orca' }, { id: 'digest', effectiveBackend: 'i247' }] });

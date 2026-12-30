@@ -66,6 +66,13 @@ export async function startup(...options: string[]): Promise<StartupStep> {
   return JSON.parse(await invoke(['startup', ...options])) as StartupStep;
 }
 
+export async function startupFromHello() {
+  const hello = JSON.parse(await invoke(['hello'])) as { route: string; next: string };
+  expect(hello).toMatchObject({ route: 'startup', next: `i247 startup --config '${fixture.path}'` });
+  expect(await invoke(['hello'], 'text')).toContain(`next: ${hello.next}`);
+  return startup();
+}
+
 export function caller(backend?: 't3' | 'orca') {
   selected = backend;
   vi.stubEnv('T3CODE_THREAD_ID', backend === 't3' ? 'caller-thread' : undefined);
