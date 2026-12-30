@@ -553,6 +553,19 @@ The authenticated login must appear in the configured list before READY is
 applied. Omitting the list preserves normal admission without actor or
 freshness checks.
 
+For open, unassigned issues, use `i247 task-status --issue N` and
+`i247 board` to see admission blockers and who can resolve each one. For
+example, with the labels driver, a task editor adds the configured type label
+such as `type:Task`. After final edits and dependency closure, a trusted
+approver replaces the backlog label with READY on GitHub. If READY is already
+present with stale or untrusted evidence, the approver removes and reapplies
+it after the final edit. `task-edit --state auto` can leave an issue untriaged
+when approval is required.
+
+Use `i247 task-edit --state backlog --dry-run` with the applicable role,
+session and issue selectors to preview removal of READY and any loss of
+verified approval. The actual edit reports the same warning.
+
 To notify SUP of changes to the unapproved READY list, enable
 `sensors.ready-intake` with `audience: [supervisor]`. Select
 `ready-intake` as the sole sensor in a supervisor schedule with

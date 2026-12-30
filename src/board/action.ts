@@ -8,7 +8,7 @@ import type { prStatus } from '../pr/status.js';
 import { submissionRoles, planningRoles, deliveryRoles } from './action-roles.js';
 import { decisionsFor } from '../publication/decisions.js';
 import { taskLabelEqual } from '../config/policy.js';
-import { invocationConfigFlag, selectedConfigSource } from '../config/source.js';
+import { selectedConfigSource } from '../config/source.js';
 import { ciNext } from '../ci/ci.js';
 
 function readinessAction(task: Task, pull: NonNullable<ReturnType<typeof readPull>>, readiness: NonNullable<ReturnType<typeof prStatus>>, integration: ReturnType<typeof prIntegration>, marks: Record<string, string>, contract: ReturnType<typeof readinessForIssue>, config: FactoryConfig, ci: BoardFacts['ci'], retainedReview: boolean) {
@@ -94,9 +94,8 @@ function eligibleReviewOutcome(stages: ReturnType<typeof workflowStages>, marks:
 export function rowAction(facts: BoardFacts, marks: Record<string, string>, project: FactoryConfig, config: FactoryConfig) {
   const { task, candidates, pull, readiness, integration, contract, ci, retainedReview } = facts;
   const fallback = { actor: task.owner, next: task.execution?.next ?? task.next, actionable: false };
-  if (task.advisory.admission.reason === 'invalid_factory_task') return { ...fallback, actor: planningRoles(config),
-    next: `${task.advisory.admission.next}; adopt with i247 task-edit${invocationConfigFlag(config) || ' --config <config>'} --role <configured-task-editor> --session <bound-session> --issue ${task.issue} --type <native-type> --priority <configured-priority> --state auto; reconcile task text to the template` };
-  if (['state_label_blocks_assignment', 'ownership_unavailable'].includes(task.advisory.admission.reason)) return { ...fallback, actor: planningRoles(config), next: task.advisory.admission.next };
+  const blocker = task.admissionBlockers?.[0];
+  if (blocker) return { ...fallback, actor: blocker.actor, next: blocker.next };
   if (!task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied)) return { ...fallback, actor: planningRoles(config), next: 'Wait for dependencies; inspect task-status' };
   if (candidates.length > 1) return { ...fallback, actor: planningRoles(config), next: 'Reconcile multiple candidate PRs' };
   if (!task.assignment?.active) return { ...fallback, actor: planningRoles(config), next: `Verify admission and assign ${submissionRoles(config)}`, actionable: task.labels.some(name => taskLabelEqual(name, project.policy.taskReadyLabel)) };

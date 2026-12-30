@@ -40,6 +40,17 @@ it('explains explicit state results in text and JSON, including dry runs and blo
   expect(s.output[4]).toContain('state: ready -> waiting: open dependencies');
 });
 
+it('warns in preview and execution when explicitly removing READY', async () => {
+  const s = editing();
+  await s.run(['--state', 'backlog', '--dry-run']);
+  expect(s.output[0]).toContain('warning: This removes ready.');
+  expect(s.f.calls.some(call => call.patch)).toBe(false);
+  await s.run(['--state', 'backlog', '--format', 'json']);
+  expect(JSON.parse(s.output[1]) as unknown).toHaveProperty('warning', expect.stringContaining('This removes ready.'));
+  await s.run(['--state', 'backlog', '--dry-run', '--format', 'json']);
+  expect(JSON.parse(s.output[2]) as unknown).not.toHaveProperty('warning');
+});
+
 it('advertises required state in help and the input contract', () => {
   expect(cliHelp('task-edit')).toContain('--state value');
   expect(cliHelp('task-edit')).not.toContain('[--state value]');

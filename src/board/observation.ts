@@ -32,7 +32,7 @@ export function observeBoard(project: FactoryConfig) {
   const parseIssues = (value: unknown) => {
     if (project.tasks.driver === 'native') return nativeIssueConnection.parse(value);
     const page = legacyIssueConnection.parse(value);
-    const nodes = page.nodes.map(row => ({ ...row, ...fields.readIssue(settings.repository, row.number) }));
+    const nodes = page.nodes.map(row => ({ ...row, ...fields.readIssue(settings.repository, row.number, { explainAdmission: true }) }));
     return { ...page, nodes };
   };
   const selectedQuery = query.boardQuery.replace(taskFieldsDriver().catalogSelection, fields.catalogSelection).replaceAll(query.boardIssueFields, issueFields);

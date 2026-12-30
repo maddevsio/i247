@@ -22,11 +22,11 @@ export function labelsInventory(repository: string) {
 }
 
 /** Relationship identities are persisted; their open/closed state is always observed afresh. */
-export function labelsReadIssue(repository: string, number: number, storage?: Storage): NativeIssue {
-  return labelsReadIssueWithInventory(repository, number, storage).issue;
+export function labelsReadIssue(repository: string, number: number, storage?: Storage, explainAdmission = false): NativeIssue {
+  return labelsReadIssueWithInventory(repository, number, storage, explainAdmission).issue;
 }
 
-export function labelsReadIssueWithInventory(repository: string, number: number, storage?: Storage) {
+export function labelsReadIssueWithInventory(repository: string, number: number, storage?: Storage, explainAdmission = false) {
   const source = labelsIssueSchema.parse(github(`repos/${repository}/issues/${number}`));
   assertNativeIdentity(repository, number, { number: source.number, url: source.html_url });
   if (source.pull_request) throw new VerbRefusal('A pull request is not a labels task');
@@ -45,7 +45,7 @@ export function labelsReadIssueWithInventory(repository: string, number: number,
   const inverse = indexed.filter(row => row.relations.blockedBy.some(ref => ref.id === source.node_id)).map(row => row.item);
   const children = indexed.filter(row => row.relations.parent?.id === source.node_id).map(row => row.item);
   const priority = labelsPriority(source);
-  const type = singleLabel(source.labels, 'type:');
+  const type = singleLabel(source.labels, 'type:', explainAdmission);
   const connection = (nodes: unknown[]) => ({ nodes, pageInfo: { hasNextPage: false, endCursor: null } });
   const issue = nativeIssueSchema.parse({ ...reference(source), parent: relations.parent && refresh(relations.parent), issueType: type && { id: `type:${type}`, name: type },
     blockedBy: connection(relations.blockedBy.map(refresh)), blocking: connection(inverse.map(reference)), subIssues: connection(children.map(reference)),
@@ -57,8 +57,11 @@ export function labelsPriority(source: Pick<z.infer<typeof labelsIssueSchema>, '
   return singleLabel(source.labels, 'priority:');
 }
 
-function singleLabel(labels: { name: string }[], prefix: string) {
+function singleLabel(labels: { name: string }[], prefix: string, explainAdmission = false) {
   const names = labels.filter(label => label.name.startsWith(prefix)).map(label => label.name.slice(prefix.length));
-  if (names.length > 1 || names.some(name => !name)) throw new VerbRefusal(`Ambiguous or empty ${prefix} labels`);
+  if (names.length > 1 || names.some(name => !name)) {
+    if (explainAdmission) return null;
+    throw new VerbRefusal(`Ambiguous or empty ${prefix} labels`);
+  }
   return names[0] ?? null;
 }

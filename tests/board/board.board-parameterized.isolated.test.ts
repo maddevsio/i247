@@ -1,12 +1,13 @@
 import { setNativePriority } from '../fixtures/native-fixture.js';
 import * as ownerBoardFixture from '../fixtures/board-fixture.js';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import * as files from 'node:fs';
 import { projectBoard } from '../../src/board/board.js';
 import { renderBoard } from '../../src/board/render-board.js';
 import { runCli } from '../../src/cli/cli.js';
 import * as taskProjection from '../../src/task/status.js';
 import * as taskOutput from '../../src/task/render-task-status.js';
+import * as githubGraphql from '../../src/github/graphql.js';
 import * as ownerFixture from '../fixtures/fixture.js';
 import * as ownerGithubFixture from '../fixtures/github-fixture.js';
 
@@ -57,8 +58,8 @@ it.each([
   ['legacy header', '| Parent | — |\n\n' + ownerBoardFixture.body, ['ready'], 'no header or preamble'],
   ['missing native type', ownerBoardFixture.body, ['ready'], 'native issue type missing'],
   ['missing section', ownerBoardFixture.body.replace('## In scope', '## Other'), ['ready'], 'not a factory task: Expected section 2'],
-  ['unlabelled', ownerBoardFixture.body, [], 'triage: label ready or backlog'],
-  ['backlog', ownerBoardFixture.body, ['backlog'], 'backlog — supervisor moves to ready'],
+  ['unlabelled', ownerBoardFixture.body, [], 'ready is absent'],
+  ['backlog', ownerBoardFixture.body, ['backlog'], 'backlog blocks assignment'],
   ['waiting', ownerBoardFixture.body, ['waiting'], 'waiting blocks assignment'],
 ] as const)('gives matching board and task-status admission for %s', (_shape, source, labels, expected) => {
   const row = { ...ownerBoardFixture.issue(1, null, source), labels: labels.map(name => ({ name })) };
@@ -72,10 +73,56 @@ it.each([
   const status = ownerBoardFixture.boardState.storage.run(() => taskProjection.projectTaskStatus(settings, 1, Date.parse(ownerGithubFixture.bodyTime)));
   expect(status.advisory.admission.state).toBe('no');
   expect(status.reason).toContain(expected);
-  if (status.advisory.admission.reason === 'invalid_factory_task') {
-    expect(board.tasks[0].next.action).toContain(status.next);
-    expect(board.tasks[0].next.action).toContain('--issue 1 --type <native-type> --priority <configured-priority> --state auto');
-  } else expect(status.next).toBe(board.tasks[0].next.action);
+  expect(status.next).toBe(board.tasks[0].next.action);
+  expect(board.tasks[0].facts.admissionBlockers).toEqual(status.admissionBlockers);
   expect(taskOutput.renderTask(status, { project: 'example', config: 'i247.yaml' })).toContain(expected);
   expect(renderBoard(board)).toContain(expected);
+});
+
+it('reports body, type, and conflicting state blockers in the same read', () => {
+  const fixture = ownerBoardFixture.boardState;
+  const row = { ...ownerBoardFixture.issue(1, null, 'plain text'), labels: [{ name: 'backlog' }, { name: 'waiting' }] };
+  row.native.issueType = null;
+  fixture.issues = [row];
+  const board = projectBoard(fixture.config, 'example');
+  const blockers = board.tasks[0].facts.admissionBlockers;
+  expect(blockers.map(blocker => blocker.reason)).toEqual(['invalid_factory_task', 'invalid_factory_task', 'state_label_blocks_assignment']);
+  expect(renderBoard(board)).toContain('backlog blocks assignment. waiting blocks assignment. ready is absent.');
+  expect(board.actionable).toEqual([]);
+});
+
+it.each([
+  ['factory-bot', null, 'no', 'untrusted GitHub user factory-bot'],
+  ['maintainer-a', ownerGithubFixture.bodyTime, 'no', 'after the latest issue edit'],
+  [null, null, 'unknown', 'Retry observation'],
+  ['maintainer-a', null, 'yes', null],
+] as const)('uses the same READY evidence for status and board (%s, %s)', (login, lastEditedAt, state, detail) => {
+  const fixture = ownerBoardFixture.boardState;
+  const row = ownerBoardFixture.issue(1);
+  fixture.issues = [row];
+  fixture.config.githubReadiness!.trustedApprovers = ['maintainer-a'];
+  const read = githubGraphql.githubGraphqlRequest;
+  let historyReads = 0;
+  const mock = vi.spyOn(githubGraphql, 'githubGraphqlRequest').mockImplementation((query, ...options) => {
+    if (!query.includes('lastEditedAt')) return read(query, ...options);
+    historyReads++;
+    if (!login) throw new Error('Timeline unavailable');
+    return { repository: { issue: { body: row.body, state: 'OPEN', lastEditedAt, timelineItems: {
+      nodes: [{ __typename: 'LabeledEvent', createdAt: ownerGithubFixture.bodyTime, label: { name: 'ready' }, actor: { login } }],
+      pageInfo: { hasPreviousPage: false, startCursor: null },
+    } } } };
+  });
+  try {
+    const board = projectBoard(fixture.config, 'example');
+    expect(historyReads).toBe(1);
+    const settings = { ...fixture.config.githubReadiness!, policy: fixture.config.policy };
+    const status = fixture.storage.run(() => taskProjection.projectTaskStatus(settings, 1));
+    expect(historyReads).toBe(2);
+    expect(status.advisory.admission.state).toBe(state);
+    expect(board.tasks[0].actionable).toBe(state === 'yes');
+    expect(board.tasks[0].facts.admissionBlockers).toEqual(status.admissionBlockers);
+    if (detail) expect(renderBoard(board)).toContain(detail);
+  } finally {
+    mock.mockRestore();
+  }
 });

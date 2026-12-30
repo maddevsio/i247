@@ -39,6 +39,7 @@ export function renderTask(status: Parameters<typeof taskSummary>[0] & { stage?:
     wait: brief.wait, trigger: brief.trigger,
     recheck: status.decisions.flatMap(d => d.recheck ? [`${d.purpose}: ${d.recheck}`] : []),
     decisions: status.decisions.filter(d => d.decision).map(d => `${d.scope} ${d.decision!.reason}`),
+    admission_blockers: status.admissionBlockers?.map(item => `${item.actor} — ${item.state} (${item.reason}): ${item.next}`),
     advisory: Object.entries(status.advisory).filter(([, a]) => a.state !== 'unknown').map(([kind, a]) => `${kind}: ${a.state} (${a.reason})`), publication: status.publication,
   }, brief.next, nextCommand ? [`placement command: ${nextCommand}`] : []);
   const link = taskDestinationLink(thread, context.environmentId, threadId ?? undefined);
