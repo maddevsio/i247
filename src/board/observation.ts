@@ -44,7 +44,7 @@ export function observeBoard(project: FactoryConfig) {
     `issues(first:100,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC},after:$cursor){nodes{${issueFields}} pageInfo{hasNextPage endCursor}}`, parseIssues, firstIssues);
   const issues = [...new Map(rows.map(issue => [issue.id, issue])).values()].map(issue => {
     taskFieldsDriver(project).assertIdentity(settings.repository, issue.number, issue);
-    return schema.boardIssue.parse({ ...issue, ...taskFieldsDriver(project).completeIssue(issue), labels: pagination.completeBoardLabels(issue.id, issue.labels) });
+    return schema.boardIssue.parse({ ...issue, ...taskFieldsDriver(project).completeIssue(issue, { explainAdmission: true }), labels: pagination.completeBoardLabels(issue.id, issue.labels) });
   });
   const pulls = pagination.boardPages(settings.repository, 'pullRequests', `pullRequests(first:100,states:OPEN,after:$cursor){nodes{${query.boardPullFields}} pageInfo{hasNextPage endCursor}}`, boardPullConnection.parse, repository.pullRequests)
     .map(pull => schema.boardPull.parse({ ...pull, labels: pagination.completeBoardLabels(pull.id, pull.labels) }));

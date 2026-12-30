@@ -19,28 +19,38 @@ const relationResponses = {
 const page = 'pageInfo { hasNextPage endCursor }';
 export const nativeIssueSelection = `${reference} parent { ${reference} } issueType { id name } ` + Object.entries(connections).map(([key, fields]) => `${key}(first:5) { nodes { ${fields} } ${page} }`).join(' ');
 
-/** Query completeness is explicit. A bad cursor or partial object never becomes an empty relation. */
-export function completeNativeIssue(issue: NativeIssue): NativeIssue {
+type AdmissionObservation = { explainAdmission: boolean };
+
+/** Assignment reads stay strict. Admission diagnostics may retain a partial dependency page. */
+export function completeNativeIssue(issue: NativeIssue, options?: AdmissionObservation): NativeIssue {
   for (const key of Object.keys(connections) as (keyof typeof connections)[]) {
-    const nodes = githubGraphqlPages<unknown>(cursor => {
-      if (cursor === null) return issue[key];
-      const query = `query($id:ID!,$cursor:String!){node(id:$id){... on Issue{${key}(first:5,after:$cursor){nodes{${connections[key]}} ${page}}}} rateLimit{cost remaining resetAt}}`;
-      return relationResponses[key].parse(githubGraphqlRequest(query, { id: issue.id, cursor }));
-    });
-    issue = nativeIssueSchema.parse({ ...issue, [key]: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } });
+    try {
+      const nodes = nativeConnectionNodes(issue, key);
+      issue = nativeIssueSchema.parse({ ...issue, [key]: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } });
+    } catch (error) {
+      if (key !== 'blockedBy' || !options?.explainAdmission || !issue.blockedBy.pageInfo.hasNextPage) throw error;
+    }
   }
   validateRelationCollections(issue);
   return issue;
 }
 
-export function readNativeIssue(repository: string, number: number) {
+function nativeConnectionNodes(issue: NativeIssue, key: keyof typeof connections) {
+  return githubGraphqlPages<unknown>(cursor => {
+    if (cursor === null) return issue[key];
+    const query = `query($id:ID!,$cursor:String!){node(id:$id){... on Issue{${key}(first:5,after:$cursor){nodes{${connections[key]}} ${page}}}} rateLimit{cost remaining resetAt}}`;
+    return relationResponses[key].parse(githubGraphqlRequest(query, { id: issue.id, cursor }));
+  });
+}
+
+export function readNativeIssue(repository: string, number: number, options?: AdmissionObservation) {
   const issue = nativeIssueNode(repository, number, nativeIssueSelection, nativeIssueSchema);
   assertNativeIdentity(repository, number, issue);
-  return completeNativeIssue(issue);
+  return completeNativeIssue(issue, options);
 }
 
 export function nativeDependencies(issue: NativeIssue) {
-  return { complete: true, items: issue.blockedBy.nodes.map(item => ({ number: item.number, state: item.state === 'CLOSED' ? 'closed' as const : 'open' as const, reference: item.url, satisfied: item.state === 'CLOSED' })) };
+  return { complete: !issue.blockedBy.pageInfo.hasNextPage, items: issue.blockedBy.nodes.map(item => ({ number: item.number, state: item.state === 'CLOSED' ? 'closed' as const : 'open' as const, reference: item.url, satisfied: item.state === 'CLOSED' })) };
 }
 
 export function nativePriority(issue: Pick<NativeIssue, 'issueFieldValues'>, fieldId?: string): string | null {

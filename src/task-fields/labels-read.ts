@@ -46,11 +46,26 @@ export function labelsReadIssueWithInventory(repository: string, number: number,
   const children = indexed.filter(row => row.relations.parent?.id === source.node_id).map(row => row.item);
   const priority = labelsPriority(source);
   const type = singleLabel(source.labels, 'type:', explainAdmission);
+  const dependencies = observeDependencies(relations.blockedBy, refresh, explainAdmission);
   const connection = (nodes: unknown[]) => ({ nodes, pageInfo: { hasNextPage: false, endCursor: null } });
   const issue = nativeIssueSchema.parse({ ...reference(source), parent: relations.parent && refresh(relations.parent), issueType: type && { id: `type:${type}`, name: type },
-    blockedBy: connection(relations.blockedBy.map(refresh)), blocking: connection(inverse.map(reference)), subIssues: connection(children.map(reference)),
+    blockedBy: { nodes: dependencies.nodes, pageInfo: { hasNextPage: !dependencies.complete, endCursor: null } }, blocking: connection(inverse.map(reference)), subIssues: connection(children.map(reference)),
     issueFieldValues: connection(priority ? [{ __typename: 'IssueFieldSingleSelectValue', field: { id: labelsFieldId, name: 'Priority' }, optionId: `priority:${priority}`, value: priority }] : []) });
   return { issue, inventory };
+}
+
+function observeDependencies<T>(references: z.infer<typeof labelsRelationIdentity>[], read: (reference: z.infer<typeof labelsRelationIdentity>) => T, explainAdmission: boolean) {
+  const nodes: T[] = [];
+  let complete = true;
+  for (const reference of references) {
+    try {
+      nodes.push(read(reference));
+    } catch (error) {
+      if (!explainAdmission) throw error;
+      complete = false;
+    }
+  }
+  return { nodes, complete };
 }
 
 export function labelsPriority(source: Pick<z.infer<typeof labelsIssueSchema>, 'labels'>) {

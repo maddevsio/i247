@@ -33,6 +33,9 @@ it.each(['identity', 'pull request'])('refuses a dependency whose %s changed', m
   if (mode === 'identity') f.issues.get(2)!.node_id = 'replaced';
   else f.issues.get(2)!.pull_request = {};
   expect(() => labelsReadIssue(f.repository, 1, { installation: f.config })).toThrow('identity changed');
+  const partial = labelsReadIssue(f.repository, 1, { installation: f.config }, true);
+  expect(partial.blockedBy.nodes).toEqual([]);
+  expect(partial.blockedBy.pageInfo.hasNextPage).toBe(true);
 });
 
 it('explains conflicting labels, missing READY, and trusted recovery without querying approval history', () => {

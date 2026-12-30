@@ -45,7 +45,7 @@ export interface TaskFieldsDriver {
   inRepository: typeof nativeInRepository;
   issueSelection: string;
   priority: typeof nativePriority;
-  readIssue: (repository: string, number: number, options?: { explainAdmission: boolean }) => ReturnType<typeof readNativeIssue>;
+  readIssue: typeof readNativeIssue;
   issueSchema: typeof nativeIssueSchema;
   publishBatch: typeof publishNativeBatch;
 }
