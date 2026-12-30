@@ -46,8 +46,8 @@ async function inspect(config: FactoryConfig, row: Row): Promise<Report> {
   try {
     const observation = await observeT3ScheduleDestination(threadId);
     if (row.desired.backend === 'ade') {
-      const mismatch = portableTargetMismatch(config, row, observation);
-      if (mismatch) return { id: row.id, status: 'mismatch', ...mismatch };
+      const problem = portableTargetProblem(config, row, observation);
+      if (problem) return { id: row.id, ...problem };
     }
     return classify(config, row, t3SchedulePlan(config.id, row, observation), observation.environmentId);
   } catch (error) {
@@ -58,16 +58,19 @@ async function inspect(config: FactoryConfig, row: Row): Promise<Report> {
   }
 }
 
-function portableTargetMismatch(config: FactoryConfig, row: Row, observed: Awaited<ReturnType<typeof observeT3ScheduleDestination>>) {
+function portableTargetProblem(config: FactoryConfig, row: Row, observed: Awaited<ReturnType<typeof observeT3ScheduleDestination>>) {
   if (config.t3?.environmentId && config.t3.environmentId !== observed.environmentId) {
-    return { next: `The recorded thread is visible in T3 environment ${observed.environmentId}; expected ${config.t3.environmentId}.` };
+    return { status: 'mismatch', next: `The recorded thread is visible in T3 environment ${observed.environmentId}; expected ${config.t3.environmentId}.` };
   }
   const actor = row.recipients[0].role;
   const profile = config.profiles[config.roles[actor].profile];
   const evidence = scheduleProfile(profile, observed.thread.modelSelection);
   const problems = evidence.filter(field => field.verdict !== 'verified');
-  if (problems.length) return { profile: evidence,
-    next: `T3 profile mismatch for ${actor} schedule ${row.id}. ${problems.map(field => `${field.field}: ${field.verdict}. ${field.next}`).join(' ')} Continue inspecting other roles and schedules under their existing checks.` };
+  if (!problems.length) return;
+  const mismatch = problems.some(field => field.verdict === 'mismatch');
+  const headline = mismatch ? 'T3 profile mismatch' : 'T3 profile could not be verified';
+  return { status: mismatch ? 'mismatch' : 'unknown', profile: evidence,
+    next: `${headline} for ${actor} schedule ${row.id}. ${problems.map(field => `${field.field}: ${field.verdict}. ${field.next}`).join(' ')} Continue inspecting other roles and schedules under their existing checks.` };
 }
 
 export function selectT3Schedule(config: FactoryConfig, id: string, status = scheduleStatus(config)) {
@@ -90,7 +93,7 @@ export function inspectT3Schedules(config: FactoryConfig, rows: Row[]) {
 export function renderT3Schedule(report: Report) {
   const candidates = report.candidates?.map(({ task, differences }) =>
     `${task.id} (${task.enabled ? 'enabled' : 'paused'}${differences.length ? `; differs: ${differences.join(', ')}` : ''})`).join(', ');
-  const desired = report.status === 'missing' || report.status === 'mismatch' ? `\nparameters: ${JSON.stringify(report.desired)}` : '';
+  const desired = report.desired && (report.status === 'missing' || report.status === 'mismatch') ? `\nparameters: ${JSON.stringify(report.desired)}` : '';
   const translation = report.compatibility ? `\n${report.compatibility}. Native schedule: ${JSON.stringify(report.desired?.schedule)}` : '';
   return `${report.id}: ${report.status}${candidates ? ` · ${candidates}` : ''}${desired}${translation}\nnext: ${report.next}`;
 }
