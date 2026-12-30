@@ -223,24 +223,37 @@ function failAfterApplied(matches: (args: readonly string[]) => boolean) {
   });
 }
 
-it('repairs a transient closed-issue label failure through the warned deliver command', async () => {
+it.each(['transient', 'non-transient', 'already absent'])('reconciles a %s closed-issue label DELETE failure', mode => {
   deliveryCandidate();
+  const issue = verbState.f.issues.get(8)!;
   verbState.f.config.githubReadiness!.issueStateLabels = {
     'in-progress': { name: 'in-progress', color: 'ededed' },
   };
-  verbState.f.issues.get(8)!.labels.push({ name: 'in-progress' });
+  issue.labels.push({ name: 'in-progress' }, { name: 'customer' });
   verbState.f.hook(endpoint => {
-    if (endpoint.endsWith('/labels/in-progress')) throw Object.assign(new Error('unavailable'), { stderr: 'HTTP 502' });
+    if (!endpoint.endsWith('/labels/in-progress')) return;
+    if (mode === 'already absent') issue.labels = issue.labels.filter(label => label.name !== 'in-progress');
+    throw Object.assign(new Error('private transport detail'), { stderr: mode === 'transient' ? 'HTTP 502' : 'HTTP 404' });
   });
   const warning = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true, refreshError: { target: 'issue' } });
+  const coordinator = data.actors.coordinator;
+  const deliver = () => run('deliver', { pr: 17 }, coordinator);
+  const result = deliver();
+  expect(result).toMatchObject({ merged: true, closed: true });
   expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
-  expect(verbState.f.issues.get(8)!.labels).toContainEqual({ name: 'in-progress' });
-  expect(warning).toHaveBeenCalledWith(expect.stringContaining('i247 deliver --role coordinator --session director --issue 8 --pr 17'));
-  verbState.f.hook();
-  expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ refreshError: null });
-  expect(verbState.f.issues.get(8)!.labels).not.toContainEqual({ name: 'in-progress' });
+  if (mode === 'already absent') {
+    expect(result.refreshError).toBeNull();
+  } else {
+    expect(result.refreshError).toEqual({ target: 'issue', message: 'Delivered issue label removal could not be verified' });
+    expect(warning).toHaveBeenCalledWith(expect.stringContaining('i247 deliver --role coordinator --session director --issue 8 --pr 17'));
+    expect(warning).not.toHaveBeenCalledWith(expect.stringContaining('private transport detail'));
+    expect(issue.labels).toContainEqual({ name: 'in-progress' });
+    verbState.f.hook();
+    expect(deliver().refreshError).toBeNull();
+  }
+  expect(issue.labels).toEqual([{ name: 'customer' }]);
   expect(mergeCalls()).toHaveLength(1);
+  expect(vi.mocked(child.execFileSync).mock.calls.filter(call => call[1]?.[0] === 'issue')).toHaveLength(1);
 });
 
 it('omits a missing base label warning without eligible siblings and still cleans the branch and promotes dependents', async () => {

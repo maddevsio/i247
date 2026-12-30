@@ -61,7 +61,7 @@ it.each(['normal', 'retry'])('runs the alternative installation through verified
   }
   const result = run('deliver', { pr: 17 }, lead);
   if (mode === 'retry') {
-    expect(result).toMatchObject({ refreshError: { target: 'issue', message: 'cleanup interrupted' } });
+    expect(result).toMatchObject({ refreshError: { target: 'issue', message: 'Delivered issue label removal could not be verified' } });
     expect(f.state().delivery).toMatchObject({ sha: data.candidateSha });
     expect(f.issues.get(8)!.state).toBe('closed');
     f.afterWrite();

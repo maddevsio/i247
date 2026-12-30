@@ -108,18 +108,25 @@ function observeReadyDelivery(settings: ReadinessConfig, pr: number, observation
 }
 
 function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: string, scoped?: boolean) {
-  let target: 'issue' | 'prs' = 'issue';
+  const issueError = issueLabelRefresh(settings);
+  if (scoped) return issueError;
   try {
-    progress.commandPhase('issue-label');
-    removeDeliveredIssueLabels(settings);
-    if (scoped) return null;
-    target = 'prs';
     progress.commandPhase('base-labels');
     refreshOtherPrStateLabels(settings, pr, base);
-    return null;
+    return issueError;
   } catch (error) {
     if (!(error instanceof VerbRefusal)) throw error;
-    return { target, message: error.message };
+    return issueError ?? { target: 'prs' as const, message: error.message };
+  }
+}
+
+function issueLabelRefresh(settings: ReadinessConfig) {
+  progress.commandPhase('issue-label');
+  try {
+    removeDeliveredIssueLabels(settings);
+    return null;
+  } catch {
+    return { target: 'issue' as const, message: 'Delivered issue label removal could not be verified' };
   }
 }
 
@@ -135,9 +142,11 @@ function removeDeliveredIssueLabels(settings: ReadinessConfig) {
   const managed = ({ name }: { name: string }) => configured.some(label => label !== undefined && taskLabelEqual(name, label));
   const labels = issue.labels.filter(managed);
   for (const { name } of labels) {
-    githubProcess.githubExec('gh', ['api', `${endpoint}/labels/${encodeURIComponent(name)}`, '--method', 'DELETE'], {
-      encoding: 'utf8', timeout: 30000,
-    });
+    try {
+      githubProcess.githubExec('gh', ['api', `${endpoint}/labels/${encodeURIComponent(name)}`, '--method', 'DELETE'], {
+        encoding: 'utf8', timeout: 30000,
+      });
+    } catch { /* Reconcile membership below even if DELETE failed or its response was lost. */ }
   }
   if (labels.length && observe().labels.some(managed)) throw new VerbRefusal('Delivered issue label removal could not be verified');
 }
