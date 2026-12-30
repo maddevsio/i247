@@ -156,12 +156,11 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
   const assign = () => s.run(['--target-role', 'implementer', '--target-session', 'worker', '--format', 'json'],
     ['task-assign', '--config', s.path, '--role', 'coordinator', '--session', 'root', '--issue', '8']);
 
-  const backlogArgs = s.args.map((arg, index) => index === s.args.indexOf('--state') + 1 ? 'backlog' : arg);
-  await s.run(['--dry-run', '--format', 'json'], backlogArgs);
-  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['backlog'], state: { to: 'backlog' } });
-  task.labels = [{ name: 'backlog' }];
+  labelTime = '2026-12-07T10:01:59Z';
+  await verifyBacklogWarning(s, task);
+  labelTime = time;
   const supervisorArgs = s.args.toSpliced(s.args.indexOf('--role') + 1, 1, 'supervisor');
-  const handoff = `With ordinary gh authentication as a trusted GitHub maintainer, the coordinator runs i247 task-ready --config '${s.path}' --role coordinator --session '<bound-coordinator-session>' --issue 8`;
+  const handoff = 'Ask a trusted maintainer to reapply ready after the latest issue edit.';
   await s.run(['--dry-run'], supervisorArgs);
   expect(s.output.at(-1)).toContain(`\nnext: ${handoff}\n`);
   expect(task.labels).toEqual([{ name: 'backlog' }]);
@@ -197,6 +196,18 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
   });
   await assign();
 });
+
+async function verifyBacklogWarning(s: ReturnType<typeof editing>, task: { labels: { name: string }[] }) {
+  const args = s.args.toSpliced(s.args.indexOf('--state') + 1, 1, 'backlog');
+  await s.run(['--dry-run', '--format', 'json'], args);
+  const preview = JSON.parse(s.output.at(-1)!) as { warning: string };
+  expect(preview).toMatchObject({ labels: ['backlog'], state: { to: 'backlog' } });
+  expect(preview.warning).toContain('Verified READY approval will be lost.');
+  expect(task.labels).toEqual([{ name: 'ready' }]);
+  await s.run(['--format', 'json'], args);
+  expect(JSON.parse(s.output.at(-1)!)).toHaveProperty('warning', preview.warning);
+  expect(task.labels).toEqual([{ name: 'backlog' }]);
+}
 
 function clearAssignment(s: ReturnType<typeof editing>) {
   const state = s.f.state();
