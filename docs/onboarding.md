@@ -364,3 +364,60 @@ Both pilots completed the guarded workflow and delivery using the GitHub App.
 [T3 PR #1115](https://github.com/maddevsio/i247/pull/1115).
 See [Orca placement and messaging](coordinator-entry.md#orca-placement-and-messaging)
 for the observed chat and terminal results.
+
+## Verify profile onboarding in an isolated project
+
+Use a disposable Git repository and separate i247 state for each ADE. Use a
+verified candidate launcher and accounts and workspaces explicitly authorized
+for the trial. Record the candidate SHA from `i247 version --format json` and
+the ADE version alongside each result.
+
+1. In a fresh project, run `i247 hello`, follow its `i247 setup` instruction,
+   then run `i247 init --draft` at the target root. Preserve the draft for
+   comparison. Run `i247 config check --config PATH --bindings --ade t3` or
+   `--ade orca` against the draft. Record the exit code, resolved profiles and
+   repository checks that completed. Use the reported repository evidence even
+   when a role needs further confirmation. Obtain owner approval before applying
+   the draft or starting roles.
+2. In the prepared project, run `i247 hello`, then `i247 startup` from the
+   native chat. Check the reported ADE, exact account or provider, effective
+   model and effort, standalone session, and timer identity. Start Orca Chat +
+   Reuse with a disabled timer and follow the reported discovery and readback
+   steps. Confirm that a working pass and a natural tick reach the same chat.
+3. Use an authorized trial issue to verify a delegated worker. Compare the
+   generated dispatch with the host receipt, including the explicit parent,
+   worker session and checkout. Check that the worker gains no standalone
+   timer. Record placement and effective profile evidence separately.
+4. Restart using the original store. Re-run startup and inspect the binding and
+   schedule receipts. Record the before and after session and timer IDs and the
+   counted create, update and enable calls. When effective settings are pending,
+   verify the next safe action and continue checks for unaffected roles. Keep an
+   uncertain timer disabled and reconcile its existing ID before retrying. With
+   STOP active, confirm that inspection leaves bindings and timers unchanged.
+5. Disable and remove trial timers through the same ADE after recording their
+   final state. Close trial chats and remove only the disposable checkout and
+   its separate state after collecting sanitized evidence.
+
+Record live results per provider, host version and placement. Controlled tests
+can establish command routing and decisions under the supplied host replies.
+Record unavailable live combinations explicitly, including any provider whose
+effective settings or scheduled delivery could not be verified.
+
+The controlled regressions cover these observations. Write counts refer to
+captured host calls in the indicated case.
+
+| Scenario | Observed result | Timer writes |
+| --- | --- | --- |
+| Fresh T3 and Orca drafts with incomplete binding evidence | The selected branch is confirmed despite nonzero bindings exit. The same draft continues through setup, diagnostics, isolated state initialization and explicit profile approval. T3 identifies the signed-out supervisor and still projects the coordinator’s delegate. Orca retains the disabled Kimi timer awaiting effort confirmation and reuses the coordinator’s verified untimed chat. | 0 timer writes for either role. Orca records one coordinator binding and zero supervisor bindings. |
+| T3 Claude alias and missing supervisor effort | The same `team-a` instance supplies quota, launch settings and schedule readback. The coordinator timer is created and verified after a lost response. Supervisor recovers on its original thread after effort confirmation. | Coordinator 1 create. Supervisor 0. Both 0 on replay and under STOP. |
+| T3 Codex delegate with the default service tier | The launch target uses `reasoningEffort` and `serviceTier`. The task-scoped receipt retains the exact parent after reopening state. | None |
+| Orca Kimi with delayed effort and Claude peer | The Kimi timer remains disabled. Claude binds while Kimi awaits evidence, and Kimi later binds to its original timer and session. | 0 create, edit or enable during inspection and binding. |
+| Orca disabled create with lost response | Startup finds the same timer by ID before another create. The emitted Chat + Reuse repair separately distinguishes a host refusal from pending profile evidence. | 1 create, 0 edit or enable in the lost-response case. |
+| Orca delegate with no effective model readback | The original dispatch, parent, worker and Git checkout are verified during assignment and again before a worker write. | None |
+
+The T3 Claude scenario would fail if account selection compared `claude`
+directly with the instance ID, or if the schedule required `reasoningEffort`
+from a Claude thread that reports `effort`. The Orca timer cases would fail
+if Chat + Reuse were restricted by provider name. The regression tests use
+synthetic accounts and replies. Live subscription, host-version and operating
+system coverage for the original reports still requires an authorized trial.

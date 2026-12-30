@@ -4,9 +4,11 @@ import { expect, it, vi } from 'vitest';
 import { verifyOrcaStandaloneBinding } from '../../../src/ade/orca/standalone-binding.js';
 import { schedulePrecheck } from '../../../src/ade/orca/schedule-precheck.js';
 import { coreStore } from '../../../src/config/state/core-store.js';
+import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { orcaProfileModels } from '../../fixtures/config-fixture.js';
+import { probe } from '../../../src/onboarding/process.js';
 import { loadConfig } from '../../../src/config/file.js';
-import { caller, chatProfile, completeRun, configure, discoveryPrompt, fixture, host, invoke, orca, profile, prompt, recordDiscovery, role, session, startup, timerId, updateStartupConfig, workspace } from '../../fixtures/onboarding/startup-native.js';
+import { caller, chatProfile, completeRun, configure, discoveryPrompt, fixture, host, invoke, orca, profile, prompt, recordDiscovery, role, session, startup, startupFromHello, timerId, updateStartupConfig, workspace } from '../../fixtures/onboarding/startup-native.js';
 
 type ChatObservation = { backend: string; sessionId: string; surface: string };
 
@@ -85,12 +87,20 @@ it.each<[string, () => void, string, ChatObservation?, string?]>([
   expect(store.read()?.bindings[target]).toBeUndefined();
 });
 
-it('guides an unbound Claude role to an existing chat', async () => {
-  setup();
-  const result = await startup('--ade', 'orca');
+it('continues in an existing Claude chat when Orca cannot select a model at launch', async () => {
+  const { bind } = setup();
+  caller('orca');
+  host.launchHelp = '--surface';
+  const result = await startupFromHello();
   expect(result.orcaPlan?.roles[0]).toMatchObject({ binding: false, action: 'reconcile' });
   expect(result.next).toContain('Choose an existing native claude chat');
   expect(result.next).toContain('state bind');
+  expect(result.next).not.toContain('--model');
+  chatProfile({ model: claude.model, effort: claude.effort }, session, workspace, claude.provider);
+  await bind();
+  expect((await startupFromHello()).orcaPlan?.roles[0]).toMatchObject({
+    action: 'reuse', binding: true, profile: claude, session: { sessionId: session },
+  });
 });
 
 it.each(Object.entries(orcaProfileModels))('binds a %s timer and rechecks the same chat with live settings', async (provider, model) => {
@@ -200,7 +210,8 @@ it('reads a bound Claude chat from verified T3 startup and recovers when the Orc
 
 it('keeps timer roles independent when one provider awaits effective effort confirmation', async () => {
   const kimi = { provider: 'kimi', model: 'kimi-code/k3', effort: 'low' };
-  const { store } = setup(kimi);
+  const { bind, store } = setup(kimi);
+  caller('orca');
   const peer = 'supervisor';
   const peerTimer = 'peer-timer';
   const peerChat = 'peer-chat';
@@ -209,10 +220,18 @@ it('keeps timer roles independent when one provider awaits effective effort conf
     tick.enabled = true;
     config.profiles.peer = claude;
     config.roles[peer] = { ...config.roles[role], profile: 'peer' };
-    config.topology.actors = { ...config.topology.actors, [peer]: { placement: 'standalone' } };
+    config.roles.implementer = { ...config.roles[peer] };
+    config.topology.actors = { ...config.topology.actors,
+      [peer]: { placement: 'standalone' },
+      implementer: { placement: 'delegate', parent: peer },
+    };
     config.scheduling!.schedules.peer = { ...tick, owner: peer, audience: [peer] };
   });
-  const initial = (await startup('--ade', 'orca')).orcaPlan!;
+  const initial = (await startupFromHello()).orcaPlan!;
+  expect(initial.delegates).toEqual([asymmetric.objectContaining({
+    role: 'implementer', parent: peer, profile: claude, profileEvidence: 'unknown',
+  })]);
+  expect(initial.schedules?.some(schedule => schedule.owner === 'implementer')).toBe(false);
   const installation = store.read()!.installation.id;
   host.timers = [{ id: timerId, name: `i247:${installation}:${role}` }, { id: peerTimer, name: `i247:${installation}:${peer}` }];
   host.readback.agentId = kimi.provider;
@@ -227,14 +246,73 @@ it('keeps timer roles independent when one provider awaits effective effort conf
   host.liveOptions.set(session, { current: { model: kimi.model, effort: kimi.effort, confirmed: ['model'] } });
   chatProfile({ model: claude.model, effort: claude.effort }, peerChat, workspace, claude.provider);
 
-  const planned = (await startup('--ade', 'orca')).orcaPlan!;
+  const planned = (await startupFromHello()).orcaPlan!;
   expect(planned.roles[0]).toMatchObject({ role, automationId: timerId, binding: false, session: { sessionId: session } });
   expect(planned.roles[0].next).toContain('Keep automation');
   expect(planned.roles[1]).toMatchObject({ role: peer, automationId: peerTimer, action: 'bind', session: { sessionId: peerChat } });
   await invoke(['state', 'bind', '--role', peer, '--session', peerChat, '--key', peer, '--value', peerChat, '--text', 'Verified controlled discovery',
     '--placement', JSON.stringify({ kind: 'standalone', role: peer, session: { backend: 'orca', sessionId: peerChat, surface: 'chat' } })]);
-  expect((await startup('--ade', 'orca')).orcaPlan?.roles[1]).toMatchObject({ binding: true, action: 'reuse' });
+  expect((await startupFromHello()).orcaPlan?.roles[1]).toMatchObject({ binding: true, action: 'reuse' });
   expect(() => verifyOrcaStandaloneBinding(loadConfig(fixture.path), role, { backend: 'orca', sessionId: peerChat, surface: 'chat' }))
     .toThrow('already bound to another role');
   expect(store.read()?.bindings[role]).toBeUndefined();
+  const retained = store.read();
+  await expectStableTimers(peerTimer);
+  expect(store.read()).toEqual(retained);
+
+  host.liveOptions.set(session, { current: { model: kimi.model, effort: kimi.effort, confirmed: ['model', 'effort'] } });
+  expect((await startupFromHello()).orcaPlan?.roles[0]).toMatchObject({ action: 'bind', automationId: timerId });
+  await bind();
+  expect((await startupFromHello()).orcaPlan?.roles).toMatchObject([
+    { binding: true, automationId: timerId, session: { sessionId: session } },
+    { binding: true, automationId: peerTimer, session: { sessionId: peerChat } },
+  ]);
+  expect(store.read()?.bindings[peer]).toEqual(retained?.bindings[peer]);
+  expect(orcaTimerWrites()).toEqual([]);
 });
+
+it('inspects the disabled Orca timer by ID after the authorized create response is lost', async () => {
+  const { store } = setup();
+  caller('orca');
+  updateStartupConfig(config => { config.scheduling!.schedules.tick.enabled = true; });
+  const next = (await startupFromHello()).next;
+  const command = next.split(' with ')[1].split(" '--prompt' '")[0];
+  const [executable, ...flags] = (command.match(/'[^']*'|[^\s]+/g) ?? [])
+    .map(word => word.replace(/^'|'$/g, ''));
+  const args = [...flags, '--prompt', discoveryPrompt(next)];
+  const name = `i247:${store.read()!.installation.id}:${role}`;
+  expect([executable, ...args.slice(0, 12)]).toEqual([
+    orca, 'automations', 'create', '--environment', 'local', '--json', '--workspace-mode', 'existing',
+    '--disabled', '--reuse-session', '--name', name, '--workspace',
+  ]);
+  expect(args.slice(12, 15)).toEqual([`id:${workspace}`, '--provider', claude.provider]);
+  const original = vi.mocked(probe).getMockImplementation()!;
+  vi.mocked(probe).mockImplementation((tool, input, ...rest) => {
+    if (tool !== executable || input[0] !== 'automations' || input[1] !== 'create' || input.includes('--help')) {
+      return original(tool, input, ...rest);
+    }
+    host.timers.push({ id: timerId, name });
+    Object.assign(host.readback, { agentId: claude.provider, prompt: input.at(-1) });
+    return undefined;
+  });
+  expect(probe(executable, args, fixture.root)).toBeUndefined();
+  const restored = await startupFromHello();
+  expect(restored.orcaPlan?.roles[0]).toMatchObject({ automationId: timerId });
+  expect(restored.next).toContain(`Run now once on disabled automation ${timerId}`);
+  expect(await startupFromHello()).toEqual(restored);
+  expect(host.timers).toEqual([{ id: timerId, name }]);
+  expect(orcaTimerWrites()).toEqual([[executable, args, fixture.root]]);
+});
+
+async function expectStableTimers(peerTimer: string) {
+  const pending = await startupFromHello();
+  expect(await startupFromHello()).toEqual(pending);
+  expect(host.readback.enabled).toBe(false);
+  expect(host.timers.map(timer => timer.id)).toEqual([timerId, peerTimer]);
+
+}
+
+function orcaTimerWrites() {
+  return vi.mocked(probe).mock.calls.filter(([tool, input]) => tool === orca && input[0] === 'automations'
+    && ['create', 'edit', 'enable'].includes(input[1]) && !input.includes('--help'));
+}

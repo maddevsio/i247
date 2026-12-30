@@ -1,5 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { observeOrcaWorker, verifyOrcaChat, verifyOrcaPlacement } from '../../../src/ade/orca/placement.js';
+import { registerBinding, sessionBindingKey } from '../../../src/config/state/bindings.js';
+import { coreStore } from '../../../src/config/state/core-store.js';
+import { verifyOrcaAssignment, verifyOrcaWorkerWrite } from '../../../src/task/orca-assignment.js';
+import { delegatedInstallation } from '../../fixtures/configuration/state-installation.js';
 import { orcaExecutable } from '../../../src/ade/orca/executable.js';
 import { probe } from '../../../src/onboarding/process.js';
 
@@ -139,4 +143,45 @@ it('binds a structured worker as chat even when Orca gives it a worker handle', 
   expect(read).toHaveBeenCalledTimes(2);
   read.mockReturnValueOnce(receipt({ dispatch })).mockReturnValueOnce(current).mockReturnValueOnce(receipt({ worktree }));
   expect(observeOrcaWorker({ ...session, surface: 'chat' }, 'parent')).toMatchObject({ worktree });
+});
+
+it('reobserves the assigned Orca dispatch and checkout after reopening state with no model readback', () => {
+  const { config, store } = delegatedInstallation();
+  const actor = { role: placement.parentRole, sessionId: placement.parentThreadId };
+  const target = { role: placement.role, sessionId: session.sessionId };
+  const key = sessionBindingKey(target.role, target.sessionId, placement.task);
+  registerBinding(config, actor.role, actor.sessionId, 'Controlled parent chat', undefined,
+    { backend: 'orca', sessionId: actor.sessionId, surface: 'chat' });
+  registerBinding(config, key, target.sessionId, 'Controlled dispatch receipt', placement, session);
+
+  const observation = () => read.mockReturnValueOnce(receipt({ dispatch })).mockReturnValueOnce(receipt(workerReceipt))
+    .mockReturnValueOnce(receipt({ worktree: { ...worktree, head: sha } }))
+    .mockReturnValueOnce(checkout.checkout).mockReturnValueOnce(sha).mockReturnValueOnce(branch);
+  observation();
+  const repository = 'org/repo';
+  const assigned = verifyOrcaAssignment(config, actor, {
+    action: 'assign', issue: 7, targetId: 'assignment', targetOwner: 'imp-7', targetRole: target.role,
+    targetSession: target.sessionId, targetReference: 'orca-session://session/worker', scope: ['AC-01'],
+    projectId: config.id, requestId: 'request', expectedVersion: 1,
+  }, 1, repository);
+  expect(assigned).toEqual({ session, orcaCheckout: checkout });
+
+  const before = store.read();
+  const reopened = structuredClone(config);
+  observation();
+  vi.stubEnv('ORCA_TERMINAL_HANDLE', worker.agentTerminalHandle);
+  try {
+    verifyOrcaWorkerWrite(reopened, target, 7, {
+      ...assigned, id: 'assignment', role: target.role, owner: 'imp-7', sessionId: target.sessionId,
+      workCycle: 1, scope: ['AC-01'], reference: 'orca-session://session/worker', at: new Date(0).toISOString(), active: true,
+    }, checkout.checkout, repository);
+  } finally { vi.unstubAllEnvs(); }
+  expect(coreStore(reopened).read()).toEqual(before);
+  expect(read.mock.calls.map(([command, args]) => [command, ...args.slice(0, 2)])).toEqual([
+    ...Array.from({ length: 2 }, () => [
+      ['/orca-ide', 'orchestration', 'dispatch-show'], ['/orca-ide', 'orchestration', 'worker-show'],
+      ['/orca-ide', 'worktree', 'show'], ['git', 'rev-parse', '--show-toplevel'], ['git', 'rev-parse', 'HEAD'],
+      ['git', 'symbolic-ref', '--quiet'],
+    ]).flat(),
+  ]);
 });
