@@ -238,10 +238,11 @@ function explainTaskType(blockers: AdmissionBlocker[], config: StatusConfig, lab
 function explainTaskState(blockers: AdmissionBlocker[], config: StatusConfig, policy: typeof defaultPolicy, labels: string[], ready: boolean) {
   if (!admissionRefusal(labels, policy)) return;
   const blockingLabels = [policy.taskBacklogLabel, policy.taskWaitingLabel].filter(label => labels.some(name => taskLabelEqual(name, label)));
+  const trustedAction = blockingLabels.length ? `replaces ${blockingLabels.join(' and ')} with ${policy.taskReadyLabel}` : `adds ${policy.taskReadyLabel}`;
   const action = config.trustedApprovers
-    ? `After final edits and dependency closure, a trusted approver replaces blocking labels with ${policy.taskReadyLabel} on GitHub (auto can leave the task untriaged).`
+    ? `After final edits and dependency closure, a trusted approver ${trustedAction} on GitHub (auto can leave the task untriaged).`
     : 'After dependency closure, use task-edit --state auto with an authorized task editor.';
-  const facts = [...blockingLabels.map(label => `${label} blocks assignment`), `${policy.taskReadyLabel} is ${ready ? 'present' : 'absent'}`];
+  const facts = [...blockingLabels.map(label => `${label} blocks assignment`), `${policy.taskReadyLabel} is ${ready ? 'present alongside a blocking label' : 'absent'}`];
   blockers.push({ reason: 'state_label_blocks_assignment', actor: config.trustedApprovers ? 'Trusted approver' : 'Task editor', next: `${facts.join('. ')}. ${action}`, state: 'no' });
 }
 

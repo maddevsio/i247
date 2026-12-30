@@ -50,7 +50,7 @@ it('explains conflicting labels, missing READY, and trusted recovery without que
   expect(blockers.map(blocker => blocker.reason)).toEqual(['invalid_factory_task', 'state_label_blocks_assignment']);
   expect(renderBoard(board)).toContain('Found type:Chore, type:Bug.');
   expect(renderBoard(board)).toContain('parked blocks assignment. approved is absent.');
-  expect(renderBoard(board)).toContain('a trusted approver replaces blocking labels with approved on GitHub');
+  expect(renderBoard(board)).toContain('a trusted approver replaces parked with approved on GitHub');
   expect(board.actionable).toEqual([]);
   expect(f.calls.some(call => String(call.input.query).includes('lastEditedAt'))).toBe(false);
   expect(f.calls.every(call => call.method === 'GET' || call.endpoint === 'graphql')).toBe(true);

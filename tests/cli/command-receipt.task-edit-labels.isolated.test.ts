@@ -4,6 +4,7 @@ import * as files from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as commandLifecycle from '../../src/cli/command-receipt.js';
 import * as githubGraphql from '../../src/github/graphql.js';
+import { boardGraphql } from '../fixtures/board-graphql-fixture.js';
 import { githubBodySchema } from '../fixtures/input/github-request.js';
 
 
@@ -147,6 +148,7 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
   const task = s.f.issues.get(8)!;
   const graphql = githubGraphql.githubGraphqlRequest;
   vi.spyOn(githubGraphql, 'githubGraphqlRequest').mockImplementation((query, ...args) => {
+    if (query.includes('pullRequests(first:100')) return boardGraphql([{ ...task, native: s.f.native.issues.get(8) }], [], query);
     if (!query.includes('lastEditedAt')) return graphql(query, ...args);
     return { repository: { issue: { body: task.body, state: 'OPEN', lastEditedAt: time, timelineItems: {
       pageInfo: { hasPreviousPage: false, startCursor: null },
@@ -169,6 +171,7 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
     labels: [], state: { from: 'backlog', to: 'untriaged' }, next: handoff,
   });
   expect(task.labels).toEqual([]);
+  await verifyUntriagedGuidance(s);
   expect(() => assign()).toThrow(/ready/i);
   await s.run(['--format', 'json']);
   expect(task.labels).toEqual([]);
@@ -196,6 +199,14 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
   });
   await assign();
 });
+
+async function verifyUntriagedGuidance(s: ReturnType<typeof editing>) {
+  const guidance = 'a trusted approver adds ready on GitHub';
+  await s.run([], ['task-status', '--config', s.path, '--issue', '8']);
+  expect(s.output.at(-1)).toContain(guidance);
+  await s.run([], ['board', '--config', s.path]);
+  expect(s.output.at(-1)).toContain(guidance);
+}
 
 async function verifyBacklogWarning(s: ReturnType<typeof editing>, task: { labels: { name: string }[] }) {
   const args = s.args.toSpliced(s.args.indexOf('--state') + 1, 1, 'backlog');
