@@ -62,7 +62,7 @@ it('runs the synthetic issue → assign → start → result → review → deli
   verbState.f.native.issues.get(8)!.blocking.nodes = [verbState.f.native.issues.get(11)!];
   verbState.f.issues.get(11)!.labels = [{ name: 'waiting' }];
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true, promoted: [11] });
-  expect(verbState.f.issues.get(8)!.labels).toEqual([{ name: 'ready' }]);
+  expect(verbState.f.issues.get(8)!.labels).toEqual([]);
   expect(verbState.branchExists).toBe(false);
   expect(vi.mocked(child.execFileSync).mock.calls.find(c => c[1]?.[0] === 'pr')![1]).not.toContain('--delete-branch');
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true });

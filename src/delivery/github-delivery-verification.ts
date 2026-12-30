@@ -17,11 +17,12 @@ export function prepareDeliveryMerge(settings: ReadinessConfig, pr: number, head
   const observed = batchFreshness ? { ...batchFreshness(head), ci: null } : { ...verifyDeliveryFreshness(settings, pr, head), batch: undefined };
   const candidate = { ...observed, observedAt: new Date().toISOString() };
   if (!candidate.merge) return candidate;
+  const run = candidate.ci?.run;
   writeDeliveryState(settings, issueBody(settings), (state, at) => {
     const saved = state.deliveryVerification;
     if (saved?.pr === pr && saved.head === head && saved.expectedBase === candidate.base && saved.testedMerge === candidate.merge && saved.status === 'pending') return false;
     state.deliveryVerification = { ...saved, pr, head, expectedBase: candidate.base, testedMerge: candidate.merge,
-      batch: candidate.batch, mergeCommit: null, actualParent: null, status: 'pending', warning: null, at };
+      batch: candidate.batch, ci: run ? { run: run.id, attempt: run.run_attempt } : undefined, mergeCommit: null, actualParent: null, status: 'pending', warning: null, at };
     return true;
   });
   return candidate;
@@ -38,7 +39,7 @@ export function verifyDeliveryMerge(settings: ReadinessConfig, pr: number, pull:
   if (evidence.warning) process.stderr.write(evidence.warning + '\n');
   writeDeliveryState(settings, body, (state, at) => {
     if (cached) return false;
-    state.deliveryVerification = { ...state.deliveryVerification, ...evidence, at };
+    state.deliveryVerification = { ...state.deliveryVerification, ...evidence, ci: current?.ci, at };
     return true;
   });
   return evidence;

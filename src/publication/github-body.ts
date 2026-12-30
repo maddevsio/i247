@@ -63,7 +63,7 @@ export const bodyStateSchema = z.looseObject({ schemaVersion: z.int().positive()
     progress: storedProgressSchema.nullable().optional(), execution: executionSchema.nullable().optional(), checkoutReleasedAt: z.iso.datetime().optional(), disposition: z.enum(['stopped', 'completed']), reason: text, reference, at: z.iso.datetime() })).max(historyLimits.assignmentHistoryLimit).optional(),
   binding: bindingSchema.nullable(), progress: storedProgressSchema.nullable(),
   execution: executionSchema.nullable().optional(), triage: triageSchema.optional(),
-  deliveryVerification: z.looseObject({ pr: githubNumberSchema, head: sha, expectedBase: sha.nullable(), testedMerge: sha.nullable(),
+  deliveryVerification: z.looseObject({ ci: z.object({ run: z.int().positive(), attempt: z.int().positive() }).optional(), pr: githubNumberSchema, head: sha, expectedBase: sha.nullable(), testedMerge: sha.nullable(),
     testedTree: sha.nullable().optional(), actualTree: sha.nullable().optional(), mergeCommit: sha.nullable(), actualParent: sha.nullable(), status: z.enum(['pending', 'matched', 'mismatch', 'unknown']), warning: text.nullable(), at: z.iso.datetime() }).optional(),
   delivery: z.looseObject({ pr: githubNumberSchema, sha, at: z.iso.datetime() }).optional(),
   executionHistory: z.array(executionSchema).max(historyLimits.executionHistoryLimit).optional(),

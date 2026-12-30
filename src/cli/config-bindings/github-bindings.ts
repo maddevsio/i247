@@ -1,9 +1,8 @@
 import { z } from 'zod';
-import { configuredLabels } from '../../bootstrap/config-labels.js';
+import { configuredLabels, observedLabelNames } from '../../bootstrap/config-labels.js';
 import { deliveryTargetGraphql, namedDeliveryTarget } from '../../github/delivery-target.js';
 import { githubGraphqlRequest } from '../../github/graphql.js';
 import { commitShaSchema } from '../../model/commit-sha.js';
-import { githubPages } from '../../pr/observation.js';
 import { taskFieldsDriver } from '../../task-fields/driver.js';
 import type { Binding } from './bindings.js';
 import type { FactoryConfig } from '../../config/config.js';
@@ -12,7 +11,6 @@ const branch = z.object({ name: z.string(), target: z.object({ oid: commitShaSch
 const branchResult = z.object({ repository: z.object({
   defaultBranchRef: branch.nullable(), fallback: branch.nullable(),
 }) });
-const labelSchema = z.object({ name: z.string() });
 
 export function githubBindings(config: FactoryConfig): Binding[] {
   const repository = config.githubReadiness?.repository;
@@ -41,11 +39,11 @@ function branchBinding(repository: string, configured: string | undefined): Bind
   }
 }
 
-function labelBindings(repository: string, config: FactoryConfig): Binding[] {
+export function labelBindings(repository: string, config: FactoryConfig): Binding[] {
   const labels = [...configuredLabels(config)].map(([value, { path }]) => ({ kind: 'label', path, value, ...(value === 'needs-analysis' ? { source: 'built-in' } : {}) } as const));
   try {
-    const names = new Set(githubPages(`repos/${repository}/labels`, labelSchema).map(label => label.name));
-    return labels.map(row => names.has(row.value)
+    const names = observedLabelNames(repository);
+    return labels.map(row => names.has(row.value.toLowerCase())
       ? { ...row, status: 'confirmed', reason: 'label_confirmed' }
       : { ...row, status: 'missing', reason: 'label_missing',
         ...(config.tasks.driver === 'labels' ? { required: false as const } : {}) });

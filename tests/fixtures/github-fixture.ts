@@ -199,7 +199,11 @@ function issueResponse(context: FixtureTransport, number: number, endpoint: stri
   const entry = issues.get(number)!;
   if (args!.includes('PUT') && endpoint.endsWith('/labels')) entry.labels = readGithubInput(options, githubLabelsInputSchema).labels.map(name => ({ name }));
   if (args!.includes('POST') && endpoint.endsWith('/labels')) entry.labels.push({ name: 'ready' });
-  if (args!.includes('DELETE') && endpoint.endsWith('/labels/waiting')) entry.labels = entry.labels.filter(label => label.name !== 'waiting');
+  if (args.includes('DELETE') && endpoint.includes('/labels/')) {
+    const name = decodeURIComponent(endpoint.split('/').at(-1)!);
+    controls.afterWrite?.(endpoint);
+    entry.labels = entry.labels.filter(label => label.name !== name);
+  }
   if (patch) { const payload = readGithubInput(options, githubIssuePatchSchema); entry.body = payload.body; if (payload.labels) entry.labels = payload.labels.map(name => ({ name })); controls.afterWrite?.(endpoint); }
   return JSON.stringify(entry);
 

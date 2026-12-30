@@ -1,4 +1,4 @@
-import { add, edit, queueState } from '../fixtures/delivery-queue-fixture.js';
+import { add, edit, queueFacts, queueState } from '../fixtures/delivery-queue-fixture.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
@@ -41,13 +41,16 @@ function profileTransport(missing: boolean, open: number, total: number) {
   queueState.config.tasks.driver = 'labels';
   queueState.config.ci.precedence = 'always';
   const inventory = issueInventory(open, total);
+  const issue = queueState.issues.get(1)!;
+  queueState.config.policy.taskReadyLabel = 'team:ready';
+  issue.labels.push({ name: 'team:ready' }, { name: 'customer' });
   const pull = queueState.pulls.get(1)!;
   pull.merge_commit_sha = merge;
   const base = queueState.liveBase;
   const native = nativeCiEvidence();
   const title = mergeResultTitle('1', merge, candidateSha, base, false);
-  const run = { ...native.run, event: 'workflow_dispatch', display_title: title, head_sha: base, head_branch: 'main' };
-  const jobs = native.jobs.map(job => ({ ...job, head_sha: base,
+  const run = { ...native.run, run_attempt: 2, event: 'workflow_dispatch', display_title: title, head_sha: base, head_branch: 'main' };
+  const jobs = native.jobs.map(job => ({ ...job, run_attempt: 2, head_sha: base,
     steps: [{ name: 'Verify candidate identity · ' + title, status: 'completed', conclusion: 'success' }, ...mergeCheckSteps()] }));
   const requests = () => vi.mocked(execFileSync).mock.calls.length + vi.mocked(spawnSync).mock.calls.length;
   const clock = () => Date.now() + requests() * requestMs;
@@ -56,6 +59,11 @@ function profileTransport(missing: boolean, open: number, total: number) {
   const read = vi.mocked(execFileSync).getMockImplementation()!;
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
     const endpoint = String(args?.[1]);
+    if (endpoint.endsWith('/issues/1/labels/team%3Aready') && args?.includes('DELETE')) {
+      expect(issue.state).toBe('closed');
+      issue.labels = issue.labels.filter(label => label.name !== 'team:ready');
+      return '';
+    }
     if (args?.[0] === 'workflow') events.dispatch = mark();
     const page = /\/issues\?state=all&per_page=100&page=(\d+)$/.exec(endpoint);
     if (page) return JSON.stringify(inventory.slice((Number(page[1]) - 1) * 100, Number(page[1]) * 100));
@@ -103,7 +111,9 @@ it.each([
     const result = await withPhaseProgress('deliver', () =>
       deliverWithCi(queueState.config, actors.coordinator, { command: 'deliver', projectId: 'example', issue: 1, pr: 1 }),
     { clock: profile.clock, counters: githubProgressCounters, write: message => lines.push(message) });
-    expect(result).toMatchObject({ merged: true, closed: true, verification: { status: 'matched' } });
+    expect(result).toMatchObject({ merged: true, closed: true, refreshError: null, verification: { status: 'matched' } });
+    expect(queueFacts(1)?.deliveryVerification?.ci).toEqual({ run: 42, attempt: 2 });
+    expect(queueState.issues.get(1)!.labels.map(label => label.name)).toEqual(['type:Task', 'customer']);
   });
   await Promise.all([vi.runAllTimersAsync(), pending]);
   expect(profile.events.green).toBeDefined();

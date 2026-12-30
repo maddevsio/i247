@@ -15,7 +15,7 @@ function stalledFields(stalled: ReturnType<typeof projectTaskStatus>['stalled'])
   };
 }
 
-export function renderTask(status: ReturnType<typeof projectTaskStatus> & { stage?: string; adrs?: { id: string; title: string }[]; nextCommand?: string | null }, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
+export function renderTask(status: Parameters<typeof taskSummary>[0] & { stage?: string; adrs?: { id: string; title: string }[]; nextCommand?: string | null }, context: { project: string; config: string; environmentId?: string }, ci?: ReturnType<typeof ciSnapshot> | null): string {
   const { thread, threadId, nextCommand } = status;
   const assignees = decisionAssignees(status);
   const identities: Parameters<typeof aliasText>[0] = [...status.assignmentHistory.map(entry => entry.assignment), ...status.decisionAssignments, ...(status.assignment ? [status.assignment] : [])];

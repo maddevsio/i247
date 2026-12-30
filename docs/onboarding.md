@@ -161,7 +161,14 @@ config, the coordinator role with `github.update`, and its actual session ID:
 i247 config labels --config PATH --role ROLE --session ACTUAL_SESSION
 ```
 
-Rerun `i247 config check --config PATH --bindings` to confirm the labels.
+Setup and the binding report name any missing labels and show the provisioning
+command. The command verifies the configured label names by reading them back.
+Rerun `i247 config check --config PATH --bindings` to confirm the full setup.
+
+If delivery records a merge and issue closure but defers issue label cleanup,
+rerun the same `i247 deliver` command. It resumes from the recorded delivery.
+If sibling PR refresh reports a missing label, provision the label first and
+follow the retry command in the warning.
 
 ## 5. Create the first approved task
 

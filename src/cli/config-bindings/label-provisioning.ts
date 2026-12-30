@@ -5,15 +5,15 @@ import { quote } from '../../onboarding/process.js';
 import type { Binding } from './bindings.js';
 
 export function labelProvisioning(config: FactoryConfig, path: string, bindings: Binding[]) {
-  const missing = bindings.filter(row => row.kind === 'label' && row.status === 'missing' && row.required === false);
+  const missing = bindings.filter(row => row.kind === 'label' && row.status === 'missing');
   if (missing.length === 0) return;
 
   const route = provisioningRoute(config, path);
   const command = route?.command ?? null;
   const authority = route?.authority ?? 'Configure a standalone role with github.update to provision the labels.';
   const next = command
-    ? `Labels missing: ${missing.length}; create with: ${command}`
-    : `Labels missing: ${missing.length}. Configure a standalone role with github.update to provision them.`;
+    ? `Labels missing: ${missing.map(row => row.value).join(', ')}; create with: ${command}`
+    : `Labels missing: ${missing.map(row => row.value).join(', ')}. Configure a standalone role with github.update to provision them.`;
   return {
     json: { labelProvisioning: { status: 'pending', missing: missing.map(row => row.value), command, authority } },
     lines: [next, ...(command ? [authority] : [])],

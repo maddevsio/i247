@@ -1,4 +1,5 @@
-import { run, verbState, data } from '../fixtures/task-verb-fixture.js';
+import { GithubTransient } from '../../src/github/process.js';
+import { run, verbState, data, mergeCalls } from '../fixtures/task-verb-fixture.js';
 import { prStatus } from '../../src/pr/readiness.js';
 import { observePr } from '../../src/pr/observation.js';
 import { renderTask } from '../../src/task/render-task-status.js';
@@ -31,7 +32,9 @@ import { projectTaskStatus } from '../../src/task/status.js';
 import { taskCandidate } from '../../src/task/candidate.js';
 import * as decisions from '../../src/publication/decisions.js';
 
-it('runs the alternative installation from build through inspect to verified delivery', () => {
+vi.mock('node:child_process', () => import('../fixtures/task-verb/process-mock.js'));
+
+it.each(['normal', 'retry'])('runs the alternative installation through verified delivery (%s)', mode => {
   const { f, builder, lead } = alternative();
   expect(() => run('task-assign', { targetRole: 'inspector', targetSession: 'inspector' }, lead)).toThrow('task-impl required');
   run('task-start', {}, builder);
@@ -45,12 +48,35 @@ it('runs the alternative installation from build through inspect to verified del
   const settings = readinessForIssue({ ...f.config.githubReadiness!, installation: f.config, workflow: workflowApi.readWorkflow(f.config, f.config) }, 8);
   expect(taskCandidate(settings, projectTaskStatus(settings, 8), f.config).next).toContain('deliver this exact candidate');
   f.pull.draft = false;
-  run('deliver', { pr: 17 }, lead);
+  f.config.policy.taskReadyLabel = 'team:ready';
+  f.issues.get(8)!.labels = [{ name: 'Team:Ready' }, { name: 'customer' }];
+  if (mode === 'normal') {
+    f.config.githubReadiness!.issueStateLabels = { 'in-progress': { name: 'team:working', color: 'ededed' } };
+    f.issues.get(8)!.labels.push({ name: 'team:working' });
+  }
+  if (mode === 'retry') {
+    f.afterWrite(endpoint => {
+      if (endpoint.endsWith('/labels/Team%3AReady')) throw new GithubTransient('cleanup interrupted');
+    });
+  }
+  const result = run('deliver', { pr: 17 }, lead);
+  if (mode === 'retry') {
+    expect(result).toMatchObject({ refreshError: { target: 'issue', message: 'Delivered issue label removal could not be verified' } });
+    expect(f.state().delivery).toMatchObject({ sha: data.candidateSha });
+    expect(f.issues.get(8)!.state).toBe('closed');
+    f.afterWrite();
+    run('deliver', { pr: 17 }, lead);
+  }
+  expect(f.issues.get(8)!.labels).toEqual([{ name: 'customer' }]);
+  expect(mergeCalls().filter(call => call[1]?.[1] === 'merge')).toHaveLength(1);
   expect(f.pull.merged).toBe(true);
   expect(f.issues.get(8)!.state).toBe('closed');
   expect(f.state().delivery).toMatchObject({ sha: data.candidateSha });
   expect(taskCandidate(settings, projectTaskStatus(settings, 8), f.config).stage).toBe('done');
   expect(prStatus(settings, observePr(settings, 17)).stage).toBe('done');
+  f.issues.get(8)!.state = 'open';
+  expect(() => run('deliver', { pr: 17 }, lead)).toThrow('Issue was reopened');
+  expect(f.issues.get(8)!.state).toBe('open');
 });
 
 it('projects an approved stale-base candidate onto the delivery stage (AC-01)', () => {

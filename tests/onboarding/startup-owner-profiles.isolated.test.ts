@@ -9,6 +9,7 @@ import { registerBinding } from '../../src/config/state/bindings.js';
 import { resolvedRoleProfiles } from '../../src/state/owner-profiles.js';
 import { bootstrapFileMetadata } from '../../src/onboarding/bootstrap-transport.js';
 import { probe } from '../../src/onboarding/process.js';
+import * as labelInventory from '../../src/bootstrap/config-labels.js';
 import { startupFixture, startupProbe } from '../fixtures/onboarding/startup.js';
 
 function fixture(initialized: boolean) {
@@ -30,6 +31,7 @@ function fixture(initialized: boolean) {
 
 it('gates the installed startup command before it offers to launch and rechecks a changed bootstrap profile', async () => {
   const target = fixture(false);
+  const labels = vi.spyOn(labelInventory, 'observedLabelNames').mockReturnValue(new Set());
   const actor = ['--role', 'dispatcher', '--session', 'test-operator'];
   const status = () => target.invoke(['startup', '--ade', 't3']);
   const approval = () => ['state', 'approve-profiles', '--value', JSON.stringify(resolvedRoleProfiles(target.config)),
@@ -65,6 +67,7 @@ it('gates the installed startup command before it offers to launch and rechecks 
     expect(coreStore(target.config).read()?.ownerProfiles?.approval?.assignments.dispatcher.effort).toBe('xhigh');
     expect(http.mock.calls.every(([, options]) => options.method === 'GET')).toBe(true);
   } finally {
+    labels.mockRestore();
     target.remove();
   }
 });

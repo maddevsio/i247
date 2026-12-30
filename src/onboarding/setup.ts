@@ -1,3 +1,5 @@
+import { labelBindings } from '../cli/config-bindings/github-bindings.js';
+import { labelProvisioning } from '../cli/config-bindings/label-provisioning.js';
 import { callerGuidance, hostGuidance } from '../ade/guidance.js';
 import { configCommandFlag } from '../config/source.js';
 import { productDocumentationUrl } from '../config/product-documentation.js';
@@ -22,7 +24,9 @@ export function runSetup({ values, output }: CliContext) {
   const prerequisite = observed.inspection?.diagnosis ?? observed.gitCheck;
   const config = observed.inspection?.config;
   const ownerProfiles = config && profileApprovalPlan(config, readProfileApprovalState(config));
+  const provisioning = setupLabelProvisioning(config, path);
   const steps = [
+    ...(provisioning?.lines ?? []),
     ...(prerequisite ? [`Run ${prerequisite} to diagnose the observation, then rerun ${retry} after resolving the reported issue.`] : []),
     ...guidance.setup,
     'From the target root, observe the GitHub default branch and read the available README, product context and existing build and test commands. Reuse the commands that enforce the project’s quality gate.',
@@ -47,8 +51,13 @@ export function runSetup({ values, output }: CliContext) {
     `After applying the plan, rerun i247 config check${selector} --bindings on the resulting configuration and report verified bindings and outstanding caveats. Then run i247 startup${selector} for readiness. A trial agent launch requires separate authorization.`,
     `After binding the authorized coordinator session and before the first task, provision configured labels with i247 config labels${selector} --role ROLE --session ACTUAL_SESSION. Use the role with github.update and its actual session from the binding report or host. Run from the verified launcher, then recheck the bindings.`,
   ];
-  output({ route: 'setup', config: path, ade: caller.backend, steps, next, localState, checked, ownerProfiles }, () =>
+  output({ route: 'setup', config: path, ade: caller.backend, steps, next, localState, checked, ownerProfiles, ...provisioning?.json }, () =>
     `config: ${path}\nade: ${guidance.observation}\nchecked: ${checked}\n${renderLocalState(localState)}${ownerProfiles ? `Role profiles: ${JSON.stringify(ownerProfiles.assignments)}\n` : ''}${steps.map((line, index) => `${index + 1}. ${line}`).join('\n')}\nnext: ${next}\n`);
+}
+
+function setupLabelProvisioning(config: NonNullable<ReturnType<typeof inspectOnboarding>['inspection']>['config'], path: string) {
+  if (!config?.githubReadiness) return;
+  return labelProvisioning(config, path, labelBindings(config.githubReadiness.repository, config));
 }
 
 function candidateWorkflowGuidance() {

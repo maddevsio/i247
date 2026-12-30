@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { stringify } from 'yaml';
 import { join } from 'node:path';
@@ -8,8 +8,10 @@ import { runCli } from '../../src/cli/cli.js';
 import { temporaryDirectory } from '../fixtures/temp-directory.js';
 import * as processes from '../../src/onboarding/process.js';
 import * as runtime from '../../src/runtime/loaded-runtime.js';
+import * as labelInventory from '../../src/bootstrap/config-labels.js';
 import { startupFixture } from '../fixtures/onboarding/startup.js';
 
+beforeEach(() => { vi.spyOn(labelInventory, 'observedLabelNames').mockReturnValue(new Set()); });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 const helloPlan = z.object({ next: z.string(), steps: z.array(z.string()) });

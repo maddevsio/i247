@@ -18,7 +18,7 @@ export const fixtureFile = fixtureConfigFile({ taskStartReceipt: true });
 
 afterAll(fixtureFile.remove);
 
-vi.mock('node:child_process', () => ({ execFileSync: vi.fn(), spawnSync: vi.fn() }));
+vi.mock('node:child_process', () => import('./task-verb/process-mock.js'));
 
 export function run(command: string, fields = {}, actor = actors.implementer) {
   return runTaskVerb(verbState.f.config, actor, { command, projectId: 'example', issue: 8, ...fields });

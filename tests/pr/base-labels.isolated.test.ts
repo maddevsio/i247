@@ -66,9 +66,29 @@ it('requires a same-repository Issue linked to the published PR', () => {
 });
 it('skips drift-free writes and disabled configuration', () => {
   const { data, requests, refresh, config } = fixture(1);
+  data.repository.label = null as never;
   data.repository.pullRequests.nodes[0].labels.nodes = [{ id: 'update', name: 'state:needs-update' }];
   refresh(); expect(requests).toHaveLength(1);
   delete config.stateLabels; refresh(); expect(requests).toHaveLength(1);
+});
+it('defers only eligible additions when the configured label is missing and refreshes them after provisioning', () => {
+  const { data, requests, refresh } = fixture(3);
+  const [otherBase, labelled, eligible] = data.repository.pullRequests.nodes;
+  const provisioned = data.repository.label;
+  data.repository.label = null as never;
+  otherBase.baseRefName = 'release';
+  labelled.labels.nodes = [{ id: 'update', name: 'state:needs-update' }];
+  eligible.baseRefName = 'release';
+  refresh();
+  expect(requests).toHaveLength(1);
+  eligible.baseRefName = 'main';
+  expect(refresh).toThrow('Missing configured label state:needs-update');
+  expect(requests).toHaveLength(2);
+  data.repository.label = provisioned;
+  refresh();
+  expect(requests).toHaveLength(4);
+  expect(requests[3].query).toContain('add22:addLabelsToLabelable');
+  expect(requests[3].query).not.toMatch(/(?:add|remove)2[01]:/);
 });
 it('refuses truncated PR or label connections and missing label IDs before mutation', () => {
   const { data, requests, refresh } = fixture(1);
