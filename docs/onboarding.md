@@ -408,7 +408,7 @@ captured host calls in the indicated case.
 
 | Scenario | Observed result | Timer writes |
 | --- | --- | --- |
-| Fresh T3 and Orca drafts with incomplete binding evidence | The selected branch is confirmed despite nonzero bindings exit. T3 also confirms the coordinator while the exact supervisor account is signed out. | None |
+| Fresh T3 and Orca drafts with incomplete binding evidence | The selected branch is confirmed despite nonzero bindings exit. The same draft continues through setup, diagnostics, isolated state initialization and explicit profile approval. T3 identifies the signed-out supervisor and still projects the coordinator’s delegate. Orca retains the disabled Kimi timer awaiting effort confirmation and reuses the coordinator’s verified untimed chat. | 0 timer writes for either role. Orca records one coordinator binding and zero supervisor bindings. |
 | T3 Claude alias and missing supervisor effort | The same `team-a` instance supplies quota, launch settings and schedule readback. The coordinator timer is created and verified after a lost response. Supervisor recovers on its original thread after effort confirmation. | Coordinator 1 create. Supervisor 0. Both 0 on replay and under STOP. |
 | T3 Codex delegate with the default service tier | The launch target uses `reasoningEffort` and `serviceTier`. The task-scoped receipt retains the exact parent after reopening state. | None |
 | Orca Kimi with delayed effort and Claude peer | The Kimi timer remains disabled. Claude binds while Kimi awaits evidence, and Kimi later binds to its original timer and session. | 0 create, edit or enable during inspection and binding. |
