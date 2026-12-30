@@ -531,7 +531,9 @@ stderr and continues. Missing or unrecognized versions also proceed to the
 runtime checks. Use **Open in → Chat** and **Reuse session** on the same
 disabled automation, then read back both settings before
 the discovery run. The automation starts its own chat. After binding, verify
-two working-prompt turns in the same chat, including a natural run. The
+two working-prompt turns with distinct run IDs on the same automation and
+native chat, including a natural tick. Recheck the same IDs after startup
+restarts. The
 managed native apply path above continues to target an exact existing bot chat.
 
 ### Calendar schedules

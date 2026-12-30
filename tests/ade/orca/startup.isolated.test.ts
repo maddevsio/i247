@@ -46,18 +46,27 @@ it('guides ordinary and timed standalones in one YAML without writing to the hos
     orcaPlan: { caller: { backend: 'orca' }, roles: [
       { role, workspaceId: workspace, action: 'launch', next: asymmetric.stringContaining('automations create') },
       { role: peer, workspaceId: workspace, action: 'launch', prompt: asymmetric.stringContaining(`You are ${peer}`) },
-    ], delegates: [{ role: 'reviewer', parent: role }] },
+    ], delegates: [{ role: 'reviewer', parent: role, profileEvidence: 'unknown' }] },
   });
   expect(result.orcaPlan?.roles[1].next).not.toContain('automations create');
   const hostCalls = vi.mocked(probe).mock.calls.filter(([command]) => command === orca).map(([, args]) => args);
   expect(hostCalls).toEqual([
     ['status', '--environment', 'local', '--json'], ['agent', 'send', '--environment', 'local', '--help'],
     ['status', '--environment', 'local', '--json'], ['worktree', 'list', '--environment', 'local', '--json'],
-    ['automations', 'list', '--environment', 'local', '--json'], ['worktree', 'list', '--environment', 'local', '--json'],
+    ['automations', 'list', '--environment', 'local', '--json'], ['automations', 'create', '--environment', 'local', '--help'], ['worktree', 'list', '--environment', 'local', '--json'],
     ['agent', 'list', '--worktree', `id:${workspace}`, '--environment', 'local', '--json'],
     ['agent', 'launch', '--environment', 'local', '--help'],
     ['agent', 'models', '--agent', profile.provider, '--worktree', `id:${workspace}`, '--environment', 'local', '--json'],
   ]);
+});
+
+it.each([undefined, '--workspace Existing workspace'])('uses UI guidance when create flags are unverified (%s)', async help => {
+  configure('ade');
+  host.createHelp = help;
+  const result = await startup('--ade', 'orca');
+  expect(result.next).toContain('create one disabled, non-bot automation');
+  expect(result.next).toContain('use the Orca UI if it offers this operation');
+  expect(result.next).not.toContain('automations create --environment');
 });
 
 it('guides ordinary startup with no schedules and refuses missing or ambiguous workspace observations', async () => {

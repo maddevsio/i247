@@ -56,3 +56,11 @@ export function deliveryWorkflowFixture(): NonNullable<FactoryConfig['workflow']
     },
   };
 }
+
+export const orcaProfileModels = {
+  claude: 'claude-fable-5-2',
+  kimi: 'kimi-code/k3',
+  gemini: 'gemini-4-hydrogen',
+  codex: 'gpt-6.2-sol',
+  'fixture-agent': 'fixture-model',
+};

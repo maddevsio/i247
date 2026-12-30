@@ -3,7 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { expect, it, vi } from 'vitest';
 import { coreStore } from '../../../src/config/state/core-store.js';
 import {
-  chatProfile, completeRun, configure, fixture, host, invoke, profile, role, session, startup, timerId, updateStartupConfig, workspace,
+  chatProfile, completeRun, configure, discoveryPrompt, fixture, host, invoke, profile, recordDiscovery, role, session, startup, timerId, updateStartupConfig, workspace,
 } from '../../fixtures/onboarding/startup-native.js';
 
 const desired = { model: profile.model, effort: profile.effort, serviceTier: profile.options.serviceTier };
@@ -14,8 +14,9 @@ const catalog = { agent: 'codex', listedModelIds: [desired.model], models: [{
 const flags = ['--ade', 'orca'];
 const cliArgs = ['--environment', 'local', '--json'];
 
-function timed() {
+async function timed() {
   configure('ade');
+  recordDiscovery(discoveryPrompt((await startup(...flags)).next));
   const installation = coreStore(fixture.config).read()!.installation.id;
   host.timers = [{ id: timerId, name: 'i247:' + installation + ':' + role }];
   host.runs = [completeRun('manual')];
@@ -33,10 +34,15 @@ function commands(next: string) {
 const envelope = (result: unknown) => ({ ok: true, _meta: { runtimeId: 'local-runtime' }, result });
 
 function mockCli(plan: Awaited<ReturnType<typeof startup>>, runtime: object) {
+  const profileReadback = { accepted: true };
   const chat = { ...host.chatRead!, places: [{ kind: 'chat', hostId: 'local', agent: 'codex', worktreeId: workspace, state: 'done' }] };
   const publicCatalog = envelope({ agent: catalog.agent, models: catalog.models });
   const execFileSync = vi.fn((file: string, args: string[]) => {
-    if (file === 'bash') return JSON.stringify(plan);
+    if (file === 'bash') {
+      const orcaPlan = plan.orcaPlan!;
+      const action = profileReadback.accepted ? 'bind' : 'reconcile';
+      return JSON.stringify({ ...plan, orcaPlan: { ...orcaPlan, roles: orcaPlan.roles.map(row => ({ ...row, action })) } });
+    }
     expect(args.slice(-3)).toEqual(cliArgs);
     if (args[0] === 'agent' && args[1] === 'models') {
       expect(args).toEqual(['agent', 'models', '--agent', 'codex', '--worktree', 'id:' + workspace, ...cliArgs]);
@@ -49,7 +55,7 @@ function mockCli(plan: Awaited<ReturnType<typeof startup>>, runtime: object) {
     };
     return JSON.stringify(envelope(byCommand[args[0]]));
   });
-  return { chat, execFileSync, publicCatalog };
+  return { chat, execFileSync, publicCatalog, profileReadback };
 }
 
 function controlled(plan: Awaited<ReturnType<typeof startup>>, options = prior) {
@@ -60,7 +66,7 @@ function controlled(plan: Awaited<ReturnType<typeof startup>>, options = prior) 
       lease: { runtimeKind: 'native', runtimeFence: 14 }, options: { ...options } },
     missingClient: false, missingOptions: false, rpcRuntimeId: 'local-runtime', refusal: '', skipPersistence: '', options: catalog as object,
   };
-  const { chat, execFileSync, publicCatalog } = mockCli(plan, state.runtime);
+  const { chat, execFileSync, publicCatalog, profileReadback } = mockCli(plan, state.runtime);
   const update = vi.fn(({ key, value }: { key: keyof typeof desired; value: string }) => {
     if (key === state.refusal) return { ok: false };
     if (key !== state.skipPersistence) state.record.options[key] = value;
@@ -75,7 +81,7 @@ function controlled(plan: Awaited<ReturnType<typeof startup>>, options = prior) 
     if (method === 'agentSession.options' && state.missingOptions) {
       throw Object.assign(new Error('method missing'), { code: 'method_not_found' });
     }
-    return envelope(method === 'agentSession.options' ? state.options : { owner: 'native', phase: 'idle' });
+    return envelope(method === 'agentSession.options' ? { current: { ...state.record.options, confirmed: Object.keys(state.record.options) }, ...state.options } : { owner: 'native', phase: 'idle' });
   });
   const modules = {
     'node:child_process': { execFileSync },
@@ -105,11 +111,11 @@ function controlled(plan: Awaited<ReturnType<typeof startup>>, options = prior) 
   const execute = () => runInNewContext(script, {
     process: proc, console: { log, error, warn }, require: load,
   }) as Promise<void>;
-  return { state, chat, call, update, log, error, warn, proc, execute, execFileSync, publicCatalog };
+  return { state, chat, call, update, log, error, warn, proc, execute, execFileSync, publicCatalog, profileReadback };
 }
 
 it.each(['1.4.311', '1.4.312', '1.4.316', undefined, 'dev'])('repairs the chat profile with version %s', async version => {
-  timed();
+  await timed();
   const h = controlled(await startup(...flags));
   h.state.runtime.appVersion = version;
   await h.execute();
@@ -122,7 +128,7 @@ it.each(['1.4.311', '1.4.312', '1.4.316', undefined, 'dev'])('repairs the chat p
 });
 
 it.each([undefined, 'default'])('repairs effort at normal Speed with configured Speed %s', async serviceTier => {
-  timed();
+  await timed();
   updateStartupConfig(config => {
     config.profiles.worker = { provider: profile.provider, model: profile.model, effort: 'medium',
       ...(serviceTier && { options: { serviceTier } }) };
@@ -154,7 +160,7 @@ it('launches an ordinary native chat with catalog model and effort even when YAM
   const standard = { ...desired, serviceTier: 'standard' };
   chatProfile(standard);
   const h = controlled(await startup(...flags), standard);
-  h.state.options = { models: [{ id: desired.model }], current: standard };
+  h.state.options = { models: catalog.models };
   await h.execute();
   expect(h.update.mock.calls.map(([params]) => params.key)).toEqual(['serviceTier']);
   expect(h.log).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ sessionId: session, provider: 'codex', ...desired }));
@@ -173,7 +179,7 @@ it('launches an ordinary native chat with catalog model and effort even when YAM
 });
 
 it.each([false, true])('repairs the disabled timer chat from stored values (sparse catalog: %s)', async sparse => {
-  timed();
+  await timed();
   host.runs = [{ ...completeRun('manual'), options: desired }];
   const plan = await startup(...flags);
   expect(plan.next).toContain('Keep automation ' + timerId + ' disabled');
@@ -190,7 +196,7 @@ it.each([false, true])('repairs the disabled timer chat from stored values (spar
     },
   }]));
   expect(h.log).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ sessionId: session, provider: 'codex', ...desired }));
-  expect(h.execFileSync.mock.calls.filter(([, args]) => args[1] === 'models')).toHaveLength(Number(sparse));
+  expect(h.execFileSync.mock.calls.some(([, args]) => args[1] === 'models')).toBe(sparse);
   expect(host.readback.enabled).toBe(false);
   expect((await startup(...flags)).next).toContain('Persist the configured profile');
   chatProfile(h.state.record.options);
@@ -200,7 +206,6 @@ it.each([false, true])('repairs the disabled timer chat from stored values (spar
 function expectRefused(h: ReturnType<typeof controlled>, reason: string) {
   expect(h.error).toHaveBeenCalledWith(expect.stringContaining(reason));
   expect(h.error).toHaveBeenCalledWith(expect.stringMatching(/Preserve the YAML.*Keep the timer disabled/));
-  expect(h.error).not.toHaveBeenCalledWith(expect.stringContaining('native settings'));
   expect(h.log).not.toHaveBeenCalled();
   expect(h.proc.exitCode).toBe(1);
 }
@@ -229,18 +234,19 @@ it.each([
   }, 'workspace catalog did not confirm provider codex'],
   ['missing workspace model', h => {
     h.state.options = { ...catalog, listedModelIds: [] };
-    h.publicCatalog.result = { agent: 'codex', models: [] };
-  }, 'support for model'],
+  }, 'model evidence conflicts'],
   ['missing effort capability', h => {
+    h.state.record.options.model = desired.model;
     h.state.options = { ...catalog, models: [{ ...catalog.models[0], efforts: [] }] };
     h.publicCatalog.result = { agent: 'codex', models: [{ id: desired.model }] };
-  }, 'support for effort'],
+  }, 'Effective effort is pending confirmation'],
   ['missing Speed capability', h => {
+    Object.assign(h.state.record.options, { model: desired.model, effort: desired.effort });
     h.state.options = { ...catalog, models: [{ ...catalog.models[0], serviceTiers: [] }] };
     h.publicCatalog.result = { agent: 'codex', models: [{ ...catalog.models[0], serviceTiers: [] }] };
-  }, 'support for Speed priority'],
+  }, 'Effective serviceTier is pending confirmation'],
 ] satisfies [string, (h: ReturnType<typeof controlled>) => void, string][])('refuses %s before a write', async (_name, change, reason) => {
-  timed();
+  await timed();
   const h = controlled(await startup(...flags));
   change(h);
   await h.execute();
@@ -248,8 +254,34 @@ it.each([
   expect(h.update).not.toHaveBeenCalled();
 });
 
+it('sets the advertised model before effort becomes available in the disabled chat', async () => {
+  await timed();
+  const h = controlled(await startup(...flags), { ...prior, serviceTier: desired.serviceTier });
+  h.state.options = { ...catalog, models: [{ id: desired.model }] };
+  h.publicCatalog.ok = false;
+  await h.execute();
+  expectRefused(h, 'Effective effort is pending confirmation');
+  expect(h.call.mock.calls.map(([method]) => method)).toEqual([
+    'agentSession.options', 'agentSession.handoffStatus', 'agentSession.setOption', 'agentSession.options',
+  ]);
+  expect(host.readback.enabled).toBe(false);
+  h.state.options = { models: catalog.models, current: { ...desired, effort: prior.effort, confirmed: ['model'] } };
+  await h.execute();
+  expectRefused(h, 'Effective effort is pending confirmation');
+  expect(h.update.mock.calls.map(([params]) => params.key)).toEqual(['model', 'effort']);
+  await h.execute();
+  h.state.options = { models: catalog.models, current: { ...desired, confirmed: ['model', 'effort', 'serviceTier'] } };
+  h.profileReadback.accepted = false;
+  await h.execute();
+  expectRefused(h, 'Startup has not verified the effective profile');
+  h.profileReadback.accepted = true;
+  await h.execute();
+  expect(h.update).toHaveBeenCalledTimes(2);
+  expect(h.log).toHaveBeenCalledOnce();
+});
+
 it('refuses a stale displayed plan when a peer holds the chat only as a recorded session', async () => {
-  timed();
+  await timed();
   const plan = await startup(...flags);
   const rows = plan.orcaPlan!.roles;
   const h = controlled(plan);
@@ -260,7 +292,7 @@ it('refuses a stale displayed plan when a peer holds the chat only as a recorded
 });
 
 it('stops on refusal and missing stored readback and resumes from persisted differences', async () => {
-  timed();
+  await timed();
   const h = controlled(await startup(...flags));
   h.state.refusal = 'effort';
   await h.execute();
@@ -279,5 +311,5 @@ it('stops on refusal and missing stored readback and resumes from persisted diff
   expect(h.update.mock.calls.map(([params]) => params.key)).toEqual(['serviceTier']);
   expect(h.log).toHaveBeenCalledOnce();
   host.readback.enabled = true;
-  expect((await startup(...flags)).next).toContain('Disable automation');
+  expect((await startup(...flags)).next).toContain('disabled automation');
 });

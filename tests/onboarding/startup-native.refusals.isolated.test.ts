@@ -1,4 +1,4 @@
-import { caller, chatProfile, completeRun, configure, invoke, fixture, host, profile, role, session, startup, timerId, updateStartupConfig, workspace } from '../fixtures/onboarding/startup-native.js';
+import { caller, chatProfile, completeRun, configure, discoveryPrompt, invoke, fixture, host, profile, recordDiscovery, role, session, startup, timerId, updateStartupConfig, workspace } from '../fixtures/onboarding/startup-native.js';
 import { expect, it } from 'vitest';
 import type { FactoryConfig } from '../../src/config/config.js';
 import { loadConfig } from '../../src/config/file.js';
@@ -18,6 +18,7 @@ it('holds a portable timer on missing or contradictory host readback', async () 
   host.automationIndexAvailable = false;
   expect((await startup()).next).toContain('complete Orca automation inventory');
   host.automationIndexAvailable = true;
+  recordDiscovery(discoveryPrompt((await startup()).next));
   const name = `i247:${coreStore(fixture.config).read()!.installation.id}:${role}`;
   host.timers = [{ id: timerId, name }, { id: 'duplicate', name }];
   expect((await startup()).next).toContain('reconcile the existing workspace automation identity');
@@ -101,11 +102,11 @@ it('refuses an Orca apply without exact chat readback and rejects admission with
     .rejects.toThrow('readback is incomplete');
 });
 
-it('surfaces unsupported role providers before offering a timer creation step', async () => {
+it('passes an arbitrary provider ID as a separate timer creation argument', async () => {
   configure('ade');
   updateStartupConfig(config => { config.profiles.worker.provider = 'opencode'; });
   caller('orca');
-  expect((await startup()).next).toContain('dispatcher uses opencode');
+  expect((await startup()).next).toContain("'--provider' 'opencode'");
 });
 
 it('preserves a configured absence of schedules when the global override is explicit', async () => {

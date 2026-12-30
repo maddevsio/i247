@@ -38,8 +38,14 @@ async function main() {
   const orca = new RuntimeClient(undefined, 15000, null, null);
 
   async function call(method, params) {
-    const response = await orca.call(method, params);
-    check(response.ok, 'Orca refused ' + method + '.');
+    const response = await orca.call(method, params, { requestSelection: {
+      paramsForStatus: current => {
+        check(current.runtimeId === runtimeId, 'Orca changed before the native request.');
+        return params;
+      },
+    } });
+    const action = method === 'automation.update' ? 'workspace Chat + Reuse (automation.update)' : method;
+    check(response.ok, 'Orca refused ' + action + '.');
     check(response._meta?.runtimeId === runtimeId,
       'The bundled client did not reach the verified Orca runtime.');
     return response.result;
@@ -74,6 +80,6 @@ main().catch(error => {
   console.error(error.message + ' Before editing, confirm the exact existing Workspace Automation, its workspace, ownership and disabled state.'
     + ' If any check is unverified or disagrees, inspect and reconcile it before editing.'
     + ' Once confirmed, use Open in → Chat and Reuse session if available, preserve the YAML, keep the automation disabled,'
-    + ' and verify both saved settings before rerunning startup.');
+    + ' and verify both saved settings before rerunning startup. An ordinary native chat remains available if its effective profile can be verified.');
   process.exitCode = 1;
 });`;

@@ -265,8 +265,8 @@ it('checks a draft from a verified Orca chat before bootstrap', async () => {
     expect(parsed.profiles[parsed.roles[role].profile].provider).toBe('claude');
   }
   const report = await check(orcaDraft, 'text');
-  expect(report).toContain('supervisor uses claude. Unsupported route: the Orca Workspace Automation Chat + Reuse timer');
-  expect(report).toContain('coordinator uses claude. Unsupported route: the Orca Workspace Automation Chat + Reuse timer');
+  expect(report).toContain('roles.supervisor.profile (supervisor): unknown · profile_unverified');
+  expect(report).toContain('roles.coordinator.profile (coordinator): unknown · profile_unverified');
   expect(process.exitCode).toBe(2);
 
   process.exitCode = 0;

@@ -1,10 +1,11 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 
-export function verifyPackagedStartup(execute, binary, target, fakeBin) {
+export async function verifyPackagedStartup(execute, binary, target) {
   const help = execute(binary, ['startup', '--help'], target);
   const schema = execute(binary, ['startup', '--schema'], target);
   for (const surface of [help, schema]) {
@@ -15,10 +16,12 @@ export function verifyPackagedStartup(execute, binary, target, fakeBin) {
   const workspace = join(target, 'startup-workspace');
   const config = join(workspace, 'i247.yaml');
   const trace = join(workspace, 'host.log');
-  const host = join(fakeBin, 'orca-ide');
+  const desktop = join(workspace, 'desktop');
+  const host = join(desktop, 'resources', 'bin', 'orca-ide');
   mkdirSync(workspace);
   execute('git', ['init', '-q'], workspace);
   writeFileSync(join(workspace, '.gitignore'), '/state/\n');
+  mkdirSync(dirname(host), { recursive: true });
   writeFileSync(host, orcaFixture, { mode: 0o755 });
   const env = { ORCA_USER_DATA_PATH: workspace, ORCA_CLI_COMMAND: host, ORCA_AGENT_SESSION_ID: '', ORCA_TERMINAL_HANDLE: '',
     T3CODE_THREAD_ID: '', I247_SMOKE_ORCA_TRACE: trace, I247_SMOKE_ORCA_WORKSPACE: workspace };
@@ -55,31 +58,61 @@ export function verifyPackagedStartup(execute, binary, target, fakeBin) {
     throw new Error(`Packaged startup did not guide both roles: ${JSON.stringify(report)}`);
   }
   const calls = readFileSync(trace, 'utf8').trim().split('\n');
-  if (calls.join('|') !== 'status --environment|worktree list|agent list|agent launch --help|agent models|worktree list|automations list') {
+  if (calls.join('|') !== 'status --environment|worktree list|agent list|agent launch --help|agent models|worktree list|automations list|automations create --help') {
     throw new Error(`Packaged startup host calls differ: ${calls.join(', ')}`);
   }
-  verifyPackagedProfile(execute, binary, args, workspace, { ...env, I247_SMOKE_ORCA_INSTALLATION: installation });
+  const discovery = timed.next.match(/'--prompt' '(.+)'. Rerun/)?.[1].replaceAll(String.raw`'\''`, "'");
+  if (!discovery?.startsWith('You are the coordinator role.')) throw new Error('Packaged timer discovery prompt missing');
+  // The Linux probe discovers the native bundle beside the runtime executable.
+  const desktopExecutable = join(desktop, 'node');
+  copyFileSync(process.execPath, desktopExecutable);
+  const client = join(desktop, 'resources', 'app.asar.unpacked/out/cli/runtime/client.js');
+  mkdirSync(dirname(client), { recursive: true });
+  writeFileSync(client, runtimeClientFixture);
+  const runtime = spawn(desktopExecutable, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  try {
+    await once(runtime, 'spawn', { signal: AbortSignal.timeout(5000) });
+    if (process.platform === 'linux' && realpathSync('/proc/' + runtime.pid + '/exe') !== desktopExecutable) {
+      throw new Error('Controlled Orca runtime executable differs from its fixture bundle');
+    }
+    verifyPackagedProfile(execute, binary, args, workspace, { ...env, I247_SMOKE_ORCA_INSTALLATION: installation,
+      I247_SMOKE_ORCA_PID: String(runtime.pid), I247_SMOKE_ORCA_DISCOVERY: JSON.stringify(discovery),
+      I247_SMOKE_ORCA_TRANSCRIPT: JSON.stringify({ kind: 'chat', orcaSessionId: 'timed-chat', entries: [{ role: 'user', text: discovery }] }),
+    }, profile);
+  } finally { runtime.kill(); }
 }
 
-function verifyPackagedProfile(execute, binary, args, workspace, env) {
+function verifyPackagedProfile(execute, binary, args, workspace, env, profile) {
+  const desired = { model: profile.model, effort: profile.effort, ...profile.options };
+  const confirmed = { ...env, I247_SMOKE_ORCA_OPTIONS: JSON.stringify({ current: { ...desired, confirmed: Object.keys(desired) } }) };
   const db = new DatabaseSync(join(workspace, 'agent-session-domain.db'));
   try {
     db.exec('CREATE TABLE agent_session_records (session_id TEXT PRIMARY KEY, record_json TEXT)');
     const put = db.prepare('INSERT OR REPLACE INTO agent_session_records VALUES (?, ?)');
     const save = options => put.run('timed-chat', JSON.stringify({ sessionId: 'timed-chat', provider: 'codex', location: { workspaceId: 'fixture' }, options }));
-    const inspect = () => JSON.parse(execute(binary, args, workspace, env)).orcaPlan.roles[1];
+    const inspect = options => JSON.parse(execute(binary, args, workspace, options)).orcaPlan.roles[1];
     save({ model: 'gpt-6.1-sol', effort: 'medium', serviceTier: 'standard' });
-    const repair = inspect();
+    const unconfirmed = { ...env, I247_SMOKE_ORCA_OPTIONS: JSON.stringify({ current: { ...desired, confirmed: ['model'] } }) };
+    const repair = inspect(unconfirmed);
     if (repair.binding || repair.session?.sessionId !== 'timed-chat' || repair.automationId !== 'timed-automation'
       || !repair.next.includes("<<'NODE' && ") || !repair.next.includes('Keep automation timed-automation disabled')) {
       throw new Error('Packaged timed role did not provide executable repair on its exact chat: ' + JSON.stringify(repair));
     }
-    save({ model: 'gpt-6.2-sol', effort: 'low', serviceTier: 'priority' });
-    if (inspect().action !== 'bind') throw new Error('Packaged startup did not proceed after stored profile parity');
+    save(desired);
+    if (inspect(unconfirmed).action === 'bind') throw new Error('Packaged startup bound a chat with unconfirmed options');
+    const verified = inspect(confirmed);
+    const trace = readFileSync(env.I247_SMOKE_ORCA_TRACE, 'utf8').trim().split('\n');
+    if (verified.action !== 'bind') {
+      throw new Error('Packaged startup did not proceed after effective profile confirmation: '
+        + JSON.stringify({ role: verified, trace: trace.slice(-12) }));
+    }
+    if (!trace.includes('agentSession.options timed-chat')) {
+      throw new Error('Packaged startup did not read options for the exact Orca chat');
+    }
   } finally {
     db.close();
   }
-  verifyPackagedPrecheck(execute, binary, args[2], workspace, env);
+  verifyPackagedPrecheck(execute, binary, args[2], workspace, confirmed);
 }
 
 function verifyPackagedPrecheck(execute, binary, config, workspace, env) {
@@ -137,7 +170,7 @@ console.log(coreStore(config).read().installation.id);
 const orcaFixture = `#!/bin/sh
 set -eu
 case "$1 $2" in
-  "status --environment") result='{"runtime":{"state":"ready","reachable":true}}' ;;
+  "status --environment") result='{"app":{"running":true,"pid":'"\${I247_SMOKE_ORCA_PID:-0}"'}, "runtime":{"state":"ready","reachable":true,"runtimeId":"fixture-runtime"}}' ;;
   "worktree list") result='{"truncated":false,"worktrees":[{"id":"fixture","path":"'$I247_SMOKE_ORCA_WORKSPACE'","hostId":"local","isArchived":false,"isBare":false}]}' ;;
   "agent list") result='{"truncated":false,"agents":[]}' ;;
   "agent launch")
@@ -150,17 +183,42 @@ case "$1 $2" in
     done
     exit 1 ;;
   "agent models") result='{"agent":"codex","models":[{"id":"gpt-6.2-sol","efforts":[{"value":"low"}]}]}' ;;
+  "agent read") result=$I247_SMOKE_ORCA_TRANSCRIPT ;;
   "agent show") result='{"kind":"chat","orcaSessionId":"timed-chat","places":[{"kind":"chat","hostId":"local","agent":"codex","worktreeId":"fixture"}]}' ;;
+  "automations create")
+    if [ "$3" = "--environment" ] && [ "$4" = "local" ] && [ "$5" = "--help" ]; then
+      printf 'automations create --help\\n' >> "$I247_SMOKE_ORCA_TRACE"
+      printf '%s\\n' '--name <name>' '--prompt <text>' '--provider <agent>' '--workspace <id>' \
+        '--workspace-mode <mode>' '--disabled ' '--reuse-session ' '--trigger <schedule>' '--timezone <zone>'
+      exit 0
+    fi
+    exit 1 ;;
   "automations list")
     if [ -n "\${I247_SMOKE_ORCA_INSTALLATION:-}" ]; then
       result='{"automations":[{"id":"timed-automation","name":"i247:'"$I247_SMOKE_ORCA_INSTALLATION"':coordinator"}]}'
     else result='{"automations":[]}'; fi ;;
   "automations show")
     if [ -n "\${I247_SMOKE_ORCA_READBACK:-}" ]; then result=$(cat "$I247_SMOKE_ORCA_READBACK")
-    else result='{"automation":{"id":"timed-automation","workspaceId":"fixture","workspaceMode":"existing","agentId":"codex","surface":"chat","reuseSession":true,"enabled":false,"rrule":"*/5 * * * *","timezone":"UTC","prompt":"Discovery"}}'; fi ;;
-  "automations runs") result='{"runs":[{"id":"manual","automationId":"timed-automation","status":"completed","trigger":"manual","chatSessionId":"timed-chat","sessionKind":"chat"}]}' ;;
+    else result='{"automation":{"id":"timed-automation","workspaceId":"fixture","workspaceMode":"existing","agentId":"codex","surface":"chat","reuseSession":true,"enabled":false,"rrule":"*/5 * * * *","timezone":"UTC","prompt":'"$I247_SMOKE_ORCA_DISCOVERY"'}}'; fi ;;
+  "automations runs") result='{"runs":[{"id":"manual","automationId":"timed-automation","status":"completed","trigger":"manual","chatSessionId":"timed-chat","sessionKind":"chat","workspaceId":"fixture"}]}' ;;
   *) exit 1 ;;
 esac
 printf '%s %s\\n' "$1" "$2" >> "$I247_SMOKE_ORCA_TRACE"
 printf '{"ok":true,"result":%s}\\n' "$result"
+`;
+
+
+const runtimeClientFixture = `
+const { appendFileSync } = require('node:fs');
+module.exports.RuntimeClient = class {
+  async call(method, params, options) {
+    const runtimeId = 'fixture-runtime';
+    const selected = options.requestSelection.paramsForStatus({ runtimeId });
+    if (method !== 'agentSession.options' || params.sessionId !== 'timed-chat' || selected !== params) {
+      throw new Error('Unexpected smoke runtime read or mutation');
+    }
+    appendFileSync(process.env.I247_SMOKE_ORCA_TRACE, method + ' ' + params.sessionId + '\\n');
+    return { ok: true, _meta: { runtimeId }, result: JSON.parse(process.env.I247_SMOKE_ORCA_OPTIONS) };
+  }
+};
 `;

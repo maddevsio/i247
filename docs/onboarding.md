@@ -304,15 +304,34 @@ Orca chat. Use `--ade orca` when explicitly planning from another caller.
 The selected YAML supplies role topology, profiles and schedules. Startup
 reads local workspaces, chats and installation bindings. Follow its guidance
 to open or verify an ordinary Chat for each role without an enabled portable
-work prompt. Keep the same config and explicit ADE when retrying.
+work prompt. Orca evaluates the configured provider against the host's chat
+and model capabilities. If launch-time model selection is unavailable, inspect
+the effective options of an existing native chat in the project workspace.
+A model choice in the catalog is separate from the chat's confirmed selection.
+Keep the same config and explicit ADE when retrying.
 
 An enabled `backend: ade` prompt uses a Workspace Automation in Orca.
 Start with a disabled automation and the discovery prompt. Verify **Open in
 → Chat** and **Reuse session** on the saved automation before using **Run
 now**. Inspect the same automation and run history if the result is lost.
-Startup verifies the exact reuse chat and its profile before offering the
-standalone `state bind` command. Follow the printed first-turn and counterpart
-handoffs before installing the YAML prompt and enabling the verified timer.
+Check that the completed run names the automation, workspace and native chat.
+Startup verifies that chat's confirmed model and settings before offering
+`state bind`. Keep the timer disabled while a setting is pending. Where
+startup offers the fenced repair, follow it one setting at a time. Use an
+authorized harmless discovery check on the same disabled timer if Orca needs
+a turn to confirm the setting. Verify the discovery prompt before Run now.
+Run now bypasses the scheduled STOP precheck.
+
+Follow the first-turn and counterpart handoffs, install the YAML prompt and
+STOP precheck, then record the disabled timer with `schedule apply`. Enable the
+same timer with owner authorization after readback. Check that a natural tick
+has a distinct completed run ID and the same automation and chat IDs. After
+restart, rerun startup to verify reuse of those IDs.
+
+If the host refuses Chat + Reuse, keep that route disabled and continue setup
+for other roles. A verified untimed chat can receive agent messages. A running
+flow sensor can also wake the coordinator for covered events. Periodic role
+passes require a verified timer.
 
 Configured i247 digests keep their i247 route. Explicit Orca bot timers use
 `schedule apply` with the verified bot chat binding. Use

@@ -1,8 +1,8 @@
 import type { inspectOrcaStartup } from './startup-observation.js';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
+import { compareField, compareSettings, encodeSettings } from '../profile.js';
 import { loadSqlite } from '../../runtime/sqlite.js';
 
 const record = z.object({
@@ -42,17 +42,33 @@ export function effectiveOrcaOptions(options: Record<string, unknown> = {}) {
 
 type Profile = { provider: string; model: string; effort?: string; options?: Record<string, unknown> };
 
-export function matchesOrcaProfile(observed: Profile | undefined, configured: Profile) {
-  if (!observed) return false;
-  const { options: saved, ...actual } = observed;
-  const { options: desired, ...expected } = configured;
-  return isDeepStrictEqual(actual, expected)
-    && isDeepStrictEqual(effectiveOrcaOptions(saved), effectiveOrcaOptions(desired));
+function matchesOrcaProfile(observed: Profile | undefined, configured: Profile, live: ReturnType<ReturnType<typeof inspectOrcaStartup>['chatOptions']>) {
+  const source = 'Orca native chat options';
+  const current = live?.current;
+  const confirmed = (key: string) => current?.confirmed?.includes(key) ? current[key] : undefined;
+  const model = confirmed('model');
+  if (compareField('model', configured.model, model, source).verdict !== 'verified') return false;
+  if (observed && (observed.provider !== configured.provider || observed.model !== model)) return false;
+  const options = effectiveOrcaOptions(configured.options);
+  if (!Object.hasOwn(options, 'serviceTier') && effectiveOrcaOptions({ serviceTier: confirmed('serviceTier') }).serviceTier !== undefined) return false;
+  const expected = encodeSettings({ ...configured, selector: configured.provider, options },
+    { rawOptions: true, effort: { id: 'effort' } }, source);
+  const saved = observed && { effort: observed.effort, ...effectiveOrcaOptions(observed.options) } as Record<string, unknown>;
+  if (saved && Object.keys(saved).some(id => saved[id] !== undefined && !expected.settings.some(setting => setting.id === id))) {
+    return false;
+  }
+  const readings = expected.settings.flatMap(({ id }) => {
+    const value = confirmed(id);
+    const values = saved?.[id] === undefined ? [value] : [value, saved[id]];
+    return values.map(item => ({ id, value: item }));
+  });
+  return compareSettings(expected, readings, source).every(item => item.verdict === 'verified');
 }
 
 export function observeOrcaChatProfile(host: ReturnType<typeof inspectOrcaStartup>, id: string, workspace: string, desired: Profile) {
   const chat = host.chat(id);
   if (chat?.orcaSessionId !== id || chat.places[0].worktreeId !== workspace || chat.places[0].agent !== desired.provider) return;
   const profile = orcaChatProfile(id, workspace);
-  return { profile, matches: matchesOrcaProfile(profile, desired) };
+  const live = host.chatOptions(id);
+  return { profile, matches: matchesOrcaProfile(profile, desired, live) };
 }

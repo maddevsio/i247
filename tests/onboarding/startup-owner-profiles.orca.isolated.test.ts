@@ -18,16 +18,15 @@ function approve() {
     '--value', JSON.stringify(resolvedRoleProfiles(loadConfig(fixture.path)))]);
 }
 
-it('returns to owner approval after changing a bootstrap profile rejected by the selected Orca route', async () => {
+it('returns to owner approval after changing a bootstrap profile used on an Orca route', async () => {
   updateStartupConfig(config => {
     config.scheduling!.schedules.tick.enabled = true;
     config.profiles.worker.provider = 'claude';
   });
   await approve();
-  const refused = await startup('--ade', 'orca');
-  expect(JSON.stringify(refused)).toContain('Orca standalone binding requires native Codex chat');
-  expect(JSON.stringify(refused)).toContain('Ask the OWNER');
-  expect(refused.orcaPlan?.roles[0].action).not.toBe('launch');
+  const planned = await startup('--ade', 'orca');
+  expect(planned.next).toContain("'--provider' 'claude'");
+  expect(planned.orcaPlan?.roles[0].action).toBe('launch');
 
   updateStartupConfig(config => {
     config.scheduling!.schedules.tick.enabled = false;
@@ -55,7 +54,7 @@ it('shows observed Orca effort choices and withholds launch until the owner appr
   expect(rejected.next).toContain('did not confirm codex/configured/medium');
   expect(rejected.next).toContain('configured (xhigh)');
   expect(rejected.next).toContain('another-model (no explicit effort listed)');
-  expect(rejected.next).toContain('Ask the OWNER');
+  expect(rejected.next).toContain('Choose an existing native codex chat');
   expect(rejected.orcaPlan?.roles[0].action).not.toBe('launch');
   updateStartupConfig(config => { config.profiles.worker.effort = 'xhigh'; });
   expect((await startup('--ade', 'orca')).step).toBe('owner-profiles');

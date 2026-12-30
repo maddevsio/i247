@@ -348,7 +348,7 @@ bindings with only `threadId` read back as T3, and T3 pins and retained
 
 For Orca, include `session` in the existing `--placement` object. Use
 `{"kind":"standalone","role":"coordinator","session":{"backend":"orca","sessionId":"<id>","surface":"chat"}}`
-for a native Codex chat confirmed by Orca. For a supervised worker:
+for a local native chat whose effective profile is confirmed by Orca. For a supervised worker:
 
 ```json
 {

@@ -1,7 +1,11 @@
 import './mocks.js';
+import { adeCapacity } from '../../../src/capacity/ade-snapshot.js';
+import { coreStore } from '../../../src/config/state/core-store.js';
+import { registerBinding } from '../../../src/config/state/bindings.js';
 import { orcaExecutable } from '../../../src/ade/orca/executable.js';
 import { spawnSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
+import { orcaProfileModels } from '../../fixtures/config-fixture.js';
 import { check, fixture, github } from './fixture.js';
 
 vi.mock('node:child_process', async importOriginal => ({
@@ -19,19 +23,29 @@ function commandResponse(body: unknown, status: number | null = 0) {
   return { status, stdout, stderr: '', signal: null, pid: 1, output: [null, stdout, ''] };
 }
 
-function orca(inventory: ReturnType<typeof commandResponse>, model = commandResponse(unsupported, 1)) {
+type Native = { root: string; provider: string; options: unknown; failedRead?: boolean };
+function orca(inventory: ReturnType<typeof commandResponse>, model = commandResponse(unsupported, 1), native?: Native) {
   vi.stubEnv('T3CODE_THREAD_ID', '');
   vi.stubEnv('ORCA_TERMINAL_HANDLE', '');
   vi.stubEnv('ORCA_AGENT_SESSION_ID', 'fixture-orca');
   vi.mocked(spawnSync).mockImplementation((command, args) => {
+    if (command === process.execPath && native) return commandResponse(native.options);
     expect(command).toBe('controlled-orca');
     switch ((args ?? []).slice(0, 2).join(' ')) {
       case 'status --environment': return commandResponse({ ok: true, result: {
-        runtime: { state: 'ready', reachable: true }, caller: { live: true, orcaSessionId: 'fixture-orca' },
+        app: { running: true, pid: 42 }, runtime: { state: 'ready', reachable: true, runtimeId: 'fixture-runtime' }, caller: { live: true, orcaSessionId: 'fixture-orca' },
       } });
       case 'agent send': return commandResponse('');
       case 'agent installed': return inventory;
       case 'agent models': return model;
+      case 'worktree list': return commandResponse({ ok: true, result: { truncated: false, worktrees: [
+        { id: 'fixture-workspace', path: native?.root, hostId: 'local', isArchived: false, isBare: false },
+      ] } });
+      case 'agent show':
+        if (native?.failedRead) throw new Error('Controlled local process error');
+        return commandResponse({ ok: true, result: { kind: 'chat', orcaSessionId: 'fixture-orca', places: [
+        { kind: 'chat', hostId: 'local', worktreeId: 'fixture-workspace', agent: native?.provider },
+      ] } });
       default: throw new Error(`Unexpected controlled probe: ${args?.join(' ')}`);
     }
   });
@@ -105,14 +119,45 @@ it('reports uncertainty outside an observed Orca caller', async () => {
   expect(spawnSync).not.toHaveBeenCalled();
 });
 
-it('keeps the standalone route refusal and the provider observation together', async () => {
+it('keeps standalone profile evidence unknown when only the provider CLI is observed', async () => {
   const config = configured();
   config.roles.supervisor.profile = 'worker';
   orca(commandResponse(installed));
   const output = await check(config, 'text');
-  expect(output).toContain('incompatible · orca_standalone_route_unsupported');
-  expect(output).toContain('Unsupported route: the ordinary Orca standalone chat route.');
+  expect(output).toContain('unknown · provider_unobserved');
+  expect(output).not.toContain('orca_standalone_route_unsupported');
   expect(output).toContain('Orca lists gemini as installed and enabled.');
+});
+
+it.each(Object.entries(orcaProfileModels))('checks the bound %s profile with model launch unavailable and quota unknown', async (provider, model) => {
+  const config = configured(provider);
+  config.profiles.worker.model = model;
+  config.roles.supervisor.profile = 'worker';
+  const store = coreStore(config);
+  store.initialize();
+  registerBinding(config, 'supervisor', 'fixture-orca', 'Controlled native receipt', undefined,
+    { backend: 'orca', sessionId: 'fixture-orca', surface: 'chat' });
+  const native = { root: config.root, provider, options: { current: { model, confirmed: ['model'] } }, failedRead: false };
+  const inventory = { ok: true, result: { agents: [{ id: provider }] } };
+  const refusal = { ...unsupported, error: { ...unsupported.error, message: `Agent ${provider} does not support --model at launch.` } };
+  orca(commandResponse(inventory), commandResponse(refusal, 1), native);
+  vi.mocked(adeCapacity).mockResolvedValue({ ade: 'orca', source: 'ade', status: 'available',
+    reason: null, observed_at: null, freshness: 'unknown', cached: false, products: [] });
+  const selectors = ['--ade', 'orca'];
+  const report = await check(config, 'text', selectors);
+  expect(report).toContain('roles.supervisor.profile (worker): confirmed · profile_available');
+  expect(report).toContain('The exact Orca chat confirmed the configured effective profile.');
+  expect(report).toContain('Quota unknown');
+  native.options.current.confirmed = [];
+  expect(await check(config, 'text', selectors)).toContain('roles.supervisor.profile (worker): unknown · profile_unverified');
+  native.failedRead = true;
+  await expect(check(config, 'text', selectors)).rejects.toThrow('Controlled local process error');
+  native.failedRead = false;
+  store.update((state, persist) => {
+    state!.bindings.supervisor.status = 'stale';
+    persist(state!);
+  });
+  expect(await check(config, 'text', selectors)).toContain('roles.supervisor.profile (worker): unknown · provider_unobserved');
 });
 
 it('keeps inventory uncertain if the executable disappears after caller verification', async () => {

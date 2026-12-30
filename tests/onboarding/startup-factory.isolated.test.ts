@@ -294,9 +294,23 @@ it('preserves and reads a mixed topology’s already bound Orca chat from T3 sta
       registerBinding(fixture.config, 'dispatcher', 'orca-chat', 'observed chat', undefined,
         { backend: 'orca', surface: 'chat', sessionId: 'orca-chat' });
       expect(await startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'chat-observation', checked: 'Recorded Orca chat for dispatcher is unverified; preserve the binding and inspect the actual chat.', next: 'i247 startup --ade orca selector' });
-      const chat = { kind: 'chat', orcaSessionId: 'orca-chat', places: [{ kind: 'chat', agent: 'codex', hostId: 'local' }] };
-      vi.mocked(probe).mockImplementation((command, ...args) => command === cli
-        ? JSON.stringify({ ok: true, result: chat }) : baseline(command, ...args));
+      const workspace = 'orca-workspace';
+      const profile = fixture.config.profiles[fixture.config.roles.dispatcher.profile];
+      const chat = { kind: 'chat', orcaSessionId: 'orca-chat',
+        places: [{ kind: 'chat', agent: profile.provider, hostId: 'local', worktreeId: workspace }] };
+      const observations = {
+        worktree: { truncated: false, worktrees: [{ id: workspace, path: fixture.root, hostId: 'local', isArchived: false, isBare: false }] },
+        agent: chat,
+        status: { app: { running: true, pid: 42 }, runtime: { reachable: true, runtimeId: 'fixture-runtime' } },
+      };
+      vi.mocked(probe).mockImplementation((command, args, ...rest) => {
+        if (command === cli) return JSON.stringify({ ok: true, result: observations[args[0] as keyof typeof observations] });
+        if (command === process.execPath) {
+          const settings = { ...profile.options, model: profile.model, effort: profile.effort };
+          return JSON.stringify({ current: { ...settings, confirmed: Object.keys(settings) } });
+        }
+        return baseline(command, args, ...rest);
+      });
       expect(await startupFactory(fixture.config, 'selector')).toMatchObject({ step: 'scheduling' });
     });
   } finally { vi.unstubAllEnvs(); }
