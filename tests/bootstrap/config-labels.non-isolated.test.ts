@@ -6,7 +6,12 @@ import * as tracked from '../../src/config/tracked-config.js';
 import * as transport from '../../src/github/process.js';
 
 beforeEach(() => {
-  const mock = vi.spyOn(transport, 'githubExec').mockImplementation(() => '');
+  const labels = new Set<string>();
+  const mock = vi.spyOn(transport, 'githubExec').mockImplementation((_command, args) => {
+    if (args[0] === 'api') return JSON.stringify([...labels].map(name => ({ name })));
+    labels.add(args[2]);
+    return '';
+  });
   onTestFinished(() => mock.mockRestore());
 });
 
@@ -19,7 +24,7 @@ it('creates every configured label idempotently with configured colors', () => {
   const labels = bootstrapLabels(project);
   bootstrapLabels(project);
   expect(labels).toEqual(['ready', 'waiting', 'backlog', 'needs-analysis', 'working', 'update']);
-  expect(transport.githubExec).toHaveBeenCalledTimes(labels.length * 2);
+  expect(transport.githubExec).toHaveBeenCalledTimes((labels.length + 1) * 2);
   expect(transport.githubExec).toHaveBeenCalledWith('gh', ['label', 'create', 'update', '--repo', 'maddevsio/i247', '--color', '123456', '--force'], expect.anything());
   delete project.githubReadiness!.stateLabels;
   delete project.githubReadiness!.issueStateLabels;

@@ -7,7 +7,8 @@ import { cleanupGithubMerges } from '../publication/github-merge-result.js';
 import { githubDeliverySnapshot } from './github-delivery-snapshot.js';
 import * as progress from '../platform/command-progress.js';
 import { refreshOtherPrStateLabels } from '../pr/base-labels.js';
-import { syncIssueStateLabel, writePrStateLabel } from '../pr/state-label.js';
+import { taskLabelEqual } from '../config/policy.js';
+import { writePrStateLabel } from '../pr/state-label.js';
 import { deleteDeliveredBranch } from './branch.js';
 import * as deliveryRecord from './github-delivery-record.js';
 import * as mergeVerification from './github-delivery-verification.js';
@@ -110,16 +111,35 @@ function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: str
   let target: 'issue' | 'prs' = 'issue';
   try {
     progress.commandPhase('issue-label');
-    syncIssueStateLabel(settings);
+    removeDeliveredIssueLabels(settings);
     if (scoped) return null;
     target = 'prs';
     progress.commandPhase('base-labels');
     refreshOtherPrStateLabels(settings, pr, base);
     return null;
   } catch (error) {
-    if (!(error instanceof githubProcess.GithubTransient) && !(error instanceof VerbRefusal && error.message.startsWith('Missing configured label '))) throw error;
+    if (!(error instanceof VerbRefusal)) throw error;
     return { target, message: error.message };
   }
+}
+
+const deliveredIssueLabels = deliveryIssueSchema.extend({ labels: z.array(z.object({ name: z.string() })) });
+
+function removeDeliveredIssueLabels(settings: ReadinessConfig) {
+  const configured = [settings.policy?.taskReadyLabel, settings.issueStateLabels?.['in-progress']?.name];
+  if (!configured.some(Boolean)) return;
+  const endpoint = `repos/${settings.repository}/issues/${settings.issue}`;
+  const observe = () => deliveredIssueLabels.parse(github(endpoint));
+  const issue = observe();
+  if (issue.state !== 'closed') return;
+  const managed = ({ name }: { name: string }) => configured.some(label => label !== undefined && taskLabelEqual(name, label));
+  const labels = issue.labels.filter(managed);
+  for (const { name } of labels) {
+    githubProcess.githubExec('gh', ['api', `${endpoint}/labels/${encodeURIComponent(name)}`, '--method', 'DELETE'], {
+      encoding: 'utf8', timeout: 30000,
+    });
+  }
+  if (labels.length && observe().labels.some(managed)) throw new VerbRefusal('Delivered issue label removal could not be verified');
 }
 
 function requireMergedEvidence(settings: ReadinessConfig, facts: Parameters<typeof prStatus>[1]) {

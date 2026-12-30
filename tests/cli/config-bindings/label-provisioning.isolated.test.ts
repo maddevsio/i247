@@ -32,8 +32,13 @@ it('follows the pending label command and confirms configured colors through the
   const path = join(directory.path, 'config.yaml');
   const command = `'${launcher}' config labels --config '${path}' --role 'coordinator' --session 'actual-coordinator'`;
   expect(pending).toHaveProperty('labelProvisioning.command', command);
+  const setup = vi.fn<(value: string) => void>();
+  await runCli(['setup', '--config', path, '--format', 'json'], setup);
+  const setupReport = JSON.parse(setup.mock.calls.map(([value]) => value).join('')) as unknown;
+  expect(setupReport).toHaveProperty('labelProvisioning.command', command);
+  expect(setupReport).toHaveProperty('labelProvisioning.missing', [...configuredLabels(config).keys()]);
   const text = await check(config, 'text');
-  expect(text).toContain(`Labels missing: ${configuredLabels(config).size}; create with: ${command}`);
+  expect(text).toContain(`Labels missing: ${[...configuredLabels(config).keys()].join(', ')}; create with: ${command}`);
   expect(text).toContain('needs-analysis, built-in');
   expect(process.exitCode).toBe(0);
   const args = ['config', 'labels', '--config', path, '--session', 'actual-coordinator', '--role'];

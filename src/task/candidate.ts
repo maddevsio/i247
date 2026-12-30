@@ -18,11 +18,18 @@ import { submissionRoles } from '../board/action-roles.js';
 
 type Status = ReturnType<typeof projectTaskStatus>;
 
+type DeliveredProjection = { revision: string; ci?: NonNullable<Status['deliveryVerification']>['ci']; warning?: string | null };
+
 /** One summary shared by task status and coordinator restart inventory. */
-export function taskSummary(status: Status, ci?: ReturnType<typeof ciSnapshot> | null) {
+export function taskSummary(status: Status & { delivered?: DeliveredProjection }, ci?: ReturnType<typeof ciSnapshot> | null) {
+  const decisions = status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}${d.carriedFrom ? ` (carried from ${abbreviateCommitSha(d.carriedFrom)})` : ''}`);
+  if (status.delivered) {
+    const { revision, ci: recorded, warning } = status.delivered;
+    return [`delivered ${abbreviateCommitSha(revision)}`, ...(recorded ? ['CI ✅'] : []), ...decisions, ...(warning ? [warning] : [])].join(' · ');
+  }
   return [`result ${resultSummary(status.progress?.revision, ci)}`,
     `CI ${ci ? ({ success: '✅', failure: '❌', pending: '⏳', cancelled: '❌ cancelled', 'no-run': '❔ no run', stale: '❔ stale', unavailable: '❔ unavailable' })[ci.status] : '❔ unobserved'}`,
-    ...status.decisions.map(d => `${d.purpose} ${verdictText(d.decision?.verdict ?? 'unknown')}${d.carriedFrom ? ` (carried from ${abbreviateCommitSha(d.carriedFrom)})` : ''}`)].join(' · ');
+    ...decisions].join(' · ');
 }
 
 function resultSummary(revision: string | undefined, ci: Parameters<typeof taskSummary>[1]): string {
@@ -60,14 +67,29 @@ function candidateDecisions(status: Status, candidate: ReturnType<typeof readCan
 
 function observeCandidate(config: ReadinessConfig, status: Status) {
   const candidate = readCandidate(config, status);
-  let ci = status.progress ? ciSnapshot(config, { sha: candidate?.head.sha ?? status.progress.revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
+  const delivered = completedDelivery(status, candidate);
+  let ci = status.progress && !delivered ? ciSnapshot(config, { sha: candidate?.head.sha ?? status.progress.revision, ...(candidate ? { pr: String(candidate.number) } : {}) }) : null;
   const current = candidate?.head.sha === status.progress?.revision;
   if (ci && candidate && ci.candidate_sha !== candidate.head.sha) ci = { ...ci, status: 'stale', reason: 'pr_identity_changed' };
   const behind = candidate ? baseBehind(config, candidate) : null;
   const integration = candidate ? prIntegration(candidate, behind, status.owner, config.delivery.freshness) : null;
   const decisions = candidateDecisions(status, candidate);
-  const projected = { ...status, decisions };
+  const projected = { ...status, decisions, delivered };
   return { status, candidate, ci, current, behind, integration, decisions, projected };
+}
+
+function completedDelivery(status: Status, candidate: ReturnType<typeof readCandidate>): DeliveredProjection | undefined {
+  const receipt = deliveryReceipt(status);
+  if (status.nativeState !== 'closed' || !candidate?.merged || receipt?.pr !== candidate.number || receipt.sha !== candidate.head.sha) return;
+  const evidence = status.deliveryVerification;
+  if (evidence?.pr !== receipt.pr || evidence.head !== receipt.sha) return { revision: receipt.sha };
+  return { revision: receipt.sha, ci: verifiedDelivery(evidence, candidate.merge_commit_sha) ? evidence.ci : undefined, warning: evidence.warning };
+}
+
+function verifiedDelivery(evidence: NonNullable<Status['deliveryVerification']>, observedCommit: string | null | undefined) {
+  return evidence.status === 'matched' && evidence.expectedBase !== null && evidence.actualParent === evidence.expectedBase
+    && evidence.testedMerge !== null && evidence.mergeCommit !== null && evidence.mergeCommit === observedCommit
+    && Boolean(evidence.testedTree) && evidence.testedTree === evidence.actualTree;
 }
 
 type CandidateEvidence = ReturnType<typeof observeCandidate>;
@@ -81,7 +103,8 @@ function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateE
   projected.reason = 'GitHub reports the candidate merged and the issue closed.';
   const route = deliveryOwner(config, factory);
   if (typeof route !== 'string') projected.next = route.diagnostic;
-  else projected.next = recorded ? `Report verified delivery to the ${route}` : `Retry: i247 deliver --config <config> --role ${route} --session <actual-delivery-session> --issue ${status.issue} --pr ${candidate.number}`;
+  else if (recorded) projected.next = projected.delivered?.warning ? `Report the delivery verification warning to the ${route}` : `Report verified delivery to the ${route}`;
+  else projected.next = `Retry: i247 deliver --config <config> --role ${route} --session <actual-delivery-session> --issue ${status.issue} --pr ${candidate.number}`;
   projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
 }
 
@@ -293,4 +316,4 @@ function projectUnreportedCandidate(config: ReadinessConfig, evidence: Candidate
   evidence.projected.next = policy ? decisionOwnership.awaitingDecision(evidence.projected, row.id) ?? `Obtain independent ${purpose} (${policy.kind === 'human' ? 'human' : policy.roles.join(', ')})` : row.next;
 }
 
-const candidatePullSchema = z.object({ ...integrationFields, number: githubNumberSchema, head: z.object({ sha: commitShaSchema }), state: z.enum(['open', 'closed']), merged: z.boolean(), base: z.object({ sha: commitShaSchema, ref: z.string().optional() }).optional() });
+const candidatePullSchema = z.object({ ...integrationFields, number: githubNumberSchema, head: z.object({ sha: commitShaSchema }), state: z.enum(['open', 'closed']), merged: z.boolean(), merge_commit_sha: commitShaSchema.nullable().optional(), base: z.object({ sha: commitShaSchema, ref: z.string().optional() }).optional() });

@@ -26,9 +26,7 @@ export function deliverTask(context: VerbContext, input: Extract<ActiveVerbInput
   const delivery = deliverCandidate(settings, input.pr, observations);
   const selector = invocationConfigFlag(context.config);
   if (delivery.refreshError) {
-    const recovery = delivery.refreshError.target === 'issue'
-      ? `i247 deliver${selector} --role ${actor.role} --session ${actor.sessionId} --issue ${input.issue} --pr ${input.pr}`
-      : `for each affected open PR run i247 pr-status-update${selector} --role ${actor.role} --session ${actor.sessionId} --pr <affected-pr> --issue <linked-issue>`;
+    const recovery = `i247 deliver${selector} --role ${actor.role} --session ${actor.sessionId} --issue ${input.issue} --pr ${input.pr}`;
     process.stderr.write(`warning: delivery recorded; ${delivery.refreshError.target} label refresh deferred: ${delivery.refreshError.message}; retry: ${recovery}\n`);
   }
   const deferred = delivery.deferred.map(item => ({ ...item, command: `i247 task-ready${selector} --role ${actor.role} --session ${actor.sessionId} --issue ${item.issue}` }));
@@ -44,6 +42,7 @@ export function requireTaskDelivery(context: VerbContext, input: Extract<ActiveV
   requireThrottle(config, input.projectId);
   if (!skipTaskFields) requireDeliveryTaskFields(config, input.issue);
   refusePendingPublication(state, undefined, actor);
+  if (context.nativeState === 'open' && state?.delivery?.pr === input.pr) throw new VerbRefusal('Issue was reopened after this PR was delivered; deliver a new candidate');
   if (!state?.assignment?.active || !state.requests.some(r => r.publication?.pr === input.pr && r.publication.status === 'published')) throw new VerbRefusal('Delivery requires a published candidate for this issue');
 }
 

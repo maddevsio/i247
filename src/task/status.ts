@@ -208,7 +208,7 @@ function taskDiagnostic(config: StatusConfig, observation: TaskObservation, pare
 
 function canonicalTaskState(metadata: TaskMetadata) {
   return {
-    delivery: metadata?.delivery, executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? []
+    delivery: metadata?.delivery, deliveryVerification: metadata?.deliveryVerification, executionHistory: metadata?.executionHistory ?? [], bodyVersion: metadata?.version ?? 0, assignment: metadata?.assignment ?? null, assignmentHistory: metadata?.assignmentHistory ?? [], decisionAssignments: metadata?.decisionAssignments ?? []
   };
 }
 

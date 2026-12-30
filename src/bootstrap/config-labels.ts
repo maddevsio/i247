@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { githubPages } from '../pr/observation.js';
 import type { FactoryConfig } from '../config/config.js';
 import { githubExec } from '../github/process.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -18,6 +20,12 @@ function stateLabels(field: string, labels: Record<string, { name: string; color
     [label.name, { path: `githubReadiness.${field}.${key}.name`, color: label.color }] as const);
 }
 
+const labelSchema = z.object({ name: z.string() });
+
+export function observedLabelNames(repository: string) {
+  return new Set(githubPages(`repos/${repository}/labels`, labelSchema).map(label => label.name.toLowerCase()));
+}
+
 /** Explicit onboarding step: create missing labels and reconcile configured colors. */
 export function bootstrapLabels(project: FactoryConfig) {
   const settings = project.githubReadiness;
@@ -26,5 +34,8 @@ export function bootstrapLabels(project: FactoryConfig) {
   for (const [name, { color }] of labels) {
     githubExec('gh', ['label', 'create', name, '--repo', settings.repository, '--color', color, '--force'], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
   }
+  const observed = observedLabelNames(settings.repository);
+  const missing = [...labels.keys()].filter(name => !observed.has(name.toLowerCase()));
+  if (missing.length) throw new VerbRefusal(`Configured label readback missing: ${missing.join(', ')}; retry config labels`);
   return [...labels.keys()];
 }

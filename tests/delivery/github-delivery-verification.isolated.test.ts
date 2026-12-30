@@ -46,6 +46,7 @@ it('saves the exact observed tuple before merge and retains matched evidence on 
   prepare(); expect(writes()).toBe(pendingWrites);
   expect(verify()).toMatchObject({ status: 'matched', expectedBase: head, actualParent: head, mergeCommit: commit, warning: null });
   const saved = f.state().deliveryVerification;
+  expect(saved?.ci).toEqual({ run: 42, attempt: 1 });
   expect(saved!['extension']).toEqual({ retained: true });
   const doneWrites = writes();
   parent = 'd'.repeat(40);

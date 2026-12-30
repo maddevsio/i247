@@ -197,7 +197,7 @@ it.each([true, false])('handles post-delivery label failure with transient=%s', 
   const warning = vi.mocked(process.stderr.write);
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true });
   expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
-  expect(warning).toHaveBeenCalledWith(expect.stringContaining('i247 pr-status-update --role coordinator --session director'));
+  expect(warning).toHaveBeenCalledWith(expect.stringContaining('i247 deliver --role coordinator --session director --issue 8 --pr 17'));
   expect(warning.mock.calls.filter(call => String(call[0]).startsWith('warning:'))).toHaveLength(1);
 });
 
@@ -225,24 +225,25 @@ function failAfterApplied(matches: (args: readonly string[]) => boolean) {
 
 it('repairs a transient closed-issue label failure through the warned deliver command', async () => {
   deliveryCandidate();
-  const labels = await import('../../src/pr/state-label.js');
-  const { GithubTransient } = await import('../../src/github/limit-error.js');
   verbState.f.config.githubReadiness!.issueStateLabels = {
     'in-progress': { name: 'in-progress', color: 'ededed' },
   };
   verbState.f.issues.get(8)!.labels.push({ name: 'in-progress' });
-  vi.spyOn(labels, 'syncIssueStateLabel').mockImplementationOnce(() => { throw new GithubTransient('GitHub temporarily unavailable'); });
+  verbState.f.hook(endpoint => {
+    if (endpoint.endsWith('/labels/in-progress')) throw Object.assign(new Error('unavailable'), { stderr: 'HTTP 502' });
+  });
   const warning = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ merged: true, closed: true, refreshError: { target: 'issue' } });
   expect(verbState.f.state().delivery?.sha).toBe(data.candidateSha);
   expect(verbState.f.issues.get(8)!.labels).toContainEqual({ name: 'in-progress' });
   expect(warning).toHaveBeenCalledWith(expect.stringContaining('i247 deliver --role coordinator --session director --issue 8 --pr 17'));
+  verbState.f.hook();
   expect(run('deliver', { pr: 17 }, data.actors.coordinator)).toMatchObject({ refreshError: null });
   expect(verbState.f.issues.get(8)!.labels).not.toContainEqual({ name: 'in-progress' });
   expect(mergeCalls()).toHaveLength(1);
 });
 
-it('warns on a missing base label and still cleans the branch and promotes dependents', async () => {
+it('omits a missing base label warning without eligible siblings and still cleans the branch and promotes dependents', async () => {
   deliveryCandidate();
   const graphql = await import('../../src/github/graphql.js');
   const branch = await import('../../src/delivery/branch.js');
@@ -257,8 +258,9 @@ it('warns on a missing base label and still cleans the branch and promotes depen
   const dependents = vi.spyOn(dependencies, 'readyDependents').mockReturnValue({ promoted: [9], deferred: [], discoveryError: null });
   const warning = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const result = run('deliver', { pr: 17 }, data.actors.coordinator);
-  expect(result).toMatchObject({ merged: true, closed: true, branchCleanup: 'deleted', promoted: [9], refreshError: { target: 'prs' } });
-  expect(warning).toHaveBeenCalledWith(expect.stringContaining('fix: gh label create "needs-update"'));
+  expect(result).toMatchObject({ merged: true, closed: true, branchCleanup: 'deleted', promoted: [9], refreshError: null });
+  expect(warning).not.toHaveBeenCalledWith(expect.stringContaining('missing base label'));
+  expect(warning).not.toHaveBeenCalledWith(expect.stringContaining('label refresh deferred'));
   expect(cleanup).toHaveBeenCalled();
   expect(dependents).toHaveBeenCalled();
 });
