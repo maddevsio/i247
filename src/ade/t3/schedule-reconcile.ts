@@ -44,7 +44,7 @@ async function inspect(config: FactoryConfig, row: Row): Promise<Report> {
   try { threadId = scheduleDestination(row); }
   catch (error) { return { id: row.id, status: 'unbound', next: (error as Error).message }; }
   try {
-    const observation = await observeT3ScheduleDestination(threadId);
+    const observation = await observeT3ScheduleDestination(threadId, row.desired.backend === 'ade');
     if (row.desired.backend === 'ade') {
       const problem = portableTargetProblem(config, row, observation);
       if (problem) return { id: row.id, ...problem };

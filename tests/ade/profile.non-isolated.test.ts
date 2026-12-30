@@ -75,3 +75,13 @@ it('keeps verified placement separate from an absent effective model', () => {
   expect(compareField('placement', 'parent', 'parent', source).verdict).toBe('verified');
   expect(compareField('model', model, undefined, source)).toMatchObject({ field: 'model', verdict: 'unknown', source });
 });
+
+it('applies mapped effort values to raw declarations while preserving other raw options', () => {
+  const invalid = encodeSettings({ selector: 'claude', model, options: { effort: 'invalid', feature: false } }, capabilities, source);
+  expect(invalid.settings).toEqual([{ id: 'feature', value: false }]);
+  expect(invalid.problems).toMatchObject([{ field: 'effort', verdict: 'unsupported', source }]);
+  const supported = encodeSettings({ selector: 'claude', model, options: { effort: 'medium' } }, capabilities, source);
+  expect(supported).toEqual({ settings: [{ id: 'effort', value: 'medium' }], problems: [] });
+  expect(encodeSettings({ selector: 'claude', model, options: { effort: 'medium' } },
+    { rawOptions: true, effort: { id: 'effort' } }, source)).toEqual(supported);
+});

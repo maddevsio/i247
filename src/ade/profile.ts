@@ -47,11 +47,17 @@ type Encoded = { settings: Setting[]; problems: Evidence[] };
 const settingNext = 'Inspect the supported settings for the selected model and reconcile the profile.';
 const readNext = 'Inspect the effective profile for the same target before applying the affected action.';
 
+function optionValues(capabilities: Capabilities, id: string) {
+  const mapping = capabilities.effort;
+  if (mapping?.id === id && mapping.values) return mapping.values;
+  return capabilities.options && Object.hasOwn(capabilities.options, id) ? capabilities.options[id] : undefined;
+}
+
 export function encodeSettings(selection: Selection, capabilities: Capabilities, source: string): Encoded {
   const settings = new Map<string, unknown>();
   const problems: Evidence[] = [];
   for (const [id, value] of Object.entries(selection.options ?? {})) {
-    const supported = capabilities.options && Object.hasOwn(capabilities.options, id) ? capabilities.options[id] : undefined;
+    const supported = optionValues(capabilities, id);
     if (supported ? !supported.some(item => isDeepStrictEqual(item, value)) : !capabilities.rawOptions) {
       problems.push({ field: id, verdict: 'unsupported', source, next: settingNext });
     } else settings.set(id, value);

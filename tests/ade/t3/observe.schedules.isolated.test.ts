@@ -2,6 +2,11 @@ import { expect, it } from 'vitest';
 import { chunk, descriptor, emptyQueue, emptySchedule, frame, native, reply, requestedAt, send, session, threadId } from '../../fixtures/runtime/t3-transport.js';
 import { observeT3ScheduleDestination, requireT3ScheduleDrained, writeT3Schedule } from '../../../src/ade/t3/observe.js';
 
+import { withStartupFixture } from '../../fixtures/onboarding/startup.js';
+import { registerBinding } from '../../../src/config/state/bindings.js';
+import { parseConfig } from '../../../src/config/config.js';
+import { inspectT3Schedules, selectT3Schedule } from '../../../src/ade/t3/schedule-reconcile.js';
+
 const thread = {
   id: threadId, projectId: 'observed-host-project', archivedAt: null, deletedAt: null,
   modelSelection: { instanceId: 'codex', model: 'actual-thread-model', options: { effort: 'high' } },
@@ -26,6 +31,28 @@ it.each([
   reply.thread = () => Response.json({ projection: { thread: invalid } });
   await expect(observe()).rejects.toThrow('T3_' + code);
   expect(send).not.toHaveBeenCalled();
+});
+
+it('reports an absent model on a verified portable recipient as unknown', async () => {
+  reply.thread = () => Response.json({ projection: { thread: { ...thread, modelSelection: { instanceId: 'codex' } } } });
+  await expect(observe()).rejects.toThrow('invalid schedule recipient projection');
+  expect(send).not.toHaveBeenCalled();
+
+  await withStartupFixture(async fixture => {
+    const role = 'dispatcher';
+    const config = parseConfig({ ...fixture.config, scheduling: { schedules: {
+      tick: { backend: 'ade', owner: role, audience: [role], timing: { kind: 'interval', intervalSeconds: 300 },
+        contents: { kind: 'prompt', prompt: 'Check the board.' } },
+    } } }, fixture.root);
+    registerBinding(config, role, threadId, 'Controlled T3 recipient');
+    const [report] = await inspectT3Schedules(config, [selectT3Schedule(config, 'tick')]);
+    expect(report).toMatchObject({ status: 'unknown' });
+    expect(report.profile).toContainEqual({
+      field: 'model', verdict: 'unknown', source: 'T3 bound thread model selection',
+      next: 'Inspect the effective profile for the same target before applying the affected action.',
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });
 
 it('uses a scoped operate session only for the specific mutation and revokes it', async () => {

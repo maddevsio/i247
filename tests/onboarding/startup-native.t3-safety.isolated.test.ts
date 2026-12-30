@@ -217,3 +217,16 @@ it('reuses the retained Astra medium/default timer once the effective options ar
   expect(JSON.parse(await apply())).toMatchObject({ action: 'reused', candidates: [{ task: { id: timer.id } }] });
   expect(writeT3Schedule).not.toHaveBeenCalled();
 });
+
+it('uses observed effort despite an unrelated malformed option row', async () => {
+  const observed = snapshot([timer]);
+  const [effort, tier] = observed.thread.modelSelection.options;
+  const options = [effort, tier, { id: '', value: true }];
+  vi.mocked(observeT3ScheduleDestination).mockResolvedValue({
+    ...observed, thread: { ...observed.thread, modelSelection: { ...observed.thread.modelSelection, options } },
+  });
+  expect(JSON.parse(await apply())).toMatchObject({ action: 'reused' });
+  effort.value = 'medium';
+  await expect(apply()).rejects.toThrow(/tick: mismatch.*reasoningEffort: mismatch/s);
+  expect(writeT3Schedule).not.toHaveBeenCalled();
+});
