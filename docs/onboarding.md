@@ -127,6 +127,17 @@ the CLI can read the caller. From a plain shell, use `--ade t3` or
 live host readiness, reports caller evidence separately, and applies
 installation holds before offering launch guidance.
 
+Use `i247 config check --config PATH --bindings --ade t3 --format json` to
+inspect the role profiles in the selected environment. T3 accepts exact
+instance IDs such as `team-a` and resolves a product alias such as `claude`
+when one instance matches. If an alias matches several instances, choose one of
+the reported IDs. If the selected instance is signed out, sign in to that
+instance. A signed-in instance can have unknown quota. For standalone launches
+use the `modelSelection` from startup. For assigned delegates use the `target`
+from the parent's `i247 briefing --role ROLE --section launch`. Both outputs
+translate logical effort to the selected model's advertised option and report
+unsupported values with the available choices.
+
 If startup reports uninitialized state or an admission hold, follow the
 [installation state and OWNER resume procedure](operational-config.md) before
 launching roles. Repeat startup to observe the bindings and schedules. Follow its apply hint
@@ -134,6 +145,13 @@ to reuse a matching T3 schedule, enable a paused match or create a missing task.
 Resolve drift by the existing schedule ID. Run `i247 schedule loop` in a dedicated
 terminal or service when the installation declares enabled i247 sensor schedules.
 [Schedule setup and readback](external-schedules.md#inventory-actual-receipts-and-t3-wake-ups)
+
+When the supervisor's T3 thread omits effort and the coordinator's timer matches,
+startup checks the exact supervisor thread again. If effort remains unverified,
+keep its binding and timer, continue with the coordinator's verified steps, and
+check the supervisor's effective setting in that thread. Rerun
+`i247 startup --config PATH --ade t3` after confirming the setting. An observed
+different effort requires correcting the thread before applying its timer.
 
 After binding the authorized coordinator session and before the first task,
 provision the configured labels from the verified launcher. Use the selected

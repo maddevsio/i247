@@ -27,6 +27,7 @@ import { requireCliOptions, type CliContext } from './input.js';
 import { taskCheckout } from '../task/checkout.js';
 import { checkBriefingPlan, renderBriefingPlan, validateBriefingPlan } from '../preflight/cli.js';
 import { augmentSenseReport } from '../sensors/sense.js';
+import { observeT3LaunchProfiles } from '../bootstrap/t3-launch-profiles.js';
 
 function advisedBoard(config: FactoryConfig, project: string) {
   const board = throttleBoard(config, project, boardOwner.projectBoard(config, project));
@@ -80,8 +81,15 @@ export function showBriefing(invocation: CliContext) {
     if (values.format !== 'json' && context.configuration) write(context.configuration.text);
     write(values.format === 'json' ? source : cliOutput.renderBriefing(source, rules));
   };
-  return mode.complete || mode.section === 'sensorAlerts'
-    ? sensors.withBriefingSensorAlerts(config, values.project, values.role, values.config, render) : render([]);
+  const output = () => mode.complete || mode.section === 'sensorAlerts'
+    ? sensors.withBriefingSensorAlerts(config, values.project!, values.role!, values.config!, render) : render([]);
+  if (caller.backend === 't3' && context.launch.length && (mode.section === 'launch' || mode.complete)) {
+    return observeT3LaunchProfiles(config, context.launch, caller.sessionId).then(launch => {
+      context.launch = launch;
+      return output();
+    });
+  }
+  return output();
 
 }
 

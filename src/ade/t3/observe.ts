@@ -81,7 +81,7 @@ export async function observeT3ScheduleDestination(threadId: string, allowMissin
     const thread = result.data.projection.thread;
     if (!thread.modelSelection.model && !allowMissingModel) throw t3Refusal('INCOMPATIBLE', 'invalid schedule recipient projection');
     if (thread.archivedAt || thread.deletedAt) throw t3Refusal('THREAD_NOT_FOUND', 'the bound schedule recipient is archived or deleted');
-    return { environmentId: descriptor.environmentId, thread, ...await readSchedules(origin, token) };
+    return { environmentId: descriptor.environmentId, home, thread, ...await readSchedules(origin, token) };
   });
 }
 

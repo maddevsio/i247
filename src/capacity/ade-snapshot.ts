@@ -4,6 +4,7 @@ import type { CapacityOptions } from './source-selection.js';
 import { readOrcaLaunchSettings } from '../ade/orca/launch-settings.js';
 import { readOrcaProviderUsage } from '../ade/orca/provider-usage.js';
 import { readT3ProviderUsage } from '../ade/t3/provider-usage.js';
+import { t3AccountAccess, t3ProductName, type T3Inventory } from '../ade/t3/profile-catalog.js';
 import type { FactoryConfig } from '../config/config.js';
 import { current } from './freshness.js';
 import { failedQuota, fullQuotaPercent } from './quota.js';
@@ -13,6 +14,12 @@ type Product = CapacitySnapshot['products'][number];
 type Window = Product['quota']['pools'][number]['windows'][number];
 const products = ['codex', 'claude', 'cursor', 'antigravity', 'opencode', 'kimi'] as const;
 const durations = { session: 300, weekly: 10080, monthly: null, other: null };
+// Keep host capabilities invocation-local, including when callers add fields to the snapshot.
+const t3Inventories = new WeakMap<Product[], T3Inventory>();
+
+export function t3CapacityInventory(snapshot: CapacitySnapshot) {
+  return t3Inventories.get(snapshot.products);
+}
 
 function window(used: number, minutes: number | null, reset: string | null, label: string, models?: string[]): Window {
   return {
@@ -189,26 +196,21 @@ function iso(time: number | null) {
   return time === null ? null : new Date(time).toISOString();
 }
 
-function t3Products({ environmentId, providers }: Awaited<ReturnType<typeof readT3ProviderUsage>>): Product[] {
-  return products.flatMap(product => {
+function t3Products(inventory: T3Inventory): Product[] {
+  const { environmentId, providers } = inventory;
+  const rows = products.flatMap(product => {
     const matching = providers.filter(provider => t3ProductName(provider) === product);
     return matching.length ? matching.map(provider => t3Product(product, environmentId, provider))
       : [{ product, quota: failedQuota('cli_not_found') }];
   });
+  t3Inventories.set(rows, inventory);
+  return rows;
 }
 
 type T3Provider = Awaited<ReturnType<typeof readT3ProviderUsage>>['providers'][number];
 
-function t3ProductName(provider: T3Provider) {
-  if (provider.driver === 'claudeAgent') return 'claude';
-  if (provider.driver === 'acpRegistry' || provider.driver === 'acp') return provider.instanceId === 'acpRegistry_kimi_code' ? 'kimi' : undefined;
-  return provider.driver;
-}
-
 function t3Product(product: Product['product'], host: string, provider: T3Provider): Product {
-  const account = t3AccountStatus(provider);
-  const row = { product, scope: { host, account: provider.instanceId },
-    ...(account && { account_status: account }),
+  const row = { product, scope: { host, account: provider.instanceId }, account_status: t3AccountAccess(provider).status,
     ...(provider.models && { catalog: { models: provider.models.map(model => model.slug), complete: provider.models.length > 0 && !provider.catalogDigest } }),
   };
   const limits = provider.usageLimits;
@@ -230,11 +232,6 @@ function t3QuotaUnavailable(provider: T3Provider) {
   if (provider.auth?.status === 'authenticated' && (!provider.usageLimits || provider.usageLimits.unavailable?.reason === 'unsupported')) {
     return 'quota_unavailable_from_ade';
   }
-}
-
-function t3AccountStatus(provider: T3Provider) {
-  if (!provider.enabled || !provider.installed || provider.availability === 'unavailable') return 'unauthenticated';
-  return provider.auth?.status;
 }
 
 function sourceReason(ambiguous: boolean | undefined, ade: CapacitySnapshot['ade']): CapacitySnapshot['reason'] {

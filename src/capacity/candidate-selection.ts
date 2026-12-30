@@ -4,6 +4,10 @@ import type { FactoryConfig } from '../config/config.js';
 import type { CapacitySnapshot } from './schema.js';
 import { candidateBuckets } from './candidate-buckets.js';
 import { adeQuotaBinding, roleProfileQuota } from './profile-quota.js';
+import { t3CapacityInventory } from './ade-snapshot.js';
+import { t3Profile } from '../ade/t3/profile-settings.js';
+
+type Profile = FactoryConfig['profiles'][string];
 
 /** Only fresh, complete quota observations establish eligibility; reset alone is not capacity. */
 export function selectCandidate(config: FactoryConfig, role: string, snapshot: CapacitySnapshot | undefined, now: number, restrictions?: ThrottleReason[]) {
@@ -33,7 +37,7 @@ export function selectCandidate(config: FactoryConfig, role: string, snapshot: C
 }
 
 function candidateEvidence(config: FactoryConfig, role: string, snapshot: CapacitySnapshot | undefined,
-  candidate: { provider: string; model: string }, buckets: ReturnType<typeof candidateBuckets>,
+  candidate: Profile, buckets: ReturnType<typeof candidateBuckets>,
   effective: ThrottleReason[], now: number, persisted: boolean) {
   if (snapshot?.source !== 'ade') return {
     driver: candidate.provider,
@@ -48,8 +52,11 @@ function candidateEvidence(config: FactoryConfig, role: string, snapshot: Capaci
 }
 
 function scopedCandidate(config: FactoryConfig, role: string, snapshot: CapacitySnapshot,
-  candidate: { provider: string; model: string }, now: number) {
-  const row = roleProfileQuota(config, role, snapshot, candidate);
+  candidate: Profile, now: number) {
+  const inventory = snapshot.ade === 't3' ? t3CapacityInventory(snapshot) : undefined;
+  const resolved = inventory && t3Profile(config, role, candidate, inventory);
+  if (resolved?.problems.length) return;
+  const row = roleProfileQuota(config, role, snapshot, candidate, false, resolved?.selection?.instanceId);
   const policy = config.capacity.throttle;
   if (!row || !policy) return;
   const binding = adeQuotaBinding(snapshot, row);

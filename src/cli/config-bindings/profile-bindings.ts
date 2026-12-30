@@ -5,7 +5,9 @@ import { unobservedProvider } from './unobserved-provider.js';
 import { orcaStandaloneProfileProblem } from '../../ade/orca/standalone-profile.js';
 import { withReadOnlyCapacity } from '../../capacity/observation-mode.js';
 import { subscriptionCapacity } from '../../capacity/capacity.js';
-import { adeCapacity } from '../../capacity/ade-snapshot.js';
+import { adeCapacity, t3CapacityInventory } from '../../capacity/ade-snapshot.js';
+import { t3ProfileBinding } from './t3-profile.js';
+import { t3Profile } from '../../ade/t3/profile-settings.js';
 import type { QuotaSelectors } from '../../capacity/source-selection.js';
 import { roleProfileObservation } from '../../capacity/profile-quota.js';
 import type { CapacitySnapshot } from '../../capacity/schema.js';
@@ -61,12 +63,16 @@ function providerObservations(snapshot: CapacitySnapshot, orca: boolean, provide
 function observeProfile(config: FactoryConfig, role: string, path: string, value: string, snapshot: CapacitySnapshot,
   codex: Awaited<ReturnType<typeof observeCodexAccount>> | undefined,
   observations: ReadonlyMap<string, ReturnType<typeof unobservedProvider>>): Binding[] {
-  const { provider, model } = config.profiles[value];
-  const observation = roleProfileObservation(config, role, snapshot, config.profiles[value], true);
+  const desired = config.profiles[value];
+  const { provider, model } = desired;
+  const resolved = snapshot.ade === 't3' ? t3Profile(config, role, desired, t3CapacityInventory(snapshot)) : undefined;
+  const instance = resolved && (resolved.account.verdict === 'verified' ? resolved.account.provider.instanceId : null);
+  const observation = roleProfileObservation(config, role, snapshot, desired, true, instance);
   const quota = observation?.quota;
   const row = { kind: 'profile', path, value, provider, model } as const;
   let profile: Binding;
-  if (snapshot.ade === 't3' || snapshot.ade === 'orca' && !observations.has(provider)) profile = adeProfile(row, observation);
+  if (resolved) profile = t3ProfileBinding(row, resolved);
+  else if (snapshot.ade === 'orca' && !observations.has(provider)) profile = adeProfile(row, observation);
   else if (provider === 'codex' && codex) profile = codexProfile(row, codex);
   else profile = { ...row, ...(observations.get(provider) ?? accountFromQuota(quota)), catalogStatus: 'unknown' };
   const throttling = profileThrottling(config, role, snapshot, observation, profile);

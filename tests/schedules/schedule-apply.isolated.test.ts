@@ -60,7 +60,7 @@ function configure(input: Record<string, unknown> = {}, isolated = true) {
 }
 
 function snapshot(environmentId = 'T3-local') {
-  return { environmentId, thread, tasks, kind: 't3-schedules' as const, timeZone: 'Europe/Moscow' };
+  return { environmentId, home: '/fixture', thread, tasks, kind: 't3-schedules' as const, timeZone: 'Europe/Moscow' };
 }
 
 function cli(args: string[], format = 'json') {
