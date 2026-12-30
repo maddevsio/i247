@@ -183,6 +183,36 @@ it('admits one timer write and records no receipt when its effective model chang
   expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
 });
 
+function unrequestedTiers(tasks: ObservedTask[], tiers: string[]) {
+  const observation = snapshot(tasks);
+  const selection = observation.thread.modelSelection;
+  selection.options = [selection.options[0], ...tiers.map(value => ({ id: 'serviceTier', value }))];
+  return observation;
+}
+
+it('refuses contradictory unrequested settings before writing, regardless of row order', async () => {
+  updateStartupConfig(config => { delete config.profiles.worker.options; });
+  for (const tiers of [['priority', 'default'], ['default', 'priority']]) {
+    vi.mocked(observeT3ScheduleDestination).mockResolvedValue(unrequestedTiers([], tiers));
+    const diagnostic: unknown = JSON.parse(await invoke(['diagnostics', '--id', 'tick']));
+    expect(diagnostic).toMatchObject({ status: 'unknown', profile: asymmetric.arrayContaining([
+      asymmetric.objectContaining({ field: 'serviceTier', verdict: 'unknown', next: asymmetric.stringContaining('contradictory') }),
+    ]) });
+    await refuseWithoutWrite('serviceTier: unknown');
+  }
+});
+
+it('permits identical unrequested options but records no receipt when those options conflict after enabling', async () => {
+  updateStartupConfig(config => { delete config.profiles.worker.options; });
+  const observe = vi.mocked(observeT3ScheduleDestination);
+  observe.mockResolvedValueOnce(unrequestedTiers([{ ...timer, enabled: false }], ['default', 'default']))
+    .mockResolvedValue(unrequestedTiers([timer], ['default', 'priority']));
+  await expect(apply()).rejects.toThrow(/could not be verified.*serviceTier: unknown/s);
+  await expect(apply()).rejects.toThrow('serviceTier: unknown');
+  expect(writeT3Schedule).toHaveBeenCalledTimes(1);
+  expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
+});
+
 it('classifies malformed option readback without attempting a timer write', async () => {
   const base = snapshot([]);
   vi.mocked(observeT3ScheduleDestination).mockResolvedValue({
