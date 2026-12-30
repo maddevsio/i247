@@ -37,7 +37,7 @@ function observeProjectBoard(config: FactoryConfig, projectId: string, now: numb
   const ordered = tasks.sort((a, b) => rank(a) - rank(b) || Number(blocked(a)) - Number(blocked(b)) || a.issue - b.issue);
   const findingState = localInventory(config, now);
   const unapprovedReady = settings.trustedApprovers ? ordered
-    .filter(task => task.facts.admissionBlockers?.some(blocker => blocker.reason === 'ready_approval_required'))
+    .filter(task => task.facts.admissionBlockers.some(blocker => blocker.reason === 'ready_approval_required'))
     .map(task => task.issue).sort((a, b) => a - b) : undefined;
   return { version: 1, kind: 'board', openPrs: pulls.length, project: projectId, repository: settings.repository, ...(settings.workflow ? { workflowStages: workflowStages(settings.workflow).map(stage => stage.id) } : {}), tasks: ordered, ...(unapprovedReady && { unapprovedReady }), findings: findingState.items, findingState,
     actionable: ordered.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };

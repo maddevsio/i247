@@ -94,7 +94,7 @@ function eligibleReviewOutcome(stages: ReturnType<typeof workflowStages>, marks:
 export function rowAction(facts: BoardFacts, marks: Record<string, string>, project: FactoryConfig, config: FactoryConfig) {
   const { task, candidates, pull, readiness, integration, contract, ci, retainedReview } = facts;
   const fallback = { actor: task.owner, next: task.execution?.next ?? task.next, actionable: false };
-  const blocker = task.admissionBlockers?.[0];
+  const blocker = task.admissionBlockers[0];
   if (blocker) return { ...fallback, actor: blocker.actor, next: blocker.next };
   if (!task.dependencies.complete || task.dependencies.items.some(item => !item.satisfied)) return { ...fallback, actor: planningRoles(config), next: 'Wait for dependencies; inspect task-status' };
   if (candidates.length > 1) return { ...fallback, actor: planningRoles(config), next: 'Reconcile multiple candidate PRs' };

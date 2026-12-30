@@ -203,7 +203,7 @@ function taskDiagnostics(config: StatusConfig, observation: TaskObservation, par
   const policy = config.policy ?? defaultPolicy;
   const body = observation.issue.body ?? '';
   const ready = parent.labels.some(name => taskLabelEqual(name, policy.taskReadyLabel));
-  explainTaskTemplate(blockers, config, observation, body);
+  explainTaskTemplate(blockers, config, body);
   explainTaskType(blockers, config, parent.labels, nativeType);
   const stateBlocked = explainTaskState(blockers, config, policy, parent.labels, ready);
   if (!dependencies.complete) blockers.push({ reason: 'dependency_inventory_unknown', actor: 'Coordinator', next: 'Retry dependency observation.', state: 'unknown' });
@@ -214,8 +214,7 @@ function taskDiagnostics(config: StatusConfig, observation: TaskObservation, par
   return blockers;
 }
 
-function explainTaskTemplate(blockers: AdmissionBlocker[], config: StatusConfig, observation: TaskObservation, body: string) {
-  if (observation.records.some(item => item.record.kind === 'assignment')) return;
+function explainTaskTemplate(blockers: AdmissionBlocker[], config: StatusConfig, body: string) {
   try {
     const source = unmanagedIssueText(body).trim();
     taskTemplate.taskText(source, taskHeadings(config), undefined, source.split('\n').at(-1)!.includes('make quick') ? 'quick' : 'full');

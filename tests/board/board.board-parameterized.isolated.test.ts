@@ -95,6 +95,7 @@ it.each([
   ['factory-bot', null, 'no', 'untrusted GitHub user factory-bot'],
   ['maintainer-a', ownerGithubFixture.bodyTime, 'no', 'after the latest issue edit'],
   [null, null, 'unknown', 'Retry observation'],
+  ['', null, 'unknown', 'could not confirm'],
   ['maintainer-a', null, 'yes', null],
 ] as const)('uses the same READY evidence for status and board (%s, %s)', (login, lastEditedAt, state, detail) => {
   const fixture = ownerBoardFixture.boardState;
@@ -106,9 +107,9 @@ it.each([
   const mock = vi.spyOn(githubGraphql, 'githubGraphqlRequest').mockImplementation((query, ...options) => {
     if (!query.includes('lastEditedAt')) return read(query, ...options);
     historyReads++;
-    if (!login) throw new Error('Timeline unavailable');
+    if (login === null) throw new Error('Timeline unavailable');
     return { repository: { issue: { body: row.body, state: 'OPEN', lastEditedAt, timelineItems: {
-      nodes: [{ __typename: 'LabeledEvent', createdAt: ownerGithubFixture.bodyTime, label: { name: 'ready' }, actor: { login } }],
+      nodes: login ? [{ __typename: 'LabeledEvent', createdAt: ownerGithubFixture.bodyTime, label: { name: 'ready' }, actor: { login } }] : [],
       pageInfo: { hasPreviousPage: false, startCursor: null },
     } } } };
   });

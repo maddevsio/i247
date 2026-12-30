@@ -150,10 +150,7 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
   vi.spyOn(githubGraphql, 'githubGraphqlRequest').mockImplementation((query, ...args) => {
     if (query.includes('pullRequests(first:100')) return boardGraphql([{ ...task, native: s.f.native.issues.get(8) }], [], query);
     if (!query.includes('lastEditedAt')) return graphql(query, ...args);
-    return { repository: { issue: { body: task.body, state: 'OPEN', lastEditedAt: time, timelineItems: {
-      pageInfo: { hasPreviousPage: false, startCursor: null },
-      nodes: [{ __typename: 'LabeledEvent', createdAt: labelTime, label: { name: 'ready' }, actor: { login: 'maintainer' } }],
-    } } } };
+    return readyHistory(task.body, time, labelTime);
   });
   const assign = () => s.run(['--target-role', 'implementer', '--target-session', 'worker', '--format', 'json'],
     ['task-assign', '--config', s.path, '--role', 'coordinator', '--session', 'root', '--issue', '8']);
@@ -247,4 +244,28 @@ function clearAssignment(s: ReturnType<typeof editing>) {
   state.binding = null;
   state.progress = null;
   s.f.setState(state);
+}
+
+it.each(['stale', 'unavailable'])('warns when backlog removes READY with %s approval evidence', async history => {
+  const s = editing();
+  s.f.config.githubReadiness!.trustedApprovers = ['maintainer'];
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  const task = s.f.issues.get(8)!;
+  const time = '2026-12-07T09:59:58Z';
+  const graphql = githubGraphql.githubGraphqlRequest;
+  vi.spyOn(githubGraphql, 'githubGraphqlRequest').mockImplementation((query, ...args) => {
+    if (!query.includes('lastEditedAt')) return graphql(query, ...args);
+    if (history === 'unavailable') throw new Error('Timeline unavailable');
+    return readyHistory(task.body, time, time);
+  });
+  await s.run(['--state', 'backlog', '--dry-run']);
+  expect(s.output.at(-1)).toContain('READY approval was not verified.');
+  expect(task.labels).toEqual([{ name: 'ready' }]);
+});
+
+function readyHistory(body: string, lastEditedAt: string, createdAt: string) {
+  return { repository: { issue: { body, state: 'OPEN', lastEditedAt, timelineItems: {
+    pageInfo: { hasPreviousPage: false, startCursor: null },
+    nodes: [{ __typename: 'LabeledEvent', createdAt, label: { name: 'ready' }, actor: { login: 'maintainer' } }],
+  } } } };
 }

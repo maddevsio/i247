@@ -55,3 +55,12 @@ it('explains conflicting labels, missing READY, and trusted recovery without que
   expect(f.calls.some(call => String(call.input.query).includes('lastEditedAt'))).toBe(false);
   expect(f.calls.every(call => call.method === 'GET' || call.endpoint === 'graphql')).toBe(true);
 });
+
+it('names the configured type label when an unmanaged labels task is missing its type', () => {
+  const f = labelsFixture();
+  f.configure(['Chore'], f.project.priorities);
+  f.add(42, ['ready'], false);
+  const board = projectBoard(f.project, f.project.id);
+  expect(renderBoard(board)).toContain('Task type label is missing. Set exactly one configured type label: type:Chore.');
+  expect(board.actionable).toEqual([]);
+});
