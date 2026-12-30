@@ -133,10 +133,10 @@ function inspectSavedTimer(ctx: Context, target: Target, timer: Timer, guidance:
 
 function verifyTimerSession(ctx: Context, target: Target, timer: Timer, runs: Run[], guidance: ReturnType<typeof timerGuidance>): Result {
   const latest = runs[0];
-  const session = latest?.chatSessionId;
-  if (latest?.status !== 'completed' || latest.sessionKind !== 'chat' || !session || (target.session && session !== target.session)) {
+  if (!completedReuseRun(latest, latest?.chatSessionId) || (target.session && latest.chatSessionId !== target.session)) {
     return { timer, next: `Reconcile the existing run and reuse chat for ${timer.id} before retrying.` };
   }
+  const session = latest.chatSessionId;
   if (!verifyDiscovery(ctx.host, target, timer, latest, guidance.discovery, session)) {
     return { timer, next: `Verify the completed manual discovery on disabled automation ${timer.id} in its configured workspace before binding.` };
   }
@@ -147,6 +147,10 @@ function verifyTimerSession(ctx: Context, target: Target, timer: Timer, runs: Ru
     next: profileMismatch(timer, session, observed.profile, guidance) };
   if (!target.session || target.discovery) return evidence;
   return { ...evidence, ...workingTimer(ctx, target, evidence, guidance) };
+}
+
+function completedReuseRun(run: Run | undefined, session: string | null | undefined): run is Run & { chatSessionId: string } {
+  return run?.status === 'completed' && run.sessionKind === 'chat' && !!session && run.chatSessionId === session;
 }
 
 function verifyDiscovery(host: Host, target: Target, timer: Timer, run: Run, prompt: string, session: string) {
@@ -243,9 +247,27 @@ function verifyPortableAdmission(config: FactoryConfig, id: string, schedule: Po
   if (!workspace || !matchingWorkingTimer(config, id, schedule, receipt, cli, timer, workspace, profile.provider)) {
     throw new VerbRefusal('Orca scheduled run skipped because the verified workspace timer or desired inputs changed.');
   }
+  verifyAdmittedReuseChat(host, receipt.schedulerId, workspace, chat);
   if (!observeOrcaChatProfile(host, chat, workspace, profile)?.matches) {
     throw new VerbRefusal('Orca scheduled run skipped because the verified reuse chat or role profile changed.');
   }
+}
+
+function verifyAdmittedReuseChat(host: Host, timer: string, workspace: string, chat: string) {
+  const runs = host.runs(timer);
+  if (!runs || runs.some(run => run.automationId !== timer)) {
+    throw new VerbRefusal(`Verify the run history for ${timer} before proceeding.`);
+  }
+  // Orca records an unassigned scheduled run before executing its precheck.
+  const latest = runs.find(run => !undispatchedPrecheck(run, workspace));
+  if (!completedReuseRun(latest, chat) || latest.workspaceId !== workspace) {
+    throw new VerbRefusal(`Reconcile the existing run and reuse chat for ${timer} before retrying.`);
+  }
+}
+
+function undispatchedPrecheck(run: Run, workspace: string) {
+  return run.trigger === 'scheduled' && run.workspaceId === workspace && run.chatSessionId === null
+    && (run.status === 'pending' || run.status === 'skipped_precheck');
 }
 
 function matchingWorkingTimer(config: FactoryConfig, id: string, schedule: PortableDeclaration, receipt: ScheduleObservation,

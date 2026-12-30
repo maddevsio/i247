@@ -174,8 +174,23 @@ async function prepareOrcaReceipt(flags: string[], serviceTier: string | undefin
   Object.assign(host.readback, { prompt, precheck: { command: schedulePrecheck(loadConfig(fixture.path), 'tick', orca) } });
 }
 
+async function verifyReuseAdmission(override: string[]) {
+  const admit = () => invoke(['schedule', 'admit', '--id', 'tick']);
+  const history = host.runs;
+  const pending = { ...completeRun('scheduled'), id: 'scheduled-precheck', status: 'pending', sessionKind: 'terminal', chatSessionId: null };
+  host.runs = [pending, { ...pending, id: 'earlier-stop', status: 'skipped_precheck' }, ...history];
+  await admit();
+  host.runs = [{ ...completeRun('scheduled'), chatSessionId: 'peer-chat' }, ...history.slice(1)];
+  expect((await startup('--ade', 'orca', ...override)).next).toContain('Reconcile the existing run and reuse chat');
+  host.runs.unshift(pending);
+  await expect(admit()).rejects.toThrow('Reconcile the existing run and reuse chat');
+  host.runs = [{ ...completeRun('scheduled'), automationId: 'foreign-timer' }];
+  await expect(admit()).rejects.toThrow('Verify the run history');
+  host.runs = history;
+}
+
 async function verifyPortableAdmission(override: string[], serviceTier: string | undefined) {
-  await invoke(['schedule', 'admit', '--id', 'tick']);
+  await verifyReuseAdmission(override);
   chatProfile({ model: profile.model, effort: profile.effort, serviceTier: serviceTier === 'priority' ? 'default' : 'priority' });
   expect((await startup('--ade', 'orca', ...override)).next).toContain(`Disable automation ${timerId}`);
   await expect(invoke(['schedule', 'admit', '--id', 'tick'])).rejects.toThrow('chat or role profile changed');

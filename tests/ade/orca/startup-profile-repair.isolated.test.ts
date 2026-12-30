@@ -254,29 +254,30 @@ it.each([
   expect(h.update).not.toHaveBeenCalled();
 });
 
-it('uses live choices without a public catalog and stops at pending effort without another write', async () => {
+it('sets the advertised model before effort becomes available in the disabled chat', async () => {
   await timed();
-  const h = controlled(await startup(...flags), { ...desired, effort: 'medium' });
-  h.state.options = { models: catalog.models, current: { ...desired, effort: 'medium', confirmed: ['model'] } };
+  const h = controlled(await startup(...flags), { ...prior, serviceTier: desired.serviceTier });
+  h.state.options = { ...catalog, models: [{ id: desired.model }] };
+  h.publicCatalog.ok = false;
   await h.execute();
   expectRefused(h, 'Effective effort is pending confirmation');
-  expect(h.update.mock.calls.map(([params]) => params.key)).toEqual(['effort']);
-  expect(h.execFileSync.mock.calls.some(([, args]) => args[1] === 'models')).toBe(false);
+  expect(h.call.mock.calls.map(([method]) => method)).toEqual([
+    'agentSession.options', 'agentSession.handoffStatus', 'agentSession.setOption', 'agentSession.options',
+  ]);
+  expect(host.readback.enabled).toBe(false);
+  h.state.options = { models: catalog.models, current: { ...desired, effort: prior.effort, confirmed: ['model'] } };
   await h.execute();
-  expect(h.update).toHaveBeenCalledOnce();
+  expectRefused(h, 'Effective effort is pending confirmation');
+  expect(h.update.mock.calls.map(([params]) => params.key)).toEqual(['model', 'effort']);
+  await h.execute();
   h.state.options = { models: catalog.models, current: { ...desired, confirmed: ['model', 'effort', 'serviceTier'] } };
-  await h.execute();
-  expect(h.update).toHaveBeenCalledOnce();
-  expect(h.log).toHaveBeenCalledOnce();
-});
-
-it('requires the shared startup decision even when the local mutation confirms each setting', async () => {
-  await timed();
-  const h = controlled(await startup(...flags));
   h.profileReadback.accepted = false;
   await h.execute();
   expectRefused(h, 'Startup has not verified the effective profile');
-  expect(h.update).toHaveBeenCalledTimes(Object.keys(desired).length);
+  h.profileReadback.accepted = true;
+  await h.execute();
+  expect(h.update).toHaveBeenCalledTimes(2);
+  expect(h.log).toHaveBeenCalledOnce();
 });
 
 it('refuses a stale displayed plan when a peer holds the chat only as a recorded session', async () => {

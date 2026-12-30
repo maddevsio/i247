@@ -126,38 +126,27 @@ function verifyLocalTarget(runtimeId) {
     'The exact Workspace Automation must still be disabled with Chat + Reuse.');
 }
 
-function missingChoice(models) {
-  const choice = Array.isArray(models) && models.find(item => item?.id === model);
-  if (!choice) return 'model ' + model;
-  if (effort && !(Array.isArray(choice.efforts) && choice.efforts.some(item => item?.value === effort))) {
-    return 'effort ' + effort;
-  }
-  if (Object.hasOwn(effectiveOrcaOptions(options), 'serviceTier') && !(Array.isArray(choice.serviceTiers)
-    && choice.serviceTiers.some(item => item?.value === options.serviceTier))) {
-    return 'Speed ' + options.serviceTier;
-  }
-}
-
-function workspaceCatalog(runtimeId) {
+function workspaceCatalog(runtimeId, key) {
   let response;
   try {
     response = local(['agent', 'models', '--agent', provider, '--worktree', 'id:' + workspace]);
   } catch (error) {
-    throw new Error('The Orca workspace catalog is unavailable: ' + error.message + '.');
+    throw new Error('The Orca workspace catalog is unavailable: ' + error.message + '. ' + (key === 'model' ? '' : pending(key)));
   }
   check(response._meta?.runtimeId === runtimeId, 'The Orca workspace catalog did not confirm the verified runtime.');
   check(response.result?.agent === provider, 'The Orca workspace catalog did not confirm provider ' + provider + '.');
   return response.result.models;
 }
 
-function choices(catalog, runtimeId) {
+function liveChoice(catalog) {
   const models = catalog?.models;
-  const live = Array.isArray(models) && models.length && models.every(item => typeof item?.id === 'string' && item.id);
-  if (!live) return workspaceCatalog(runtimeId);
-  if (!Array.isArray(catalog.listedModelIds)) return models;
-  check(models.some(item => item.id === model) === catalog.listedModelIds.includes(model),
-    'Orca model evidence conflicts. Reconcile the exact chat catalog before changing settings.');
-  return missingChoice(models) ? workspaceCatalog(runtimeId) : models;
+  if (!Array.isArray(models) || !models.length || !models.every(item => typeof item?.id === 'string' && item.id)) return;
+  const choice = models.find(item => item.id === model);
+  if (Array.isArray(catalog.listedModelIds)) {
+    check(Boolean(choice) === catalog.listedModelIds.includes(model),
+      'Orca model evidence conflicts. Reconcile the exact chat catalog before changing settings.');
+  }
+  return choice;
 }
 
 function checkReadback(catalog, stored, key) {
@@ -177,10 +166,16 @@ function pending(key) {
 }
 
 function verifyChoice(key, catalog, runtimeId) {
-  const choice = choices(catalog, runtimeId).find(item => item?.id === model);
-  check(choice, 'The Orca session catalog did not confirm support for model ' + model + '.');
-  if (key === 'model') return;
-  const list = key === 'effort' ? choice.efforts : choice.serviceTiers;
+  const choice = liveChoice(catalog);
+  const workspaceChoice = () => workspaceCatalog(runtimeId, key).find(item => item?.id === model);
+  if (key === 'model') {
+    check(choice || workspaceChoice(), 'The Orca session catalog did not confirm support for model ' + model + '.');
+    return;
+  }
+  const field = key === 'effort' ? 'efforts' : 'serviceTiers';
+  const live = choice?.[field];
+  const list = Array.isArray(live) && live.length ? live : workspaceChoice()?.[field];
+
   check(Array.isArray(list) && list.length, pending(key));
   check(list.some(item => item?.value === desired[key]), 'The Orca session catalog did not confirm support for ' + key + ' ' + desired[key] + '.');
 }
