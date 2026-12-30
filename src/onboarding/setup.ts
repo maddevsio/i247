@@ -32,7 +32,8 @@ export function runSetup({ values, output }: CliContext) {
     exists ? `Inspect and reuse valid settings in ${path}.` : 'Run i247 init --draft from the target root to get a read-only draft with the bootstrap roles. Keep candidate files in scratch space and preserve target-relative paths.',
     'Treat init’s workflow and job list as suggestions. Compare ciSource.requiredJobs and requiredChecks with the verified gate. Check the task driver and existing labels, preserve project-owned labels, and propose namespaced labels for separate i247 state if needed.',
     `Read profile candidates from ${host.profileCatalog}. Preserve the required roles, role policy and independent execution and review. For an existing config, check current assignments first and put any proposed reassignment in the draft.`,
-    `Run i247 config check${selector} --bindings --format json on the selected configuration. For a draft, pass --config with the draft path and preserve path resolution. Use profile bindings to verify authorized candidates, since catalog presence alone cannot establish account access. Present supported alternatives for an unavailable profile to the OWNER, then recheck the draft after the OWNER chooses. Keep unknown quota as a caveat and continue checking profiles even when the repository has no commits.`,
+    `Run i247 config check${selector} --bindings --format json on the selected configuration. For a draft, pass --config with the draft path and preserve path resolution. Use profile bindings to verify authorized candidates, since catalog presence alone cannot establish account access. Use the report even if the command exits nonzero. Continue reviewing repository, CI, identity, profiles and routes independently, even when the repository has no commits.`,
+    'Keep missing quota telemetry or usage unknown and continue identity, profile and route checks under existing quota policy. For incomplete settings or inventory, inspect supported evidence for the same target and defer only the action that needs it. For ambiguous accounts, show exact choices and continue independent checks while awaiting selection. For confirmed sign-out or an unsupported operation, identify the affected role, inspect supported alternatives and request only the missing authorization or decision. Preserve valid bindings and stop probing once supported sources are exhausted.',
     'From the binding report, record pending label provisioning and propose creating a missing named branch from the observed suggestedBase SHA. If branch creation requires a first commit and no approved source is available, report that decision while completing the other checks. Run the target’s real quality commands where available.',
     host.observation,
     ...(host.standingWorkspace ? [host.standingWorkspace] : []),
@@ -64,6 +65,6 @@ function setupNext({ exists, path, inspection, route, gitCheck }: ReturnType<typ
   if (!exists) return `cd ${quote(dirname(path))} && i247 init --draft`;
   if (inspection?.problem) return inspection.diagnosis ?? inspection.next;
   if (gitCheck) return gitCheck;
-  if (route === 'setup') return `i247 config check${selector} --bindings`;
+  if (route === 'setup') return `i247 config check${selector} --bindings\nUse the report even if the check exits nonzero and continue independent setup checks.`;
   return `i247 startup${selector}`;
 }

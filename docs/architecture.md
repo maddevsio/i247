@@ -115,3 +115,28 @@ Publication observes the external effect to confirm the write.
 
 See the [architecture decision catalog](adr/README.md) for the decisions behind
 these boundaries and the [repository quality guide](code-quality.md) for checks.
+
+## ADE profile evidence
+
+Configuration expresses the desired provider selector, model and optional settings.
+The shared functions in `src/ade/profile.ts` resolve accounts within one ADE and
+environment, encode explicit settings using the adapter's model-specific capability
+data, and compare the requested values with effective observations. An instance ID,
+its driver, its quota product and its sign-in evidence are separate facts. Scope
+inventory queries to the target environment. A unique alias requires a complete
+inventory, and a previously bound instance requires reconciliation before it can
+change.
+
+Host adapters own transport, wire decoding and normalization. For example, T3
+portable schedules use the existing bound thread projection for exact instance,
+model and mapped settings. Both pre-write and post-write inspection use the same
+comparison in the existing reconciler. T3 retains ownership of destination and
+timer identity, and the existing admission checks determine whether a write may
+proceed. An absent option stays unknown, and an observed low effort disagrees with
+a request for medium effort. Neither proves authentication, quota or placement.
+
+For standalone migration, adapt the native chat's effective profile and verify the
+existing workspace and thread binding. For delegated migration, adapt the launch
+inventory and effective child projection, retaining the existing parent and worktree
+checks. Orca owns its supported option mappings and default service-tier
+normalization. Each caller uses comparison evidence for its current operation.

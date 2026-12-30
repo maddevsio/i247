@@ -166,3 +166,28 @@ it('refuses to record a reused calendar timer when STOP arrives during T3 readba
   expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
   expect(writeT3Schedule).not.toHaveBeenCalled();
 });
+
+it('admits one timer write and records no receipt when its effective model changes on readback', async () => {
+  const before = snapshot([{ ...timer, enabled: false }]);
+  const after = snapshot([timer]);
+  after.thread.modelSelection.model = 'changed-model';
+  vi.mocked(observeT3ScheduleDestination).mockResolvedValueOnce(before).mockResolvedValueOnce(after);
+  await expect(apply()).rejects.toThrow(/could not be verified.*model: mismatch/s);
+  expect(writeT3Schedule).toHaveBeenCalledTimes(1);
+  expect(observeT3ScheduleDestination).toHaveBeenCalledTimes(2);
+  expect(coreStore(fixture.config).read()!.schedules).toBeUndefined();
+});
+
+it('classifies malformed option readback without attempting a timer write', async () => {
+  const base = snapshot([]);
+  vi.mocked(observeT3ScheduleDestination).mockResolvedValue({
+    ...base, thread: { ...base.thread, modelSelection: { ...base.thread.modelSelection, options: [{ id: 123, value: true }] } },
+  });
+  const diagnostic: unknown = JSON.parse(await invoke(['diagnostics', '--id', 'tick']));
+  expect(diagnostic).toHaveProperty('profile', asymmetric.arrayContaining([{
+    field: 'reasoningEffort', verdict: 'unknown', source: 'T3 bound thread model selection',
+    next: 'Inspect the effective profile for the same target before applying the affected action.',
+  }]));
+  await expect(apply()).rejects.toThrow('reasoningEffort: unknown');
+  expect(writeT3Schedule).not.toHaveBeenCalled();
+});
