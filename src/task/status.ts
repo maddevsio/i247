@@ -205,12 +205,12 @@ function taskDiagnostics(config: StatusConfig, observation: TaskObservation, par
   const ready = parent.labels.some(name => taskLabelEqual(name, policy.taskReadyLabel));
   explainTaskTemplate(blockers, config, observation, body);
   explainTaskType(blockers, config, parent.labels, nativeType);
-  explainTaskState(blockers, config, policy, parent.labels, ready);
+  const stateBlocked = explainTaskState(blockers, config, policy, parent.labels, ready);
   if (!dependencies.complete) blockers.push({ reason: 'dependency_inventory_unknown', actor: 'Coordinator', next: 'Retry dependency observation.', state: 'unknown' });
   for (const item of dependencies.items.filter(item => !item.satisfied)) {
     blockers.push({ reason: 'dependency_unresolved', actor: 'Coordinator', next: `Verify closure of #${item.number} (observed ${item.state}).`, state: 'no' });
   }
-  if (ready && config.trustedApprovers) explainApproval(blockers, config, { number: observation.issue.number, body }, policy.taskReadyLabel);
+  if (ready && config.trustedApprovers) explainApproval(blockers, config, { number: observation.issue.number, body }, policy.taskReadyLabel, stateBlocked);
   return blockers;
 }
 
@@ -236,24 +236,33 @@ function explainTaskType(blockers: AdmissionBlocker[], config: StatusConfig, lab
 }
 
 function explainTaskState(blockers: AdmissionBlocker[], config: StatusConfig, policy: typeof defaultPolicy, labels: string[], ready: boolean) {
-  if (!admissionRefusal(labels, policy)) return;
+  if (!admissionRefusal(labels, policy)) return false;
   const blockingLabels = [policy.taskBacklogLabel, policy.taskWaitingLabel].filter(label => labels.some(name => taskLabelEqual(name, label)));
-  const trustedAction = blockingLabels.length ? `replaces ${blockingLabels.join(' and ')} with ${policy.taskReadyLabel}` : `adds ${policy.taskReadyLabel}`;
+  const labelsToRemove = blockingLabels.join(' and ');
+  let trustedAction = blockingLabels.length ? `replaces ${labelsToRemove} with ${policy.taskReadyLabel}` : `adds ${policy.taskReadyLabel}`;
+  if (ready) trustedAction = `removes ${labelsToRemove} and reapplies ${policy.taskReadyLabel} to record fresh approval`;
   const action = config.trustedApprovers
     ? `After final edits and dependency closure, a trusted approver ${trustedAction} on GitHub (auto can leave the task untriaged).`
     : 'After dependency closure, use task-edit --state auto with an authorized task editor.';
   const facts = [...blockingLabels.map(label => `${label} blocks assignment`), `${policy.taskReadyLabel} is ${ready ? 'present alongside a blocking label' : 'absent'}`];
   blockers.push({ reason: 'state_label_blocks_assignment', actor: config.trustedApprovers ? 'Trusted approver' : 'Task editor', next: `${facts.join('. ')}. ${action}`, state: 'no' });
+  return true;
 }
 
-function explainApproval(blockers: AdmissionBlocker[], config: StatusConfig, issue: { number: number; body: string }, label: string) {
+function explainApproval(blockers: AdmissionBlocker[], config: StatusConfig, issue: { number: number; body: string }, label: string, stateBlocked: boolean) {
   const retry = `Retry observation of ${label} approval history.`;
   try {
     const approval = intakeStatus(config, issue, label, true);
     if (!approval.reason) return;
+    if (!approval.requirements) {
+      blockers.push({ reason: 'ready_approval_required', actor: 'Task editor', next: `${approval.reason} Repair the issue requirements before seeking READY approval.`, state: 'no' });
+      return;
+    }
     const reapply = `A trusted approver (${config.trustedApprovers!.join(', ')}) removes and reapplies ${label} on GitHub after final edits.`;
+    const reason = stateBlocked && approval.provenance === 'trusted' ? `The trusted application of ${label} is stale.` : approval.reason;
+    const next = stateBlocked && approval.authorId ? reason : `${reason} ${approval.authorId ? reapply : retry}`;
     blockers.push({ reason: 'ready_approval_required', actor: approval.authorId ? 'Trusted approver' : 'Coordinator',
-      next: `${approval.reason} ${approval.authorId ? reapply : retry}`, state: approval.authorId ? 'no' : 'unknown' });
+      next, state: approval.authorId ? 'no' : 'unknown' });
   } catch {
     blockers.push({ reason: 'ready_approval_required', actor: 'Coordinator', next: retry, state: 'unknown' });
   }

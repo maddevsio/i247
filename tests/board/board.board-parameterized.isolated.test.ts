@@ -126,3 +126,24 @@ it.each([
     mock.mockRestore();
   }
 });
+
+it('directs invalid READY requirements to the task editor without querying approval history', () => {
+  const fixture = ownerBoardFixture.boardState;
+  fixture.issues = [ownerBoardFixture.issue(1, null, '')];
+  fixture.config.githubReadiness!.trustedApprovers = ['maintainer-a'];
+  const history = vi.spyOn(githubGraphql, 'githubGraphqlRequest');
+  try {
+    const board = projectBoard(fixture.config, 'example');
+    const settings = { ...fixture.config.githubReadiness!, policy: fixture.config.policy };
+    const status = fixture.storage.run(() => taskProjection.projectTaskStatus(settings, 1));
+    const recovery = 'Repair the issue requirements before seeking READY approval.';
+    expect(board.tasks[0].facts.admissionBlockers).toEqual(status.admissionBlockers);
+    expect(status.admissionBlockers).toContainEqual({ reason: 'ready_approval_required', actor: 'Task editor', state: 'no', next: 'The issue has no valid requirements snapshot. ' + recovery });
+    expect(renderBoard(board)).toContain(recovery);
+    expect(taskOutput.renderTask(status, { project: 'example', config: 'x' })).toContain(recovery);
+    expect(history.mock.calls.some(([query]) => query.includes('lastEditedAt'))).toBe(false);
+    expect(board.actionable).toEqual([]);
+  } finally {
+    history.mockRestore();
+  }
+});

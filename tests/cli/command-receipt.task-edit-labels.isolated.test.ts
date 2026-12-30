@@ -176,6 +176,7 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
   await s.run(['--format', 'json']);
   expect(task.labels).toEqual([]);
   task.labels = [{ name: 'ready' }];
+  await verifyConflictingReady(s, task);
   expect(() => assign()).toThrow('after the latest issue edit');
   await s.run(['--format', 'json']);
   expect(task.labels).toEqual([]);
@@ -199,6 +200,26 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
   });
   await assign();
 });
+
+async function verifyConflictingReady(s: ReturnType<typeof editing>, task: { labels: { name: string }[] }) {
+  task.labels.push({ name: 'backlog' });
+  const recovery = 'removes backlog and reapplies ready to record fresh approval';
+  for (const args of [['task-status', '--issue', '8'], ['board']]) {
+    await s.run([], [...args, '--config', s.path]);
+    const output = s.output.at(-1)!;
+    expect(output).toContain(recovery);
+    expect(output).toContain('trusted application of ready is stale');
+    expect(output).not.toContain('replaces backlog with ready');
+    expect(output).not.toContain('Ask a trusted maintainer to reapply');
+    await s.run(['--format', 'json'], [...args, '--config', s.path]);
+    const json = s.output.at(-1)!;
+    expect(JSON.parse(json) as unknown).toBeDefined();
+    expect(json).toContain(recovery);
+    expect(json).toContain('trusted application of ready is stale');
+    expect(json).not.toContain('replaces backlog with ready');
+  }
+  task.labels = [{ name: 'ready' }];
+}
 
 async function verifyUntriagedGuidance(s: ReturnType<typeof editing>) {
   const guidance = 'a trusted approver adds ready on GitHub';
