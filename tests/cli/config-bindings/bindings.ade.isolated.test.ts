@@ -1,6 +1,8 @@
 import './mocks.js';
 import { expect, it, vi } from 'vitest';
 import * as bindings from '../../../src/config/state/bindings.js';
+import * as orcaInventory from '../../../src/ade/orca/agent-inventory.js';
+import { asymmetric } from '../../fixtures/assertions/asymmetric.js';
 import { adeCapacity, t3CapacityInventory } from '../../../src/capacity/ade-snapshot.js';
 import { failedQuota, observedQuota, quotaWindow } from '../../../src/capacity/quota.js';
 import { check, fixture, github } from './fixture.js';
@@ -63,6 +65,29 @@ it('shows only native applicable Antigravity quota for a matching prospective Or
     expect.objectContaining({ kind: 'quota', path: 'roles.implementer.profile', remainingPercent: 75 }),
     expect.objectContaining({ kind: 'quota', path: 'roles.implementer.candidates[0]', status: 'unknown' }),
   ]));
+});
+
+it.each([
+  { auth: 'authenticated' as const, models: ['other'], complete: true, status: 'incompatible', reason: 'model_missing', catalogStatus: 'missing' },
+  { auth: 'unauthenticated' as const, models: ['model'], complete: true, status: 'incompatible', reason: 'account_inaccessible', catalogStatus: 'confirmed' },
+  { auth: 'authenticated' as const, models: ['other'], complete: false, status: 'unknown', reason: 'profile_available', catalogStatus: 'unknown' },
+  { auth: 'authenticated' as const, models: ['model'], complete: true, status: 'confirmed', reason: 'profile_available', catalogStatus: 'confirmed' },
+])('reports Orca profile status $status with $reason and a $catalogStatus catalog', async ({ auth, models, complete, ...expected }) => {
+  const config = fixture('codex');
+  github(config);
+  const catalog = vi.spyOn(orcaInventory, 'observeOrcaModelCatalog').mockReturnValue({ models, complete });
+  vi.mocked(adeCapacity).mockResolvedValue({
+    source: 'ade', ade: 'orca', status: 'unknown', reason: null,
+    observed_at: null, freshness: 'unknown', cached: false,
+    products: [{ product: 'codex', scope: { host: 'fixture', account: 'work', selected_for_launch: true },
+      account_status: auth, quota: failedQuota('quota_unavailable_for_account') }],
+  });
+  const result: unknown = JSON.parse(await check(config, 'json', ['--ade', 'orca']));
+  expect(result).toHaveProperty('bindings', asymmetric.arrayContaining([
+    asymmetric.objectContaining({ kind: 'profile', path: 'roles.implementer.profile', account: 'work', accountStatus: auth, ...expected }),
+    asymmetric.objectContaining({ kind: 'quota', path: 'roles.implementer.profile', status: 'unknown' }),
+  ]));
+  expect(catalog).toHaveBeenCalledExactlyOnceWith('codex');
 });
 
 it('confirms four Claude alias bindings and keeps quota unknown for a signed-in instance without telemetry', async () => {
