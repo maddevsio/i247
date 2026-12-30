@@ -97,13 +97,12 @@ type CandidateEvidence = ReturnType<typeof observeCandidate>;
 function projectDeliveredCandidate(config: ReadinessConfig, evidence: CandidateEvidence, factory: FactoryConfig) {
   const { status, candidate, projected } = evidence;
   if (status.nativeState !== 'closed' || !candidate?.merged) return;
-  const receipt = deliveryReceipt(status);
-  const recorded = receipt?.pr === candidate.number && receipt.sha === candidate.head.sha;
+  const recorded = projected.delivered;
   projected.phase = recorded ? 'Delivered — merge and closure recorded' : 'Delivered (record pending)';
   projected.reason = 'GitHub reports the candidate merged and the issue closed.';
   const route = deliveryOwner(config, factory);
   if (typeof route !== 'string') projected.next = route.diagnostic;
-  else if (recorded) projected.next = projected.delivered?.warning ? `Report the delivery verification warning to the ${route}` : `Report verified delivery to the ${route}`;
+  else if (recorded) projected.next = recorded.warning ? `Report the delivery verification warning to the ${route}` : `Report verified delivery to the ${route}`;
   else projected.next = `Retry: i247 deliver --config <config> --role ${route} --session <actual-delivery-session> --issue ${status.issue} --pr ${candidate.number}`;
   projected.trigger = recorded ? 'Explicit follow-up' : 'Delivery record read back after retry';
 }

@@ -5,6 +5,8 @@ import { renderTask } from '../../src/task/render-task-status.js';
 import * as inventory from '../../src/bootstrap/handover.js';
 import { readinessForIssue } from '../../src/pr/observation.js';
 import * as githubFixtures from '../fixtures/github-fixture.js';
+import { deliveryWorkflowFixture } from '../fixtures/config-fixture.js';
+import { readWorkflow } from '../../src/config/workflow.js';
 import { candidateSha, previousSha } from '../fixtures/fixture.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
@@ -42,8 +44,11 @@ it('uses recorded merge-result CI only for the matching completed delivery', () 
     status.deliveryVerification = { ...evidence, ...mismatch };
     expect(project().delivered?.ci).toBeUndefined();
   }
+  f.config.workflow = deliveryWorkflowFixture();
+  config.workflow = readWorkflow(f.config, f.config);
   status.deliveryVerification = { ...evidence, status: 'mismatch', warning: 'Delivered tree differs' };
   const mismatch = project();
+  expect(mismatch.next).toBe('Report the delivery verification warning to the coordinator');
   expect(mismatch.summary).toContain('Delivered tree differs');
   expect(mismatch.summary).not.toContain('CI ✅');
   expect(f.ciSpy).not.toHaveBeenCalled();

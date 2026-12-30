@@ -1,3 +1,5 @@
+import { githubDelivery } from '../../src/delivery/github-delivery.js';
+import * as transport from '../../src/github/process.js';
 import { expect, it, vi } from 'vitest';
 import { deliverCandidate } from '../../src/delivery/delivery.js';
 import type { DeliveryForge } from '../../src/delivery/forge.js';
@@ -59,4 +61,21 @@ it.each(['unmerged', 'changed', 'base', 'closure', 'lost'])('stops at failed %s 
   const messages: Record<string, string> = { closure: 'Issue closure readback failed', lost: 'response lost' };
   expect(f.run).toThrow(messages[mode] ?? 'Merge readback failed');
   expect(f.calls).not.toContain('record');
+});
+
+it.each(['reopened', 'unverified'])('handles %s issue state during post-delivery label cleanup', mode => {
+  const project = configuration();
+  const settings = readinessForIssue({ ...project.githubReadiness!, policy: project.policy }, 8);
+  const issue = { state: mode === 'reopened' ? 'open' : 'closed', body: '', labels: [{ name: 'ready' }, { name: 'customer' }] };
+  const github = vi.spyOn(transport, 'githubExec').mockReturnValue(JSON.stringify(issue));
+  try {
+    const forge = githubDelivery(settings, 17, { ci: new Map(), briefs: new Map(), scopedDelivery: true });
+    expect(forge.labels('main')).toEqual(mode === 'reopened' ? null : {
+      target: 'issue', message: 'Delivered issue label removal could not be verified',
+    });
+    const deletions = github.mock.calls.filter(([, args]) => args.includes('DELETE'));
+    expect(deletions.map(([, args]) => args[1])).toEqual(mode === 'reopened' ? [] : ['repos/maddevsio/i247/issues/8/labels/ready']);
+  } finally {
+    github.mockRestore();
+  }
 });

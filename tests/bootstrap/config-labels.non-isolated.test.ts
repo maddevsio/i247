@@ -42,3 +42,8 @@ it('requires a trusted publishing role and session for the explicit bootstrap co
   await run(['--role', 'coordinator', '--session', 'director']);
   expect(write).toHaveBeenCalledWith(expect.stringContaining('Configured labels ready'));
 });
+
+it('refuses to report provisioning success when a configured label is missing at readback', () => {
+  vi.mocked(transport.githubExec).mockReturnValue('[]');
+  expect(() => bootstrapLabels(configuration())).toThrow('Configured label readback missing: ready, waiting, backlog, needs-analysis; retry config labels');
+});
