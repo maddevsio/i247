@@ -97,7 +97,12 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
 }
 
 function issueDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, nativeType?: TaskFieldsIssue['issueType']) {
-  if (parent.nativeState !== 'open' || observation.metadata?.assignment?.active) return { admissionBlockers: [] as AdmissionBlocker[] };
+  if (parent.nativeState !== 'open') return { admissionBlockers: [] as AdmissionBlocker[] };
+  if (observation.metadata?.assignment?.active) {
+    const refusal = admissionRefusal(parent.labels, config.policy);
+    if (refusal) advisory.admission = { state: 'no', reason: 'state_label_blocks_assignment', references: [observation.issue.html_url], next: refusal };
+    return { admissionBlockers: [] as AdmissionBlocker[] };
+  }
   const blockers = taskDiagnostics(config, observation, parent, dependencies, nativeType);
   const ownership = unknownOwnership(parent.labels, config.issueStateLabels?.['in-progress'].name, observation.metadata?.assignment?.active);
   if (ownership) {
