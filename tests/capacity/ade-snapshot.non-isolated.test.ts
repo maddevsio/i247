@@ -4,7 +4,10 @@ import * as orca from '../../src/ade/orca/provider-usage.js';
 import * as settings from '../../src/ade/orca/launch-settings.js';
 import * as t3 from '../../src/ade/t3/provider-usage.js';
 import { adeCapacity } from '../../src/capacity/ade-snapshot.js';
+import { roleProfileQuota } from '../../src/capacity/profile-quota.js';
+import { selectCandidate } from '../../src/capacity/candidate-selection.js';
 import { configuration } from '../fixtures/fixture.js';
+import { throttlePolicy } from '../fixtures/throttle-fixture.js';
 
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
@@ -66,7 +69,7 @@ it('keeps stale, failed and unavailable T3 evidence unknown', async () => {
   const read = vi.spyOn(t3, 'readT3ProviderUsage').mockImplementation(async (_thread, _environment, _refresh, authenticated) => {
     authenticated?.();
     if (failed) throw new Error('controlled failure');
-    return { environmentId: 'fixture', providers: [
+    return { environmentId: 'fixture', complete: true, providers: [
       provider,
       { ...provider, instanceId: 'failed', usageLimits: { ...provider.usageLimits, unavailable: { reason: 'probeFailed' } } },
     ] };
@@ -85,6 +88,39 @@ it('keeps a WSL account separate from the ordinary Orca host reading', async () 
   const snapshot = await adeCapacity(configuration());
   expect(snapshot.products[0].scope).toBeUndefined();
   expect(snapshot.products[0].quota).toMatchObject({ status: 'unknown', freshness: 'last_known' });
+});
+
+it('routes an exact T3 account and a unique alias through quota and candidate selection', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(now);
+  const config = configuration();
+  config.t3 = { environmentId: 'fixture' };
+  config.capacity.throttle = throttlePolicy();
+  const role = 'implementer';
+  const profile = { provider: 'codex', model: 'model', effort: 'medium' };
+  config.profiles.candidate = profile;
+  config.roles[role].candidates = ['candidate'];
+  const account = { instanceId: 'team-a', driver: 'codex', enabled: true, installed: true, auth: { status: 'authenticated' as const },
+    models: [{ slug: profile.model, capabilities: { optionDescriptors: [
+      { id: 'reasoningEffort', type: 'select' as const, options: [{ id: 'medium' }] },
+    ] } }], usageLimits: { checkedAt: new Date(now).toISOString(), windows: [
+      { id: 'session', label: '5h', kind: 'session' as const, usedPercent: 5 },
+    ] } };
+  const inventory = { environmentId: 'fixture', complete: true, providers: [account] };
+  const read = vi.spyOn(t3, 'readT3ProviderUsage').mockResolvedValue(inventory);
+  const snapshot = { ...await adeCapacity(config, { ade: 't3' }) };
+  expect(roleProfileQuota(config, role, snapshot, profile)).toMatchObject({ scope: { account: 'team-a' } });
+  expect(selectCandidate(config, role, snapshot, now)?.candidate).toEqual(profile);
+
+  read.mockResolvedValue({ ...inventory, providers: [account, { ...account, instanceId: 'team-b' }] });
+  const ambiguous = await adeCapacity(config, { ade: 't3' });
+  expect(roleProfileQuota(config, role, ambiguous, profile)).toBeUndefined();
+  expect(selectCandidate(config, role, ambiguous, now)?.candidate).toBeNull();
+  expect(roleProfileQuota(config, role, ambiguous, { ...profile, provider: 'team-a' })).toMatchObject({ scope: { account: 'team-a' } });
+
+  read.mockResolvedValue({ ...inventory, providers: [{ ...account, auth: undefined }] });
+  const unverified = await adeCapacity(config, { ade: 't3' });
+  expect(unverified.products[0]).toMatchObject({ account_status: 'unknown', quota: { status: 'available' } });
+  expect(roleProfileQuota(config, role, unverified, profile)).toBeUndefined();
 });
 
 it('leaves quota unknown without a verified ADE caller', async () => {

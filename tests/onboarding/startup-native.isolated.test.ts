@@ -202,7 +202,7 @@ it.each(['ade', 'orca'] as const)('reuses the exact T3 continuation and keeps a 
     threadMode: 'continue' as const, schedule: { type: 'interval' as const, everyMs: 300_000 },
     nextRunAt: backend === 'orca' ? null : new Date(Date.now() + 300_000).toISOString() };
   let liveOptions: unknown = options;
-  vi.mocked(observeT3ScheduleDestination).mockImplementation(async () => ({ environmentId: 'local-t3', timeZone: 'UTC',
+  vi.mocked(observeT3ScheduleDestination).mockImplementation(async () => ({ environmentId: 'local-t3', home: '/fixture', timeZone: 'UTC',
     kind: 't3-schedules', tasks: [timer], thread: { ...projectedThread(threadId), projectId: timer.projectId,
       modelSelection: { instanceId: 'codex', model: profile.model, options: liveOptions }, runtimeMode: 'auto', interactionMode: 'default' } }));
   const override = backend === 'orca' ? ['--override-config-ade'] : [];

@@ -1,7 +1,7 @@
 import './mocks.js';
 import { expect, it, vi } from 'vitest';
 import * as bindings from '../../../src/config/state/bindings.js';
-import { adeCapacity } from '../../../src/capacity/ade-snapshot.js';
+import { adeCapacity, t3CapacityInventory } from '../../../src/capacity/ade-snapshot.js';
 import { failedQuota, observedQuota, quotaWindow } from '../../../src/capacity/quota.js';
 import { check, fixture, github } from './fixture.js';
 
@@ -18,6 +18,10 @@ it('reports distinct T3 instance quota, source, and observation age in both bind
     quota: { ...observedQuota('t3.provider_snapshot', [{ windows: [quotaWindow(300, used, null)] }], null),
       observed_at: observedAt, age_seconds: 12 },
   });
+  vi.mocked(t3CapacityInventory).mockReturnValue({ environmentId: 'fixture-environment', complete: true,
+    providers: ['work-instance', 'backup-instance', 'unavailable-instance'].map(instanceId => ({
+      instanceId, driver: 'codex', enabled: true, installed: true, auth: { status: 'authenticated' }, models: [{ slug: 'model' }],
+    })) });
   vi.mocked(adeCapacity).mockResolvedValue({
     source: 'ade', ade: 't3', status: 'available', reason: null, observed_at: observedAt, freshness: 'fresh',
     cached: false, products: [product('work-instance', 100), product('backup-instance', 15), {
@@ -59,4 +63,54 @@ it('shows only native applicable Antigravity quota for a matching prospective Or
     expect.objectContaining({ kind: 'quota', path: 'roles.implementer.profile', remainingPercent: 75 }),
     expect.objectContaining({ kind: 'quota', path: 'roles.implementer.candidates[0]', status: 'unknown' }),
   ]));
+});
+
+it('confirms four Claude alias bindings and keeps quota unknown for a signed-in instance without telemetry', async () => {
+  const config = fixture('claude');
+  config.profiles.chosen.effort = 'medium';
+  github(config);
+  const provider = { instanceId: 'team-a', driver: 'claudeAgent', enabled: true, installed: true, auth: { status: 'authenticated' as const },
+    models: [{ slug: 'model', capabilities: { optionDescriptors: [
+      { id: 'effort', type: 'select' as const, options: [{ id: 'medium' }] },
+    ] } }] };
+  const inventory = { environmentId: 'fixture', complete: true, providers: [provider] };
+  vi.mocked(t3CapacityInventory).mockReturnValue(inventory);
+  vi.mocked(adeCapacity).mockResolvedValue({
+    ade: 't3', source: 'ade', status: 'unknown', reason: null,
+    freshness: 'unknown', cached: false, observed_at: null, products: [],
+  });
+  const result = JSON.parse(await check(config, 'json', ['--ade', 't3'])) as { valid: boolean; bindings: { kind: string; status: string }[] };
+  const profiles = result.bindings.filter(row => row.kind === 'profile');
+  expect(profiles).toHaveLength(Object.keys(config.roles).length);
+  for (const row of profiles) expect(row).toMatchObject({ status: 'confirmed', account: 'team-a' });
+  expect(result.bindings.filter(row => row.kind === 'quota').every(row => row.status === 'unknown')).toBe(true);
+
+  vi.mocked(t3CapacityInventory).mockReturnValue({ ...inventory, providers: [provider, { ...provider, instanceId: 'team-b' }] });
+  expect(await check(config, 'text', ['--ade', 't3'])).toContain('Observed IDs: team-a, team-b.');
+  config.profiles.chosen.provider = 'team-a';
+  expect(await check(config, 'text', ['--ade', 't3'])).toContain('Account: team-a · signed in');
+
+  config.profiles.chosen.effort = 'max';
+  expect(await check(config, 'text', ['--ade', 't3'])).toContain('Select a supported value (medium)');
+  vi.mocked(t3CapacityInventory).mockReturnValue({ ...inventory, providers: [{ ...provider, models: [{ slug: 'model' }] }] });
+  expect(await check(config, 'text', ['--ade', 't3'])).toContain('Inspect the complete option catalog');
+  vi.mocked(t3CapacityInventory).mockReturnValue({ ...inventory, providers: [{ ...provider, models: [] }] });
+  expect(await check(config, 'text', ['--ade', 't3'])).toContain('Inspect model model on T3 instance team-a');
+});
+
+it('distinguishes signed-out, unknown auth and a missing model in T3 binding diagnostics', async () => {
+  const config = fixture('team-a');
+  github(config);
+  vi.mocked(adeCapacity).mockResolvedValue({ ade: 't3', source: 'ade', status: 'unknown', reason: null,
+    freshness: 'unknown', cached: false, observed_at: null, products: [] });
+  const provider = { instanceId: 'team-a', driver: 'claudeAgent', enabled: true, installed: true, models: [{ slug: 'other' }] };
+  const checkAccount = (authStatus: 'authenticated' | 'unknown' | 'unauthenticated') => {
+    vi.mocked(t3CapacityInventory).mockReturnValue({ environmentId: 'fixture', complete: true, providers: [
+      { ...provider, auth: { status: authStatus } }, { ...provider, instanceId: 'team-b', auth: { status: 'authenticated' } },
+    ] });
+    return check(config, 'text', ['--ade', 't3']);
+  };
+  expect(await checkAccount('unauthenticated')).toContain('Sign in to T3 instance team-a and retry');
+  expect(await checkAccount('unknown')).toContain('unknown · account_unverified');
+  expect(await checkAccount('authenticated')).toContain('incompatible · model_missing');
 });

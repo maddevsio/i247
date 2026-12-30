@@ -36,12 +36,17 @@ it.each([{ id: 'different' }, { id: 'caller', archivedAt: observedAt }, { id: 'c
 it('preserves valid windows when a provider snapshot also carries unsupported rows', async () => {
   const request = boundary({ id: 'caller' }).mockResolvedValue({ providers: [
     { driver: 'cursor' },
-    { driver: 'codex', instanceId: 'work', enabled: true, installed: true, usageLimits: {
+    { driver: 'codex', instanceId: 'work', enabled: true, installed: true, models: [{ slug: 'astra', capabilities: {
+      optionDescriptors: [{ id: 'reasoningEffort', type: 'select', options: [{ id: 'medium' }] }],
+    } }], usageLimits: {
       checkedAt: observedAt, windows: [{ kind: 'unsupported' },
         { kind: 'weekly', label: 'Weekly', id: 'weekly', usedPercent: 100 }],
     } },
   ] });
   const snapshot = await readT3ProviderUsage('caller', 'expected');
-  expect(snapshot.providers).toMatchObject([{ instanceId: 'work', usageLimits: { windows: [{ id: 'weekly' }] } }]);
+  expect(snapshot).toMatchObject({ complete: false, providers: [{ instanceId: 'work',
+    models: [{ slug: 'astra', capabilities: { optionDescriptors: [{ id: 'reasoningEffort', options: [{ id: 'medium' }] }] } }],
+    usageLimits: { windows: [{ id: 'weekly' }] },
+  }] });
   expect(request).toHaveBeenCalledExactlyOnceWith(expect.any(URL), 'controlled', { tag: 'server.getConfig', payload: {} });
 });

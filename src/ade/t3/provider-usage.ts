@@ -6,6 +6,13 @@ import { discoverT3Reader, t3Refusal } from './read-transport.js';
 import { boundedThread } from './thread-projection.js';
 
 const id = z.string().min(1);
+const optionDescriptor = z.discriminatedUnion('type', [
+  z.object({ id, role: id.optional(), type: z.literal('select'), options: z.array(z.object({ id })) }),
+  z.object({ id, role: id.optional(), type: z.literal('boolean') }),
+]);
+const model = z.object({ slug: id, capabilities: z.object({
+  optionDescriptors: z.array(optionDescriptor),
+}).optional().catch(undefined) });
 const usageWindow = z.object({
   id,
   label: id,
@@ -24,7 +31,7 @@ const provider = z.object({
   installed: z.boolean(),
   availability: z.enum(['available', 'unavailable']).optional(),
   auth: z.object({ status: z.enum(['authenticated', 'unauthenticated', 'unknown']) }).optional(),
-  models: z.array(z.object({ slug: id })).optional().catch(undefined),
+  models: z.array(model).optional().catch(undefined),
   catalogDigest: id.optional(),
   usageLimits: z.object({
     checkedAt: z.iso.datetime().nullish().catch(undefined),
@@ -55,13 +62,19 @@ export async function readT3ProviderUsage(threadId: string | undefined, environm
     if (refresh) await t3OrchestrationRequest(origin, token, {
       tag: 'server.refreshProviders', payload: { ...refresh, limitsOnly: true, fresh: true },
     });
-    const snapshot = config.parse(await t3OrchestrationRequest(origin, token, { tag: 'server.getConfig', payload: {} }));
-    const providers = snapshot.providers.flatMap(row => {
-      const parsed = provider.safeParse(row);
-      return parsed.success ? [parsed.data] : [];
-    });
-    return { environmentId: descriptor.environmentId, providers };
+    const snapshot = await readProviders(origin, token);
+    return { environmentId: descriptor.environmentId, ...snapshot };
   }, refresh ? ['read', 'operate'] : 'read');
+}
+
+async function readProviders(origin: URL, token: string) {
+  // The read-scoped config snapshot supplies the machine inventory and advertised model options.
+  const snapshot = config.parse(await t3OrchestrationRequest(origin, token, { tag: 'server.getConfig', payload: {} }));
+  const providers = snapshot.providers.flatMap(row => {
+    const parsed = provider.safeParse(row);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return { providers, complete: providers.length === snapshot.providers.length };
 }
 
 async function verifyThread(origin: URL, token: string, threadId: string) {

@@ -10,6 +10,8 @@ import type { renderBoard } from '../board/render-board.js';
 import type { renderSensorAlerts } from '../sensors/sensor-alerts.js';
 import type { configurationContext } from '../policy/config-application-context.js';
 import type { matchedAdrs } from '../adr/project.js';
+import type { t3LaunchProjection } from '../ade/t3/profile-settings.js';
+import type { Evidence } from '../ade/profile.js';
 
 type StartupBriefing = ReturnType<typeof startupFields> & {
   profile: { id: string } & FactoryConfig['profiles'][string];
@@ -18,7 +20,9 @@ type StartupBriefing = ReturnType<typeof startupFields> & {
     actors: FactoryConfig['topology']['actors'];
     current: FactoryConfig['topology']['actors'][string];
   };
-  launch: ReturnType<typeof launchProfiles>;
+  launch: (ReturnType<typeof launchProfiles>[number] & Partial<ReturnType<typeof t3LaunchProjection>> & {
+    environmentId?: string; profileProblems?: Evidence[];
+  })[];
   configuration?: ReturnType<typeof configurationContext>;
   board?: Parameters<typeof renderBoard>[0];
   sensorAlerts?: Parameters<typeof renderSensorAlerts>[0];

@@ -7,7 +7,9 @@
 ---
 # Configuration format version.
 version: 1
-# Provider/model/effort definitions; select models available in your own account.
+# Select models available in your account. In T3, use an exact instance ID or
+# a product alias that identifies one instance in the selected environment.
+# Logical effort is translated using the selected model's option catalog.
 profiles:
   # T3 destination for coordinator questions.
   supervisor:
@@ -22,7 +24,7 @@ profiles:
     provider: codex
     model: gpt-6.1-sol
     effort: high
-    # Optional provider options passed through as configured.
+    # Optional native option IDs and values advertised by the selected model.
     options: {}
   decision:
     provider: codex

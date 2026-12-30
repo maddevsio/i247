@@ -64,7 +64,7 @@ it('keeps signed-out, unknown-account and incomplete-catalog evidence out of app
   const request = t3();
   const profiles = () => cli(['config', 'check', '--bindings', '--ade', 't3']);
   request.mockResolvedValue({ providers: [{ ...provider, auth: { status: 'unauthenticated' } }] });
-  expect(await profiles()).toContain('incompatible · account_inaccessible');
+  expect(await profiles()).toContain('incompatible · account_signed_out');
   expect(await cli([...sense, '--ade', 't3'])).not.toContain('implementer cap');
   request.mockResolvedValue({ providers: [{ ...provider, auth: { status: 'unknown' } }] });
   expect(await cli([...sense, '--ade', 't3'])).not.toContain('implementer cap');

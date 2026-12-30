@@ -1,5 +1,8 @@
 import { calendarSubset } from './calendar-schedule.js';
 import { scheduleProfile } from './schedule-profile.js';
+import { t3Profile } from './profile-settings.js';
+import { readEffectiveT3Profile } from './profile-readback.js';
+import { readT3ProviderUsage } from './provider-usage.js';
 import type { Evidence } from '../profile.js';
 import { VerbRefusal } from '../../model/verb-refusal.js';
 import { coreStore } from '../../config/state/core-store.js';
@@ -39,14 +42,21 @@ function classify(config: FactoryConfig, row: Row, plan: Plan, environmentId: st
   return { ...report, status, next: applyHint(config, row) };
 }
 
-async function inspect(config: FactoryConfig, row: Row): Promise<Report> {
+type InventoryRead = () => Promise<Awaited<ReturnType<typeof readT3ProviderUsage>> | undefined>;
+
+function providerInventory(config: FactoryConfig): InventoryRead {
+  let observation: Promise<Awaited<ReturnType<typeof readT3ProviderUsage>> | undefined> | undefined;
+  return () => observation ??= readT3ProviderUsage(undefined, config.t3?.environmentId).catch(() => undefined);
+}
+
+async function inspect(config: FactoryConfig, row: Row, inventory: InventoryRead): Promise<Report> {
   let threadId: string;
   try { threadId = scheduleDestination(row); }
   catch (error) { return { id: row.id, status: 'unbound', next: (error as Error).message }; }
   try {
     const observation = await observeT3ScheduleDestination(threadId, row.desired.backend === 'ade');
     if (row.desired.backend === 'ade') {
-      const problem = portableTargetProblem(config, row, observation);
+      const problem = await portableTargetProblem(config, row, observation, inventory);
       if (problem) return { id: row.id, ...problem };
     }
     return classify(config, row, t3SchedulePlan(config.id, row, observation), observation.environmentId);
@@ -58,19 +68,23 @@ async function inspect(config: FactoryConfig, row: Row): Promise<Report> {
   }
 }
 
-function portableTargetProblem(config: FactoryConfig, row: Row, observed: Awaited<ReturnType<typeof observeT3ScheduleDestination>>) {
+async function portableTargetProblem(config: FactoryConfig, row: Row,
+  observed: Awaited<ReturnType<typeof observeT3ScheduleDestination>>, inventory: InventoryRead) {
   if (config.t3?.environmentId && config.t3.environmentId !== observed.environmentId) {
     return { status: 'mismatch', next: `The recorded thread is visible in T3 environment ${observed.environmentId}; expected ${config.t3.environmentId}.` };
   }
   const actor = row.recipients[0].role;
   const profile = config.profiles[config.roles[actor].profile];
-  const evidence = scheduleProfile(profile, observed.thread.modelSelection);
+  const catalog = await inventory();
+  const effective = t3Profile(config, actor, profile, catalog?.environmentId === observed.environmentId ? catalog : undefined);
+  const evidence = await scheduleProfile(effective, observed.thread.modelSelection,
+    () => readEffectiveT3Profile(observed.home, observed.thread.id));
   const problems = evidence.filter(field => field.verdict !== 'verified');
   if (!problems.length) return;
-  const mismatch = problems.some(field => field.verdict === 'mismatch');
+  const mismatch = problems.some(field => ['mismatch', 'unsupported', 'missing', 'ambiguous'].includes(field.verdict));
   const headline = mismatch ? 'T3 profile mismatch' : 'T3 profile could not be verified';
   return { status: mismatch ? 'mismatch' : 'unknown', profile: evidence,
-    next: `${headline} for ${actor} schedule ${row.id}. ${problems.map(field => `${field.field}: ${field.verdict}. ${field.next}`).join(' ')} Continue inspecting other roles and schedules under their existing checks.` };
+    next: `${headline} for ${actor} schedule ${row.id} in T3 thread ${observed.thread.id}. ${problems.map(field => `${field.field}: ${field.verdict}. ${field.next}`).join(' ')} Continue inspecting other roles and schedules. Retry with i247 startup${invocationConfigFlag(config)} --ade t3.` };
 }
 
 export function selectT3Schedule(config: FactoryConfig, id: string, status = scheduleStatus(config)) {
@@ -80,8 +94,9 @@ export function selectT3Schedule(config: FactoryConfig, id: string, status = sch
 }
 
 export function inspectT3Schedules(config: FactoryConfig, rows: Row[]) {
+  const inventory = providerInventory(config);
   return Promise.all(rows.map(async row => {
-    const report = await inspect(config, row);
+    const report = await inspect(config, row, inventory);
     const task = report.candidates?.[0]?.task;
     if (row.desired.backend === 'ade' && report.status === 'match' && task && !row.observations.some(value => value.schedulerId === task.id)) {
       return { ...report, status: 'unrecorded', next: applyHint(config, row) };
@@ -99,7 +114,8 @@ export function renderT3Schedule(report: Report) {
 }
 
 export async function applyT3Schedule(config: FactoryConfig, row: Row) {
-  const before = await inspect(config, row);
+  const inventory = providerInventory(config);
+  const before = await inspect(config, row, inventory);
   if (before.status === 'match') return { ...before, action: 'reused' };
   if (before.status !== 'paused' && before.status !== 'missing') throw new VerbRefusal(renderT3Schedule(before));
   const task = before.candidates![0]?.task;
@@ -112,7 +128,7 @@ export async function applyT3Schedule(config: FactoryConfig, row: Row) {
   const admit = row.desired.backend === 'ade' ? () => requirePortableWrite(config) : undefined;
   admit?.();
   const failure = await attemptScheduleWrite(before.environmentId!, request, admit);
-  const after = await inspect(config, row);
+  const after = await inspect(config, row, inventory);
   if (verified(after, before.environmentId!, expectedId)) {
     return { ...after, action: task ? 'enabled' : 'created' };
   }

@@ -16,7 +16,7 @@ const timer = {
 type ObservedTask = Awaited<ReturnType<typeof observeT3ScheduleDestination>>['tasks'][number];
 
 function snapshot(tasks: ObservedTask[], timeZone = 'UTC') {
-  return { environmentId: 'local-t3', timeZone, kind: 't3-schedules' as const, tasks,
+  return { environmentId: 'local-t3', home: '/fixture', timeZone, kind: 't3-schedules' as const, tasks,
     thread: { ...projectedThread(threadId), projectId: timer.projectId, runtimeMode: 'auto' as const, interactionMode: 'default' as const,
       modelSelection: { instanceId: 'codex', model: profile.model, options: [
         { id: 'reasoningEffort', value: profile.effort }, { id: 'serviceTier', value: profile.options.serviceTier },
@@ -27,6 +27,11 @@ function apply(format = 'json') {
   return invoke(['schedule', 'apply', '--id', 'tick', '--role', role, '--session', threadId], format);
 }
 
+async function refuseWithoutWrite(reason: string | RegExp) {
+  await expect(apply()).rejects.toThrow(reason);
+  expect(writeT3Schedule).not.toHaveBeenCalled();
+}
+
 beforeEach(() => {
   configure('ade');
   registerBinding(fixture.config, role, threadId, 'controlled T3 binding');
@@ -35,8 +40,7 @@ beforeEach(() => {
 it.each([{ tasks: [] }, { tasks: [{ ...timer, id: 'lookalike' }] }])('refuses a missing retained timer before adopting or creating a replacement (%j)', async ({ tasks }) => {
   vi.mocked(observeT3ScheduleDestination).mockResolvedValueOnce(snapshot([timer])).mockResolvedValue(snapshot(tasks));
   await apply();
-  await expect(apply()).rejects.toThrow('Retained T3 timer retained-timer');
-  expect(writeT3Schedule).not.toHaveBeenCalled();
+  await refuseWithoutWrite('Retained T3 timer retained-timer');
 });
 
 it.each([{ tasks: [] }, { tasks: [{ ...timer, enabled: false }] }])('admits no T3 write after STOP arrives during readback (%j)', async ({ tasks }) => {
@@ -45,8 +49,7 @@ it.each([{ tasks: [] }, { tasks: [{ ...timer, enabled: false }] }])('admits no T
     setOwnerStop(fixture.config, 'owner-stop:target', 'controlled STOP during readback');
     return snapshot(tasks);
   });
-  await expect(apply()).rejects.toThrow('STOP');
-  expect(writeT3Schedule).not.toHaveBeenCalled();
+  await refuseWithoutWrite('STOP');
 });
 
 it.each([false, true])('uses the transport admission guard when enabling a portable timer (STOP before dispatch: %s)', async stopped => {
@@ -190,8 +193,24 @@ it('classifies malformed option readback without attempting a timer write', asyn
     field: 'reasoningEffort', verdict: 'unknown', source: 'T3 bound thread model selection',
     next: 'Inspect the effective profile for the same target before applying the affected action.',
   }]));
-  await expect(apply()).rejects.toThrow('reasoningEffort: unknown');
-  expect(writeT3Schedule).not.toHaveBeenCalled();
+  await refuseWithoutWrite('reasoningEffort: unknown');
+});
+
+it('retains a valid effort mismatch beside malformed tier evidence in either row order', async () => {
+  updateStartupConfig(config => { config.profiles.worker.effort = 'medium'; });
+  const observed = snapshot([timer]);
+  const options = [{ id: 'reasoningEffort', value: 'low' }, { id: 'serviceTier', value: 7 }];
+  for (const rows of [options, options.toReversed()]) {
+    vi.mocked(observeT3ScheduleDestination).mockResolvedValue({
+      ...observed, thread: { ...observed.thread, modelSelection: { ...observed.thread.modelSelection, options: rows } },
+    });
+    const diagnostic: unknown = JSON.parse(await invoke(['diagnostics', '--id', 'tick']));
+    expect(diagnostic).toMatchObject({ status: 'mismatch', profile: asymmetric.arrayContaining([
+      asymmetric.objectContaining({ field: 'reasoningEffort', verdict: 'mismatch' }),
+      asymmetric.objectContaining({ field: 'serviceTier', verdict: 'unknown' }),
+    ]) });
+    await refuseWithoutWrite(/tick: mismatch.*reasoningEffort: mismatch/s);
+  }
 });
 
 
@@ -227,6 +246,5 @@ it('uses observed effort despite an unrelated malformed option row', async () =>
   });
   expect(JSON.parse(await apply())).toMatchObject({ action: 'reused' });
   effort.value = 'medium';
-  await expect(apply()).rejects.toThrow(/tick: mismatch.*reasoningEffort: mismatch/s);
-  expect(writeT3Schedule).not.toHaveBeenCalled();
+  await refuseWithoutWrite(/tick: mismatch.*reasoningEffort: mismatch/s);
 });

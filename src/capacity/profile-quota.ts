@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import type { FactoryConfig } from '../config/config.js';
 import { resolveBinding } from '../config/state/bindings.js';
 import type { CapacitySnapshot } from './schema.js';
+import { t3CapacityInventory } from './ade-snapshot.js';
+import { resolveT3Account } from '../ade/t3/profile-catalog.js';
 
 type LaunchProfile = Pick<FactoryConfig['profiles'][string], 'provider' | 'model' | 'options'>;
 
@@ -48,17 +50,24 @@ export function verifiedThrottleRoute(snapshot: CapacitySnapshot, row: Product, 
 }
 
 export function roleProfileObservation(config: FactoryConfig, role: string, snapshot: CapacitySnapshot,
-  profile: LaunchProfile, diagnostic = false) {
+  profile: LaunchProfile, diagnostic = false, resolvedT3?: string | null) {
   if (snapshot.source === 'ade') {
     const bound = resolveBinding(config, role).session;
     if (bound && (bound.backend !== snapshot.ade || bound.backend === 'orca' && !diagnostic)) return;
+  }
+  if (resolvedT3 !== undefined) return resolvedT3 ? profileQuota(snapshot, { ...profile, provider: resolvedT3 }) : undefined;
+  const inventory = snapshot.ade === 't3' ? t3CapacityInventory(snapshot) : undefined;
+  if (inventory) {
+    const resolved = resolveT3Account(inventory, config.t3?.environmentId, profile.provider, role, config.topology.actors[role].placement);
+    if (resolved.verdict !== 'verified') return;
+    return profileQuota(snapshot, { ...profile, provider: resolved.provider.instanceId });
   }
   return profileQuota(snapshot, profile, diagnostic || nativeOrcaParent(config, role, snapshot));
 }
 
 export function roleProfileQuota(config: FactoryConfig, role: string, snapshot: CapacitySnapshot,
-  profile: LaunchProfile, diagnostic = false) {
-  const row = roleProfileObservation(config, role, snapshot, profile, diagnostic);
+  profile: LaunchProfile, diagnostic = false, resolvedT3?: string) {
+  const row = roleProfileObservation(config, role, snapshot, profile, diagnostic, resolvedT3);
   if (row?.account_status === 'unauthenticated') return;
   if (snapshot.ade === 't3' && row?.account_status !== undefined && row.account_status !== 'authenticated') return;
   if (row?.catalog && !row.catalog.models.includes(profile.model)) return;

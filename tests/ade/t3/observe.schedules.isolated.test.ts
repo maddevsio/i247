@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { chunk, descriptor, emptyQueue, emptySchedule, frame, native, reply, requestedAt, send, session, threadId } from '../../fixtures/runtime/t3-transport.js';
+import { chunk, descriptor, emptyQueue, emptySchedule, exitSuccess, frame, native, reply, requestedAt, root, send, session, threadId } from '../../fixtures/runtime/t3-transport.js';
 import { observeT3ScheduleDestination, requireT3ScheduleDrained, writeT3Schedule } from '../../../src/ade/t3/observe.js';
 
 import { withStartupFixture } from '../../fixtures/onboarding/startup.js';
@@ -18,7 +18,7 @@ const write = () => writeT3Schedule(descriptor.environmentId, request);
 
 it('reads the actual recipient project and execution settings with the schedule snapshot', async () => {
   reply.thread = () => Response.json({ projection: { thread } });
-  await expect(observe()).resolves.toEqual({ environmentId: descriptor.environmentId, thread, ...emptySchedule, kind: 't3-schedules' });
+  await expect(observe()).resolves.toEqual({ environmentId: descriptor.environmentId, home: root, thread, ...emptySchedule, kind: 't3-schedules' });
   expect(native.mock.calls[0]?.[1]).toContain('orchestration:read');
 });
 
@@ -45,13 +45,20 @@ it('reports an absent model on a verified portable recipient as unknown', async 
         contents: { kind: 'prompt', prompt: 'Check the board.' } },
     } } }, fixture.root);
     registerBinding(config, role, threadId, 'Controlled T3 recipient');
+    send.mockImplementationOnce((_data, socket) => frame(socket, JSON.stringify(chunk(emptySchedule))))
+      .mockImplementationOnce((_data, socket) => frame(socket, exitSuccess({ providers: [{
+        instanceId: 'codex', driver: 'codex', enabled: true, installed: true, auth: { status: 'authenticated' },
+        models: [{ slug: 'configured', capabilities: { optionDescriptors: [
+          { id: 'reasoningEffort', type: 'select', options: [{ id: 'high' }] },
+        ] } }],
+      }] })));
     const [report] = await inspectT3Schedules(config, [selectT3Schedule(config, 'tick')]);
     expect(report).toMatchObject({ status: 'unknown' });
     expect(report.profile).toContainEqual({
       field: 'model', verdict: 'unknown', source: 'T3 bound thread model selection',
       next: 'Inspect the effective profile for the same target before applying the affected action.',
     });
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });
 
