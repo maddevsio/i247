@@ -1,4 +1,4 @@
-import { activeRoutingLabel, scopedLabel } from '../config/cooperative-labels.js';
+import { activeRoutingLabel, managedRoutingLabel, scopedLabel } from '../config/cooperative-labels.js';
 import { targetedLabels } from '../pr/targeted-labels.js';
 import { requireCooperativePr } from '../pr/cooperative-pr.js';
 import { requireIssueOwnership, syncCooperativeMarkers } from '../task/cooperative-ownership.js';
@@ -166,6 +166,8 @@ function removeScopedDeliveryLabels(settings: ReadinessConfig, managed: (row: { 
   const { repository, issue, policy } = settings;
   if (!replay) syncCooperativeMarkers(policy!, repository, issue, false);
   const labels = requireIssueOwnership(policy!, repository, issue)!;
+  const route = scopedLabel(policy!.labelPrefix, managedRoutingLabel);
+  if (!labels.some(label => taskLabelEqual(label.name, route))) throw new VerbRefusal('Delivered issue is missing its managed routing marker');
   const active = scopedLabel(policy!.labelPrefix, activeRoutingLabel);
   const remove = labels.filter(label => managed(label) || taskLabelEqual(label.name, active)).map(label => label.name);
   if (remove.length) targetedLabels(repository, issue, [], remove);

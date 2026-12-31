@@ -63,7 +63,7 @@ export function observeVerb(config: FactoryConfig, actor: Actor, input: ActiveVe
   return { config, actor, input, decision, coordinator, settings, policies, purpose, policy, endpoint, labels, nativeState, issue, state, candidateFacts, completedDelivery };
 }
 
-function closedDelivery(input: ActiveVerbInput, nativeState: string, state: BodyState | null) {
+function closedDelivery(input: ActiveVerbInput, nativeState: string | undefined, state: BodyState | null) {
   return input.command === 'deliver' && nativeState === 'closed' && state?.delivery?.pr === input.pr;
 }
 

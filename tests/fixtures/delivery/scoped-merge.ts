@@ -122,7 +122,7 @@ function mutationTargets(calls: MockedFunction<typeof execFileSync>['mock']['cal
   });
 }
 
-export async function verifyReplayRefusals(c: ReturnType<typeof wireMergeCandidate>, invoke: () => Promise<unknown>) {
+async function verifyReplayRefusals(c: ReturnType<typeof wireMergeCandidate>, invoke: () => Promise<unknown>) {
   const { f } = c;
   const issue = f.issues.get(8)!;
   const labels = issue.labels;
@@ -145,4 +145,33 @@ export async function verifyReplayRefusals(c: ReturnType<typeof wireMergeCandida
   f.pull.merge_commit_sha = 'f'.repeat(40);
   await expect(invoke()).rejects.toThrow('merge commit changed');
   Object.assign(f.pull, pull);
+}
+
+export async function verifyScopedReplay(c: ReturnType<typeof wireMergeCandidate>, execute: MockedFunction<typeof execFileSync>, invoke: () => Promise<unknown>) {
+  const issue = c.f.issues.get(8)!;
+  const transport = execute.getMockImplementation()!;
+  const readyLabel = '/issues/8/labels/alpha%3Aready';
+  execute.mockImplementation((...args) => {
+    if (String(args[1]?.[1]).endsWith(readyLabel) && args[1]?.includes('DELETE')) throw new Error('Deferred scoped label cleanup');
+    return transport(...args);
+  });
+  const input = { command: 'deliver', projectId: c.f.config.id, issue: 8, pr: 17 };
+  const result = runTaskVerb(c.f.config, data.actors.coordinator, input);
+  expect(result).toMatchObject({ merged: true, closed: true, refreshError: { target: 'issue' } });
+  expect(issue.labels.map(label => label.name)).toEqual(['alpha:ready', 'alpha:i247-managed', 'customer']);
+  execute.mockImplementation(transport);
+  const state = c.f.state();
+  const writes = (from: number) => mutationTargets(execute.mock.calls.slice(from));
+  const deferred = execute.mock.calls.length;
+  expect(await invoke()).toMatchObject({ merged: true, closed: true, refreshError: null });
+  expect(writes(deferred)).toEqual([expect.stringContaining(readyLabel)]);
+  const completed = execute.mock.calls.length;
+  expect(await invoke()).toMatchObject({ merged: true, closed: true, head: c.head });
+  expect(writes(completed)).toEqual([]);
+  await verifyReplayRefusals(c, invoke);
+  expect(execute.mock.calls.slice(deferred).some(([, args]) => args?.some(arg => arg.includes('/actions/') || arg === 'workflow'))).toBe(false);
+  expect(writes(completed)).toEqual([]);
+  expect(c.f.state()).toEqual(state);
+  expect(issue.labels).toEqual([{ name: 'alpha:i247-managed' }, { name: 'customer' }]);
+  expect(c.f.issues.get(11)!.labels).toEqual([{ name: 'beta:ready' }]);
 }
