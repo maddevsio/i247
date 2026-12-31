@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { githubGraphqlInputSchema } from '../fixtures/input/github-request.js';
 import { labelsFixture, observeIssueComments, respondToScopedIssueLabels } from '../fixtures/task-fields/labels-fixture.js';
 
 type Issue = ReturnType<ReturnType<typeof labelsFixture>['add']>;
@@ -119,4 +120,33 @@ it('creates backlog under the ordinary issue writer without applying READY', () 
   const result = create('backlog');
   expect(result).toMatchObject({ issue: 90, label: 'backlog' });
   expect(f.created().labels).not.toContainEqual({ name: 'ready' });
+});
+
+it('verifies the trusted author of scoped READY after creating an issue', () => {
+  const f = creation(true);
+  const login = f.config.githubReadiness!.bodyWriter;
+  f.config.githubReadiness!.trustedApprovers = [login];
+  writeFileSync(f.path, JSON.stringify(f.config));
+  const control = f.controls.before!;
+  f.controls.before = (endpoint, method, input) => {
+    if (endpoint !== 'graphql' || !githubGraphqlInputSchema.parse(input).query.includes('timelineItems')) return control(endpoint, method, input);
+    const issue = f.created();
+    return JSON.stringify({ data: { repository: { issue: {
+      body: issue.body, state: 'OPEN', lastEditedAt: null,
+      timelineItems: { pageInfo: { hasPreviousPage: false, startCursor: null }, nodes: [{
+        __typename: 'LabeledEvent', createdAt: '2026-11-16T09:00:00Z', label: { name: 'alpha:ready' }, actor: { login },
+      }] },
+    } } } });
+  };
+  expect(f.run()).toMatchObject({ issue: 90, label: 'alpha:ready' });
+  expect(f.calls.some(call => call.endpoint === 'graphql' && String(call.input.query).includes('timelineItems'))).toBe(true);
+});
+
+it('creates scoped backlog without publishing READY', () => {
+  const f = creation(true);
+  f.labels.add('alpha:backlog');
+  expect(f.command('task-new', { role: 'coordinator', session: 'labels-thread', title: 'Scoped backlog', state: 'backlog', text: f.source }))
+    .toMatchObject({ issue: 90, label: 'alpha:backlog' });
+  expect(f.created().labels.map(label => label.name)).toEqual(expect.arrayContaining(['alpha:backlog', 'alpha:i247-managed']));
+  expect(f.created().labels).not.toContainEqual({ name: 'alpha:ready' });
 });
