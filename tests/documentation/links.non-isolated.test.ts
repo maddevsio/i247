@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { docLinkError } from '../../tools/documentation/links.ts';
@@ -16,4 +16,10 @@ it('checks file paths, encoded names and heading anchors including duplicate hea
     expect(docLinkError(doc, '%invalid')[0]).toContain('Invalid link');
     expect(docLinkError(join(root, 'missing.md'), '')[0]).toContain('Broken link');
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+it('resolves the implementer comparison from effective candidate advice', () => {
+  const guide = 'docs/capacity.md';
+  const target = 'implementer-profile-comparison.md';
+  expect(readFileSync(guide, 'utf8')).toContain(`](${target})`);
+  expect(docLinkError(guide, target)).toEqual([]);
 });
