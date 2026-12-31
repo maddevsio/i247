@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import * as writers from '../../src/publication/issue-writer.js';
 import { expect, it, vi } from 'vitest';
 import { add, queueState } from '../fixtures/delivery-queue-fixture.js';
 import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
@@ -88,5 +90,40 @@ it.each(['shared-pr', 'invalid-title'] as const)('validates dispatch identity be
       expect(transport.runs).toHaveLength(1);
       expect(JSON.parse(fs.readFileSync(marker, 'utf8'))).toHaveProperty('members.length', 2);
     }
+  });
+});
+
+it.each(['unchanged', 'changed', 'conflicting', 'unreadable'])('rechecks every batch member after writer lock acquisition: %s', async routing => {
+  await preparedBatch(async (context, batch, transport) => {
+    context.config.policy.labelPrefix = 'alpha:';
+    context.config.policy.taskReadyLabel = 'alpha:ready';
+    context.project.ci.precedence = 'never';
+    for (const member of batch.members) queueState.pulls.get(member.pr)!.body = `Closes #${member.issue}`;
+    let acquired = false;
+    const read = vi.mocked(execFileSync).getMockImplementation()!;
+    const verified: string[] = [];
+    vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+      const number = /\/issues\/(\d+)\/labels\?/.exec(String(args?.[1]))?.[1];
+      if (!number) return read(command, args, options);
+      verified.push(`${acquired}:${number}`);
+      const labels = ['alpha:ready', 'alpha:i247-active'];
+      if (acquired && number === '2') {
+        if (routing === 'unreadable') throw new Error('fixture routing unavailable');
+        if (routing === 'changed') return JSON.stringify([{ name: 'beta:ready' }]);
+        if (routing === 'conflicting') labels.push('beta:ready');
+      }
+      return JSON.stringify(labels.map(name => ({ name })));
+    });
+    const withWriter = writers.withIssueWriter;
+    const lock = vi.spyOn(writers, 'withIssueWriter').mockImplementation((repository, issue, operation) =>
+      withWriter(repository, issue, () => { acquired = true; return operation(); }));
+    try {
+      if (routing === 'unchanged') expect((await batchOwner.batchCi(context, batch)).status).toBe('success');
+      else await expect(batchOwner.batchCi(context, batch)).rejects.toThrow(routing === 'unreadable' ? 'Cannot verify complete ownership' : 'routing owners');
+      expect(verified).toEqual(['false:1', 'false:2', 'true:1', 'true:2']);
+      expect(transport.runs).toHaveLength(routing === 'unchanged' ? 1 : 0);
+      const marker = `${context.project.root}/${context.project.delivery.queue.stateDirectory}/${batch.merge}.batch-dispatch`;
+      expect(fs.existsSync(marker)).toBe(routing === 'unchanged');
+    } finally { lock.mockRestore(); }
   });
 });

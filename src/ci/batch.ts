@@ -25,11 +25,12 @@ export async function batchCi(context: QueueContext, batch: BatchCandidate, whil
     const fields = { expected_sha: batch.merge, ...candidateTitle(batch.merge, batch.ref), ...batchPrs([...new Set(batch.members.map(member => member.pr))]),
       base_short_sha: abbreviateCommitSha(batch.base), runner_lane: 'candidate' };
     for (const member of batch.members) {
-      requireCooperativePr(config, member.pr);
+      requireCooperativePr(config, member.pr, member.issue);
       admitCiDispatch(config, projectId, member.pr, 'candidate');
       admitThrottleCi(config, projectId, member.pr, member.head, initial);
     }
     writers.withIssueWriter(initial.repository, batch.members[0].pr, () => {
+      for (const member of batch.members) requireCooperativePr(config, member.pr, member.issue);
       const directory = queueStatePath(project.root, project.delivery.queue);
       requireIgnoredStateDirectory(project.root, directory);
       mkdirSync(directory, { recursive: true });
