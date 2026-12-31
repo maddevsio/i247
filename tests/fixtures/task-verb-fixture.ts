@@ -67,7 +67,7 @@ beforeEach(() => {
       if (verbState.uncertain === 'merge') throw new Error('Merge outcome uncertain');
       return '';
     }
-    if (args?.[0] === 'issue') { if (verbState.uncertain !== 'closure') verbState.f.issues.get(8)!.state = 'closed'; return ''; }
+    if (args?.[0] === 'issue') { if (verbState.uncertain !== 'closure') verbState.f.issues.get(Number(args[2]))!.state = 'closed'; return ''; }
     if (String(args?.[1]).includes('/issues/17/comments')) return decisionComments(args, options);
     return transport(command, args, options);
   });

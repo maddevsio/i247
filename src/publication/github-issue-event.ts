@@ -1,3 +1,4 @@
+import { requireIssueOwnership } from '../task/cooperative-ownership.js';
 import { appLogin } from '../github/accounting.js';
 import { z } from 'zod';
 import { isDeepStrictEqual } from 'node:util';
@@ -45,7 +46,7 @@ export function parseIssueEvent(body: string): IssueEvent | null {
   return eventSchema.parse(JSON.parse(line.slice(prefix.length, -suffix.length)));
 }
 
-export function publishIssueEvent(settings: Pick<ReadinessConfig, 'repository' | 'issue' | 'bodyWriter'>, event: IssueEvent, markdown: string) {
+export function publishIssueEvent(settings: Pick<ReadinessConfig, 'repository' | 'issue' | 'bodyWriter' | 'policy'>, event: IssueEvent, markdown: string) {
   if (!maskComments(markdown).trim() || markdown.includes(prefix)) throw new VerbRefusal('Issue events require visible Markdown and one final event marker');
   const { v, event: kind, id, data } = eventSchema.parse(event);
   const payload = JSON.stringify({ v, event: kind, id, data }).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e');
@@ -54,11 +55,12 @@ export function publishIssueEvent(settings: Pick<ReadinessConfig, 'repository' |
   return withIssueWriter(settings.repository, settings.issue, () => postIssueEvent(settings, event, body));
 }
 
-function postIssueEvent(settings: Pick<ReadinessConfig, 'repository' | 'issue' | 'bodyWriter'>, event: IssueEvent, body: string) {
+function postIssueEvent(settings: Pick<ReadinessConfig, 'repository' | 'issue' | 'bodyWriter' | 'policy'>, event: IssueEvent, body: string) {
   const endpoint = `repos/${settings.repository}/issues/${settings.issue}/comments`;
   const find = () => findIssueEvent(endpoint, appLogin() ?? settings.bodyWriter, event);
   const already = find();
   if (already) return already.html_url;
+  if (settings.policy?.labelPrefix) requireIssueOwnership(settings.policy, settings.repository, settings.issue);
   const posted = commentSchema.parse(JSON.parse(githubExec('gh', ['api', endpoint, '--method', 'POST', '--input', '-'], {
     encoding: 'utf8', timeout: githubReadTimeoutMs, maxBuffer: githubRichResponseByteLimit, input: JSON.stringify({ body }),
   })));

@@ -1,3 +1,4 @@
+import { cooperativeOwners, issueOwnedByPrefix } from '../task/cooperative-ownership.js';
 import { commandPhase } from '../platform/command-progress.js';
 import * as aliases from '../github/repository-alias.js';
 import { z } from 'zod';
@@ -15,7 +16,7 @@ import type { FactoryConfig } from '../config/config.js';
 
 
 
-const legacyIssueSource = z.object({ number: z.number(), title: z.string(), body: z.string().nullable(), updatedAt: z.string(), labels: schema.boardLabels });
+const legacyIssueSource = z.object({ id: z.string().optional(), number: z.number(), title: z.string(), body: z.string().nullable(), updatedAt: z.string(), labels: schema.boardLabels });
 const nativeIssueConnection = githubConnection(schema.boardIssueSource);
 const legacyIssueConnection = githubConnection(legacyIssueSource);
 const boardPullConnection = githubConnection(schema.boardPullSource);
@@ -28,11 +29,16 @@ export function observeBoard(project: FactoryConfig) {
   const settings = project.githubReadiness!;
   const [owner, name] = settings.repository.split('/');
   const fields = taskFieldsDriver(project);
+  const routingConflicts = new Map<number, string[]>();
+  const scoped = boardScope(project, routingConflicts);
   const issueFields = `${fields.issueSelection} title body updatedAt labels(first:20){pageInfo{hasNextPage endCursor} nodes{name}}`;
   const parseIssues = (value: unknown) => {
-    if (project.tasks.driver === 'native') return nativeIssueConnection.parse(value);
+    if (project.tasks.driver === 'native') {
+      const page = nativeIssueConnection.parse(value);
+      return { ...page, nodes: page.nodes.filter(scoped) };
+    }
     const page = legacyIssueConnection.parse(value);
-    const nodes = page.nodes.map(row => ({ ...row, ...fields.readIssue(settings.repository, row.number, { explainAdmission: true }) }));
+    const nodes = page.nodes.filter(scoped).map(row => ({ ...row, ...fields.readIssue(settings.repository, row.number, { explainAdmission: true }) }));
     return { ...page, nodes };
   };
   const selectedQuery = query.boardQuery.replace(taskFieldsDriver().catalogSelection, fields.catalogSelection).replaceAll(query.boardIssueFields, issueFields);
@@ -42,9 +48,11 @@ export function observeBoard(project: FactoryConfig) {
   const catalog = taskFieldsDriver(project).catalog(settings.repository, Object.hasOwn(payload as object, 'organization') ? payload : undefined);
   const rows = pagination.boardPages(settings.repository, 'issues',
     `issues(first:100,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC},after:$cursor){nodes{${issueFields}} pageInfo{hasNextPage endCursor}}`, parseIssues, firstIssues);
-  const issues = [...new Map(rows.map(issue => [issue.id, issue])).values()].map(issue => {
+  const issues = [...new Map(rows.map(issue => [issue.id, issue])).values()].flatMap(issue => {
+    const labels = pagination.completeBoardLabels(issue.id, issue.labels);
+    if (!issueOwnedByPrefix(project.policy, labels.nodes)) return [];
     taskFieldsDriver(project).assertIdentity(settings.repository, issue.number, issue);
-    return schema.boardIssue.parse({ ...issue, ...taskFieldsDriver(project).completeIssue(issue, { explainAdmission: true }), labels: pagination.completeBoardLabels(issue.id, issue.labels) });
+    return schema.boardIssue.parse({ ...issue, ...taskFieldsDriver(project).completeIssue(issue, { explainAdmission: true }), labels });
   });
   const pulls = pagination.boardPages(settings.repository, 'pullRequests', `pullRequests(first:100,states:OPEN,after:$cursor){nodes{${query.boardPullFields}} pageInfo{hasNextPage endCursor}}`, boardPullConnection.parse, repository.pullRequests)
     .map(pull => schema.boardPull.parse({ ...pull, labels: pagination.completeBoardLabels(pull.id, pull.labels) }));
@@ -69,5 +77,16 @@ export function observeBoard(project: FactoryConfig) {
     }
   }
   commandPhase('board projection');
-  return { issues, pulls, ciByHead, catalog };
+  return { issues, pulls, ciByHead, catalog, routingConflicts: [...routingConflicts].map(([issue, owners]) => ({ issue, owners })) };
+}
+
+function boardScope(project: FactoryConfig, routingConflicts: Map<number, string[]>) {
+  return (row: { id?: string; number: number; labels: z.infer<typeof schema.boardLabels> }) => {
+    if (!project.policy.labelPrefix) return true;
+    if (!row.id) throw new Error('Missing identity for scoped board label observation');
+    const labels = pagination.completeBoardLabels(row.id, row.labels).nodes;
+    const owners = cooperativeOwners(project.policy, labels);
+    if (owners.length > 1 && owners.includes(project.policy.labelPrefix.toLowerCase())) routingConflicts.set(row.number, owners);
+    return issueOwnedByPrefix(project.policy, labels);
+  };
 }

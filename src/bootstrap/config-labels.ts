@@ -1,3 +1,4 @@
+import { activeRoutingLabel, analysisLabel, managedRoutingLabel, logicalDriverLabels, scopedLabel } from '../config/cooperative-labels.js';
 import { z } from 'zod';
 import { githubPages } from '../pr/observation.js';
 import type { FactoryConfig } from '../config/config.js';
@@ -7,9 +8,11 @@ import { VerbRefusal } from '../model/verb-refusal.js';
 export function configuredLabels(project: FactoryConfig) {
   const settings = project.githubReadiness;
   const names = ['taskReadyLabel', 'taskWaitingLabel', 'taskBacklogLabel'] as const;
-  return new Map([
+  const prefix = project.policy.labelPrefix;
+  const builtIn = prefix ? [analysisLabel, managedRoutingLabel, activeRoutingLabel, ...logicalDriverLabels(project.tasks, project.priorities)] : [analysisLabel];
+  return new Map<string, { path: string; color: string }>([
     ...names.map(key => [project.policy[key], { path: `policy.${key}`, color: 'ededed' }] as const),
-    ['needs-analysis', { path: 'githubReadiness', color: 'ededed' }],
+    ...builtIn.map(name => [scopedLabel(prefix, name), { path: 'githubReadiness', color: 'ededed' }] as const),
     ...stateLabels('issueStateLabels', settings?.issueStateLabels),
     ...stateLabels('stateLabels', settings?.stateLabels),
   ]);

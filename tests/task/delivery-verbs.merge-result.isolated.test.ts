@@ -1,4 +1,7 @@
 import { fixtureFile, expectCoordinatorDelivery, assign, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
+import { completePeerDelivery, scopeDeliveryFixture, verifyScopedReplay } from '../fixtures/delivery/scoped-merge.js';
+import { restoreLogicalLabels } from '../../src/config/cooperative-labels.js';
+import { runTaskVerb } from '../../src/task/verbs.js';
 import { mergeResultCandidate, wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
 import * as issueState from '../../src/publication/installation-issue-state.js';
 import { localDeliveries } from '../../src/delivery/marker.js';
@@ -8,7 +11,7 @@ import { ciSnapshot } from '../../src/ci/ci.js';
 import { deliverWithCi } from '../../src/task/delivery-ci.js';
 import * as commits from '../fixtures/github-commit-response.js';
 import * as child from 'node:child_process';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import * as api from '../../src/ci/api.js';
 import { mergeResultTitle } from '../../src/ci/merge-result.js';
 
@@ -60,8 +63,16 @@ it.each(['missing', 'moved'])('completes delivery with a notice when leased clea
   expect(artifacts).toEqual(mode === 'missing' ? [] : [{ ref, object: { sha: c.actual } }]);
 });
 
-it('refuses old-base CI, retaining decisions until only CI becomes current', () => {
+it.each([false, true])('requires current-base CI while retaining decisions (scoped=%s)', async scoped => {
+  if (scoped) {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000));
+    onTestFinished(() => clock.mockRestore());
+  }
+  const beta = scoped ? scopeDeliveryFixture(vi.mocked(child.execFileSync)) : undefined;
+  const scopedTransport = vi.mocked(child.execFileSync).getMockImplementation()!;
   const c = candidate();
+  if (beta) expect(() => runTaskVerb(beta, data.actors.coordinator, { command: 'deliver', projectId: beta.id, issue: 8, pr: 17 })).toThrow('routing owners alpha:');
   c.f.pull.base.sha = 'd'.repeat(40);
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('ci-dispatch');
   expect(mergeCalls()).toHaveLength(0);
@@ -70,8 +81,12 @@ it('refuses old-base CI, retaining decisions until only CI becomes current', () 
   c.observed.display_title = mergeResultTitle('17', c.merge, c.head, c.f.pull.base.sha, false);
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/branches/main') ? JSON.stringify({ commit: { sha: c.f.pull.base.sha } }) : transport(...args));
-  expectCoordinatorDelivery();
+  if (!scoped) return expectCoordinatorDelivery();
+  await verifyScopedReplay(c, vi.mocked(child.execFileSync), () => cliJson(c, 'deliver', ['--role', 'coordinator', '--session', 'director', '--pr', '17']));
+  vi.mocked(child.execFileSync).mockImplementation(scopedTransport);
+  completePeerDelivery(beta!, c, vi.mocked(child.execFileSync));
 });
+
 
 it('detects and records a base move after the final observation without pretending to prevent the merge', () => {
   const c = candidate();
@@ -223,7 +238,9 @@ it('direct deliver rejects draft candidates and failed CI without merging', asyn
 async function cliJson(c: ReturnType<typeof candidate>, command: string, flags: string[] = []): Promise<unknown> {
   const { runCli } = await import('../../src/cli/cli.js');
   const { writeFileSync } = await import('node:fs');
-  writeFileSync(fixtureFile.path, JSON.stringify(c.f.config));
+  const config = structuredClone(c.f.config);
+  restoreLogicalLabels(config);
+  writeFileSync(fixtureFile.path, JSON.stringify(config));
   const output = vi.fn<(text: string) => void>();
   await runCli([command, '--config', fixtureFile.path, '--issue', '8', '--format', 'json', ...flags], output);
   return JSON.parse(output.mock.calls[0][0]);

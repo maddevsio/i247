@@ -6,7 +6,7 @@ import { requireThrottle } from '../throttle/runtime.js';
 import { refusePendingPublication } from '../publication/github-body.js';
 import type { PublicationObservations } from '../pr/status.js';
 import { readyTask } from './dependencies.js';
-import { deliverCandidate } from '../cli/verb-publication.js';
+import { deliverCandidate, replayCompletedDelivery } from '../delivery/delivery.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 
 import type { VerbContext } from './verb-context.js';
@@ -23,7 +23,9 @@ export function markTaskReady(context: VerbContext) {
 export function deliverTask(context: VerbContext, input: Extract<ActiveVerbInput, { command: 'deliver' }>, observations: PublicationObservations, reuseLabelsAdmission = false) {
   const { actor, settings } = context;
   requireTaskDelivery(context, input, reuseLabelsAdmission);
-  const delivery = deliverCandidate(settings, input.pr, observations);
+  const delivery = context.completedDelivery
+    ? replayCompletedDelivery(settings, context.state!, observations)
+    : deliverCandidate(settings, input.pr, observations);
   const selector = invocationConfigFlag(context.config);
   if (delivery.refreshError) {
     const recovery = `i247 deliver${selector} --role ${actor.role} --session ${actor.sessionId} --issue ${input.issue} --pr ${input.pr}`;

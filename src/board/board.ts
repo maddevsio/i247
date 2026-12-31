@@ -1,3 +1,4 @@
+import { legacyFindingLabel, scopedLabel } from '../config/cooperative-labels.js';
 import { selectedConfigSource } from '../config/source.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
 import { readWorkflow, workflowStages } from '../config/workflow.js';
@@ -23,9 +24,9 @@ function observeProjectBoard(config: FactoryConfig, projectId: string, now: numb
   const project = (config.id === projectId) ? config : undefined;
   if (!project?.githubReadiness) throw new Error('Project has no configured GitHub readiness contract');
   const settings = { ...project.githubReadiness, installation: config, invocationConfigPath: selectedConfigSource(config, 'invocation'), policy: project.policy, stalled: project.tasks.stall, workflow: readWorkflow(config, project) };
-  const { issues, pulls, ciByHead, catalog } = observeBoard(project);
+  const { issues, pulls, ciByHead, catalog, routingConflicts } = observeBoard(project);
   taskFieldsDriver(project).validatePriorityCatalog(project.priorities, catalog);
-  const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === 'finding')).sort((a, b) => a.number - b.number).map(issue => {
+  const tasks = issues.filter(issue => issue.state === 'open' && !issue.labels.some(label => label.name === scopedLabel(project.policy.labelPrefix, legacyFindingLabel))).sort((a, b) => a.number - b.number).map(issue => {
     return boardRow(issue, { config, project, settings, issues, pulls, fieldId: catalog.field.id, ciByHead, now });
   });
   const priorities = rankedPriorities(project.priorities).map(priority => priority.name);
@@ -39,6 +40,6 @@ function observeProjectBoard(config: FactoryConfig, projectId: string, now: numb
   const unapprovedReady = settings.trustedApprovers ? ordered
     .filter(task => task.facts.admissionBlockers.some(blocker => blocker.reason === 'ready_approval_required'))
     .map(task => task.issue).sort((a, b) => a - b) : undefined;
-  return { version: 1, kind: 'board', openPrs: pulls.length, project: projectId, repository: settings.repository, ...(settings.workflow ? { workflowStages: workflowStages(settings.workflow).map(stage => stage.id) } : {}), tasks: ordered, ...(unapprovedReady && { unapprovedReady }), findings: findingState.items, findingState,
+  return { version: 1, kind: 'board', openPrs: pulls.length, project: projectId, repository: settings.repository, ...(project.policy.labelPrefix && { routingConflicts }), ...(settings.workflow ? { workflowStages: workflowStages(settings.workflow).map(stage => stage.id) } : {}), tasks: ordered, ...(unapprovedReady && { unapprovedReady }), findings: findingState.items, findingState,
     actionable: ordered.filter(task => task.actionable).map(task => ({ issue: task.issue, ...task.next })) };
 }

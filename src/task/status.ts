@@ -1,3 +1,4 @@
+import { activeRoutePresent, requireIssueOwnership } from './cooperative-ownership.js';
 import { isoHourMinute } from '../model/time-units.js';
 import { commitShaSchema } from '../model/commit-sha.js';
 import { workflowResult } from '../publication/workflow-admission.js';
@@ -64,7 +65,9 @@ export function taskStatus(facts: TaskObservation) {
 /** Observe one issue with shared task criteria and canonical ownership. */
 export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0], number: number, now = Date.now(), attachments = false) {
   const config = readinessForIssue(input, number);
-  const observation = observeTask(config, number, attachments);
+  const labels = config.policy && requireIssueOwnership(config.policy, config.repository, number);
+  const snapshot = observeTask(config, number, attachments);
+  const observation = labels ? { ...snapshot, issue: { ...snapshot.issue, labels } } : snapshot;
   supersedePublications(config, observation.metadata, undefined, observation.issue.body ?? '');
   const native = taskFieldsDriver(config).readIssue(config.repository, number, { explainAdmission: true });
   return { native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver(config).priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver(config).dependencies(native), now,
@@ -98,7 +101,14 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
 
 function issueDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, nativeType?: TaskFieldsIssue['issueType']) {
   if (parent.nativeState !== 'open') return { admissionBlockers: [] as AdmissionBlocker[] };
-  if (observation.metadata?.assignment?.active) {
+  const active = observation.metadata?.assignment?.active === true;
+  const routeDiagnostic = scopedOwnershipDiagnostic(config.policy, observation.issue.labels, active);
+  if (routeDiagnostic) {
+    return { ...ownershipBlock(advisory, observation.issue.html_url, routeDiagnostic), admissionBlockers: [
+      { reason: 'ownership_unavailable', actor: 'Supervisor', next: routeDiagnostic, state: 'unknown' } satisfies AdmissionBlocker,
+    ] };
+  }
+  if (active) {
     const refusal = admissionRefusal(parent.labels, config.policy);
     if (refusal) advisory.admission = { state: 'no', reason: 'state_label_blocks_assignment', references: [observation.issue.html_url], next: refusal };
     return { admissionBlockers: [] as AdmissionBlocker[] };
@@ -117,9 +127,16 @@ function issueDiagnostic(config: StatusConfig, observation: TaskObservation, par
   return { admissionBlockers: blockers };
 }
 
-function ownershipBlock(advisory: ReturnType<typeof taskAdvisory>, issue: string) {
-  advisory.admission = { state: 'no', reason: 'ownership_unavailable', references: [issue], next: ownershipDiagnosis };
-  return { owner: 'Unknown', phase: '⛔ blocked — ownership unverified', reason: ownershipDiagnosis, next: ownershipDiagnosis };
+function ownershipBlock(advisory: ReturnType<typeof taskAdvisory>, issue: string, guidance = ownershipDiagnosis) {
+  advisory.admission = { state: 'no', reason: 'ownership_unavailable', references: [issue], next: guidance };
+  return { owner: 'Unknown', phase: '⛔ blocked — ownership unverified', reason: guidance, next: guidance };
+}
+
+function scopedOwnershipDiagnostic(policy: StatusConfig['policy'], labels: TaskObservation['issue']['labels'], active: boolean) {
+  if (!policy?.labelPrefix) return undefined;
+  const marked = activeRoutePresent(policy, labels);
+  if (active === marked) return undefined;
+  return active ? 'Active assignment marker unavailable; retry the original assignment to repair it.' : ownershipDiagnosis;
 }
 
 type TaskRecord = TaskObservation['records'][number];

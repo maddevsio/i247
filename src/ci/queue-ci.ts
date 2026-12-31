@@ -1,3 +1,4 @@
+import { requireCooperativePr } from '../pr/cooperative-pr.js';
 import { queueStatePath, requireIgnoredStateDirectory } from '../config/local-ignore.js';
 import { abbreviateCommitSha } from '../model/git-identity.js';
 import { retryDisplacedRuns } from './priority-retry.js';
@@ -21,13 +22,14 @@ import { admitCiDispatch, cancelPriorityRuns } from './priority.js';
 
 /** One durable intent per exact CI candidate; uncertain external execution is observed, never repeated. */
 export function dispatchCi(config: FactoryConfig, projectId: string, pr: number, sha: string, ref: string, initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) }), lane: 'ordinary' | 'candidate' = 'ordinary', onSent?: () => void) {
+  requireCooperativePr(config, pr);
   if (initial.reason === 'merge_result_base_stale' && ref) {
     commandPhase('precedence');
     admitCiDispatch(config, projectId, pr, lane);
     commandPhase('merge preparation');
     admitThrottleCi(config, projectId, pr, sha, initial);
     const pair = { pr, head: sha, base: initial.base_sha! };
-    withIssueWriter(initial.repository!, pr, () => { mergeArtifacts.publishGithubMerge(config, pair); mergeArtifacts.cleanupGithubMerges(initial.repository!, pair); });
+    withIssueWriter(initial.repository!, pr, () => { mergeArtifacts.publishGithubMerge(config, pair); mergeArtifacts.cleanupGithubMerges(initial.repository!, pair, config.policy.labelPrefix ? pr : undefined); });
     initial = ci.ciSnapshot(config, { project: projectId, sha, pr: String(pr) });
   }
   if (['pr_conflicts', 'pr_identity_changed'].includes(initial.reason)) throw new VerbRefusal(`CI dispatch refused: ${initial.reason}; ${initial.reason === 'pr_conflicts' ? 'resolve the actual PR conflicts; push and dispatch the new head' : 'observe the live PR head and newer run'}`);
@@ -59,6 +61,7 @@ export function dispatchCi(config: FactoryConfig, projectId: string, pr: number,
         dispatch = phase === 'cancellation-pending';
       }
       if (dispatch) {
+        requireCooperativePr(config, pr);
         if (precedence) {
           commandPhase('precedence cancellation');
           cancelPriorityRuns(config, pr, sha, lane);

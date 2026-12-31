@@ -1,9 +1,11 @@
+import { ensureLabel } from '../pr/targeted-labels.js';
+import { publishScopedAdmission, requireIssueOwnership } from './cooperative-ownership.js';
 import { withGithubApp } from '../github/accounting.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { configCommandFlag } from '../config/source.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
-import { ensureLabel, requireLabelsPublication } from '../task-fields/labels-write.js';
+import { requireLabelsPublication } from '../task-fields/labels-write.js';
 import { alias as roleAlias } from '../bootstrap/message-alias.js';
 import * as nativeTasks from './native.js';
 import { taskLabelEqual } from '../config/policy.js';
@@ -75,6 +77,7 @@ function readEditableIssue(endpoint: string, number: number, url: string) {
 
 function observeEdit(context: ReturnType<typeof editInputs>) {
   const { values, number, settings, project, actor, requestedState } = context;
+  requireIssueOwnership(project.policy, settings.repository, number);
   const endpoint = `repos/${settings.repository}/issues/${number}`;
   const readIssue = () => readEditableIssue(endpoint, number, `https://github.com/${settings.repository}/issues/${number}`);
   const original = readIssue();
@@ -132,7 +135,10 @@ function prepareEdit(edit: ReturnType<typeof observeEdit>) {
     && normalizedLabels(original.labels.map(l => l.name)) === normalizedLabels(labels);
   const addsReady = labels.some(name => taskLabelEqual(name, edit.project.policy.taskReadyLabel))
     && !original.labels.some(label => taskLabelEqual(label.name, edit.project.policy.taskReadyLabel));
-  if (addsReady) withGithubApp(null, () => requireReadyWriter(settings));
+  if (addsReady) {
+    if (edit.project.policy.labelPrefix) requireReadyWriter(settings);
+    else withGithubApp(null, () => requireReadyWriter(settings));
+  }
   const receipt = editReceipt(state, semantic, unchanged);
   if (edit.project.tasks.driver === 'labels') for (const name of labels) ensureLabel(settings.repository, name);
   if (!state.requests.includes(receipt)) {
@@ -156,7 +162,7 @@ function completeEdit(edit: ReturnType<typeof prepareEdit>) {
   const { readIssue, endpoint, original, settings, body, normalizedLabels, receipt } = edit;
   const publication = nativeTasks.publishTaskNative(edit.project, edit.number, edit.intent, receipt.id, edit.actor.sessionId);
   const latest = readIssue();
-  if (edit.project.tasks.driver === 'labels') requireLabelsPublication(original, latest, original.body, edit.number);
+  if (edit.project.tasks.driver === 'labels') requireLabelsPublication(original, latest, original.body, edit.number, edit.project.policy.labelPrefix);
   else {
     if (latest.body !== original.body || normalizedLabels(latest.labels.map(label => label.name)) !== normalizedLabels(original.labels.map(label => label.name))) {
       throw new VerbRefusal('Issue changed during native edit; inspect before retry');
@@ -165,12 +171,16 @@ function completeEdit(edit: ReturnType<typeof prepareEdit>) {
   }
   const proposedLabels = nativeTasks.taskAdmissionLabels(edit.project, edit.number, latest.labels, edit.requestedState, publication.native);
   const labels = editStates.withholdUnapprovedReady(proposedLabels, edit.project.policy.taskReadyLabel, edit.approvalGuidance);
-  if (latest.body !== body || normalizedLabels(latest.labels.map(label => label.name)) !== normalizedLabels(labels)) {
+  if (edit.project.policy.labelPrefix) {
+    requireIssueOwnership(edit.project.policy, settings.repository, edit.number);
+    if (latest.body !== body) github(endpoint, { body });
+    publishScopedAdmission(edit.project.policy, settings.repository, edit.number, labels);
+  } else if (latest.body !== body || normalizedLabels(latest.labels.map(label => label.name)) !== normalizedLabels(labels)) {
     if (edit.addsReady) withGithubApp(null, () => github(endpoint, { body, labels }));
     else github(endpoint, { body, labels });
   }
   const after = readIssue();
-  if (after.body !== body || normalizedLabels(after.labels.map(label => label.name)) !== normalizedLabels(labels)) {
+  if (after.body !== body || !edit.project.policy.labelPrefix && normalizedLabels(after.labels.map(label => label.name)) !== normalizedLabels(labels)) {
     throw new VerbRefusal('Task edit readback mismatch; inspect before retry');
   }
   finishGithubCommand(settings, receipt.id);

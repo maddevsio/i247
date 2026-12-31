@@ -1,3 +1,6 @@
+import { ensureLabelColors, targetedLabels } from '../pr/targeted-labels.js';
+import { observeIssueRoutingLabels, requireIssueOwnership } from '../task/cooperative-ownership.js';
+import { requireCooperativePr } from './cooperative-pr.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { firstIncompleteWorkflowStage, workflowStages } from '../config/workflow.js';
 import { prIntegration } from './integration.js';
@@ -48,6 +51,10 @@ function desiredPrStateLabel(config: ReadinessConfig, pr: number, labels: { name
 /** One label write using already observed labels; first-use creation has no existence read. */
 export function writePrStateLabel(config: ReadinessConfig, pr: number, label: Pick<NonNullable<ReturnType<typeof prStateLabel>>, 'drift' | 'name' | 'color' | 'labels'> | undefined) {
   if (!label?.drift) return;
+  if (config.policy?.labelPrefix) {
+    syncTargetedStateLabel(config, pr, label);
+    return;
+  }
   const send = (endpoint: string, method: string, payload: unknown) => githubExec('gh', ['api', endpoint, '--method', method, '--input', '-'], {
     encoding: 'utf8', input: JSON.stringify(payload), timeout: 30000, maxBuffer: 1048576,
   });
@@ -58,6 +65,18 @@ export function writePrStateLabel(config: ReadinessConfig, pr: number, label: Pi
     send(`repos/${config.repository}/labels`, 'POST', { name: label.name, color: label.color });
     write();
   }
+}
+
+function syncTargetedStateLabel(config: ReadinessConfig, pr: number, label: { name: string; color: string }) {
+  const { name } = label;
+  if (!config.installation) throw new Error('Scoped PR labels require the configured installation');
+  requireCooperativePr(config.installation, pr, config.issue);
+  const labels = observeIssueRoutingLabels(config.repository, pr);
+  const managed = new Set(Object.values(config.stateLabels ?? {}).map(label => label.name.toLowerCase()));
+  const remove = labels.map(label => label.name).filter(value => managed.has(value.toLowerCase()) && value.toLowerCase() !== name.toLowerCase());
+  const add = labels.some(label => label.name.toLowerCase() === name.toLowerCase()) ? [] : [name];
+  if (add.length) ensureLabelColors(config.repository, [label]);
+  targetedLabels(config.repository, pr, add, remove);
 }
 
 const issueStateLabelSchema = z.object({ body: z.string(), state: z.string(), labels: z.array(z.object({ name: z.string() })) });
@@ -73,6 +92,7 @@ export function syncIssueStateLabel(settings: ReadinessConfig) {
   const labels = names.filter(name => name !== label.name);
   if (active) labels.push(label.name);
   const drift = names.includes(label.name) !== active;
+  if (settings.policy?.labelPrefix) return syncTargetedIssueLabel(settings, label, active);
   writePrStateLabel(settings, settings.issue, { ...label, labels, drift });
   if (drift && issueStateLabelSchema.parse(github(endpoint)).labels.some(item => item.name === label.name) !== active) {
     throw new Error('Issue state label readback mismatch; retry the same command');
@@ -81,4 +101,12 @@ export function syncIssueStateLabel(settings: ReadinessConfig) {
 
 function knownBase(config: ReadinessConfig, facts: PrObservation) {
   return config.delivery.freshness !== 'head-contains-base' || facts.behind !== null;
+}
+
+function syncTargetedIssueLabel(settings: ReadinessConfig, label: { name: string; color: string }, active: boolean) {
+  const { name } = label;
+  const owned = requireIssueOwnership(settings.policy!, settings.repository, settings.issue)!;
+  const present = owned.some(item => item.name.toLowerCase() === name.toLowerCase());
+  if (active && !present) ensureLabelColors(settings.repository, [label]);
+  if (active !== present) targetedLabels(settings.repository, settings.issue, active ? [name] : [], active ? [] : [name]);
 }

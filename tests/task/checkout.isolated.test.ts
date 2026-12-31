@@ -1,3 +1,4 @@
+import { finishCooperativeCreation, recordCooperativeCreation } from '../../src/pr/cooperative-creation.js';
 import { overrideExecResponse } from '../fixtures/ci/exec-response.js';
 import * as fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -40,6 +41,30 @@ beforeEach(() => {
   });
 });
 afterEach(() => { vi.restoreAllMocks(); directory.remove(); });
+
+it('retains scoped PR creation against the worker branch and the same request', () => {
+  const { config } = f;
+  config.policy.labelPrefix = 'alpha:';
+  const record = (head = 'task', title = 'Scoped candidate') => recordCooperativeCreation(config, f.state(), actors.implementer, 8, head, title);
+  expect(record).toThrow('branch bound to the active worker checkout');
+  checkout.bindTaskCheckout('maddevsio/i247', 8, f.state().assignment!.id, actors.implementer);
+  expect(() => record('other')).toThrow('branch bound to the active worker checkout');
+  const pending = record()!;
+  expect(pending.command).toMatchObject({ verb: 'pr-create', finishedAt: null });
+  expect(record()?.id).toBe(pending.id);
+  expect(() => record('task', 'New title')).toThrow('Repeat the original scoped PR creation request');
+
+  const finish = (pr: number) => {
+    const state = f.state();
+    finishCooperativeCreation(config, state, state.requests.find(request => request.id === pending.id), pr);
+  };
+  finish(17);
+  const version = f.state().version;
+  finish(17);
+  expect(f.state().version).toBe(version);
+  expect(record()?.command).toMatchObject({ pr: 17, exit: 0 });
+  expect(() => finish(18)).toThrow('differs from the locally recorded PR');
+});
 
 it('refuses an incomplete Git worktree record before binding ownership', () => {
   overrideExecResponse((_command, args) => args?.includes('list') ? `worktree ${own}\0\0` : undefined);

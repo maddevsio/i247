@@ -1,3 +1,4 @@
+import { issueOwnedByPrefix } from '../task/cooperative-ownership.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import type { FactoryConfig } from '../config/config.js';
 import type { TaskFieldsDriver, TaskFieldsSelection } from './driver.js';
@@ -41,17 +42,17 @@ export function labelsDriver(base: TaskFieldsDriver, selection: TaskFieldsSelect
     deliveryBlocker: (values, option, issues) => blocker(values, option, issues, issue => issue.state === 'OPEN' ? base.priority(issue) : null),
     observePriorityPolicies: project => {
       const repository = project.githubReadiness!.repository;
-      return labelsInventory(repository).filter(source => source.state === 'open').map(source => {
+      return labelsInventory(repository).filter(source => source.state === 'open' && issueOwnedByPrefix(project.policy, source.labels)).map(source => {
         const issue = nativeReference.parse({ id: source.node_id, number: source.number, url: source.html_url, state: 'OPEN' });
         base.assertIdentity(repository, source.number, issue);
-        return { number: issue.number, policy: policy(project.priorities, labelsPriority(source)) };
+        return { number: issue.number, policy: policy(project.priorities, labelsPriority(source, project.policy.labelPrefix)) };
       });
     },
     observeDeliveryAdmission: (project, number) => {
       const { issue, inventory } = labelsReadIssueWithInventory(project.githubReadiness!.repository, number, { ...project.githubReadiness, installation: project });
       if (issue.state === 'CLOSED') return null;
       base.requireDependencies(issue);
-      const priorities = inventory.map(source => ({ number: source.number, state: source.state, priority: labelsPriority(source) }));
+      const priorities = inventory.map(source => ({ number: source.number, state: source.state, priority: labelsPriority(source, project.policy.labelPrefix) }));
       return blocker(project.priorities, base.priority(issue), priorities, source => source.state === 'open' ? source.priority : null);
     },
   };

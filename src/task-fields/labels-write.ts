@@ -1,3 +1,6 @@
+import { ensureLabel, targetedLabels } from '../pr/targeted-labels.js';
+import { scopedLabel } from '../config/cooperative-labels.js';
+import { requireIssueOwnership } from '../task/cooperative-ownership.js';
 import { githubExec } from '../github/process.js';
 import { github } from '../pr/observation.js';
 import { nativeOperationState, nativeOperationValue } from '../native/write.js';
@@ -52,34 +55,50 @@ function apply(plan: NativePlan, operation: NativeOperation, storage?: Storage) 
   const value = target(plan, operation.issue);
   const endpoint = `repos/${value.repository}/issues/${value.number}`;
   const current = labelsIssueSchema.parse(github(endpoint));
-  const payload: { labels?: string[] } = {};
+  const policy = storage?.installation?.policy;
+  const ownedLabels = policy && requireIssueOwnership(policy, value.repository, value.number);
   if (operation.kind === 'type' || operation.kind === 'priority') {
+    if (ownedLabels) return applyScopedField(value, operation, policy!.labelPrefix!, ownedLabels);
+    const payload: { labels: string[] } = { labels: [] };
     const prefix = `${operation.kind}:`;
     payload.labels = current.labels.map(label => label.name).filter(name => !name.startsWith(prefix));
     if (operation.to) {
       ensureLabel(value.repository, operation.to);
       payload.labels.push(operation.to);
     }
+    githubExec('gh', ['api', endpoint, '--method', 'PATCH', '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) });
   } else {
-    const body = current.body ?? '';
-    const before = issueProtocolState(storage ?? {}, current);
-    const state = structuredClone(before);
-    if (!state) throw new VerbRefusal('Labels relations require managed task metadata');
-    const relations = labelsRelations(body, current.html_url, storage);
-    const peerId = operation.to ?? operation.from!;
-    const peerTarget = target(plan, peerId);
-    const peer = labelsReadIssue(peerTarget.repository, peerTarget.number, storage);
-    assertNativeIdentity(plan.repository, peer.number, peer);
-    if (peer.id !== peerId) throw new VerbRefusal('Labels relation target identity mismatch');
-    const relation = labelsRelationIdentity.parse(peer);
-    updateRelation(relations, operation, peerId, relation);
-    state.taskFields = relations;
-    const version = state.version++;
-    state.updatedAt = new Date().toISOString();
-    saveIssueFacts(state, version, storage?.installation);
-    return;
+    applyRelation(plan, operation, current, storage);
   }
-  githubExec('gh', ['api', endpoint, '--method', 'PATCH', '--input', '-'], { encoding: 'utf8', input: JSON.stringify(payload) });
+}
+
+function applyScopedField(value: ReturnType<typeof target>, operation: NativeOperation, namespace: string, ownedLabels: { name: string }[]) {
+  const prefix = scopedLabel(namespace, operation.kind + ':');
+  const label = operation.to ? scopedLabel(namespace, operation.to) : undefined;
+  const currentNames = ownedLabels.map(row => row.name);
+  const remove = currentNames.filter(name => name.toLowerCase().startsWith(prefix.toLowerCase()) && name.toLowerCase() !== label?.toLowerCase());
+  const add = label && !currentNames.some(name => name.toLowerCase() === label.toLowerCase()) ? [label] : [];
+  if (add.length) ensureLabel(value.repository, ...add);
+  targetedLabels(value.repository, value.number, add, remove);
+}
+
+function applyRelation(plan: NativePlan, operation: NativeOperation, current: ReturnType<typeof labelsIssueSchema.parse>, storage?: Storage) {
+  const body = current.body ?? '';
+  const before = issueProtocolState(storage ?? {}, current);
+  const state = structuredClone(before);
+  if (!state) throw new VerbRefusal('Labels relations require managed task metadata');
+  const relations = labelsRelations(body, current.html_url, storage);
+  const peerId = operation.to ?? operation.from!;
+  const peerTarget = target(plan, peerId);
+  const peer = labelsReadIssue(peerTarget.repository, peerTarget.number, storage);
+  assertNativeIdentity(plan.repository, peer.number, peer);
+  if (peer.id !== peerId) throw new VerbRefusal('Labels relation target identity mismatch');
+  const relation = labelsRelationIdentity.parse(peer);
+  updateRelation(relations, operation, peerId, relation);
+  state.taskFields = relations;
+  const version = state.version++;
+  state.updatedAt = new Date().toISOString();
+  saveIssueFacts(state, version, storage?.installation);
 }
 
 function updateRelation(relations: ReturnType<typeof labelsRelations>, operation: NativeOperation, id: string, peer: ReturnType<typeof labelsRelationIdentity.parse>) {
@@ -92,22 +111,20 @@ function updateRelation(relations: ReturnType<typeof labelsRelations>, operation
   if (target) relations.blockedBy.push(target);
 }
 
-export function ensureLabel(repository: string, ...names: string[]) {
-  const rows = githubExec('gh', ['api', '--paginate', '--jq', '.[]', `repos/${repository}/labels?per_page=100`], { encoding: 'utf8' });
-  const labels = new Set(rows.split('\n').filter(line => line.trim()).map(line => (JSON.parse(line) as { name: string }).name.toLowerCase()));
-  for (const name of names) {
-    const key = name.toLowerCase();
-    if (labels.has(key)) continue;
-    githubExec('gh', ['api', `repos/${repository}/labels`, '--method', 'POST', '--input', '-'], { encoding: 'utf8', input: JSON.stringify({ name, color: 'ededed' }) });
-    labels.add(key);
-  }
-}
-
-export function requireLabelsPublication(before: { labels: { name: string }[] }, after: { body: string; labels: { name: string }[] }, expectedBody: string, number: number) {
-  const unrelated = (labels: { name: string }[]) => labels.map(label => label.name).filter(name => !/^(type|priority):/.test(name)).sort();
+export function requireLabelsPublication(before: { labels: { name: string }[] }, after: { body: string; labels: { name: string }[] }, expectedBody: string, number: number, scope?: string) {
+  const unrelated = (labels: { name: string }[]) => labels.map(label => label.name).filter(name => unrelatedLabel(name, scope)).sort();
+  const previous = unrelated(before.labels);
+  const current = unrelated(after.labels);
+  const changed = scope ? previous.some(name => !current.includes(name)) : JSON.stringify(previous) !== JSON.stringify(current);
   const changes = [
     ...(expectedBody !== after.body ? ['body'] : []),
-    ...(JSON.stringify(unrelated(before.labels)) !== JSON.stringify(unrelated(after.labels)) ? ['unrelated labels'] : []),
+    ...(changed ? ['unrelated labels'] : []),
   ];
   if (changes.length) throw new VerbRefusal(`Issue #${number} changed during labels publication (${changes.join(' and ')}); inspect before retry`);
+}
+
+function unrelatedLabel(name: string, prefix: string | undefined) {
+  if (prefix && !name.toLowerCase().startsWith(prefix.toLowerCase())) return true;
+  const suffix = prefix ? name.slice(prefix.length).toLowerCase() : name;
+  return !/^(type|priority):/.test(suffix);
 }

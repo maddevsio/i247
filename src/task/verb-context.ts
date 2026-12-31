@@ -1,3 +1,6 @@
+import { requireCooperativePr } from '../pr/cooperative-pr.js';
+import { requireActiveRoute, requireIssueOwnership } from './cooperative-ownership.js';
+import type { BodyState } from '../publication/github-body.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { selectedConfigSource } from '../config/source.js';
 import { readWorkflow } from '../config/workflow.js';
@@ -46,18 +49,37 @@ export function observeVerb(config: FactoryConfig, actor: Actor, input: ActiveVe
   const { decision, coordinator } = authorizeVerb(config, actor, input);
   const { settings, policies, purpose, policy } = verbProject(config, actor, input);
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
-  const { labels, state: nativeState, ...issue } = taskIssueSchema.parse(githubObservation.github(endpoint));
-  if (issue.number !== input.issue) throw new Error('GitHub returned another issue');
+  const { ownedLabels, labels, nativeState, issue } = observeVerbIssue(config, settings.repository, input.issue, endpoint);
   if (input.command === 'task-assign' && !Object.values(policies).some(p => p.roles.includes(input.targetRole))) {
     const refusal = admissionRefusal(labels.map(l => l.name), settings.policy);
     if (refusal) throw new VerbRefusal(refusal);
   }
   const state = issueProtocolState(settings, issue);
+  const completedDelivery = Boolean(ownedLabels) && closedDelivery(input, nativeState, state);
+  if (!completedDelivery && state?.assignment?.active && !['task-assign', 'task-release'].includes(input.command)) requireActiveRoute(config.policy, ownedLabels, input.issue);
+  if ('pr' in input) requireCooperativePr(config, input.pr, input.issue);
   const candidateFacts = decision && 'pr' in input ? githubObservation.observePr(settings, input.pr, issue) : undefined;
-  publicationState.supersedePublications(settings, state, candidateFacts ? number => number === candidateFacts.pull.number ? candidateFacts.pull : githubObservation.observePull(settings, number) : undefined, issue.body);
-  return { config, actor, input, decision, coordinator, settings, policies, purpose, policy, endpoint, labels, nativeState, issue, state, candidateFacts };
+  if (!completedDelivery) reconcileVerbPublications(settings, state, issue.body, candidateFacts);
+  return { config, actor, input, decision, coordinator, settings, policies, purpose, policy, endpoint, labels, nativeState, issue, state, candidateFacts, completedDelivery };
+}
+
+function closedDelivery(input: ActiveVerbInput, nativeState: string | undefined, state: BodyState | null) {
+  return input.command === 'deliver' && nativeState === 'closed' && state?.delivery?.pr === input.pr;
+}
+
+function reconcileVerbPublications(settings: githubObservation.ReadinessConfig, state: BodyState | null, body: string, facts?: githubObservation.PrObservation) {
+  const candidate = facts ? (number: number) => number === facts.pull.number ? facts.pull : githubObservation.observePull(settings, number) : undefined;
+  publicationState.supersedePublications(settings, state, candidate, body);
+}
+
+function observeVerbIssue(config: FactoryConfig, repository: string, number: number, endpoint: string) {
+  const ownedLabels = requireIssueOwnership(config.policy, repository, number);
+  const { labels: snapshotLabels, state: nativeState, pull_request: pullRequest, ...issue } = taskIssueSchema.parse(githubObservation.github(endpoint));
+  if (issue.number !== number || config.policy.labelPrefix && pullRequest !== undefined) throw new VerbRefusal('GitHub returned another issue or a pull request');
+  const labels = ownedLabels ?? snapshotLabels;
+  return { ownedLabels, labels, nativeState, issue };
 }
 
 export type VerbContext = ReturnType<typeof observeVerb>;
 
-const taskIssueSchema = z.object({ number: positive, state: z.string().optional(), body: z.string(), html_url: z.url(), labels: z.array(z.object({ name: z.string() })) });
+const taskIssueSchema = z.object({ number: positive, state: z.string().optional(), pull_request: z.unknown().optional(), body: z.string(), html_url: z.url(), labels: z.array(z.object({ name: z.string() })) });

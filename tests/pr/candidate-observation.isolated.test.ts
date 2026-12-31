@@ -14,6 +14,9 @@ it('requires a single owning issue for App handoff while YAML alone preserves gh
   f.config.githubIdentity = { bot };
   const settings = readinessForIssue({ ...f.config.githubReadiness!, installation: f.config }, 8);
   expect(observePublication(settings, 17).pull.number).toBe(17);
+  const legacy = { ...settings, installation: undefined };
+  expect(observePublication(legacy, 17).pull.number).toBe(17);
+  expect(observeCheckedPr(legacy, 17).pull.number).toBe(17);
   Object.assign(f.pull, { body: null });
   expect(() => withGithubApp(fixtureBot, () => observeCheckedPr(settings, 17))).toThrow('Closes #8');
   f.pull.body = '## Summary\n\nCloses #8\n';

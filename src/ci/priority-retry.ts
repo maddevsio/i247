@@ -25,6 +25,7 @@ export function recordDisplacedRun(config: FactoryConfig, sha: string, run: numb
 
 /** A retry request with an uncertain outcome is never automatically sent twice. */
 export function retryDisplacedRuns(config: FactoryConfig, sha: string) {
+  if (config.policy.labelPrefix) return;
 
   const project = config;
   const directory = queueStatePath(project.root, project.delivery.queue);

@@ -1,10 +1,11 @@
+import { ensureLabel } from '../pr/targeted-labels.js';
+import { publishScopedAdmission, requireIssueOwnership } from './cooperative-ownership.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
 import { withGithubApp } from '../github/accounting.js';
 import { intakeStatus, requireIntakeApproval, requireReadyWriter } from './intake-approval.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { githubNumberSchema } from '../model/github-number.js';
-import { ensureLabel } from '../task-fields/labels-write.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
 import { defaultPolicy, taskLabelEqual } from '../config/policy.js';
 import { retirePublications, supersedePublications } from '../publication/state.js';
@@ -24,14 +25,17 @@ function observeIssue(repository: string, number: number) {
 
 /** Label intent is persisted as ready before waiting is removed; explicit retries read native facts. */
 export function readyTask(settings: ReadinessConfig, number: number) {
-  return withIssueWriter(settings.repository, number, () => withGithubApp(null, () => publishReady(settings, number)));
+  return withIssueWriter(settings.repository, number, () => settings.policy?.labelPrefix
+    ? publishReady(settings, number) : withGithubApp(null, () => publishReady(settings, number)));
 }
 
 function publishReady(settings: ReadinessConfig, number: number) {
   const policy = settings.policy ?? defaultPolicy;
   const endpoint = `repos/${settings.repository}/issues/${number}`;
   const observe = () => observeIssue(settings.repository, number);
-  const issue = observe();
+  const ownedLabels = requireIssueOwnership(policy, settings.repository, number);
+  const snapshot = observe();
+  const issue = { ...snapshot, labels: ownedLabels ?? snapshot.labels };
   if (issue.labels.some(l => taskLabelEqual(l.name, policy.taskBacklogLabel))) throw new VerbRefusal('Only supervisor may leave backlog with task-edit --state auto');
   const metadata = issueProtocolState(settings, { ...issue, html_url: `https://github.com/${settings.repository}/issues/${number}` });
   supersedePublications(settings, metadata, undefined, issue.body);
@@ -40,6 +44,7 @@ function publishReady(settings: ReadinessConfig, number: number) {
   const dependencies = taskFieldsDriver(settings).requireDependencies(taskFieldsDriver(settings).readIssue(settings.repository, number));
   requireReadyWriter(settings);
   const retired = retirePublications(settings, number, true);
+  if (ownedLabels) publishScopedAdmission(policy, settings.repository, number, ownedLabels.map(label => label.name));
   const changed = applyReady(settings, issue, endpoint, observe);
   return { issue: number, dependencies, changed: retired || changed };
 }

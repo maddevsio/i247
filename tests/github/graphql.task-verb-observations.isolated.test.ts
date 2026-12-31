@@ -70,7 +70,8 @@ it.each([[0, 'deliver with 0 peer PRs'], [1, 'deliver with 1 peer PRs'], [3, 'de
 
 
 it('reads back a standalone decision comment without a command observation', () => {
-  ownerVerbPublication.publishReviewComment(readinessForIssue(verbState.f.config.githubReadiness!, 8), 17, data.candidateSha, 'approve', 'Independent evidence', 'standalone');
+  const settings = { ...readinessForIssue(verbState.f.config.githubReadiness!, 8), installation: undefined };
+  ownerVerbPublication.publishReviewComment(settings, 17, data.candidateSha, 'approve', 'Independent evidence', 'standalone');
   expect(verbState.comments).toHaveLength(1);
 });
 

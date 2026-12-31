@@ -130,7 +130,7 @@ function installFixtureTransport(context: FixtureTransport, transport: 'module-m
       context.calls.push({ endpoint: 'graphql', patch: false }); context.controls.hook?.('graphql', false);
       const request = readGithubInput(options, githubGraphqlInputSchema);
       if (request.query.includes('commits(last:1)')) {
-        const data = snapshotFixture(context);
+        const data = snapshotFixture(context, Number(/issue\(number:(\d+)\)/.exec(request.query)?.[1] ?? 8));
         return JSON.stringify({ data });
       }
       if (request.query.includes('userContentEdits(')) {

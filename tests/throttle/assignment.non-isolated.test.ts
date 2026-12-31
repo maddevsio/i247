@@ -152,3 +152,26 @@ it('does not reserve an assignment on another provider', async () => {
     expect(pages).not.toHaveBeenCalled();
   });
 });
+
+it('counts a scoped reservation only while its issue belongs to this owner', async () => {
+  config.policy.labelPrefix = 'alpha:';
+  config.policy.taskReadyLabel = 'alpha:ready';
+  const row = { number: 12, body: canonicalText, html_url: taskUrl(12), state: 'open' };
+  rows.push(row);
+  const read = vi.mocked(observation.githubPages).getMockImplementation()!;
+  let owner = 'alpha:ready';
+  vi.mocked(observation.githubPages).mockImplementation((endpoint, schema) => endpoint.endsWith('/labels')
+    ? [schema.parse({ name: owner })] : read(endpoint, schema));
+  await withThrottle(config, 'example', () => {
+    withThrottleStore(throttleKey(config, 'example'), path => saveThrottleLedger(path + '.slots', {
+      assignments: [{ issue: 12, request: 'retained', assignment: null }], ci: [],
+    }));
+    vi.mocked(process.stderr.write).mockClear();
+    expect(assign(13)).toBe(true);
+    expect(process.stderr.write).toHaveBeenCalledWith(expect.stringContaining('implementation lanes occupied'));
+    owner = 'beta:ready';
+    vi.mocked(process.stderr.write).mockClear();
+    expect(assign(14)).toBe(true);
+    expect(process.stderr.write).not.toHaveBeenCalledWith(expect.stringContaining('implementation lanes occupied'));
+  });
+});

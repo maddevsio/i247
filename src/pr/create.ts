@@ -1,3 +1,5 @@
+import { finishCooperativeCreation, recordCooperativeCreation } from './cooperative-creation.js';
+import { requireActiveRoute, requireIssueOwnership } from '../task/cooperative-ownership.js';
 import { z } from 'zod';
 import type { CliContext } from '../cli/input.js';
 import { authorize } from '../config/authorization.js';
@@ -31,6 +33,8 @@ export function createTaskPull({ values, output }: CliContext) {
   const head = branch.parse(values.head);
   const title = titleSchema.parse(values.title);
   const pull = withIssueWriter(settings.repository, number, () => {
+    const labels = requireIssueOwnership(config.policy, settings.repository, number);
+    requireActiveRoute(config.policy, labels, number);
     const root = `repos/${settings.repository}`;
     const issue = issueSchema.parse(github(`${root}/issues/${number}`));
     if (issue.number !== number || issue.html_url !== `https://github.com/${settings.repository}/issues/${number}`) throw new VerbRefusal('GitHub returned a different issue');
@@ -44,7 +48,10 @@ export function createTaskPull({ values, output }: CliContext) {
     verifyBodyWriter(settings);
     const writer = appLogin() ?? settings.bodyWriter;
     const body = `## Summary\n\nImplementation pending.\n\nCloses #${number}\n\n## Evidence\n\nPending.\n\n## Notes\n\nNone.\n\n## Final acceptance\n\nPending.\n`;
-    return findOrCreatePull(root, { head, base, title, body, writer });
+    const receipt = recordCooperativeCreation(config, state, actor, number, head, title);
+    const candidate = findOrCreatePull(root, { head, base, title, body, writer });
+    finishCooperativeCreation(config, state, receipt, candidate.number);
+    return candidate;
   });
   output({ pr: pull.number, url: pull.html_url }, () => pull.html_url + '\n');
 }

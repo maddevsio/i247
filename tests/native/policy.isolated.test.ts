@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 import { taskPriority, priorityPolicy, deliveryBlocker, observeDeliveryBlocker, validatePriorityCatalog } from '../../src/native/policy.js';
@@ -34,6 +35,19 @@ it('freshly observes native critical gate and refuses incomplete or unmapped pol
     return { repository: query.includes('issues(first:') ? { issues: { nodes: [issue, blocker], pageInfo: nativePage } } : { issue }, rateLimit: nativeRate };
   });
   expect(observeDeliveryBlocker(project, 1)).toBe('Delivery blocked by priority: #2');
+  const scoped = structuredClone(project);
+  Object.assign(scoped.policy, { labelPrefix: 'alpha:', taskReadyLabel: 'alpha:ready', taskWaitingLabel: 'alpha:waiting', taskBacklogLabel: 'alpha:backlog' });
+  const execute = vi.mocked(execFileSync);
+  const respond = execute.getMockImplementation()!;
+  let blockerOwner = 'beta:ready';
+  execute.mockImplementation((command, args, options) => {
+    const route = /issues\/(\d+)\/labels\?/.exec(String(args?.[1]));
+    if (route) return JSON.stringify([{ name: route[1] === '1' ? 'alpha:ready' : blockerOwner }]);
+    return respond(command, args, options);
+  });
+  expect(observeDeliveryBlocker(scoped, 1)).toBeNull();
+  blockerOwner = 'alpha:ready';
+  expect(observeDeliveryBlocker(scoped, 1)).toBe('Delivery blocked by priority: #2');
   issue.issueFieldValues = structuredClone(blocker.issueFieldValues);
   const count = process.calls.length;
   expect(observeDeliveryBlocker(project, 1)).toBeNull();

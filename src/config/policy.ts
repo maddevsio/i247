@@ -18,6 +18,7 @@ const timerFields = Object.fromEntries(Object.entries(timerDescriptions).map(([k
 /** Operating defaults; platform boundaries are enforced separately. */
 export const policySchema = z.strictObject({
   ...timerFields,
+  labelPrefix: z.string().regex(/^[a-z0-9][a-z0-9_-]*:$/i).optional().describe("Cooperative GitHub label namespace, ending in a colon."),
   taskReadyLabel: label.describe("Ready task label."),
   taskWaitingLabel: label.describe("Dependency-waiting task label."),
   taskBacklogLabel: label.describe("Backlog task label."),

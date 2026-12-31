@@ -1,3 +1,4 @@
+import { issueInCooperativeScope } from '../task/cooperative-ownership.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import type { Update } from '../task/github-update-input.js';
@@ -26,9 +27,9 @@ export function withOwnershipThrottle<T>(config: FactoryConfig, input: Update, o
     const ledgerPath = path + '.slots';
     const ledger = readThrottleLedger(ledgerPath);
     const repository = config.githubReadiness!.repository;
-    const issues = githubPages(`repos/${repository}/issues?state=all`, issueSchema).filter(issue => issue.pull_request === undefined);
+    const issues = githubPages(`repos/${repository}/issues?state=all`, issueSchema).filter(issue => issue.pull_request === undefined && issueInCooperativeScope(config.policy, repository, issue.number));
     const results = config.githubReadiness!.taskDefaults!.outcomes.filter(row => row.source === 'result').map(row => row.id);
-    const lanes = assignmentLanes(issues, ledger, results, roles, config.githubReadiness!);
+    const lanes = assignmentLanes(issues, ledger, results, roles, config.githubReadiness!, Boolean(config.policy.labelPrefix));
     if (!lanes.has(input.issue) && lanes.size >= cap) process.stderr.write(`notice: ${lanes.size}/${cap} implementation lanes occupied; proceeding with assignment\n`);
     if (!ledger.assignments.some(slot => slot.issue === input.issue)) ledger.assignments.push({ issue: input.issue, request: input.requestId, assignment: input.action === 'assign' ? input.targetId : null, role: target });
     saveThrottleLedger(ledgerPath, ledger);
@@ -36,7 +37,7 @@ export function withOwnershipThrottle<T>(config: FactoryConfig, input: Update, o
   return result;
 }
 
-function assignmentLanes(issues: z.infer<typeof issueSchema>[], ledger: ThrottleLedger, results: string[], roles: string[], settings: NonNullable<FactoryConfig['githubReadiness']>): Set<number> {
+function assignmentLanes(issues: z.infer<typeof issueSchema>[], ledger: ThrottleLedger, results: string[], roles: string[], settings: NonNullable<FactoryConfig['githubReadiness']>, scoped: boolean): Set<number> {
   const states = issues.map(issue => ({ issue, state: issueProtocolState(settings, issue) }));
   ledger.assignments = ledger.assignments.filter(slot => {
     const found = states.find(entry => entry.issue.number === slot.issue);
@@ -46,7 +47,9 @@ function assignmentLanes(issues: z.infer<typeof issueSchema>[], ledger: Throttle
     if (slot.assignment !== null && (state?.assignment?.id === slot.assignment || state?.assignmentHistory?.some(entry => entry.assignment.id === slot.assignment))) return false;
     return !state?.requests.some(request => request.id === slot.request);
   });
-  const lanes = new Set(ledger.assignments.filter(slot => slot.role === undefined || roles.includes(slot.role)).map(slot => slot.issue));
+  const visible = scoped ? new Set(issues.map(issue => issue.number)) : undefined;
+  const lanes = new Set(ledger.assignments.filter(slot => (!visible || visible.has(slot.issue))
+    && (slot.role === undefined || roles.includes(slot.role))).map(slot => slot.issue));
   for (const { state, issue } of states) {
     if (issue.state !== 'open' || !state?.assignment?.active || !roles.includes(state.assignment.role)) continue;
     const progress = state.progress;

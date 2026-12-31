@@ -1,3 +1,4 @@
+import { issueInCooperativeScope, requireIssueOwnership } from '../task/cooperative-ownership.js';
 import { selectedConfigSource } from '../config/source.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
 import { z } from 'zod';
@@ -25,7 +26,9 @@ export function queueContext(config: FactoryConfig, projectId: string, actor: Ac
   const limit = throttleQueueLimit(config, projectId, max === undefined ? Infinity : positive.parse(max));
   const settings = { ...effective.githubReadiness, installation: config, invocationConfigPath: selectedConfigSource(config, 'invocation'), tasks: effective.tasks, priorities: effective.priorities, root: effective.root, policy: effective.policy } as ProjectReadiness & { delivery: NonNullable<ProjectReadiness['delivery']> };
   const root = `repos/${settings.repository}`;
-  const issues = selectedIssues ? selectedIssues.map(number => observeSelectedIssue(root, number)) : githubPages(`${root}/issues?state=open`, issueSchema);
+  const issues = selectedIssues
+    ? selectedIssues.map(number => { requireIssueOwnership(effective.policy, settings.repository, number); return observeSelectedIssue(root, number); })
+    : githubPages(`${root}/issues?state=open`, issueSchema).filter(issue => !effective.policy.labelPrefix || (issue.pull_request === undefined && issueInCooperativeScope(effective.policy, settings.repository, issue.number)));
   const native = new Map(taskFieldsDriver(effective).observePriorityPolicies(effective).map(issue => [issue.number, issue]));
   return { config, projectId, actor, project: effective, limit, settings, root, issues, native, explicitScope: selectedIssues !== undefined };
 }

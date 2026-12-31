@@ -1,3 +1,5 @@
+import { scopedLabel } from '../config/cooperative-labels.js';
+import { issueOwnedByPrefix } from '../task/cooperative-ownership.js';
 import { z } from 'zod';
 import { github, githubPages } from '../pr/observation.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
@@ -41,17 +43,19 @@ export function labelsReadIssueWithInventory(repository: string, number: number,
   const stored = (item: z.infer<typeof labelsIssueSchema>) => labelsRelations(item.body ?? '', item.html_url, storage);
   const relations = stored(source);
   const inventory = labelsInventory(repository);
-  const indexed = inventory.map(item => ({ item, relations: stored(item) }));
+  const policy = storage?.installation?.policy;
+  const owned = policy?.labelPrefix ? inventory.filter(item => issueOwnedByPrefix(policy, item.labels)) : inventory;
+  const indexed = owned.map(item => ({ item, relations: stored(item) }));
   const inverse = indexed.filter(row => row.relations.blockedBy.some(ref => ref.id === source.node_id)).map(row => row.item);
   const children = indexed.filter(row => row.relations.parent?.id === source.node_id).map(row => row.item);
-  const priority = labelsPriority(source);
-  const type = singleLabel(source.labels, 'type:', explainAdmission);
+  const priority = labelsPriority(source, policy?.labelPrefix);
+  const type = singleLabel(source.labels, scopedLabel(policy?.labelPrefix, 'type:'), explainAdmission, Boolean(policy?.labelPrefix));
   const dependencies = observeDependencies(relations.blockedBy, refresh, explainAdmission);
   const connection = (nodes: unknown[]) => ({ nodes, pageInfo: { hasNextPage: false, endCursor: null } });
   const issue = nativeIssueSchema.parse({ ...reference(source), parent: relations.parent && refresh(relations.parent), issueType: type && { id: `type:${type}`, name: type },
     blockedBy: { nodes: dependencies.nodes, pageInfo: { hasNextPage: !dependencies.complete, endCursor: null } }, blocking: connection(inverse.map(reference)), subIssues: connection(children.map(reference)),
     issueFieldValues: connection(priority ? [{ __typename: 'IssueFieldSingleSelectValue', field: { id: labelsFieldId, name: 'Priority' }, optionId: `priority:${priority}`, value: priority }] : []) });
-  return { issue, inventory };
+  return { issue, inventory: owned };
 }
 
 function observeDependencies<T>(references: z.infer<typeof labelsRelationIdentity>[], read: (reference: z.infer<typeof labelsRelationIdentity>) => T, explainAdmission: boolean) {
@@ -68,12 +72,13 @@ function observeDependencies<T>(references: z.infer<typeof labelsRelationIdentit
   return { nodes, complete };
 }
 
-export function labelsPriority(source: Pick<z.infer<typeof labelsIssueSchema>, 'labels'>) {
-  return singleLabel(source.labels, 'priority:');
+export function labelsPriority(source: Pick<z.infer<typeof labelsIssueSchema>, 'labels'>, prefix?: string) {
+  return singleLabel(source.labels, scopedLabel(prefix, 'priority:'), false, Boolean(prefix));
 }
 
-function singleLabel(labels: { name: string }[], prefix: string, explainAdmission = false) {
-  const names = labels.filter(label => label.name.startsWith(prefix)).map(label => label.name.slice(prefix.length));
+function singleLabel(labels: { name: string }[], prefix: string, explainAdmission = false, fold = false) {
+  const startsWith = (name: string) => fold ? name.toLowerCase().startsWith(prefix.toLowerCase()) : name.startsWith(prefix);
+  const names = labels.filter(label => startsWith(label.name)).map(label => label.name.slice(prefix.length));
   if (names.length > 1 || names.some(name => !name)) {
     if (explainAdmission) return null;
     throw new VerbRefusal(`Ambiguous or empty ${prefix} labels`);

@@ -18,6 +18,7 @@ export async function deliverWithCi(config: FactoryConfig, actor: Actor, raw: un
   const input = verbInput.parse(raw);
   if (input.command !== 'deliver') throw new VerbRefusal('Delivery CI requires deliver');
   const context = observeVerb(config, actor, input);
+  if (context.completedDelivery) return deliverTask(context, input, { ci: new Map(), briefs: new Map() });
   const labels = config.tasks.driver === 'labels';
   // Observe labels after the CI lookup and before any CI work.
   requireTaskDelivery(context, input, labels);

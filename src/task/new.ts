@@ -1,3 +1,5 @@
+import { ensureLabel } from '../pr/targeted-labels.js';
+import { publishScopedAdmission, requireIssueOwnership } from './cooperative-ownership.js';
 import { appLogin, withGithubApp } from '../github/accounting.js';
 import { requireIntakeApproval, requireReadyWriter } from './intake-approval.js';
 import { admissionLabel } from './edit-state.js';
@@ -16,7 +18,7 @@ import { renderTaskNew } from '../output/task-new.js';
 import { type TaskCommand, taskText } from './template.js';
 import { taskHeadings } from '../config/task-headings.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
-import { ensureLabel, requireLabelsPublication } from '../task-fields/labels-write.js';
+import { requireLabelsPublication } from '../task-fields/labels-write.js';
 import { observedRequirements, requirements } from '../publication/github-requirements.js';
 import { withIssueWriter } from '../publication/issue-writer.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
@@ -44,9 +46,15 @@ export const runTaskNew: TaskCommand = (values, positionals, write) => {
     verb: 'task-new', issue: 0, pr: null, head: null, alias: roleAlias(config, role),
     recovery: 'Inspect the original task-new action and reobserve the GitHub issue before an explicit retry',
   }, { title, body, requestedState, native: nativeTasks.taskNativeKey(intent) }, new Date().toISOString());
-  if (values.state === 'ready' || creation.admitsReady) withGithubApp(null, () => requireReadyWriter(creation.readiness));
+  if (values.state === 'ready' || creation.admitsReady) {
+    if (project.policy.labelPrefix) requireReadyWriter(creation.readiness);
+    else withGithubApp(null, () => requireReadyWriter(creation.readiness));
+  }
   const result = createIssue(creation, command);
-  const publishedLabel = withIssueWriter(repository, result.number, () => completeCreation(creation, result, command, String(values.session)));
+  const publishedLabel = withIssueWriter(repository, result.number, () => {
+    requireIssueOwnership(project.policy, repository, result.number);
+    return completeCreation(creation, result, command, String(values.session));
+  });
   const receipt = { repository, label: publishedLabel, issue: result };
   write(values.format === 'json' ? `${JSON.stringify({ issue: result.number, url: result.html_url, label: publishedLabel, repository, next: 'Read task-status for the created issue before assigning work.' })}\n` : renderTaskNew(receipt));
 };
@@ -95,7 +103,7 @@ function completeCreation(creation: ReturnType<typeof prepareCreation>, issue: C
   }
   const publication = nativeTasks.publishTaskNative(project, issue.number, intent, command.id, session);
   const latest = readCreation(endpoint);
-  if (project.tasks.driver === 'labels') requireLabelsPublication(preflight, latest, preflight.body, issue.number);
+  if (project.tasks.driver === 'labels') requireLabelsPublication(preflight, latest, preflight.body, issue.number, project.policy.labelPrefix);
   else if (latest.body !== preflight.body) throw new VerbRefusal(`Issue #${issue.number} body changed during native publication; inspect before retry`);
   const labels = nativeTasks.taskAdmissionLabels(project, issue.number, latest.labels, requestedState, publication.native);
   publishCreationLabels(creation, settings, issue.number, latest, labels);
@@ -113,6 +121,13 @@ function requireCreationWriter(preflight: CreationSnapshot) {
 
 function publishCreationLabels(creation: ReturnType<typeof prepareCreation>, settings: ReturnType<typeof readinessForIssue>, number: number, latest: CreationSnapshot, labels: string[]) {
   const { repository, project } = creation;
+  if (project.policy.labelPrefix) {
+    const ready = labels.some(name => taskLabelEqual(name, project.policy.taskReadyLabel));
+    if (ready) requireReadyWriter(settings);
+    publishScopedAdmission(project.policy, repository, number, labels);
+    if (ready && settings.trustedApprovers) requireIntakeApproval(settings, { number, body: latest.body }, project.policy.taskReadyLabel);
+    return;
+  }
   const endpoint = `repos/${repository}/issues/${number}`;
   const publishLabels = () => {
     if (!sameLabels(labels, latest.labels.map(item => item.name))) writeCreationLabels(endpoint, number, latest.body, labels);
@@ -206,6 +221,6 @@ function readCreation(endpoint: string): CreationSnapshot {
 function ensureCreationLabels(project: Parameters<typeof nativeTasks.publishTaskNative>[0], repository: string, label: string) {
   if (project.tasks.driver !== 'labels') return;
   const ensure = () => ensureLabel(repository, project.policy.taskWaitingLabel, label);
-  if (taskLabelEqual(label, project.policy.taskReadyLabel)) withGithubApp(null, ensure);
+  if (!project.policy.labelPrefix && taskLabelEqual(label, project.policy.taskReadyLabel)) withGithubApp(null, ensure);
   else ensure();
 }

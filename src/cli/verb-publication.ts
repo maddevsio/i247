@@ -1,3 +1,4 @@
+import { requireCooperativePr } from '../pr/cooperative-pr.js';
 import { appLogin } from '../github/accounting.js';
 import * as githubProcess from '../github/process.js';
 import { z } from 'zod';
@@ -14,6 +15,7 @@ const githubUserSchema = z.object({ login: z.string() });
 const publicationCommentSchema = z.object({ html_url: z.url(), body: z.string(), user: githubUserSchema });
 
 export function publishReviewComment(settings: ReadinessConfig, pr: number, sha: string, verdict: string, notes: string, requestId: string, marker = 'Review', observations?: PublicationObservations) {
+  if (settings.installation) requireCooperativePr(settings.installation, pr, settings.issue);
   if (!observations?.candidate) retirePublications(settings, settings.issue);
   const root = `repos/${settings.repository}`;
   const current = publishedPullHeadSchema.parse(github(`${root}/pulls/${pr}`));
