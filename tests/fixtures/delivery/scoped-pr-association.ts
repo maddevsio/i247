@@ -1,4 +1,4 @@
-import type { githubFixture } from './github-fixture.js';
+import type { githubFixture } from '../github-fixture.js';
 
 export function seedScopedPrAssociation(f: ReturnType<typeof githubFixture>) {
   const state = f.state();

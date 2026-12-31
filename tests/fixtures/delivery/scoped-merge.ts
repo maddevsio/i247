@@ -1,5 +1,5 @@
 import { configuredLabels } from '../../../src/bootstrap/config-labels.js';
-import { seedScopedPrAssociation } from '../scoped-pr-association.js';
+import { seedScopedPrAssociation } from './scoped-pr-association.js';
 import type { execFileSync } from 'node:child_process';
 import type { MockedFunction } from 'vitest';
 import { resolveLabelConfiguration } from '../../../src/config/cooperative-labels.js';

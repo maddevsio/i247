@@ -1,4 +1,4 @@
-import { seedScopedPrAssociation } from '../fixtures/scoped-pr-association.js';
+import { seedScopedPrAssociation } from '../fixtures/delivery/scoped-pr-association.js';
 import { expect, it, vi } from 'vitest';
 import { dispatchCi } from '../../src/ci/queue-ci.js';
 import { resolveLabelConfiguration } from '../../src/config/cooperative-labels.js';
