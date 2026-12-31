@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { labelsFixture, respondToScopedIssueLabels } from '../fixtures/task-fields/labels-fixture.js';
+import { resolveLabelConfiguration } from '../../src/config/cooperative-labels.js';
 import { taskFieldsDriver } from '../../src/task-fields/driver.js';
 import { labelsPublishBatch, requireLabelsPublication } from '../../src/task-fields/labels-write.js';
 import { nativePlanFixture } from '../fixtures/native-fixture.js';
@@ -96,3 +97,17 @@ it('edits scoped type, priority and admission while retaining user labels', () =
 function expectReads(calls: ReturnType<typeof labelsFixture>['calls']) {
   expect(calls.map(call => call.method).filter(method => method !== 'GET')).toEqual([]);
 }
+
+it('clears only the scoped priority label', () => {
+  const f = planFixture();
+  const { policy, readiness } = resolveLabelConfiguration({ ...f.project.policy, labelPrefix: 'alpha:' }, f.project.githubReadiness, f.project.tasks, f.project.priorities);
+  Object.assign(f.project, { policy, githubReadiness: readiness });
+  const issue = f.issues.get(1)!;
+  issue.labels = ['alpha:ready', 'alpha:type:Task', 'alpha:priority:high', 'beta:priority:low', 'customer'].map(name => ({ name }));
+  f.controls.before = (endpoint, method, input) => respondToScopedIssueLabels(f, endpoint, method, input);
+  const fields = taskFieldsDriver(f.project);
+  const current = fields.readIssue(f.repository, 1);
+  const operations = fields.plan(current, { priority: null }, fields.catalog(f.repository));
+  fields.publishBatch({ ...f.plan, operations });
+  expect(issue.labels.map(label => label.name)).toEqual(['alpha:ready', 'alpha:type:Task', 'beta:priority:low', 'customer']);
+});

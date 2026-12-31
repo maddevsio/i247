@@ -84,6 +84,9 @@ it.each([false, true])('requires current-base CI while retaining decisions (scop
   const restarted = structuredClone(c.f.config);
   expect(runTaskVerb(restarted, data.actors.coordinator, { command: 'deliver', projectId: restarted.id, issue: 8, pr: 17 })).toMatchObject({ merged: true, closed: true });
   expect(c.f.issues.get(8)!.labels).toEqual([{ name: 'alpha:i247-managed' }, { name: 'customer' }]);
+  const completed = mergeCalls().length;
+  expect(runTaskVerb(restarted, data.actors.coordinator, { command: 'deliver', projectId: restarted.id, issue: 8, pr: 17 })).toMatchObject({ merged: true, closed: true });
+  expect(mergeCalls()).toHaveLength(completed);
   expect(c.f.issues.get(11)!.labels).toEqual([{ name: 'beta:ready' }]);
   vi.mocked(child.execFileSync).mockImplementation(scopedTransport);
   completePeerDelivery(beta!, c, vi.mocked(child.execFileSync));

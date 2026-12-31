@@ -1,6 +1,7 @@
 import { labelsFixture, observeIssueComments, respondToScopedIssueLabels } from '../fixtures/task-fields/labels-fixture.js';
 import { graphqlIssue, completePage } from '../fixtures/board-graphql-fixture.js';
 import { githubGraphqlInputSchema } from '../fixtures/input/github-request.js';
+import { updateGithubTask } from '../../src/task/github-update.js';
 import { projectTaskStatus } from '../../src/task/status.js';
 import { renderBoard } from '../../src/board/render-board.js';
 import { projectBoard } from '../../src/board/board.js';
@@ -180,4 +181,16 @@ it('drops a board issue that acquires another owner during label pagination', ()
   };
   expect(projectBoard(config, config.id).tasks).toEqual([]);
   expect(labelPages).toBe(2);
+});
+
+it('refuses a pull request passed as a scoped issue to the canonical publisher', () => {
+  const f = labelsFixture();
+  const config = scopedOwner(f.config, 'alpha:');
+  const issue = f.add(11, ['alpha:ready']);
+  issue.pull_request = {};
+  f.controls.before = (endpoint, method, input) => respondToScopedIssueLabels(f, endpoint, method, input);
+  expect(() => updateGithubTask(config, { role: 'coordinator', sessionId: 'coordinator-labels' }, {
+    action: 'reconcile', projectId: config.id, issue: issue.number, expectedVersion: 1, requestId: 'scoped-reconcile',
+  })).toThrow('Scoped issue operations require a task issue');
+  expect(f.calls.every(call => call.method === 'GET')).toBe(true);
 });
