@@ -204,7 +204,9 @@ function scopedIssueFixture() {
 it('refuses routing publication when local assignment facts disappear before synchronization', () => {
   const { f, config, issue } = scopedIssueFixture();
   config.githubReadiness!.trustedApprovers = undefined;
-  const route = (endpoint: string, method: string, input: Record<string, unknown>) => respondToScopedIssueLabels(f, endpoint, method, input);
+  observeIssueComments(f, issue.number);
+  const comments = f.controls.before!;
+  const route: typeof comments = (endpoint, method, input) => comments(endpoint, method, input) ?? respondToScopedIssueLabels(f, endpoint, method, input);
   f.controls.before = route;
   vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
   vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
