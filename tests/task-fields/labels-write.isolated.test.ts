@@ -83,6 +83,7 @@ it('refuses a relationship write without a task record or an Issue description',
 it('edits scoped type, priority and admission while retaining user labels', () => {
   const f = labelsFixture();
   f.config.policy.labelPrefix = 'alpha:';
+  f.config.roles.coordinator.permissions.push('task.backlog');
   writeFileSync(f.path, JSON.stringify(f.config));
   const issue = f.add(1, ['alpha:ready', 'alpha:type:Task', 'alpha:priority:high', 'customer']);
   f.labels.add('alpha:backlog');
