@@ -5,6 +5,8 @@ import { readinessForIssue } from '../../src/pr/observation.js';
 import { githubLabelsInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 import { refreshPullList, seedScopedPrAssociation } from '../fixtures/delivery/scoped-pr-association.js';
 import { expect, it, vi } from 'vitest';
+import * as ci from '../../src/ci/ci.js';
+import * as artifacts from '../../src/publication/github-merge-result.js';
 import { dispatchCi } from '../../src/ci/queue-ci.js';
 import { resolveLabelConfiguration } from '../../src/config/cooperative-labels.js';
 import * as native from '../../src/github/native.js';
@@ -38,6 +40,7 @@ it('guards explicit PR and CI dispatch selectors with live route and local curre
   seedScopedPrAssociation(f);
   expect(() => requireCooperativePr(config, 17, 8)).not.toThrow();
   verifyScopedRefresh(f);
+  verifyScopedStaleDispatch(f);
   const contract = readinessForIssue({ ...config.githubReadiness!, policy: config.policy }, 8);
   expect(() => writePrStateLabel(contract, 17, { ...contract.stateLabels!['needs-update'], labels: [], drift: true })).toThrow('require the configured installation');
   issue.labels = [{ name: 'alpha:ready' }];
@@ -81,4 +84,23 @@ function refreshTransport(f: ReturnType<typeof githubFixture>, args: readonly st
   if (args?.includes('POST')) f.pull.labels.push(...readGithubInput(options, githubLabelsInputSchema).labels.map(name => ({ name })));
   if (args?.includes('DELETE')) f.pull.labels = f.pull.labels.filter(label => label.name !== decodeURIComponent(endpoint.split('/').at(-1)!));
   return JSON.stringify(f.pull.labels);
+}
+
+function verifyScopedStaleDispatch(f: ReturnType<typeof githubFixture>) {
+  const green = nativeCiEvidence();
+  const base = 'b'.repeat(40);
+  const current = vi.spyOn(ci, 'ciSnapshot').mockReturnValue(green);
+  const publish = vi.spyOn(artifacts, 'publishGithubMerge').mockReturnValue('c'.repeat(40));
+  const cleanup = vi.spyOn(artifacts, 'cleanupGithubMerges').mockImplementation(() => {});
+  try {
+    const stale = { ...green, status: 'stale' as const, reason: 'merge_result_base_stale', base_sha: base };
+    expect(dispatchCi(f.config, f.config.id, 17, candidateSha, f.pull.head.ref, stale)).toBe(green);
+    const tuple = { pr: 17, head: candidateSha, base };
+    expect(publish).toHaveBeenCalledWith(f.config, tuple);
+    expect(cleanup).toHaveBeenCalledWith(green.repository, tuple, 17);
+  } finally {
+    current.mockRestore();
+    publish.mockRestore();
+    cleanup.mockRestore();
+  }
 }

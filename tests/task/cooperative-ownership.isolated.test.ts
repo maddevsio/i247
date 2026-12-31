@@ -86,6 +86,10 @@ it('retains routing through marker changes and rejects peer writes until explici
   });
   syncCooperativeMarkers(alpha.policy, repository, 11, true);
   syncCooperativeMarkers(alpha.policy, repository, 11, true);
+  const read = vi.mocked(execFileSync);
+  read.mockReturnValueOnce(JSON.stringify([...labels].map(name => ({ name }))));
+  read.mockReturnValueOnce(JSON.stringify([{ name: alpha.policy.taskReadyLabel }, { name: 'alpha:i247-active' }]));
+  expect(() => syncCooperativeMarkers(alpha.policy, repository, 11, true)).toThrow('routing marker readback mismatch');
   expect(() => syncCooperativeMarkers(beta.policy, repository, 11, true)).toThrow('alpha:');
   expect(writes).toEqual(['alpha:i247-managed', 'alpha:i247-active']);
   syncCooperativeMarkers(alpha.policy, repository, 11, false);
