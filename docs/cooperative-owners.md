@@ -64,17 +64,28 @@ resuming. The scoped `i247-managed` marker retains routing independently of
 admission. If marker readback fails, reobserve the issue and retry the same
 operation with the original config and store.
 
-For handoff, stop the current owner, release using its original config, and verify
-that its active marker disappeared. Replace its routing and task labels with
-those of the new owner while preserving user labels. Apply fresh admission
-approval under the new configuration, then gather fresh assignment, review and
-CI evidence. For a stale active marker, recover the original store and reconcile
-the assignment before changing the route.
+For handoff, stop the original owner’s work first. If `alpha:i247-active` and
+`beta:ready` coexist, both installations refuse ownership changes, including
+Alpha’s release.
 
-CI sees repository-wide occupancy. Each delivery uses the live target,
-including after the other owner merges. For example, after Alpha moves the base
-from B0 to B1, Beta must observe B1 and obtain the required current evidence for
-its own candidate before merging.
+1. Have an authorized operator remove the premature Beta routing label on
+   GitHub. Restore exclusive Alpha routing while retaining Alpha’s active
+   marker and original local assignment evidence.
+2. Run `task-release` using Alpha’s original config and store. Verify that the
+   assignment is inactive locally and `alpha:i247-active` is gone on GitHub.
+   Recover the original store before releasing if the assignment evidence is
+   unavailable.
+3. Explicitly replace Alpha’s routing and task labels with Beta’s labels while
+   preserving user labels. Apply fresh trusted READY approval under Beta’s
+   policy where configured. Beta then obtains its own assignment, review and
+   CI evidence.
+
+CI occupancy remains repository-wide. A queued Beta run counts toward the
+runner limit when Alpha evaluates priority admission. Scoped configurations
+disable automatic run cancellation and retry, even when the precedence policy
+would otherwise displace queued work. Each delivery uses the live target.
+After Alpha moves the base from B0 to B1, Beta must obtain current evidence
+for its own candidate on B1 before merging.
 
 For migration or rollback, drain active work and reconcile unfinished receipts
 first. Stop both installations, inventory their labels and preserve their

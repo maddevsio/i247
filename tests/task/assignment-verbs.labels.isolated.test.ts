@@ -72,12 +72,9 @@ it('assigns scoped work using separate stores on one personal labels repository'
   expect(betaStore.read(second.html_url, second.body)?.assignment?.active).toBe(true);
   expect(f.read(second.html_url, second.body)).toBeNull();
   expect(f.calls.slice(beforeBeta).filter(call => call.method !== 'GET').every(call => !call.endpoint.includes('/issues/11'))).toBe(true);
-  runTaskVerb(structuredClone(alpha), { role: 'coordinator', sessionId: 'coordinator-labels' }, {
-    command: 'task-release', projectId: 'example', issue: 11, targetRole: 'implementer',
-  });
-  expect(first.labels.map(label => label.name)).not.toContain('alpha:i247-active');
-  expect(f.read(first.html_url, first.body)?.assignment?.active).toBe(false);
-  first.labels = first.labels.map(label => ({ name: label.name.replace(/^alpha:/, 'beta:') }));
+  verifyConflictedRelease(f, alpha);
+  first.labels = first.labels.filter(label => !label.name.startsWith('alpha:'));
+  first.labels.push(...['beta:ready', 'beta:type:Bug', 'beta:priority:high'].map(name => ({ name })));
   expect(assign(structuredClone(beta), 11).result).toMatchObject({ status: 'recorded' });
   expect(betaStore.read(first.html_url, first.body)?.assignment?.workCycle).toBe(1);
   expect(f.read(first.html_url, first.body)?.assignment?.active).toBe(false);
@@ -111,4 +108,25 @@ function scopedLabelTransport(f: ReturnType<typeof labelsFixture>) {
     return JSON.stringify(issue.labels);
   };
   return control;
+}
+
+
+function verifyConflictedRelease(f: ReturnType<typeof labelsFixture>, alpha: FactoryConfig) {
+  const issue = f.issues.get(11)!;
+  const release = () => runTaskVerb(structuredClone(alpha), { role: 'coordinator', sessionId: 'coordinator-labels' }, {
+    command: 'task-release', projectId: 'example', issue: issue.number, targetRole: 'implementer',
+  });
+  const before = f.read(issue.html_url, issue.body);
+  const call = f.calls.length;
+  issue.labels.push({ name: 'beta:ready' });
+  expect(release).toThrow('routing owners alpha:, beta:');
+  expect(f.calls.slice(call).every(request => request.method === 'GET')).toBe(true);
+  expect(f.read(issue.html_url, issue.body)).toEqual(before);
+  expect(issue.labels.map(label => label.name)).toContain('alpha:i247-active');
+
+  issue.labels = issue.labels.filter(label => label.name !== 'beta:ready');
+  release();
+  expect(issue.labels.map(label => label.name)).not.toContain('alpha:i247-active');
+  expect(issue.labels.map(label => label.name)).toEqual(expect.arrayContaining(['alpha:i247-managed', 'customer']));
+  expect(f.read(issue.html_url, issue.body)?.assignment?.active).toBe(false);
 }
