@@ -1,6 +1,10 @@
 import { labelsFixture, observeIssueComments, respondToScopedIssueLabels } from '../fixtures/task-fields/labels-fixture.js';
 import { graphqlIssue, completePage } from '../fixtures/board-graphql-fixture.js';
 import { githubGraphqlInputSchema } from '../fixtures/input/github-request.js';
+import { coreStore } from '../../src/config/state/core-store.js';
+import { finishMutation } from '../../src/publication/github-publication.js';
+import { issueResponse } from '../../src/task/github-update-input.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { updateGithubTask } from '../../src/task/github-update.js';
 import { projectTaskStatus } from '../../src/task/status.js';
 import { renderBoard } from '../../src/board/render-board.js';
@@ -196,3 +200,29 @@ function scopedIssueFixture() {
   const config = scopedOwner(f.config, 'alpha:');
   return { f, config, issue: f.add(11, ['alpha:ready']) };
 }
+
+it('refuses routing publication when local assignment facts disappear before synchronization', () => {
+  const { f, config, issue } = scopedIssueFixture();
+  config.githubReadiness!.trustedApprovers = undefined;
+  const route = (endpoint: string, method: string, input: Record<string, unknown>) => respondToScopedIssueLabels(f, endpoint, method, input);
+  f.controls.before = route;
+  vi.spyOn(githubProcess, 'githubCore').mockReturnValue(null);
+  vi.spyOn(graphql, 'githubGraphqlQuota').mockReturnValue(null);
+  const assignment = runTaskVerb(config, { role: 'coordinator', sessionId: 'coordinator-labels' }, {
+    command: 'task-assign', projectId: config.id, issue: issue.number, targetRole: 'implementer', targetSession: 'worker-labels',
+  });
+  const endpoint = `repos/${f.repository}/issues/${issue.number}`;
+  f.controls.before = (request, method, input) => {
+    if (request === endpoint && method === 'GET') coreStore(config).update((state, save) => {
+      if (!state?.issueFacts) return;
+      delete state.issueFacts[issue.html_url.toLowerCase()];
+      save(state);
+    });
+    return route(request, method, input);
+  };
+  const settings = readinessForIssue({ ...config.githubReadiness!, installation: config, policy: config.policy }, issue.number);
+  const prior = f.calls.length;
+  expect(() => finishMutation(settings, endpoint, assignment.requestId!, false, undefined, true, issueResponse.parse(issue)))
+    .toThrow('routing marker update unverified');
+  expect(f.calls.slice(prior).every(call => call.method === 'GET')).toBe(true);
+});

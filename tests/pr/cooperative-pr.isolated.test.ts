@@ -62,9 +62,12 @@ it('guards explicit PR and CI dispatch selectors with live route and local curre
 
 function verifyScopedRefresh(f: ReturnType<typeof githubFixture>) {
   const state = f.state();
-  state.requests.push({ id: 'published', digest: 'b'.repeat(64), publication: {
-    pr: 17, sha: candidateSha, workCycle: state.assignment!.workCycle, status: 'published', error: null,
-  } });
+  state.requests = [{ id: 'published', digest: 'b'.repeat(64), publication: {
+    pr: 17, sha: candidateSha, workCycle: state.assignment!.workCycle + 1, status: 'published', error: null,
+  } }];
+  f.setState(state);
+  expect(() => requireCooperativePr(f.config, 17, 8)).toThrow('evidence for this work cycle');
+  state.requests[0].publication!.workCycle = state.assignment!.workCycle;
   f.setState(state);
   f.pull.labels = [{ name: 'alpha:state:in-review' }, { name: 'beta:state:in-review' }, { name: 'customer' }];
   const { policy, githubReadiness } = f.config;
@@ -72,7 +75,10 @@ function verifyScopedRefresh(f: ReturnType<typeof githubFixture>) {
   refreshOtherPrStateLabels(settings, 21, 'main');
   const label = settings.stateLabels!['needs-update'];
   expect(f.pull.labels.map(item => item.name)).toEqual(['beta:state:in-review', 'customer', label.name]);
-  writePrStateLabel(settings, 17, { ...label, drift: true, labels: [] });
+  const explicitLabel = { ...label, drift: true, labels: [] };
+  writePrStateLabel(settings, 17, explicitLabel);
+  const withoutStateLabels = readinessForIssue({ ...githubReadiness!, installation: f.config, policy, stateLabels: undefined }, 8);
+  writePrStateLabel(withoutStateLabels, 17, explicitLabel);
   expect(f.pull.labels.filter(item => item.name === label.name)).toHaveLength(1);
 }
 
