@@ -1,4 +1,5 @@
 import { labelsFixture, observeIssueComments, respondToScopedIssueLabels } from '../fixtures/task-fields/labels-fixture.js';
+import { projectTaskStatus } from '../../src/task/status.js';
 import { renderBoard } from '../../src/board/render-board.js';
 import { projectBoard } from '../../src/board/board.js';
 import { resolveLabelConfiguration } from "../../src/config/cooperative-labels.js";
@@ -56,6 +57,7 @@ it('assigns scoped work using separate stores on one personal labels repository'
   expect(projectBoard(alpha, alpha.id).tasks.map(task => task.issue)).toEqual([11]);
   expect(projectBoard(beta, beta.id).tasks.map(task => task.issue)).toEqual([12]);
   verifyOrphanedMarker(f, alpha, () => assign(alpha, first.number));
+  expect(projectTaskStatus({ ...alpha.githubReadiness!, installation: alpha, policy: alpha.policy }, first.number)).toBeDefined();
   transport.dropActive = true;
   expect(() => assign(alpha, first.number)).toThrow('routing marker update unverified');
   const retained = f.read(first.html_url, first.body)?.assignment?.id;
@@ -136,3 +138,15 @@ function verifyOrphanedMarker(f: ReturnType<typeof labelsFixture>, alpha: Factor
   expect(assign).toThrow('Active routing marker has no matching local assignment');
   issue.labels = issue.labels.filter(label => label.name !== 'alpha:i247-active');
 }
+
+it('refuses a cooperative board response without a label pagination identity', () => {
+  const f = labelsFixture();
+  const config = scopedOwner(f.config, 'alpha:');
+  f.controls.before = endpoint => endpoint === 'graphql' ? JSON.stringify({ data: { repository: {
+    issues: { nodes: [{ number: 11, title: 'Task', body: null, updatedAt: '2026-11-16T08:00:00Z',
+      labels: { nodes: [{ name: 'alpha:ready' }], pageInfo: { hasNextPage: true, endCursor: 'later' } } }],
+    pageInfo: { hasNextPage: false } },
+    pullRequests: { nodes: [], pageInfo: { hasNextPage: false } },
+  } } }) : undefined;
+  expect(() => projectBoard(config, config.id)).toThrow('Missing identity for scoped board label observation');
+});

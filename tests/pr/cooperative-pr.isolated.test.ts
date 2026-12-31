@@ -33,6 +33,7 @@ it('guards explicit PR and CI dispatch selectors with live route and local curre
   expect(() => requireCooperativePr(config, 17, 8)).toThrow('exactly one owning issue');
   f.pull.body = 'Closes #8';
   expect(() => requireCooperativePr(config, 17, 8)).toThrow('local PR creation or publication evidence');
+  expect(() => requireCooperativePr(config, 17, 11)).toThrow('exactly one owning issue');
   seedScopedPrAssociation(f);
   expect(() => requireCooperativePr(config, 17, 8)).not.toThrow();
   verifyScopedRefresh(f);
