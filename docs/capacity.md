@@ -330,3 +330,6 @@ A scoped stop uses existing recovery/owner decisions; assignment stays advisory 
 provider capacity never creates a CI gate. Reset planning remains a notice; only the
 trusted coordinator may consume via existing reset safety checks. A threshold alone
 grants no provider/model change, credits or RESET permission.
+
+See the [implementer profile comparison proposal](implementer-profile-comparison.md)
+for an experiment comparing review outcomes among eligible candidates.
