@@ -1,6 +1,5 @@
 import { writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { githubGraphqlInputSchema } from '../fixtures/input/github-request.js';
 import { labelsFixture, observeIssueComments, respondToScopedIssueLabels } from '../fixtures/task-fields/labels-fixture.js';
 
 type Issue = ReturnType<ReturnType<typeof labelsFixture>['add']>;
@@ -129,7 +128,7 @@ it('verifies the trusted author of scoped READY after creating an issue', () => 
   writeFileSync(f.path, JSON.stringify(f.config));
   const control = f.controls.before!;
   f.controls.before = (endpoint, method, input) => {
-    if (endpoint !== 'graphql' || !githubGraphqlInputSchema.parse(input).query.includes('timelineItems')) return control(endpoint, method, input);
+    if (endpoint !== 'graphql' || !String(input.query).includes('timelineItems')) return control(endpoint, method, input);
     const issue = f.created();
     return JSON.stringify({ data: { repository: { issue: {
       body: issue.body, state: 'OPEN', lastEditedAt: null,
