@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import * as writers from '../../src/publication/issue-writer.js';
 import { expect, it, vi } from 'vitest';
 import { add, queueState } from '../fixtures/delivery-queue-fixture.js';
+import { execFileSync } from 'node:child_process';
 import { batchTransport } from '../fixtures/delivery-batch-fixture.js';
 import * as ci from '../../src/ci/ci.js';
 import * as batchOwner from '../../src/ci/batch.js';
