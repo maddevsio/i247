@@ -148,3 +148,17 @@ it('directs invalid READY requirements to the task editor without querying appro
     history.mockRestore();
   }
 });
+
+it('preserves the assigned row state refusal from task-status without adding intake diagnostics', () => {
+  const fixture = ownerBoardFixture.boardState;
+  const row = ownerBoardFixture.issue(1, ownerBoardFixture.owned(1));
+  row.labels = [{ name: 'backlog' }, { name: 'ready' }];
+  fixture.issues = [row];
+  const board = projectBoard(fixture.config, 'example');
+  const settings = { ...fixture.config.githubReadiness!, policy: fixture.config.policy };
+  const status = fixture.storage.run(() => taskProjection.projectTaskStatus(settings, 1));
+  expect(status.advisory.admission.reason).toBe('state_label_blocks_assignment');
+  expect(status.admissionBlockers).toEqual([]);
+  expect(board.tasks[0].next.action).toBe(status.advisory.admission.next);
+  expect(board.tasks[0].actionable).toBe(false);
+});

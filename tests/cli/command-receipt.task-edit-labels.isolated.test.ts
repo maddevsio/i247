@@ -173,8 +173,9 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
   await s.run(['--format', 'json']);
   expect(task.labels).toEqual([]);
   task.labels = [{ name: 'ready' }];
-  await verifyConflictingReady(s, task);
   expect(() => assign()).toThrow('after the latest issue edit');
+  await verifyConflictingReady(s, task);
+  expect(() => assign()).toThrow(/ready/i);
   await s.run(['--format', 'json']);
   expect(task.labels).toEqual([]);
 
@@ -200,7 +201,7 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
 
 async function verifyConflictingReady(s: ReturnType<typeof editing>, task: { labels: { name: string }[] }) {
   task.labels.push({ name: 'backlog' });
-  const recovery = 'removes backlog and reapplies ready to record fresh approval';
+  const recovery = 'removes backlog and the existing ready, then adds ready again to record fresh approval';
   for (const args of [['task-status', '--issue', '8'], ['board']]) {
     await s.run([], [...args, '--config', s.path]);
     const output = s.output.at(-1)!;
@@ -215,7 +216,7 @@ async function verifyConflictingReady(s: ReturnType<typeof editing>, task: { lab
     expect(json).toContain('trusted application of ready is stale');
     expect(json).not.toContain('replaces backlog with ready');
   }
-  task.labels = [{ name: 'ready' }];
+  task.labels = [];
 }
 
 async function verifyUntriagedGuidance(s: ReturnType<typeof editing>) {

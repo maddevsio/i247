@@ -239,7 +239,7 @@ function explainTaskState(blockers: AdmissionBlocker[], config: StatusConfig, po
   const blockingLabels = [policy.taskBacklogLabel, policy.taskWaitingLabel].filter(label => labels.some(name => taskLabelEqual(name, label)));
   const labelsToRemove = blockingLabels.join(' and ');
   let trustedAction = blockingLabels.length ? `replaces ${labelsToRemove} with ${policy.taskReadyLabel}` : `adds ${policy.taskReadyLabel}`;
-  if (ready) trustedAction = `removes ${labelsToRemove} and reapplies ${policy.taskReadyLabel} to record fresh approval`;
+  if (ready) trustedAction = `removes ${labelsToRemove} and the existing ${policy.taskReadyLabel}, then adds ${policy.taskReadyLabel} again to record fresh approval`;
   const action = config.trustedApprovers
     ? `After final edits and dependency closure, a trusted approver ${trustedAction} on GitHub (auto can leave the task untriaged).`
     : 'After dependency closure, use task-edit --state auto with an authorized task editor.';
