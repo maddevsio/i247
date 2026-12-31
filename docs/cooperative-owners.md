@@ -56,6 +56,18 @@ worker branch so the installation can retain the association before CI or
 publication. A PR must close exactly one same-repository issue. The existing
 body-writer and independent decision requirements still apply.
 
+## Verify the operator digest in the controlled walkthrough
+
+The [two-owner assignment fixture](../tests/task/assignment-verbs.labels.isolated.test.ts)
+uses one simulated repository with Alpha issue #11 and Beta issue #12.
+Both are ready and each installation has an available implementer slot during
+the digest observation. The fixture runs the built-in flow sensor and renders
+the coordinator digest for each config. Alpha's digest shows
+“1 ready unassigned (#11)” and the prompt to check write conflicts before
+assignment. Beta's shows the same prompt for #12. Each digest omits the
+other installation's issue. The fixture verifies read-only GitHub calls and
+renders the messages without sending them.
+
 ## Restart, handoff and base freshness
 
 Keep each installation's store across restarts. Compare the active assignment

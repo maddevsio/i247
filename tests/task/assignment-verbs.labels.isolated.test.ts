@@ -1,6 +1,8 @@
 import { labelsFixture, observeIssueComments, respondToScopedIssueLabels } from '../fixtures/task-fields/labels-fixture.js';
 import { graphqlIssue, completePage } from '../fixtures/board-graphql-fixture.js';
 import { githubGraphqlInputSchema } from '../fixtures/input/github-request.js';
+import { audienceDigest } from '../../src/schedules/schedule-digest.js';
+import { sense } from '../../src/sensors/sense.js';
 import { coreStore } from '../../src/config/state/core-store.js';
 import { finishMutation } from '../../src/publication/github-publication.js';
 import { issueResponse } from '../../src/task/github-update-input.js';
@@ -39,7 +41,7 @@ it('refuses actual assignment for open labels-backed dependencies and admits aft
   expect(f.calls.every(call => call.method === 'GET')).toBe(true);
 });
 
-it('assigns scoped work using separate stores on one personal labels repository', () => {
+it('assigns scoped work using separate stores on one personal labels repository', async () => {
   const f = labelsFixture('fixture-user/warehouse');
   f.project.githubReadiness!.trustedApprovers = undefined;
   const original = structuredClone(f.config);
@@ -63,6 +65,8 @@ it('assigns scoped work using separate stores on one personal labels repository'
 
   expect(projectBoard(alpha, alpha.id).tasks.map(task => task.issue)).toEqual([11]);
   expect(projectBoard(beta, beta.id).tasks.map(task => task.issue)).toEqual([12]);
+  await verifyScopedDigests(alpha, beta);
+  expect(f.calls.every(call => call.method === 'GET')).toBe(true);
   verifyOrphanedMarker(f, alpha, () => assign(alpha, first.number));
   const settings = { ...alpha.githubReadiness!, installation: alpha, policy: alpha.policy, tasks: alpha.tasks, priorities: alpha.priorities };
   expect(projectTaskStatus(settings, first.number)).toMatchObject({ nativeState: 'open' });
@@ -228,3 +232,15 @@ it('refuses routing publication when local assignment facts disappear before syn
     .toThrow('routing marker update unverified');
   expect(f.calls.slice(prior).every(call => call.method === 'GET')).toBe(true);
 });
+
+async function verifyScopedDigests(alpha: FactoryConfig, beta: FactoryConfig) {
+  for (const { owner, issue, peer } of [{ owner: alpha, issue: 11, peer: 12 }, { owner: beta, issue: 12, peer: 11 }]) {
+    const config = { ...owner, tasks: { ...owner.tasks, maxActive: 1 } };
+    const role = 'coordinator';
+    const report = await sense(config, config.id, 'flow', role, { inline: true, readOnly: true });
+    const digest = audienceDigest(config, role, report, false);
+    expect(digest).toContain(`1 ready unassigned (#${issue})`);
+    expect(digest).toContain('Check write conflicts before assignment.');
+    expect(digest).not.toContain(`#${peer}`);
+  }
+}
