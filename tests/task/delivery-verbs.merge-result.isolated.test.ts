@@ -1,5 +1,5 @@
 import { fixtureFile, expectCoordinatorDelivery, assign, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
-import { scopeDeliveryFixture } from '../fixtures/delivery/scoped-merge.js';
+import { completePeerDelivery, scopeDeliveryFixture } from '../fixtures/delivery/scoped-merge.js';
 import { runTaskVerb } from '../../src/task/verbs.js';
 import { mergeResultCandidate, wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
 import * as issueState from '../../src/publication/installation-issue-state.js';
@@ -10,7 +10,7 @@ import { ciSnapshot } from '../../src/ci/ci.js';
 import { deliverWithCi } from '../../src/task/delivery-ci.js';
 import * as commits from '../fixtures/github-commit-response.js';
 import * as child from 'node:child_process';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import * as api from '../../src/ci/api.js';
 import { mergeResultTitle } from '../../src/ci/merge-result.js';
 
@@ -63,7 +63,13 @@ it.each(['missing', 'moved'])('completes delivery with a notice when leased clea
 });
 
 it.each([false, true])('requires current-base CI while retaining decisions (scoped=%s)', scoped => {
+  if (scoped) {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000));
+    onTestFinished(() => clock.mockRestore());
+  }
   const beta = scoped ? scopeDeliveryFixture(vi.mocked(child.execFileSync)) : undefined;
+  const scopedTransport = vi.mocked(child.execFileSync).getMockImplementation()!;
   const c = candidate();
   if (beta) expect(() => runTaskVerb(beta, data.actors.coordinator, { command: 'deliver', projectId: beta.id, issue: 8, pr: 17 })).toThrow('routing owners alpha:');
   c.f.pull.base.sha = 'd'.repeat(40);
@@ -79,6 +85,8 @@ it.each([false, true])('requires current-base CI while retaining decisions (scop
   expect(runTaskVerb(restarted, data.actors.coordinator, { command: 'deliver', projectId: restarted.id, issue: 8, pr: 17 })).toMatchObject({ merged: true, closed: true });
   expect(c.f.issues.get(8)!.labels).toEqual([{ name: 'alpha:i247-managed' }, { name: 'customer' }]);
   expect(c.f.issues.get(11)!.labels).toEqual([{ name: 'beta:ready' }]);
+  vi.mocked(child.execFileSync).mockImplementation(scopedTransport);
+  completePeerDelivery(beta!, c, vi.mocked(child.execFileSync));
 });
 
 

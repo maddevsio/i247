@@ -1,12 +1,20 @@
+import { writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { labelsFixture, observeIssueComments } from '../fixtures/task-fields/labels-fixture.js';
+import { labelsFixture, observeIssueComments, respondToScopedIssueLabels } from '../fixtures/task-fields/labels-fixture.js';
 
 type Issue = ReturnType<ReturnType<typeof labelsFixture>['add']>;
 
-function creation() {
+function creation(scoped = false) {
   const f = labelsFixture();
   f.add(1);
-  for (const label of ['waiting', 'ready', 'priority:low', 'type:Task']) f.labels.add(label);
+  const prefix = scoped ? 'alpha:' : '';
+  for (const label of ['waiting', 'ready', 'priority:low', 'type:Task', 'i247-managed']) f.labels.add(prefix + label);
+  if (scoped) {
+    f.config.policy.labelPrefix = prefix;
+    f.config.githubReadiness!.trustedApprovers = undefined;
+    writeFileSync(f.path, JSON.stringify(f.config));
+    f.controls.before = (endpoint, method, input) => respondToScopedIssueLabels(f, endpoint, method, input);
+  }
   const run = () => f.command('task-new', { role: 'coordinator', session: 'labels-thread', title: 'Labels child', state: 'auto', priority: 'low', parent: '#1', text: f.source });
   const created = () => f.issues.get(90)!;
   const issuePosts = () => f.calls.filter(call => call.endpoint === `repos/${f.repository}/issues` && call.method === 'POST');
@@ -28,14 +36,15 @@ function creation() {
 const externalNote = '\n\n## External note\n\nPrivate note added during publication.';
 const externalLabel = { name: 'external-triage-label' };
 
-it('normal labels creation publishes and verifies one child without writing the parent', () => {
-  const f = creation();
+it.each([false, true])('labels creation publishes and verifies one child without writing the parent (scoped=%s)', scoped => {
+  const f = creation(scoped);
   f.add(2).title = 'Labels child';
-  expect(f.run()).toMatchObject({ issue: 90, label: 'ready' });
+  expect(f.run()).toMatchObject({ issue: 90, label: scoped ? 'alpha:ready' : 'ready' });
   expect(f.issuePosts()).toHaveLength(1);
   expect(f.receipt()).toMatchObject({ issue: 90, exit: 0 });
   expect(f.calls.filter(call => call.method === 'PATCH').every(call => call.endpoint.endsWith('/issues/90'))).toBe(true);
-  expect(f.calls).toHaveLength(43);
+  if (scoped) expect(f.created().labels).toContainEqual({ name: 'alpha:i247-managed' });
+  else expect(f.calls).toHaveLength(43);
 });
 
 it('recovers the completed creation receipt without a second issue POST', () => {
