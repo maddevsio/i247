@@ -1,6 +1,7 @@
 import { labelsFixture, observeIssueComments, respondToScopedIssueLabels } from '../fixtures/task-fields/labels-fixture.js';
 import { graphqlIssue, completePage } from '../fixtures/board-graphql-fixture.js';
 import { githubGraphqlInputSchema } from '../fixtures/input/github-request.js';
+import { githubRequest } from '../../src/github/request.js';
 import { audienceDigest } from '../../src/schedules/schedule-digest.js';
 import { sense } from '../../src/sensors/sense.js';
 import { coreStore } from '../../src/config/state/core-store.js';
@@ -65,8 +66,11 @@ it('assigns scoped work using separate stores on one personal labels repository'
 
   expect(projectBoard(alpha, alpha.id).tasks.map(task => task.issue)).toEqual([11]);
   expect(projectBoard(beta, beta.id).tasks.map(task => task.issue)).toEqual([12]);
+  const beforeDigest = f.gh.mock.calls.length;
   await verifyScopedDigests(alpha, beta);
-  expect(f.calls.every(call => call.method === 'GET')).toBe(true);
+  const digestWrites = f.gh.mock.calls.slice(beforeDigest).filter(([program, args, options]) =>
+    program === 'gh' && args && githubRequest(args, String(options?.input ?? '')).mutation);
+  expect(digestWrites).toEqual([]);
   verifyOrphanedMarker(f, alpha, () => assign(alpha, first.number));
   const settings = { ...alpha.githubReadiness!, installation: alpha, policy: alpha.policy, tasks: alpha.tasks, priorities: alpha.priorities };
   expect(projectTaskStatus(settings, first.number)).toMatchObject({ nativeState: 'open' });
