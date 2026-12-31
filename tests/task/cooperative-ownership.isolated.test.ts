@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { expect, it, vi } from 'vitest';
 import { configuredLabels } from '../../src/bootstrap/config-labels.js';
 import { parseConfig } from '../../src/config/config.js';
-import { cooperativeOwners, requireIssueOwnership, syncCooperativeMarkers } from '../../src/task/cooperative-ownership.js';
+import { cooperativeOwners, publishScopedAdmission, requireIssueOwnership, syncCooperativeMarkers } from '../../src/task/cooperative-ownership.js';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
@@ -44,9 +44,7 @@ it('keeps custom suffixes literal and refuses collisions on effective names', ()
 });
 
 it('detects later-page peer routing and ignores unrelated or field labels', () => {
-  const alpha = owner('alpha:');
-  const beta = owner('beta:');
-  const repository = alpha.githubReadiness!.repository;
+  const { alpha, beta, repository } = ownerPair();
   const first = [{ name: alpha.policy.taskReadyLabel }, ...Array.from({ length: 99 }, (_, index) => ({ name: 'customer-' + index }))];
   const read = vi.mocked(execFileSync).mockReset();
   read.mockImplementation((_program, args) => JSON.stringify(String(args![1]).endsWith('page=1') ? first : [{ name: beta.policy.taskReadyLabel.toUpperCase() }]));
@@ -54,12 +52,15 @@ it('detects later-page peer routing and ignores unrelated or field labels', () =
   expect(() => requireIssueOwnership(alpha.policy, repository, 11)).toThrow('alpha:, beta:');
   expect(() => requireIssueOwnership(beta.policy, repository, 11)).toThrow('alpha:, beta:');
   expectReadOnly(4);
+  read.mockReset().mockImplementationOnce(() => JSON.stringify(first)).mockImplementationOnce(() => { throw new Error('fixture later page unavailable'); });
+  expect(() => requireIssueOwnership(alpha.policy, repository, 11)).toThrow('Cannot verify complete ownership labels');
+  expectReadOnly(2);
+  read.mockReset().mockReturnValue('[]');
+  expect(() => requireIssueOwnership(alpha.policy, repository, 11)).toThrow('no routing owner');
 });
 
 it('retains routing through marker changes and rejects peer writes until explicit handoff', () => {
-  const alpha = owner('alpha:');
-  const beta = owner('beta:');
-  const repository = alpha.githubReadiness!.repository;
+  const { alpha, beta, repository } = ownerPair();
   const labels = new Set([alpha.policy.taskReadyLabel, 'customer']);
   const writes: string[] = [];
   vi.mocked(execFileSync).mockReset().mockImplementation((_program, args, options) => {
@@ -74,7 +75,7 @@ it('retains routing through marker changes and rejects peer writes until explici
       for (const name of added) labels.add(name);
       labels.add('concurrent-user-label');
     } else if (args!.includes('--jq')) {
-      return ['alpha:i247-managed', 'alpha:i247-active'].map(name => JSON.stringify({ name })).join('\n');
+      return ['alpha:i247-managed', 'alpha:i247-active', alpha.policy.taskWaitingLabel].map(name => JSON.stringify({ name })).join('\n');
     }
     return JSON.stringify([...labels].map(name => ({ name })));
   });
@@ -83,7 +84,14 @@ it('retains routing through marker changes and rejects peer writes until explici
   expect(writes).toEqual(['alpha:i247-managed', 'alpha:i247-active']);
   syncCooperativeMarkers(alpha.policy, repository, 11, false);
   expect(labels).toEqual(new Set([alpha.policy.taskReadyLabel, 'customer', 'alpha:i247-managed', 'concurrent-user-label']));
-  labels.delete(alpha.policy.taskReadyLabel);
+  publishScopedAdmission(alpha.policy, repository, 11, [alpha.policy.taskWaitingLabel, 'customer']);
+  expect(labels.has(alpha.policy.taskWaitingLabel)).toBe(true);
+  expect(labels.has(alpha.policy.taskReadyLabel)).toBe(false);
+  expect(labels.has('concurrent-user-label')).toBe(true);
+  const beforeRepeat = writes.length;
+  publishScopedAdmission(alpha.policy, repository, 11, [alpha.policy.taskWaitingLabel]);
+  expect(writes).toHaveLength(beforeRepeat);
+  labels.delete(alpha.policy.taskWaitingLabel);
   labels.delete('alpha:i247-managed');
   labels.add(beta.policy.taskReadyLabel);
   expect(requireIssueOwnership(beta.policy, repository, 11)).toHaveLength(3);
@@ -108,4 +116,10 @@ function expectReadOnly(count: number) {
   const { calls } = vi.mocked(execFileSync).mock;
   expect(calls).toHaveLength(count);
   expect(calls.every(([, args]) => !args!.includes('--method'))).toBe(true);
+}
+
+
+function ownerPair() {
+  const alpha = owner('alpha:');
+  return { alpha, beta: owner('beta:'), repository: alpha.githubReadiness!.repository };
 }

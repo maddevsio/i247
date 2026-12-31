@@ -1,5 +1,6 @@
+import { writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { labelsFixture } from '../fixtures/task-fields/labels-fixture.js';
+import { labelsFixture, respondToScopedIssueLabels } from '../fixtures/task-fields/labels-fixture.js';
 import { taskFieldsDriver } from '../../src/task-fields/driver.js';
 import { labelsPublishBatch, requireLabelsPublication } from '../../src/task-fields/labels-write.js';
 import { nativePlanFixture } from '../fixtures/native-fixture.js';
@@ -63,7 +64,7 @@ it('does not repeat a label applied after the first inventory read', () => {
     return undefined;
   };
   f.inInstallation(() => f.fields.publishBatch({ ...f.plan, operations }));
-  expect(f.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
+  expectReads(f.calls.slice(before));
 });
 
 it('refuses a relationship write without a task record or an Issue description', () => {
@@ -72,5 +73,25 @@ it('refuses a relationship write without a task record or an Issue description',
   Object.assign(f.issues.get(1)!, { body: null });
   const before = f.calls.length;
   expect(() => labelsPublishBatch({ ...f.plan, operations })).toThrow('Labels relations require managed task metadata');
-  expect(f.calls.slice(before).every(call => call.method === 'GET')).toBe(true);
+  expectReads(f.calls.slice(before));
 });
+
+
+it('edits scoped type, priority and admission while retaining user labels', () => {
+  const f = labelsFixture();
+  f.config.policy.labelPrefix = 'alpha:';
+  writeFileSync(f.path, JSON.stringify(f.config));
+  const issue = f.add(1, ['alpha:ready', 'alpha:type:Task', 'alpha:priority:high', 'customer']);
+  f.labels.add('alpha:backlog');
+  f.labels.add('alpha:i247-managed');
+  f.labels.add('alpha:priority:low');
+  f.labels.add('alpha:type:Bug');
+  f.controls.before = (endpoint, method, input) => respondToScopedIssueLabels(f, endpoint, method, input);
+  expect(f.command('task-edit', { issue: '1', role: 'coordinator', session: 'director', state: 'backlog', priority: 'low', type: 'Bug' })).toMatchObject({ issue: 1 });
+  expect(issue.labels.map(label => label.name).sort()).toEqual(['alpha:backlog', 'alpha:i247-managed', 'alpha:priority:low', 'alpha:type:Bug', 'customer']);
+  expect(f.calls.filter(call => call.endpoint.endsWith('/issues/1')).every(call => !Object.hasOwn(call.input, 'labels'))).toBe(true);
+});
+
+function expectReads(calls: ReturnType<typeof labelsFixture>['calls']) {
+  expect(calls.map(call => call.method).filter(method => method !== 'GET')).toEqual([]);
+}

@@ -1,6 +1,5 @@
-import { labelsFixture, observeIssueComments } from '../fixtures/task-fields/labels-fixture.js';
+import { labelsFixture, observeIssueComments, respondToScopedIssueLabels } from '../fixtures/task-fields/labels-fixture.js';
 import { projectBoard } from '../../src/board/board.js';
-import { z } from "zod";
 import { resolveLabelConfiguration } from "../../src/config/cooperative-labels.js";
 import type { FactoryConfig } from "../../src/config/config.js";
 import { runTaskVerb } from "../../src/task/verbs.js";
@@ -12,7 +11,6 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { taskFieldsDriver } from '../../src/task-fields/driver.js';
 import * as githubProcess from '../../src/github/process.js';
 
-const labelNames = z.array(z.string());
 
 it('refuses actual assignment for open labels-backed dependencies and admits after verified closure', () => {
   const f = labelsFixture();
@@ -94,18 +92,7 @@ function scopedLabelTransport(f: ReturnType<typeof labelsFixture>) {
   f.controls.before = (endpoint, method, input) => {
     const result = firstComments?.(endpoint, method, input) ?? secondComments?.(endpoint, method, input);
     if (result !== undefined) return result;
-    const route = /\/issues\/(\d+)\/labels(?:\?|\/|$)/.exec(endpoint);
-    if (!route) return;
-    const issue = f.issues.get(Number(route[1]))!;
-    if (method === 'POST') {
-      const added = labelNames.parse(input.labels).filter(name => !control.dropActive || !name.endsWith(':i247-active'));
-      issue.labels.push(...added.map(name => ({ name })));
-    }
-    if (method === 'DELETE') {
-      const name = decodeURIComponent(endpoint.split('/').at(-1)!);
-      issue.labels = issue.labels.filter(label => label.name !== name);
-    }
-    return JSON.stringify(issue.labels);
+    return respondToScopedIssueLabels(f, endpoint, method, input, control.dropActive);
   };
   return control;
 }
@@ -122,6 +109,7 @@ function verifyConflictedRelease(f: ReturnType<typeof labelsFixture>, alpha: Fac
   expect(release).toThrow('routing owners alpha:, beta:');
   expect(f.calls.slice(call).every(request => request.method === 'GET')).toBe(true);
   expect(f.read(issue.html_url, issue.body)).toEqual(before);
+  expect(projectBoard(alpha, alpha.id).routingConflicts).toEqual([{ issue: 11, owners: ['alpha:', 'beta:'] }]);
   expect(issue.labels.map(label => label.name)).toContain('alpha:i247-active');
 
   issue.labels = issue.labels.filter(label => label.name !== 'beta:ready');

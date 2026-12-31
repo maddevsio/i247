@@ -1,3 +1,4 @@
+import { seedScopedPrAssociation } from '../fixtures/scoped-pr-association.js';
 import { expect, it, vi } from 'vitest';
 import { dispatchCi } from '../../src/ci/queue-ci.js';
 import { resolveLabelConfiguration } from '../../src/config/cooperative-labels.js';
@@ -23,14 +24,13 @@ it('guards explicit PR and CI dispatch selectors with live route and local curre
   expect(() => requireCooperativePr(config, 17, 8)).toThrow('exactly one owning issue');
   f.pull.body = 'Closes #8';
   expect(() => requireCooperativePr(config, 17, 8)).toThrow('local PR creation or publication evidence');
-  const state = f.state();
-  state.requests.push({
-    id: 'fixture-pr-create', digest: 'a'.repeat(64), publication: null,
-    command: { verb: 'pr-create', issue: 8, pr: 17, alias: 'worker', role: 'implementer', assignmentId: state.assignment!.id,
-      head: null, startedAt: state.updatedAt, finishedAt: state.updatedAt, exit: 0 },
-  });
-  f.setState(state);
+  seedScopedPrAssociation(f);
   expect(() => requireCooperativePr(config, 17, 8)).not.toThrow();
+  issue.labels = [{ name: 'alpha:ready' }];
+  expect(() => requireCooperativePr(config, 17, 8)).toThrow('missing its active routing marker');
+  issue.labels.push({ name: 'alpha:i247-active' });
+  f.clearFacts(8);
+  expect(() => requireCooperativePr(config, 17, 8)).toThrow('requires active local assignment evidence');
   issue.labels.push({ name: 'beta:ready' });
   expect(() => dispatchCi(config, config.id, 17, candidateSha, f.pull.head.ref, nativeCiEvidence())).toThrow('alpha:, beta:');
   expect(f.calls.every(call => !call.patch)).toBe(true);

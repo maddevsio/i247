@@ -15,9 +15,9 @@ export function requireCooperativePr(config: FactoryConfig, pr: number, expected
   const facts = readIssueFacts({ html_url: `https://github.com/${repository}/issues/${issue}`, body: null }, undefined, config);
   if (expectedIssue !== undefined && facts?.delivery?.pr === pr) return;
   requireActiveRoute(config.policy, labels, issue);
-  const assignment = facts?.assignment;
-  if (!assignment?.active) throw new VerbRefusal(`PR #${pr} requires active local assignment evidence`);
-  const retained = facts?.requests.some(request => (request.command?.verb === 'pr-create' && request.command.pr === pr && request.command.assignmentId === assignment.id && request.command.exit === 0)
+  if (!facts?.assignment?.active) throw new VerbRefusal(`PR #${pr} requires active local assignment evidence`);
+  const assignment = facts.assignment;
+  const retained = facts.requests.some(request => (request.command?.verb === 'pr-create' && request.command.pr === pr && request.command.assignmentId === assignment.id && request.command.exit === 0)
     || (request.publication?.pr === pr && request.publication.workCycle === assignment.workCycle));
   if (!retained) {
     throw new VerbRefusal(`PR #${pr} requires local PR creation or publication evidence for this work cycle`);

@@ -1,4 +1,6 @@
 import { fixtureFile, expectCoordinatorDelivery, assign, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
+import { scopeDeliveryFixture } from '../fixtures/delivery/scoped-merge.js';
+import { runTaskVerb } from '../../src/task/verbs.js';
 import { mergeResultCandidate, wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
 import * as issueState from '../../src/publication/installation-issue-state.js';
 import { localDeliveries } from '../../src/delivery/marker.js';
@@ -60,8 +62,10 @@ it.each(['missing', 'moved'])('completes delivery with a notice when leased clea
   expect(artifacts).toEqual(mode === 'missing' ? [] : [{ ref, object: { sha: c.actual } }]);
 });
 
-it('refuses old-base CI, retaining decisions until only CI becomes current', () => {
+it.each([false, true])('requires current-base CI while retaining decisions (scoped=%s)', scoped => {
+  const beta = scoped ? scopeDeliveryFixture(vi.mocked(child.execFileSync)) : undefined;
   const c = candidate();
+  if (beta) expect(() => runTaskVerb(beta, data.actors.coordinator, { command: 'deliver', projectId: beta.id, issue: 8, pr: 17 })).toThrow('routing owners alpha:');
   c.f.pull.base.sha = 'd'.repeat(40);
   expect(() => run('deliver', { pr: 17 }, data.actors.coordinator)).toThrow('ci-dispatch');
   expect(mergeCalls()).toHaveLength(0);
@@ -70,8 +74,13 @@ it('refuses old-base CI, retaining decisions until only CI becomes current', () 
   c.observed.display_title = mergeResultTitle('17', c.merge, c.head, c.f.pull.base.sha, false);
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/branches/main') ? JSON.stringify({ commit: { sha: c.f.pull.base.sha } }) : transport(...args));
-  expectCoordinatorDelivery();
+  if (!scoped) return expectCoordinatorDelivery();
+  const restarted = structuredClone(c.f.config);
+  expect(runTaskVerb(restarted, data.actors.coordinator, { command: 'deliver', projectId: restarted.id, issue: 8, pr: 17 })).toMatchObject({ merged: true, closed: true });
+  expect(c.f.issues.get(8)!.labels).toEqual([{ name: 'alpha:i247-managed' }, { name: 'customer' }]);
+  expect(c.f.issues.get(11)!.labels).toEqual([{ name: 'beta:ready' }]);
 });
+
 
 it('detects and records a base move after the final observation without pretending to prevent the merge', () => {
   const c = candidate();

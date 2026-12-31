@@ -138,3 +138,20 @@ function mutateIssue(endpoint: string, method: string, args: readonly string[], 
   else if (endpoint.endsWith('/labels')) issue.labels.push({ name: String(args.find(arg => arg.startsWith('labels[]='))).slice(9) });
   else if (method === 'PATCH') { if (input.body !== undefined) issue.body = input.body; if (input.labels) issue.labels = input.labels.map((name: string) => ({ name })); }
 }
+
+const labelNames = z.array(z.string());
+
+export function respondToScopedIssueLabels(f: ReturnType<typeof labelsFixture>, endpoint: string, method: string, input: Record<string, unknown>, dropActive = false) {
+  const route = /\/issues\/(\d+)\/labels(?:\?|\/|$)/.exec(endpoint);
+  if (!route) return;
+  const issue = f.issues.get(Number(route[1]))!;
+  if (method === 'POST') {
+    const added = labelNames.parse(input.labels).filter(name => !dropActive || !name.endsWith(':i247-active'));
+    issue.labels.push(...added.map(name => ({ name })));
+  }
+  if (method === 'DELETE') {
+    const name = decodeURIComponent(endpoint.split('/').at(-1)!);
+    issue.labels = issue.labels.filter(label => label.name !== name);
+  }
+  return JSON.stringify(issue.labels);
+}
