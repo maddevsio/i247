@@ -1,9 +1,10 @@
+import { requireIssueOwnership } from '../task/cooperative-ownership.js';
 import type { FactoryConfig } from '../config/config.js';
 import { labelsDriver } from './labels-driver.js';
 import { observeDeliveryAdmission, requireNativeDependencies, requireNativeIssueType } from '../native/admission.js';
 import { nativeCatalog, nativeCatalogSelection, nativeOption, nativeType } from '../native/catalog.js';
 import { nativeGraph, resolveNativeReference } from '../native/graph.js';
-import { nativePlanSchema, planNative, requireCatalogPlan } from '../native/plan.js';
+import { nativeTarget, nativePlanSchema, planNative, requireCatalogPlan } from '../native/plan.js';
 import { loadNativePlan, saveNativePlan } from '../native/plan-store.js';
 import { deliveryBlocker, observePriorityPolicies, priorityPolicy, taskPriority, validatePriorityCatalog } from '../native/policy.js';
 import { priorityOptions } from '../native/priority.js';
@@ -85,5 +86,16 @@ const native: TaskFieldsDriver = {
 export type TaskFieldsSelection = FactoryConfig | { tasks?: FactoryConfig['tasks']; priorities?: FactoryConfig['priorities']; installation?: FactoryConfig; taskSections?: string[] };
 export function taskFieldsDriver(selection: 'native' | 'labels' | TaskFieldsSelection = 'native'): TaskFieldsDriver {
   const driver = typeof selection === 'string' ? selection : selection.tasks?.driver;
-  return driver === 'labels' ? labelsDriver(native, typeof selection === 'string' ? {} : selection) : native;
+  if (driver === 'labels') return labelsDriver(native, typeof selection === 'string' ? {} : selection);
+  if (typeof selection === 'string') return native;
+  const config = 'policy' in selection ? selection : selection.installation;
+  if (!config?.policy.labelPrefix) return native;
+  return { ...native, publishBatch: plan => publishNativeBatch(plan, operation => {
+    const require = (id: string) => {
+      const target = nativeTarget(plan, id);
+      requireIssueOwnership(config.policy, target.repository, target.number);
+    };
+    require(operation.issue);
+    if (operation.kind === 'parent' || operation.kind === 'dependency') require(operation.to ?? operation.from!);
+  }) };
 }

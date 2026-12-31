@@ -1,3 +1,4 @@
+import { issueInCooperativeScope } from '../task/cooperative-ownership.js';
 import { deliveryReceipt } from '../delivery/receipt-observation.js';
 import { abbreviateCommitSha } from '../model/git-identity.js';
 import { commitShaSchema } from '../model/commit-sha.js';
@@ -31,7 +32,7 @@ export function deliveryWaste(config: FactoryConfig) {
   const root = `repos/${source.repository}`;
   const issues = githubPages(`${root}/issues?state=all&since=${since}`, issueSchema);
   const settings = { taskSections: project.githubReadiness!.taskSections, installation: config };
-  const states = issues.filter(issue => !issue.pull_request).flatMap(issue => {
+  const states = issues.filter(issue => !issue.pull_request && issueInCooperativeScope(project.policy, source.repository, issue.number)).flatMap(issue => {
     const state = issueProtocolState(settings, issue);
     const receipt = deliveryReceipt(state);
     return state && receipt ? [{ state, receipt, issue: issue.number }] : [];

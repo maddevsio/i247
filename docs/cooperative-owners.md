@@ -1,0 +1,83 @@
+# Two cooperative owners on one repository
+
+Use one trusted config and installation store per owner. Each config points to
+the same repository and delivery target. The label prefix is a cooperative
+routing convention. GitHub permissions still govern who can write. Simultaneous
+external relabeling can race an observation and a write.
+
+Copy the bootstrap config on each machine, then merge the following overrides
+into the corresponding config sections.
+
+| Setting | Machine A | Machine B |
+| --- | --- | --- |
+| `root` | `/srv/factory-alpha/repo` | `/srv/factory-beta/repo` |
+| `state.directory` | `.state/alpha` | `.state/beta` |
+| `tasks.driver` | `labels` | `labels` |
+| `policy.labelPrefix` | `alpha:` | `beta:` |
+| `githubReadiness.repository` | `example-org/example-repo` | `example-org/example-repo` |
+| `delivery.targetBranch` | `dev` | `dev` |
+
+Use distinct prefixes regardless of case. Every cooperating writer must opt in
+before the repository is shared. With the option omitted, existing label names
+stay in effect. There is no automatic migration.
+
+Run the read-only check and initialize configured labels explicitly for each
+installation. Set `CONFIG` to that installation's absolute config path.
+
+```sh
+i247 config check --config "$CONFIG"
+i247 config labels --config "$CONFIG" --role "$ROLE" --session "$SESSION"
+i247 board --config "$CONFIG"
+i247 task-status --config "$CONFIG" --issue 11
+```
+
+Both configs must use the same logical ready, waiting and backlog names. With
+logical `ready`, apply `alpha:ready` or `beta:ready` to route an issue.
+With logical `i247:ready`, apply `alpha:i247:ready` or
+`beta:i247:ready`. Leave the normal trusted approval and dependency checks in
+place. For the labels driver, add the scoped type and priority labels separately.
+
+Only Alpha should see an issue with `alpha:ready`, `alpha:type:Bug` and
+`alpha:priority:high` as ready. Only Beta should see an issue with
+`beta:backlog` and `beta:type:Task`, as backlog. Type, priority and free-form
+labels alone provide no route. An issue with both ready labels requires operator
+reconciliation.
+
+The routing portion of the two boards should resemble the following.
+
+```text
+Alpha   #11  priority: high    alpha:ready, alpha:type:Bug
+Beta    #12  priority: medium  beta:backlog, beta:type:Task
+```
+
+Use the assignment, start, publication, review and delivery commands from each
+installation's briefing. Open the PR through `pr-create` from the assigned
+worker branch so the installation can retain the association before CI or
+publication. A PR must close exactly one same-repository issue. The existing
+body-writer and independent decision requirements still apply.
+
+## Restart, handoff and base freshness
+
+Keep each installation's store across restarts. Compare the active assignment
+in its local state with the issue's scoped `i247-active` marker before
+resuming. The scoped `i247-managed` marker retains routing independently of
+admission. If marker readback fails, reobserve the issue and retry the same
+operation with the original config and store.
+
+For handoff, stop the current owner, release using its original config, and verify
+that its active marker disappeared. Replace its routing and task labels with
+those of the new owner while preserving user labels. Apply fresh admission
+approval under the new configuration, then gather fresh assignment, review and
+CI evidence. For a stale active marker, recover the original store and reconcile
+the assignment before changing the route.
+
+CI sees repository-wide occupancy. Each delivery uses the live target,
+including after the other owner merges. For example, after Alpha moves the base
+from B0 to B1, Beta must observe B1 and obtain the required current evidence for
+its own candidate before merging.
+
+For migration or rollback, drain active work and reconcile unfinished receipts
+first. Stop both installations, inventory their labels and preserve their
+stores. Apply the new routing labels explicitly, then start the intended
+writers with the matching configs. To return to unscoped names, first drain the
+scoped writers and prepare the unscoped labels for the single intended owner.

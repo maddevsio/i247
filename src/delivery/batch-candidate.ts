@@ -1,3 +1,4 @@
+import { requireCooperativePr } from '../pr/cooperative-pr.js';
 import { queueStatePath } from '../config/local-ignore.js';
 import { requireGithubIdentity } from '../github/response-identity.js';
 import { requireDeliveryTarget } from '../github/delivery-target.js';
@@ -50,6 +51,7 @@ export function prepareBatch(context: QueueContext, items: QueueCandidate[], ski
 const batchReferencesSchema = z.array(z.object({ ref: z.string(), object: z.object({ sha: oid }) }));
 
 export function publishBatch(context: QueueContext, batch: BatchCandidate) {
+  for (const member of batch.members) requireCooperativePr(context.config, member.pr, member.issue);
   const target = `refs/heads/${batch.ref}`;
   const refs = batchReferencesSchema
     .parse(github(`${context.root}/git/matching-refs/heads/${batch.ref}`));
@@ -62,6 +64,7 @@ export function publishBatch(context: QueueContext, batch: BatchCandidate) {
 }
 
 export function removeBatch(context: QueueContext, batch: BatchCandidate) {
+  for (const member of batch.members) requireCooperativePr(context.config, member.pr, member.issue);
   native.githubExec('git', ['push', `--force-with-lease=refs/heads/${batch.ref}:${batch.merge}`, `https://github.com/${context.settings.repository}.git`, `:refs/heads/${batch.ref}`],
     { cwd: context.project.root, encoding: 'utf8', timeout: context.project.delivery.queue.gitTimeoutMs });
 }

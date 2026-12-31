@@ -39,6 +39,7 @@ export function queuedPriorityRuns(config: FactoryConfig, candidate: number, del
 
 /** The caller persists dispatch intent before these explicitly retryable cancellations. */
 export function cancelPriorityRuns(config: FactoryConfig, candidate: number, sha: string, lane: 'ordinary' | 'candidate') {
+  if (config.policy.labelPrefix) return;
   const root = `repos/${config.githubReadiness!.ciSource!.repository}`;
   for (const run of queuedPriorityRuns(config, candidate, lane === 'candidate')) {
     const current = queuedRunSchema.parse(github(`${root}/actions/runs/${run}`));

@@ -1,3 +1,5 @@
+import { requireCooperativePr } from '../pr/cooperative-pr.js';
+import { activeRoutePresent, requireActiveRoute, requireIssueOwnership } from '../task/cooperative-ownership.js';
 import { issueProtocolState } from './github-issue-records.js';
 import { requirementReference } from './github-issue-outcome.js';
 import { recordRequirementRevision } from './github-requirement-revision.js';
@@ -48,6 +50,7 @@ export function runMutation<T extends Update | Decision>(config: FactoryConfig, 
 function mutate(config: FactoryConfig, actor: Actor, input: Update | Decision, operation: (state: BodyState, settings: ReadinessConfig, now: string) => void, clock: () => Date, observations?: PublicationObservations, complete = true) {
   const context = observeMutation(config, actor, input, observations);
   const { settings, endpoint, before, current } = context;
+  if ('pr' in input) requireCooperativePr(config, input.pr, input.issue);
   const hash = digest({ actor, input });
   const previous = current?.requests.find(r => r.id === input.requestId);
   if (previous) {
@@ -77,10 +80,10 @@ function observeMutation(config: FactoryConfig, actor: Actor, input: Update | De
   if (!observations?.writerVerified) verifyBodyWriter(settings);
   if (observations) observations.writerVerified = true;
   const endpoint = `repos/${settings.repository}/issues/${input.issue}`;
-  const rawIssue = observations?.issue ?? github(endpoint);
-  const before = observations?.issue ?? issueResponse.parse(rawIssue);
+  const { ownedLabels, rawIssue, before } = observeMutationIssue(project.policy, settings, endpoint, observations);
   if (before.number !== input.issue) throw new Error('GitHub returned another issue');
   const current = issueProtocolState(settings, before);
+  requireMutationRoute(input.action, project.policy, ownedLabels, input.issue, current);
   supersedePublications(settings, current, observations?.candidate ? number => number === observations.candidate!.pull.number ? observations.candidate!.pull : observePull(settings, number) : undefined, before.body);
   refusePendingPublication(current, input.requestId, actor);
   return { settings, endpoint, before, current, config, rawIssue };
@@ -98,6 +101,9 @@ function requireAssignmentAdmission({ settings, before, config, rawIssue, curren
   if (state !== 'open') throw new VerbRefusal('Only open tasks may be assigned');
   const names = labels.map(label => label.name);
   if (unknownOwnership(names, settings.issueStateLabels?.['in-progress'].name, current?.assignment?.active)) throw new VerbRefusal(ownershipDiagnosis);
+  if (!current?.assignment?.active && activeRoutePresent(config.policy, labels)) {
+    throw new VerbRefusal('Active routing marker has no matching local assignment; recover the original store before reassignment');
+  }
   const refusal = admissionRefusal(names, config.policy);
   if (refusal) throw new VerbRefusal(refusal);
   if (settings.trustedApprovers) requireIntakeApproval(settings, before, config.policy.taskReadyLabel);
@@ -136,6 +142,7 @@ function authorizeRetainedMutation({ config, settings }: MutationContext, actor:
 function resumeMutation(state: BodyState, previous: BodyState['requests'][number], context: MutationContext, actor: Actor, observations: PublicationObservations | undefined, complete: boolean) {
   const { settings, endpoint } = context;
   authorizeRetainedMutation(context, actor, state, previous);
+  if (previous.publication) requireCooperativePr(context.config, previous.publication.pr, settings.issue);
   if (previous.publication?.status === 'superseded') {
     retirePublications(settings, settings.issue);
     throw new VerbRefusal(`Publication superseded; re-check current requirements and run i247 task-reconcile${invocationConfigFlag(context.config)} --role <owner-role> --session <assigned-thread> --issue ${settings.issue}`);
@@ -177,4 +184,17 @@ function persistMutation(context: MutationContext, state: BodyState, input: Upda
     failure.message = `Canonical write failed or uncertain: ${failure.message}; inspect and retry the same requestId=${input.requestId}`;
     throw failure;
   }
+}
+
+function observeMutationIssue(policy: FactoryConfig['policy'], settings: ReadinessConfig, endpoint: string, observations?: PublicationObservations) {
+  const ownedLabels = requireIssueOwnership(policy, settings.repository, settings.issue);
+  const snapshot = observations?.issue ?? github(endpoint);
+  if (ownedLabels && Object.hasOwn(snapshot as object, 'pull_request')) throw new VerbRefusal('Scoped issue operations require a task issue');
+  const rawIssue = ownedLabels ? { ...(snapshot as object), labels: ownedLabels } : snapshot;
+  const before = issueResponse.parse(rawIssue);
+  return { ownedLabels, rawIssue, before };
+}
+
+function requireMutationRoute(action: string, policy: FactoryConfig['policy'], labels: ReturnType<typeof requireIssueOwnership>, issue: number, current: BodyState | null) {
+  if (current?.assignment?.active && !['assign', 'release', 'retry'].includes(action)) requireActiveRoute(policy, labels, issue);
 }

@@ -1,3 +1,4 @@
+import { activeRoutePresent } from './cooperative-ownership.js';
 import { resolveBinding, sessionBindingKey } from '../config/state/bindings.js';
 import { isoHourMinute } from '../model/time-units.js';
 import { taskFieldsDriver } from '../task-fields/driver.js';
@@ -104,6 +105,7 @@ export function assignmentHandoff(config: FactoryConfig, state: BodyState, input
 }
 
 function assignmentLabelDrift(context: VerbContext, purpose: string | undefined) {
+  if (!purpose && context.config.policy.labelPrefix && !activeRoutePresent(context.config.policy, context.labels)) return true;
   const label = context.settings.issueStateLabels?.['in-progress'].name;
   return !purpose && label && context.labels.some(row => row.name === label) !== (context.nativeState !== 'closed');
 }

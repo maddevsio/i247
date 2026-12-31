@@ -1,3 +1,6 @@
+import { targetedLabels } from '../pr/targeted-labels.js';
+import { requireCooperativePr } from '../pr/cooperative-pr.js';
+import { requireIssueOwnership, syncCooperativeMarkers } from '../task/cooperative-ownership.js';
 import { ciSnapshot } from '../ci/ci.js';
 import { cleanBaseCi, requireCarriedCi } from '../ci/clean-base-ci.js';
 import { deliveryPullResponse } from './pull-schema.js';
@@ -40,13 +43,19 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
       if (carry) requireCarriedCi(settings, pr, head, carry);
       timing.start(head, candidate);
     },
-    merge: head => mergeGithubDelivery(settings, pr, head),
+    merge: head => {
+      if (settings.installation) requireCooperativePr(settings.installation, pr, settings.issue);
+      return mergeGithubDelivery(settings, pr, head);
+    },
     pull: () => observeDeliveryPull(settings, pr),
     verification: pull => mergeVerification.verifyDeliveryMerge(settings, pr, pull),
     confirmed: (pull, verification) => timing.confirm(pull.mergeCommit, verification),
     cleanup: head => { if (settings.delivery.freshness === 'merge-result') cleanupGithubMerges(settings.repository, undefined, pr); return deleteDeliveredBranch(settings.repository, head); },
     issue: () => deliveryIssueSchema.parse(github(`${root}/issues/${settings.issue}`)),
-    close: () => { githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }); },
+    close: () => {
+      if (settings.installation) requireCooperativePr(settings.installation, pr, settings.issue);
+      githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
+    },
     record: (sha, body, merge) => recordDelivery(settings, pr, sha, body, merge),
     labels: base => refreshDeliveredLabels(settings, pr, base, observations.scopedDelivery),
     dependents: () => observations.scopedDelivery ? { promoted: [], deferred: [], discoveryError: null } : readyDependents(settings),
@@ -140,6 +149,7 @@ function removeDeliveredIssueLabels(settings: ReadinessConfig) {
   const issue = observe();
   if (issue.state !== 'closed') return;
   const managed = ({ name }: { name: string }) => configured.some(label => label !== undefined && taskLabelEqual(name, label));
+  if (settings.policy?.labelPrefix) return removeScopedDeliveryLabels(settings, managed);
   const labels = issue.labels.filter(managed);
   for (const { name } of labels) {
     try {
@@ -149,6 +159,15 @@ function removeDeliveredIssueLabels(settings: ReadinessConfig) {
     } catch { /* Reconcile membership below even if DELETE failed or its response was lost. */ }
   }
   if (labels.length && observe().labels.some(managed)) throw new VerbRefusal('Delivered issue label removal could not be verified');
+}
+
+function removeScopedDeliveryLabels(settings: ReadinessConfig, managed: (row: { name: string }) => boolean) {
+  const { repository, issue, policy } = settings;
+  syncCooperativeMarkers(policy!, repository, issue, false);
+  const labels = requireIssueOwnership(policy!, repository, issue)!;
+  const remove = labels.filter(managed).map(label => label.name);
+  if (remove.length) targetedLabels(repository, issue, [], remove);
+  requireIssueOwnership(policy!, repository, issue);
 }
 
 function requireMergedEvidence(settings: ReadinessConfig, facts: Parameters<typeof prStatus>[1]) {

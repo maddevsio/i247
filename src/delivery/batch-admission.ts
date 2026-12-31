@@ -9,6 +9,7 @@ export class ExpandedBatch extends Error {
 }
 
 export async function expandQueuedBatch(context: QueueContext, batch: batches.BatchCandidate, items: queue.QueueCandidate[], entries: { pr: number | null }[], max: number, snapshot: ReturnType<typeof ci.ciSnapshot>, skipped: (item: queue.QueueCandidate, error: unknown) => void) {
+  if (context.project.policy.labelPrefix) return;
   const size = Math.min(max, context.limit - entries.length);
   if (batch.members.length >= size) return;
   const fresh = queueContext(context.config, context.projectId, context.actor);

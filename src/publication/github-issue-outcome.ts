@@ -7,7 +7,7 @@ import { requirementEditTimes } from './github-requirement-revision.js';
 const shortLength = 12;
 const shortDecisionNoteLength = 140;
 type RenderedEvent = { event: IssueEvent; markdown: string };
-type Settings = Pick<ReadinessConfig, 'repository' | 'issue' | 'bodyWriter'>;
+type Settings = Pick<ReadinessConfig, 'repository' | 'issue' | 'bodyWriter' | 'policy'>;
 
 const eventId = (issue: string, action: string, operation: string) => digest([issue, action, operation]);
 const short = (sha: string) => sha.slice(0, shortLength);

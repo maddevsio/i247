@@ -1,3 +1,4 @@
+import { restoreLogicalLabels } from './cooperative-labels.js';
 import { copyConfigSource } from './source.js';
 import { schemaConfigError } from './diagnostics.js';
 import { z } from 'zod';
@@ -37,6 +38,7 @@ export function applyOperational(config: FactoryConfig, project: string, values:
     for (const part of parts.slice(0, -1)) target = target[part] as Record<string, unknown>;
     target[parts.at(-1)!] = value;
   }
+  restoreLogicalLabels(changed);
   const parsed = configSchema.safeParse(changed);
   if (!parsed.success) throw schemaConfigError(parsed.error, configSchema, changed);
   const result = { ...parsed.data, scheduling: materializeScheduling(config.root, parsed.data.scheduling) };

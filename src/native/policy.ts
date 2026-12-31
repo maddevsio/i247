@@ -1,3 +1,4 @@
+import { issueOwnedByPrefix, observeIssueRoutingLabels } from '../task/cooperative-ownership.js';
 import type { FactoryConfig } from '../config/config.js';
 import { rankedPriorities } from '../config/task-priority.js';
 import { nativePriority } from './read.js';
@@ -41,7 +42,7 @@ export function observeDeliveryBlocker(project: FactoryConfig, number: number, o
   validatePriorityCatalog(project.priorities, catalog);
   const option = nativePriority(observed ?? readNativePriorityIssue(repository, number), catalog.field.id);
   if (priorityPolicy(project.priorities, option)?.blocksOtherDeliveries) return null;
-  return deliveryBlocker(project.priorities, option, readNativePriorities(repository), catalog.field.id);
+  return deliveryBlocker(project.priorities, option, scopedPriorities(project, repository), catalog.field.id);
 }
 
 /** A shared observation boundary supplies validated native policies to CI and the queue. */
@@ -49,5 +50,11 @@ export function observePriorityPolicies(project: FactoryConfig) {
   const repository = project.githubReadiness!.repository;
   const catalog = nativeCatalog(repository);
   validatePriorityCatalog(project.priorities, catalog);
-  return readNativePriorities(repository).map(issue => ({ ...issue, policy: priorityPolicy(project.priorities, nativePriority(issue, catalog.field.id)) }));
+  return scopedPriorities(project, repository).map(issue => ({ ...issue, policy: priorityPolicy(project.priorities, nativePriority(issue, catalog.field.id)) }));
+}
+
+function scopedPriorities(project: FactoryConfig, repository: string) {
+  const issues = readNativePriorities(repository);
+  if (!project.policy.labelPrefix) return issues;
+  return issues.filter(issue => issueOwnedByPrefix(project.policy, observeIssueRoutingLabels(repository, issue.number)));
 }

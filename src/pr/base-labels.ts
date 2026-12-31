@@ -1,3 +1,5 @@
+import { issueInCooperativeScope } from '../task/cooperative-ownership.js';
+import { writePrStateLabel } from './state-label.js';
 import { githubNumberSchema } from '../model/github-number.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
 import { z } from 'zod';
@@ -12,10 +14,11 @@ const schema = z.object({ repository: z.object({ label: z.object({ id: z.string(
   labels: z.object({ ...page, nodes: z.array(z.object({ id: z.string(), name: z.string() })) }),
 })) }) }) });
 
-function hasPublishedReadiness(pull: z.infer<typeof schema>['repository']['pullRequests']['nodes'][number], settings: ReadinessConfig): boolean {
+function publishedReadinessIssue(pull: z.infer<typeof schema>['repository']['pullRequests']['nodes'][number], settings: ReadinessConfig) {
   const { repository } = settings;
-  return pull.closingIssuesReferences.nodes.some(issue => {
+  return pull.closingIssuesReferences.nodes.find(issue => {
     if (issue.url.toLowerCase() !== `https://github.com/${repository.toLowerCase()}/issues/${issue.number}`) return false;
+    if (settings.policy?.labelPrefix && !issueInCooperativeScope(settings.policy, repository, issue.number)) return false;
     const state = issueProtocolState(settings, { body: issue.body, html_url: issue.url });
     return state?.requests.some(receipt => receipt.publication?.pr === pull.number && receipt.publication.status === 'published') ?? false;
   });
@@ -31,7 +34,14 @@ export function refreshOtherPrStateLabels(settings: ReadinessConfig, delivered: 
   const managed = new Set(Object.values(settings.stateLabels).map(label => label.name));
   const mutations: string[] = [];
   for (const pull of repository.pullRequests.nodes) {
-    if (pull.number === delivered || pull.baseRefName !== base || !hasPublishedReadiness(pull, settings)) continue;
+    if (pull.number === delivered || pull.baseRefName !== base) continue;
+    const issue = publishedReadinessIssue(pull, settings);
+    if (!issue) continue;
+    if (settings.policy?.labelPrefix) {
+      const label = settings.stateLabels['needs-update'];
+      writePrStateLabel({ ...settings, installation: settings.installation, issue: issue.number }, pull.number, { ...label, drift: true, labels: [] });
+      continue;
+    }
     // Delivery creates a new base commit absent from every other PR head at that
     // instant, even with clean or unknown mergeability. Each PR's next own
     // publication recomputes exact readiness; here only base labels are invalidated.

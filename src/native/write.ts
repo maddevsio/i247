@@ -65,12 +65,13 @@ function requireLocalPeer(repository: string, operation: NativeOperation) {
 }
 
 /** The persisted plan is the retry source. Completed final states supersede intermediate edge removals. */
-export function publishNativeBatch(plan: NativePlan) {
+export function publishNativeBatch(plan: NativePlan, requireTarget?: (operation: NativeOperation) => void) {
   const operations = plan.operations;
   const completed = new Set([...finalOperations(operations)].filter(([, operation]) => nativeOperationValue(observeTarget(plan, operation), operation) === operation.to).map(([key]) => key));
   for (const operation of operations) {
     if (completed.has(operationKey(operation))) continue;
     const target = mutationTarget(plan, operation);
+    requireTarget?.(operation);
     applyNativeOperation(target.repository, target.number, operation);
   }
   verifyNativeBatch(plan);

@@ -1,3 +1,5 @@
+import { legacyFindingLabel, scopedLabel } from '../config/cooperative-labels.js';
+import { issueOwnedByPrefix, observeIssueRoutingLabels } from './cooperative-ownership.js';
 import { z } from 'zod';
 import type { FactoryConfig } from '../config/config.js';
 import { VerbRefusal } from '../model/verb-refusal.js';
@@ -24,8 +26,9 @@ export function freeImplementerSlots(config: FactoryConfig, assignments: (null |
 export function requireImplementerSlot(config: FactoryConfig, settings: ReadinessConfig) {
   if (config.tasks.maxActive === undefined) return;
   const issues = githubPages(`repos/${settings.repository}/issues?state=open`, issueSchema);
-  const tasks = issues.filter(issue => issue.pull_request === undefined && !issue.labels.some(label => label.name === 'finding'));
-  const assignments = tasks.map(issue => {
+  const tasks = issues.filter(issue => issue.pull_request === undefined && !issue.labels.some(label => label.name === scopedLabel(config.policy.labelPrefix, legacyFindingLabel)));
+  const owned = config.policy.labelPrefix ? tasks.filter(issue => issueOwnedByPrefix(config.policy, observeIssueRoutingLabels(settings.repository, issue.number))) : tasks;
+  const assignments = owned.map(issue => {
     const assignment = issueProtocolState(settings, issue)?.assignment;
     if (unknownOwnership(issue.labels.map(label => label.name), settings.issueStateLabels?.['in-progress'].name, assignment?.active)) {
       throw new VerbRefusal(`Implementer capacity unknown: Issue #${issue.number} is marked in progress without verified ownership`);

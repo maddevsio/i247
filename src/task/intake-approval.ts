@@ -1,3 +1,4 @@
+import { appLogin } from '../github/accounting.js';
 import { github } from '../pr/observation.js';
 import type { FactoryConfig } from '../config/config.js';
 import { z } from 'zod';
@@ -81,7 +82,7 @@ export function requireIntakeApproval(policy: IntakePolicy, issue: IntakeIssue, 
 /** Called with the ordinary gh identity before any READY mutation. */
 export function requireReadyWriter(policy: Pick<IntakePolicy, 'trustedApprovers'>) {
   if (!policy.trustedApprovers) return;
-  const { login } = userSchema.parse(github('user'));
+  const login = appLogin() ?? userSchema.parse(github('user')).login;
   if (!policy.trustedApprovers.some(approver => approver.toLowerCase() === login.toLowerCase())) {
     throw new VerbRefusal('READY requires a trusted GitHub approver using gh');
   }

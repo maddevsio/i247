@@ -1,3 +1,4 @@
+import { analysisLabel, scopedLabel } from '../../config/cooperative-labels.js';
 import { z } from 'zod';
 import { configuredLabels, observedLabelNames } from '../../bootstrap/config-labels.js';
 import { deliveryTargetGraphql, namedDeliveryTarget } from '../../github/delivery-target.js';
@@ -40,7 +41,7 @@ function branchBinding(repository: string, configured: string | undefined): Bind
 }
 
 export function labelBindings(repository: string, config: FactoryConfig): Binding[] {
-  const labels = [...configuredLabels(config)].map(([value, { path }]) => ({ kind: 'label', path, value, ...(value === 'needs-analysis' ? { source: 'built-in' } : {}) } as const));
+  const labels = [...configuredLabels(config)].map(([value, { path }]) => ({ kind: 'label', path, value, ...(value === scopedLabel(config.policy.labelPrefix, analysisLabel) ? { source: 'built-in' } : {}) } as const));
   try {
     const names = observedLabelNames(repository);
     return labels.map(row => names.has(row.value.toLowerCase())

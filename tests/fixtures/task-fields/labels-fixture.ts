@@ -32,12 +32,12 @@ const cleanup: (() => void)[] = [];
 afterEach(() => { cleanup.splice(0).forEach(remove => remove()); vi.restoreAllMocks(); });
 type Issue = { node_id: string; number: number; title: string; body: string; html_url: string; state: 'open' | 'closed'; labels: { name: string }[]; updated_at: string; pull_request?: object };
 
-export function labelsFixture() {
+export function labelsFixture(repositoryOverride?: string) {
   const temp = temporaryDirectory('labels-driver-');
   cleanup.push(() => temp.remove());
   const config = configuration();
   const project = config;
-  project.githubReadiness!.testFixture = true;
+  Object.assign(project.githubReadiness!, { testFixture: true, repository: repositoryOverride ?? project.githubReadiness!.repository });
   delete config.capacitySource;
   project.root = temp.path;
   project.tasks.driver = 'labels';

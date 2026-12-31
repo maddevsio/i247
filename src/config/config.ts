@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import communicationSchema from './communication.js';
 import { workflowSchema } from './workflow-schema.js';
 import { sensorConfigSchema } from './sensor-config.js';
+import { resolveLabelConfiguration } from './cooperative-labels.js';
 import { labelSchema } from './label.js';
 import { defaultPolicy, policySchema, validatePolicy } from './policy.js';
 import { configProblem, schemaConfigError } from './diagnostics.js';
@@ -245,8 +246,10 @@ export const configSchema = z.strictObject({
   }));
   const { github, githubReadiness, ...project } = config;
   if (github && githubReadiness) configProblem('github', 'Move the full githubReadiness block to github.readiness and remove githubReadiness', 'One GitHub readiness block', 'github.readiness');
-  const readiness = github?.readiness ?? githubReadiness;
-  return { ...project, ...(github?.identity ? { githubIdentity: github.identity } : {}), roles, policy: validatePolicy({ ...defaultPolicy, ...config.policy }),
+  const logicalReadiness = github?.readiness ?? githubReadiness;
+  const logicalPolicy = validatePolicy({ ...defaultPolicy, ...config.policy });
+  const { policy, readiness } = resolveLabelConfiguration(logicalPolicy, logicalReadiness, config.tasks, config.priorities);
+  return { ...project, ...(github?.identity ? { githubIdentity: github.identity } : {}), roles, policy,
   topology: resolveExecutionTopology(config.roles, config.topology),
   githubReadiness: readiness ? { ...readiness, localCheck: config.ci.localCheck,
     delivery: { freshness: config.delivery.freshness, batch: config.delivery.batch,
