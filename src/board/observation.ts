@@ -48,8 +48,9 @@ export function observeBoard(project: FactoryConfig) {
   const catalog = taskFieldsDriver(project).catalog(settings.repository, Object.hasOwn(payload as object, 'organization') ? payload : undefined);
   const rows = pagination.boardPages(settings.repository, 'issues',
     `issues(first:100,states:OPEN,orderBy:{field:CREATED_AT,direction:DESC},after:$cursor){nodes{${issueFields}} pageInfo{hasNextPage endCursor}}`, parseIssues, firstIssues);
-  const issues = [...new Map(rows.map(issue => [issue.id, issue])).values()].map(issue => {
+  const issues = [...new Map(rows.map(issue => [issue.id, issue])).values()].flatMap(issue => {
     const labels = pagination.completeBoardLabels(issue.id, issue.labels);
+    if (!issueOwnedByPrefix(project.policy, labels.nodes)) return [];
     taskFieldsDriver(project).assertIdentity(settings.repository, issue.number, issue);
     return schema.boardIssue.parse({ ...issue, ...taskFieldsDriver(project).completeIssue(issue, { explainAdmission: true }), labels });
   });
@@ -83,9 +84,9 @@ function boardScope(project: FactoryConfig, routingConflicts: Map<number, string
   return (row: { id?: string; number: number; labels: z.infer<typeof schema.boardLabels> }) => {
     if (!project.policy.labelPrefix) return true;
     if (!row.id) throw new Error('Missing identity for scoped board label observation');
-    row.labels = pagination.completeBoardLabels(row.id, row.labels);
-    const owners = cooperativeOwners(project.policy, row.labels.nodes);
+    const labels = pagination.completeBoardLabels(row.id, row.labels).nodes;
+    const owners = cooperativeOwners(project.policy, labels);
     if (owners.length > 1 && owners.includes(project.policy.labelPrefix.toLowerCase())) routingConflicts.set(row.number, owners);
-    return issueOwnedByPrefix(project.policy, row.labels.nodes);
+    return issueOwnedByPrefix(project.policy, labels);
   };
 }
