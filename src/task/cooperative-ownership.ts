@@ -67,8 +67,7 @@ function routingLabelPresent(labels: readonly Label[], name: string) {
 }
 
 export function syncCooperativeMarkers(policy: RoutingPolicy, repository: string, issue: number, active: boolean) {
-  const labels = requireIssueOwnership(policy, repository, issue);
-  if (!labels) return;
+  const labels = requireIssueOwnership(policy, repository, issue)!;
   const managed = scopedLabel(policy.labelPrefix, managedRoutingLabel);
   const marker = scopedLabel(policy.labelPrefix, activeRoutingLabel);
   const additions = [managed, ...(active ? [marker] : [])].filter(name => !routingLabelPresent(labels, name));

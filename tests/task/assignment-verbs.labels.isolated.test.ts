@@ -54,10 +54,12 @@ it('assigns scoped work using separate stores on one personal labels repository'
 
   expect(projectBoard(alpha, alpha.id).tasks.map(task => task.issue)).toEqual([11]);
   expect(projectBoard(beta, beta.id).tasks.map(task => task.issue)).toEqual([12]);
+  verifyOrphanedMarker(f, alpha, () => assign(alpha, first.number));
   transport.dropActive = true;
   expect(() => assign(alpha, first.number)).toThrow('routing marker update unverified');
   const retained = f.read(first.html_url, first.body)?.assignment?.id;
   expect(first.labels.map(label => label.name)).not.toContain('alpha:i247-active');
+  expect(scopeStatus(alpha).next.action).toContain('Active assignment marker unavailable');
   transport.dropActive = false;
   expect(assign(structuredClone(alpha), first.number).result).toMatchObject({ status: 'recorded' });
   expect(f.read(first.html_url, first.body)?.assignment?.id).toBe(retained);
@@ -117,4 +119,17 @@ function verifyConflictedRelease(f: ReturnType<typeof labelsFixture>, alpha: Fac
   expect(issue.labels.map(label => label.name)).not.toContain('alpha:i247-active');
   expect(issue.labels.map(label => label.name)).toEqual(expect.arrayContaining(['alpha:i247-managed', 'customer']));
   expect(f.read(issue.html_url, issue.body)?.assignment?.active).toBe(false);
+}
+
+
+function scopeStatus(alpha: FactoryConfig) {
+  return projectBoard(alpha, alpha.id).tasks.find(task => task.issue === 11)!;
+}
+
+function verifyOrphanedMarker(f: ReturnType<typeof labelsFixture>, alpha: FactoryConfig, assign: () => unknown) {
+  const issue = f.issues.get(11)!;
+  issue.labels.push({ name: 'alpha:i247-active' });
+  expect(scopeStatus(alpha).facts.admissionBlockers).toEqual(expect.arrayContaining([expect.objectContaining({ reason: 'ownership_unavailable' })]));
+  expect(assign).toThrow('Active routing marker has no matching local assignment');
+  issue.labels = issue.labels.filter(label => label.name !== 'alpha:i247-active');
 }

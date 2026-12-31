@@ -63,6 +63,21 @@ beforeEach(() => {
   });
 });
 
+it('promotes an exclusively routed waiting issue and retains its managed marker', () => {
+  const scoped = labelSettings('alpha:ready', 'alpha:waiting', 'alpha:backlog');
+  Object.assign(scoped.policy, { labelPrefix: 'alpha:' });
+  const issue = issues.get(9)!;
+  issue.labels = [{ name: 'alpha:waiting' }, { name: 'alpha:i247-managed' }, { name: 'customer' }];
+  const execute = vi.mocked(execFileSync);
+  const original = execute.getMockImplementation()!;
+  execute.mockImplementation((command, args, options) => {
+    if (String(args?.[1]).includes('/issues/9/labels?')) return JSON.stringify(issue.labels);
+    return original(command, args, options);
+  });
+  expect(readyTask(scoped, 9).changed).toBe(true);
+  expect(issue.labels).toEqual([{ name: 'alpha:i247-managed' }, { name: 'customer' }, { name: 'alpha:ready' }]);
+});
+
 it('promotes only eligible waiting open dependents and preserves unrelated labels', () => {
   nativeIssues.get(9)!.url = nativeIssues.get(9)!.url.replace('/maddevsio/i247/', '/MadDevsIO/I247/');
   issues.set(12, { number: 12, body: null, state: 'open', labels: [{ name: 'waiting' }] });
