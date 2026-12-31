@@ -1,7 +1,7 @@
 import { fixtureFile, expectCoordinatorDelivery, assign, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
 import { completePeerDelivery, scopeDeliveryFixture } from '../fixtures/delivery/scoped-merge.js';
-import { githubDelivery } from '../../src/delivery/github-delivery.js';
-import { readinessForIssue } from '../../src/pr/observation.js';
+import { restoreLogicalLabels } from '../../src/config/cooperative-labels.js';
+import { githubRequest } from '../../src/github/request.js';
 import { runTaskVerb } from '../../src/task/verbs.js';
 import { mergeResultCandidate, wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
 import * as issueState from '../../src/publication/installation-issue-state.js';
@@ -64,7 +64,7 @@ it.each(['missing', 'moved'])('completes delivery with a notice when leased clea
   expect(artifacts).toEqual(mode === 'missing' ? [] : [{ ref, object: { sha: c.actual } }]);
 });
 
-it.each([false, true])('requires current-base CI while retaining decisions (scoped=%s)', scoped => {
+it.each([false, true])('requires current-base CI while retaining decisions (scoped=%s)', async scoped => {
   if (scoped) {
     let now = Date.now();
     const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000));
@@ -83,14 +83,7 @@ it.each([false, true])('requires current-base CI while retaining decisions (scop
   const transport = vi.mocked(child.execFileSync).getMockImplementation()!;
   vi.mocked(child.execFileSync).mockImplementation((...args) => String(args[1]?.[1]).includes('/branches/main') ? JSON.stringify({ commit: { sha: c.f.pull.base.sha } }) : transport(...args));
   if (!scoped) return expectCoordinatorDelivery();
-  const restarted = structuredClone(c.f.config);
-  expect(runTaskVerb(restarted, data.actors.coordinator, { command: 'deliver', projectId: restarted.id, issue: 8, pr: 17 })).toMatchObject({ merged: true, closed: true });
-  expect(c.f.issues.get(8)!.labels).toEqual([{ name: 'alpha:i247-managed' }, { name: 'customer' }]);
-  const settings = readinessForIssue({ ...restarted.githubReadiness!, installation: restarted, policy: restarted.policy }, 8);
-  const cleanup = githubDelivery(settings, 17, { ci: new Map(), briefs: new Map(), scopedDelivery: true });
-  expect(cleanup.labels('main')).toBeNull();
-  expect(c.f.issues.get(8)!.labels).toEqual([{ name: 'alpha:i247-managed' }, { name: 'customer' }]);
-  expect(c.f.issues.get(11)!.labels).toEqual([{ name: 'beta:ready' }]);
+  await verifyScopedReplay(c);
   vi.mocked(child.execFileSync).mockImplementation(scopedTransport);
   completePeerDelivery(beta!, c, vi.mocked(child.execFileSync));
 });
@@ -243,10 +236,41 @@ it('direct deliver rejects draft candidates and failed CI without merging', asyn
   expect(mergeCalls()).toHaveLength(0);
 });
 
+async function verifyScopedReplay(c: ReturnType<typeof candidate>) {
+  const issue = c.f.issues.get(8)!;
+  const execute = vi.mocked(child.execFileSync);
+  const transport = execute.getMockImplementation()!;
+  const readyLabel = '/issues/8/labels/alpha%3Aready';
+  execute.mockImplementation((...args) => {
+    if (String(args[1]?.[1]).endsWith(readyLabel) && args[1]?.includes('DELETE')) throw new Error('Deferred scoped label cleanup');
+    return transport(...args);
+  });
+  const input = { command: 'deliver', projectId: c.f.config.id, issue: 8, pr: 17 };
+  const result = runTaskVerb(c.f.config, data.actors.coordinator, input);
+  expect(result).toMatchObject({ merged: true, closed: true, refreshError: { target: 'issue' } });
+  expect(issue.labels.map(label => label.name)).toEqual(['alpha:ready', 'alpha:i247-managed', 'customer']);
+  execute.mockImplementation(transport);
+  const state = c.f.state();
+  const invoke = () => cliJson(c, 'deliver', ['--role', 'coordinator', '--session', 'director', '--pr', '17']);
+  const writes = (from: number) => execute.mock.calls.slice(from).flatMap(([program, args, options]) =>
+    program === 'gh' && args && githubRequest(args, String(options?.input ?? '')).mutation ? [args[1]] : []);
+  const deferred = execute.mock.calls.length;
+  expect(await invoke()).toMatchObject({ merged: true, closed: true, refreshError: null });
+  expect(writes(deferred)).toEqual([expect.stringContaining(readyLabel)]);
+  const completed = execute.mock.calls.length;
+  expect(await invoke()).toMatchObject({ merged: true, closed: true, head: c.head });
+  expect(writes(completed)).toEqual([]);
+  expect(c.f.state()).toEqual(state);
+  expect(issue.labels).toEqual([{ name: 'alpha:i247-managed' }, { name: 'customer' }]);
+  expect(c.f.issues.get(11)!.labels).toEqual([{ name: 'beta:ready' }]);
+}
+
 async function cliJson(c: ReturnType<typeof candidate>, command: string, flags: string[] = []): Promise<unknown> {
   const { runCli } = await import('../../src/cli/cli.js');
   const { writeFileSync } = await import('node:fs');
-  writeFileSync(fixtureFile.path, JSON.stringify(c.f.config));
+  const config = structuredClone(c.f.config);
+  restoreLogicalLabels(config);
+  writeFileSync(fixtureFile.path, JSON.stringify(config));
   const output = vi.fn<(text: string) => void>();
   await runCli([command, '--config', fixtureFile.path, '--issue', '8', '--format', 'json', ...flags], output);
   return JSON.parse(output.mock.calls[0][0]);

@@ -1,3 +1,4 @@
+import { activeRoutingLabel, scopedLabel } from '../config/cooperative-labels.js';
 import { targetedLabels } from '../pr/targeted-labels.js';
 import { requireCooperativePr } from '../pr/cooperative-pr.js';
 import { requireIssueOwnership, syncCooperativeMarkers } from '../task/cooperative-ownership.js';
@@ -57,7 +58,7 @@ export function githubDelivery(settings: ReadinessConfig, pr: number, observatio
       githubProcess.githubExec('gh', ['issue', 'close', String(settings.issue), '--repo', settings.repository], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
     },
     record: (sha, body, merge) => recordDelivery(settings, pr, sha, body, merge),
-    labels: base => refreshDeliveredLabels(settings, pr, base, observations.scopedDelivery),
+    labels: (base, replay) => refreshDeliveredLabels(settings, pr, base, observations.scopedDelivery, replay),
     dependents: () => observations.scopedDelivery ? { promoted: [], deferred: [], discoveryError: null } : readyDependents(settings),
   };
 }
@@ -116,8 +117,8 @@ function observeReadyDelivery(settings: ReadinessConfig, pr: number, observation
   return snapshot;
 }
 
-function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: string, scoped?: boolean) {
-  const issueError = issueLabelRefresh(settings);
+function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: string, scoped?: boolean, replay?: boolean) {
+  const issueError = issueLabelRefresh(settings, replay);
   if (scoped) return issueError;
   try {
     progress.commandPhase('base-labels');
@@ -129,10 +130,10 @@ function refreshDeliveredLabels(settings: ReadinessConfig, pr: number, base: str
   }
 }
 
-function issueLabelRefresh(settings: ReadinessConfig) {
+function issueLabelRefresh(settings: ReadinessConfig, replay?: boolean) {
   progress.commandPhase('issue-label');
   try {
-    removeDeliveredIssueLabels(settings);
+    removeDeliveredIssueLabels(settings, replay);
     return null;
   } catch {
     return { target: 'issue' as const, message: 'Delivered issue label removal could not be verified' };
@@ -141,7 +142,7 @@ function issueLabelRefresh(settings: ReadinessConfig) {
 
 const deliveredIssueLabels = deliveryIssueSchema.extend({ labels: z.array(z.object({ name: z.string() })) });
 
-function removeDeliveredIssueLabels(settings: ReadinessConfig) {
+function removeDeliveredIssueLabels(settings: ReadinessConfig, replay?: boolean) {
   const configured = [settings.policy?.taskReadyLabel, settings.issueStateLabels?.['in-progress']?.name];
   if (!configured.some(Boolean)) return;
   const endpoint = `repos/${settings.repository}/issues/${settings.issue}`;
@@ -149,7 +150,7 @@ function removeDeliveredIssueLabels(settings: ReadinessConfig) {
   const issue = observe();
   if (issue.state !== 'closed') return;
   const managed = ({ name }: { name: string }) => configured.some(label => label !== undefined && taskLabelEqual(name, label));
-  if (settings.policy?.labelPrefix) return removeScopedDeliveryLabels(settings, managed);
+  if (settings.policy?.labelPrefix) return removeScopedDeliveryLabels(settings, managed, replay);
   const labels = issue.labels.filter(managed);
   for (const { name } of labels) {
     try {
@@ -161,11 +162,12 @@ function removeDeliveredIssueLabels(settings: ReadinessConfig) {
   if (labels.length && observe().labels.some(managed)) throw new VerbRefusal('Delivered issue label removal could not be verified');
 }
 
-function removeScopedDeliveryLabels(settings: ReadinessConfig, managed: (row: { name: string }) => boolean) {
+function removeScopedDeliveryLabels(settings: ReadinessConfig, managed: (row: { name: string }) => boolean, replay?: boolean) {
   const { repository, issue, policy } = settings;
-  syncCooperativeMarkers(policy!, repository, issue, false);
+  if (!replay) syncCooperativeMarkers(policy!, repository, issue, false);
   const labels = requireIssueOwnership(policy!, repository, issue)!;
-  const remove = labels.filter(managed).map(label => label.name);
+  const active = scopedLabel(policy!.labelPrefix, activeRoutingLabel);
+  const remove = labels.filter(label => managed(label) || taskLabelEqual(label.name, active)).map(label => label.name);
   if (remove.length) targetedLabels(repository, issue, [], remove);
   requireIssueOwnership(policy!, repository, issue);
 }

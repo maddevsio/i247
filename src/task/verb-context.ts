@@ -54,11 +54,12 @@ export function observeVerb(config: FactoryConfig, actor: Actor, input: ActiveVe
     if (refusal) throw new VerbRefusal(refusal);
   }
   const state = issueProtocolState(settings, issue);
-  if (state?.assignment?.active && !['task-assign', 'task-release'].includes(input.command)) requireActiveRoute(config.policy, ownedLabels, input.issue);
+  const completedDelivery = Boolean(ownedLabels && input.command === 'deliver' && nativeState === 'closed' && state?.delivery?.pr === input.pr);
+  if (!completedDelivery && state?.assignment?.active && !['task-assign', 'task-release'].includes(input.command)) requireActiveRoute(config.policy, ownedLabels, input.issue);
   if ('pr' in input) requireCooperativePr(config, input.pr, input.issue);
   const candidateFacts = decision && 'pr' in input ? githubObservation.observePr(settings, input.pr, issue) : undefined;
-  publicationState.supersedePublications(settings, state, candidateFacts ? number => number === candidateFacts.pull.number ? candidateFacts.pull : githubObservation.observePull(settings, number) : undefined, issue.body);
-  return { config, actor, input, decision, coordinator, settings, policies, purpose, policy, endpoint, labels, nativeState, issue, state, candidateFacts };
+  if (!completedDelivery) publicationState.supersedePublications(settings, state, candidateFacts ? number => number === candidateFacts.pull.number ? candidateFacts.pull : githubObservation.observePull(settings, number) : undefined, issue.body);
+  return { config, actor, input, decision, coordinator, settings, policies, purpose, policy, endpoint, labels, nativeState, issue, state, candidateFacts, completedDelivery };
 }
 
 function observeVerbIssue(config: FactoryConfig, repository: string, number: number, endpoint: string) {

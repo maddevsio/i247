@@ -18,6 +18,6 @@ export interface DeliveryForge {
   issue(): { state: string; body: string };
   close(): void;
   record(sha: string, body: string, merge?: string | null): void;
-  labels(base: string): { target: 'issue' | 'prs'; message: string } | null;
+  labels(base: string, replay?: boolean): { target: 'issue' | 'prs'; message: string } | null;
   dependents(): { promoted: number[]; deferred: { issue: number; reason: string }[]; discoveryError: string | null };
 }
