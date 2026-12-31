@@ -72,7 +72,7 @@ function verifyScopedRefresh(f: ReturnType<typeof githubFixture>) {
   refreshOtherPrStateLabels(settings, 21, 'main');
   const label = settings.stateLabels!['needs-update'];
   expect(f.pull.labels.map(item => item.name)).toEqual(['beta:state:in-review', 'customer', label.name]);
-  refreshOtherPrStateLabels(settings, 21, 'main');
+  writePrStateLabel(settings, 17, { ...label, drift: true, labels: [] });
   expect(f.pull.labels.filter(item => item.name === label.name)).toHaveLength(1);
 }
 

@@ -1,5 +1,7 @@
 import { fixtureFile, expectCoordinatorDelivery, assign, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
 import { completePeerDelivery, scopeDeliveryFixture } from '../fixtures/delivery/scoped-merge.js';
+import { githubDelivery } from '../../src/delivery/github-delivery.js';
+import { readinessForIssue } from '../../src/pr/observation.js';
 import { runTaskVerb } from '../../src/task/verbs.js';
 import { mergeResultCandidate, wireMergeCandidate } from '../fixtures/delivery/merge-result.js';
 import * as issueState from '../../src/publication/installation-issue-state.js';
@@ -84,9 +86,10 @@ it.each([false, true])('requires current-base CI while retaining decisions (scop
   const restarted = structuredClone(c.f.config);
   expect(runTaskVerb(restarted, data.actors.coordinator, { command: 'deliver', projectId: restarted.id, issue: 8, pr: 17 })).toMatchObject({ merged: true, closed: true });
   expect(c.f.issues.get(8)!.labels).toEqual([{ name: 'alpha:i247-managed' }, { name: 'customer' }]);
-  const completed = mergeCalls().length;
-  expect(runTaskVerb(restarted, data.actors.coordinator, { command: 'deliver', projectId: restarted.id, issue: 8, pr: 17 })).toMatchObject({ merged: true, closed: true });
-  expect(mergeCalls()).toHaveLength(completed);
+  const settings = readinessForIssue({ ...restarted.githubReadiness!, installation: restarted, policy: restarted.policy }, 8);
+  const cleanup = githubDelivery(settings, 17, { ci: new Map(), briefs: new Map(), scopedDelivery: true });
+  expect(cleanup.labels('main')).toBeNull();
+  expect(c.f.issues.get(8)!.labels).toEqual([{ name: 'alpha:i247-managed' }, { name: 'customer' }]);
   expect(c.f.issues.get(11)!.labels).toEqual([{ name: 'beta:ready' }]);
   vi.mocked(child.execFileSync).mockImplementation(scopedTransport);
   completePeerDelivery(beta!, c, vi.mocked(child.execFileSync));
