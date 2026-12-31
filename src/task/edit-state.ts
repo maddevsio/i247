@@ -28,10 +28,9 @@ export function admissionLabel(policy: FactoryConfig['policy'], requestedState: 
   return ready ? policy.taskReadyLabel : policy.taskWaitingLabel;
 }
 
-export function editAdmissionNext(result: ReturnType<typeof editStateResult>, configFlag: string, issue: number) {
+export function editAdmissionNext(result: ReturnType<typeof editStateResult>, issue: number) {
   if (result.to === 'ready') return `Coordinator may assign task #${issue}`;
-  if (result.to !== 'untriaged') return result.reason;
-  return `With ordinary gh authentication as a trusted GitHub maintainer, the coordinator runs i247 task-ready${configFlag} --role coordinator --session '<bound-coordinator-session>' --issue ${issue}`;
+  return result.reason;
 }
 
 export function trustedEditGuidance(project: FactoryConfig, original: { number: number; body: string; labels: { name: string }[] },
@@ -46,4 +45,19 @@ export function trustedEditGuidance(project: FactoryConfig, original: { number: 
 
 export function withholdUnapprovedReady(labels: string[], readyLabel: string, guidance: string | null) {
   return guidance ? labels.filter(label => !taskLabelEqual(label, readyLabel)) : labels;
+}
+
+export function backlogWarning(project: FactoryConfig, original: Parameters<typeof trustedEditGuidance>[1], requestedState: string) {
+  const label = project.policy.taskReadyLabel;
+  if (requestedState !== 'backlog' || !original.labels.some(item => taskLabelEqual(item.name, label))) return null;
+  const settings = project.githubReadiness!;
+  if (!settings.trustedApprovers) return `This removes ${label}. Use an authorized automatic transition after dependencies close to regain admission.`;
+  let verified = false;
+  try {
+    verified = intakeStatus(settings, original, label, true).approved;
+  } catch {
+    // Removing the label is authorized independently of approval observation.
+  }
+  const consequence = verified ? 'Verified READY approval will be lost.' : 'READY approval was not verified.';
+  return `This removes ${label}. ${consequence} After final edits and dependency closure, a trusted approver replaces ${project.policy.taskBacklogLabel} with ${label} on GitHub.`;
 }

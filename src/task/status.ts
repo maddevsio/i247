@@ -4,6 +4,8 @@ import { workflowResult } from '../publication/workflow-admission.js';
 import { stalledSignal } from './stalled.js';
 import * as commandStorage from '../cli/command-storage.js';
 import { unmanagedIssueText } from '../cli/markdown-source.js';
+import { defaultPolicy, taskLabelEqual } from '../config/policy.js';
+import { intakeStatus } from './intake-approval.js';
 import { taskHeadings } from '../config/task-headings.js';
 import { taskFieldsDriver, type TaskFieldsDriver, type TaskFieldsIssue } from '../task-fields/driver.js';
 import { resolvedDecision, decisionsFor } from '../publication/decisions.js';
@@ -64,7 +66,7 @@ export function projectTaskStatus(input: Parameters<typeof readinessForIssue>[0]
   const config = readinessForIssue(input, number);
   const observation = observeTask(config, number, attachments);
   supersedePublications(config, observation.metadata, undefined, observation.issue.body ?? '');
-  const native = taskFieldsDriver(config).readIssue(config.repository, number);
+  const native = taskFieldsDriver(config).readIssue(config.repository, number, { explainAdmission: true });
   return { native: { parent: native.parent, type: native.issueType, priority: taskFieldsDriver(config).priority(native), blocking: native.blocking.nodes, subIssues: native.subIssues.nodes }, ...(attachments ? { images: observation.images } : {}), ...projectTaskFacts(config, observation, taskFieldsDriver(config).dependencies(native), now,
     number => statusPullSchema.parse(github(`repos/${config.repository}/pulls/${number}`)), native.issueType) };
 }
@@ -81,7 +83,7 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
   const { publication, screen } = publicationScreen(metadata, parent);
   const execution = currentTaskExecution(metadata);
   const advisory = taskAdvisory(config, metadata, observation, dependencies, now, execution);
-  const diagnostic = issueDiagnostic(config, observation, parent, advisory, nativeType);
+  const diagnostic = issueDiagnostic(config, observation, parent, advisory, dependencies, nativeType);
 
   return { ...screen, ...diagnostic, ...(pull ? { candidate: pull.head.sha, candidatePr: publicationPr } : {}), dependencies, execution, advisory, stalled: observation.issue.state === 'open' ? stalledSignal(metadata, config.stalled, now) : null,
     commands: (metadata?.requests ?? []).flatMap(receipt => {
@@ -94,13 +96,25 @@ export function projectTaskFacts(config: ReturnType<typeof readinessForIssue>, o
     criteria: config.outcomes.map(({ id, meaning, source, requiredForDelivery }) => ({ id, meaning, source, requiredForDelivery, ...(config.workflow && source === 'result' ? { verdict: workflowResult(config, currentMetadata, id, pull?.head.sha ?? '', pull?.base?.sha)?.verdict ?? 'unknown' } : {}) })) };
 }
 
-function issueDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>, nativeType?: TaskFieldsIssue['issueType']) {
-  if (parent.nativeState !== 'open') return;
-  if (unknownOwnership(parent.labels, config.issueStateLabels?.['in-progress'].name, observation.metadata?.assignment?.active)) {
-    return ownershipBlock(advisory, observation.issue.html_url);
+function issueDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, nativeType?: TaskFieldsIssue['issueType']) {
+  if (parent.nativeState !== 'open') return { admissionBlockers: [] as AdmissionBlocker[] };
+  if (observation.metadata?.assignment?.active) {
+    const refusal = admissionRefusal(parent.labels, config.policy);
+    if (refusal) advisory.admission = { state: 'no', reason: 'state_label_blocks_assignment', references: [observation.issue.html_url], next: refusal };
+    return { admissionBlockers: [] as AdmissionBlocker[] };
   }
-  const diagnostic = taskDiagnostic(config, observation, parent, advisory, nativeType);
-  if (diagnostic) return { reason: diagnostic, next: diagnostic };
+  const blockers = taskDiagnostics(config, observation, parent, dependencies, nativeType);
+  const ownership = unknownOwnership(parent.labels, config.issueStateLabels?.['in-progress'].name, observation.metadata?.assignment?.active);
+  if (ownership) {
+    blockers.unshift({ reason: 'ownership_unavailable', actor: 'Supervisor', next: ownershipDiagnosis, state: 'unknown' });
+    return { ...ownershipBlock(advisory, observation.issue.html_url), admissionBlockers: blockers };
+  }
+  const first = blockers[0];
+  if (first) {
+    advisory.admission = { state: first.state, reason: first.reason, references: [observation.issue.html_url], next: first.next };
+    return { reason: first.next, next: first.next, admissionBlockers: blockers };
+  }
+  return { admissionBlockers: blockers };
 }
 
 function ownershipBlock(advisory: ReturnType<typeof taskAdvisory>, issue: string) {
@@ -182,28 +196,75 @@ function taskAdvisory(config: StatusConfig, metadata: TaskMetadata, observation:
   return advisory;
 }
 
-function taskDiagnostic(config: StatusConfig, observation: TaskObservation, parent: TaskParent, advisory: ReturnType<typeof taskAdvisory>, nativeType?: TaskFieldsIssue['issueType']) {
-  let diagnostic: string | null = null;
-  // Existing canonical assignments retain their historical requirements contract.
-  if (!observation.records.some(item => item.record.kind === 'assignment')) {
-    try {
-      const source = unmanagedIssueText(observation.issue.body ?? '').trim();
-      const locale = taskHeadings(config);
-      taskTemplate.taskText(source.trim(), locale, undefined, source.trim().split('\n').at(-1)!.includes('make quick') ? 'quick' : 'full');
-    } catch (error) {
-      diagnostic = `not a factory task: ${(error as Error).message}; coordinator: task-edit to the template or relabel`;
-    }
-  }
-  if (nativeType === null) diagnostic = 'not a factory task: native issue type missing; coordinator: task-edit --type';
-  const refusal = admissionRefusal(parent.labels, config.policy);
-  if (diagnostic) advisory.admission = { state: 'no', reason: 'invalid_factory_task', references: [observation.issue.html_url], next: diagnostic };
-  else if (refusal) {
-    if (refusal.startsWith('backlog')) diagnostic = 'backlog — supervisor moves to ready with task-edit --state auto';
-    else diagnostic = refusal.startsWith('ready') ? 'triage: label ready or backlog; coordinator verifies admission' : refusal;
-    advisory.admission = { state: 'no', reason: 'state_label_blocks_assignment', references: [observation.issue.html_url], next: diagnostic };
-  }
+type AdmissionBlocker = { reason: string; actor: string; next: string; state: 'no' | 'unknown' };
 
-  return diagnostic;
+function taskDiagnostics(config: StatusConfig, observation: TaskObservation, parent: TaskParent, dependencies: ReturnType<TaskFieldsDriver['dependencies']>, nativeType?: TaskFieldsIssue['issueType']) {
+  const blockers: AdmissionBlocker[] = [];
+  const policy = config.policy ?? defaultPolicy;
+  const body = observation.issue.body ?? '';
+  const ready = parent.labels.some(name => taskLabelEqual(name, policy.taskReadyLabel));
+  explainTaskTemplate(blockers, config, body);
+  explainTaskType(blockers, config, parent.labels, nativeType);
+  const stateBlocked = explainTaskState(blockers, config, policy, parent.labels, ready);
+  if (!dependencies.complete) blockers.push({ reason: 'dependency_inventory_unknown', actor: 'Coordinator', next: 'Retry dependency observation.', state: 'unknown' });
+  for (const item of dependencies.items.filter(item => !item.satisfied)) {
+    blockers.push({ reason: 'dependency_unresolved', actor: 'Coordinator', next: `Verify closure of #${item.number} (observed ${item.state}).`, state: 'no' });
+  }
+  if (ready && config.trustedApprovers) explainApproval(blockers, config, { number: observation.issue.number, body }, policy.taskReadyLabel, stateBlocked);
+  return blockers;
+}
+
+function explainTaskTemplate(blockers: AdmissionBlocker[], config: StatusConfig, body: string) {
+  try {
+    const source = unmanagedIssueText(body).trim();
+    taskTemplate.taskText(source, taskHeadings(config), undefined, source.split('\n').at(-1)!.includes('make quick') ? 'quick' : 'full');
+  } catch (error) {
+    blockers.push({ reason: 'invalid_factory_task', actor: 'Task editor', next: `not a factory task: ${(error as Error).message}; repair the task template`, state: 'no' });
+  }
+}
+
+function explainTaskType(blockers: AdmissionBlocker[], config: StatusConfig, labels: string[], nativeType?: TaskFieldsIssue['issueType']) {
+  if (nativeType !== null) return;
+  const tasks = config.tasks ?? config.installation?.tasks;
+  const types = tasks?.types ?? ['Task', 'Feature', 'Bug', 'Epic'];
+  const typeLabels = labels.filter(name => name.startsWith('type:'));
+  const allowed = types.map(type => `type:${type}`).join(', ');
+  const found = typeLabels.length ? `Found ${typeLabels.join(', ')}.` : 'Task type label is missing.';
+  const next = tasks?.driver === 'labels' ? `${found} Set exactly one configured type label: ${allowed}.` : 'not a factory task: native issue type missing; set a configured GitHub issue type.';
+  blockers.push({ reason: 'invalid_factory_task', actor: 'Task editor', next, state: 'no' });
+}
+
+function explainTaskState(blockers: AdmissionBlocker[], config: StatusConfig, policy: typeof defaultPolicy, labels: string[], ready: boolean) {
+  if (!admissionRefusal(labels, policy)) return false;
+  const blockingLabels = [policy.taskBacklogLabel, policy.taskWaitingLabel].filter(label => labels.some(name => taskLabelEqual(name, label)));
+  const labelsToRemove = blockingLabels.join(' and ');
+  let trustedAction = blockingLabels.length ? `replaces ${labelsToRemove} with ${policy.taskReadyLabel}` : `adds ${policy.taskReadyLabel}`;
+  if (ready) trustedAction = `removes ${labelsToRemove} and the existing ${policy.taskReadyLabel}, then adds ${policy.taskReadyLabel} again to record fresh approval`;
+  const action = config.trustedApprovers
+    ? `After final edits and dependency closure, a trusted approver ${trustedAction} on GitHub (auto can leave the task untriaged).`
+    : 'After dependency closure, use task-edit --state auto with an authorized task editor.';
+  const facts = [...blockingLabels.map(label => `${label} blocks assignment`), `${policy.taskReadyLabel} is ${ready ? 'present alongside a blocking label' : 'absent'}`];
+  blockers.push({ reason: 'state_label_blocks_assignment', actor: config.trustedApprovers ? 'Trusted approver' : 'Task editor', next: `${facts.join('. ')}. ${action}`, state: 'no' });
+  return true;
+}
+
+function explainApproval(blockers: AdmissionBlocker[], config: StatusConfig, issue: { number: number; body: string }, label: string, stateBlocked: boolean) {
+  const retry = `Retry observation of ${label} approval history.`;
+  try {
+    const approval = intakeStatus(config, issue, label, true);
+    if (!approval.reason) return;
+    if (!approval.requirements) {
+      blockers.push({ reason: 'ready_approval_required', actor: 'Task editor', next: `${approval.reason} Repair the issue requirements before seeking READY approval.`, state: 'no' });
+      return;
+    }
+    const reapply = `A trusted approver (${config.trustedApprovers!.join(', ')}) removes and reapplies ${label} on GitHub after final edits.`;
+    const reason = stateBlocked && approval.provenance === 'trusted' ? `The trusted application of ${label} is stale.` : approval.reason;
+    const next = stateBlocked && approval.authorId ? reason : `${reason} ${approval.authorId ? reapply : retry}`;
+    blockers.push({ reason: 'ready_approval_required', actor: approval.authorId ? 'Trusted approver' : 'Coordinator',
+      next, state: approval.authorId ? 'no' : 'unknown' });
+  } catch {
+    blockers.push({ reason: 'ready_approval_required', actor: 'Coordinator', next: retry, state: 'unknown' });
+  }
 }
 
 function canonicalTaskState(metadata: TaskMetadata) {

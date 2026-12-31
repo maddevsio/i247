@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { githubPage } from '../../src/github/graphql-pagination.js';
+import { requireNativeDependencies } from '../../src/native/admission.js';
 import { projectBoard } from '../../src/board/board.js';
 import { graphqlIssue, completePage } from '../fixtures/board-graphql-fixture.js';
 import { nativeTaskFixture, nativePage } from '../fixtures/native-fixture.js';
@@ -65,4 +66,23 @@ it('reports a missing native type as an admission refusal even when the body and
   const board = projectBoard(boardState.config, 'example');
   expect(board.tasks[0].next.action).toContain('native issue type missing');
   expect(board.actionable).toEqual([]);
+});
+
+it('retains known blockers and refuses admission when a dependency page is unavailable', () => {
+  boardState.issues = [issue(1), issue(2)];
+  const task = native(1);
+  task.blockedBy.nodes = [native(2)];
+  task.blockedBy.pageInfo = { hasNextPage: true, endCursor: 'unavailable' };
+  const read = vi.mocked(execFileSync).getMockImplementation()!;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    const request = readGithubInput(options, githubGraphqlInputSchema);
+    if (request.variables.cursor === 'unavailable') throw new Error('Dependency page unavailable');
+    return read(command, args, options);
+  });
+  const row = projectBoard(boardState.config, 'example').tasks.find(candidate => candidate.issue === 1)!;
+  expect(row.dependencies.complete).toBe(false);
+  expect(() => requireNativeDependencies(task)).toThrow('Native dependencies are incomplete');
+  expect(row.facts.admissionBlockers.map(blocker => blocker.reason)).toEqual(['dependency_inventory_unknown', 'dependency_unresolved']);
+  expect(row.facts.advisory.admission.state).toBe('unknown');
+  expect(row.actionable).toBe(false);
 });

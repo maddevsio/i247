@@ -53,7 +53,7 @@ export function intakeStatus(policy: IntakePolicy, issue: IntakeIssue, readyLabe
   } catch {
     // Incomplete requirements cannot produce an assignment snapshot.
   }
-  const event = hasReady && policy.trustedApprovers ? latestReady(policy, issue, readyLabel) : null;
+  const event = hasReady && scope && policy.trustedApprovers ? latestReady(policy, issue, readyLabel) : null;
   const trusted = Boolean(event && policy.trustedApprovers?.some(login => login.toLowerCase() === event.login.toLowerCase()));
   const knownProvenance = trusted ? 'trusted' : 'external';
   const provenance = event ? knownProvenance : 'unknown';

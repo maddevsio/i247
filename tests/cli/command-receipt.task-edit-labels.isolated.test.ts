@@ -4,6 +4,7 @@ import * as files from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import * as commandLifecycle from '../../src/cli/command-receipt.js';
 import * as githubGraphql from '../../src/github/graphql.js';
+import { boardGraphql } from '../fixtures/board-graphql-fixture.js';
 import { githubBodySchema } from '../fixtures/input/github-request.js';
 
 
@@ -147,21 +148,18 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
   const task = s.f.issues.get(8)!;
   const graphql = githubGraphql.githubGraphqlRequest;
   vi.spyOn(githubGraphql, 'githubGraphqlRequest').mockImplementation((query, ...args) => {
+    if (query.includes('pullRequests(first:100')) return boardGraphql([{ ...task, native: s.f.native.issues.get(8) }], [], query);
     if (!query.includes('lastEditedAt')) return graphql(query, ...args);
-    return { repository: { issue: { body: task.body, state: 'OPEN', lastEditedAt: time, timelineItems: {
-      pageInfo: { hasPreviousPage: false, startCursor: null },
-      nodes: [{ __typename: 'LabeledEvent', createdAt: labelTime, label: { name: 'ready' }, actor: { login: 'maintainer' } }],
-    } } } };
+    return readyHistory(task.body, time, labelTime);
   });
   const assign = () => s.run(['--target-role', 'implementer', '--target-session', 'worker', '--format', 'json'],
     ['task-assign', '--config', s.path, '--role', 'coordinator', '--session', 'root', '--issue', '8']);
 
-  const backlogArgs = s.args.map((arg, index) => index === s.args.indexOf('--state') + 1 ? 'backlog' : arg);
-  await s.run(['--dry-run', '--format', 'json'], backlogArgs);
-  expect(JSON.parse(s.output.at(-1)!)).toMatchObject({ labels: ['backlog'], state: { to: 'backlog' } });
-  task.labels = [{ name: 'backlog' }];
+  labelTime = '2026-12-07T10:01:59Z';
+  await verifyBacklogWarning(s, task);
+  labelTime = time;
   const supervisorArgs = s.args.toSpliced(s.args.indexOf('--role') + 1, 1, 'supervisor');
-  const handoff = `With ordinary gh authentication as a trusted GitHub maintainer, the coordinator runs i247 task-ready --config '${s.path}' --role coordinator --session '<bound-coordinator-session>' --issue 8`;
+  const handoff = 'Ask a trusted maintainer to reapply ready after the latest issue edit.';
   await s.run(['--dry-run'], supervisorArgs);
   expect(s.output.at(-1)).toContain(`\nnext: ${handoff}\n`);
   expect(task.labels).toEqual([{ name: 'backlog' }]);
@@ -170,11 +168,14 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
     labels: [], state: { from: 'backlog', to: 'untriaged' }, next: handoff,
   });
   expect(task.labels).toEqual([]);
+  await verifyUntriagedGuidance(s);
   expect(() => assign()).toThrow(/ready/i);
   await s.run(['--format', 'json']);
   expect(task.labels).toEqual([]);
   task.labels = [{ name: 'ready' }];
   expect(() => assign()).toThrow('after the latest issue edit');
+  await verifyConflictingReady(s, task);
+  expect(() => assign()).toThrow(/ready/i);
   await s.run(['--format', 'json']);
   expect(task.labels).toEqual([]);
 
@@ -198,10 +199,74 @@ it('keeps an edit in the same second as trusted READY out of assignment', async 
   await assign();
 });
 
+async function verifyConflictingReady(s: ReturnType<typeof editing>, task: { labels: { name: string }[] }) {
+  task.labels.push({ name: 'backlog' });
+  const recovery = 'removes backlog and the existing ready, then adds ready again to record fresh approval';
+  for (const args of [['task-status', '--issue', '8'], ['board']]) {
+    await s.run([], [...args, '--config', s.path]);
+    const output = s.output.at(-1)!;
+    expect(output).toContain(recovery);
+    expect(output).toContain('trusted application of ready is stale');
+    expect(output).not.toContain('replaces backlog with ready');
+    expect(output).not.toContain('Ask a trusted maintainer to reapply');
+    await s.run(['--format', 'json'], [...args, '--config', s.path]);
+    const json = s.output.at(-1)!;
+    expect(JSON.parse(json) as unknown).toBeDefined();
+    expect(json).toContain(recovery);
+    expect(json).toContain('trusted application of ready is stale');
+    expect(json).not.toContain('replaces backlog with ready');
+  }
+  task.labels = [];
+}
+
+async function verifyUntriagedGuidance(s: ReturnType<typeof editing>) {
+  const guidance = 'a trusted approver adds ready on GitHub';
+  await s.run([], ['task-status', '--config', s.path, '--issue', '8']);
+  expect(s.output.at(-1)).toContain(guidance);
+  await s.run([], ['board', '--config', s.path]);
+  expect(s.output.at(-1)).toContain(guidance);
+}
+
+async function verifyBacklogWarning(s: ReturnType<typeof editing>, task: { labels: { name: string }[] }) {
+  const args = s.args.toSpliced(s.args.indexOf('--state') + 1, 1, 'backlog');
+  await s.run(['--dry-run', '--format', 'json'], args);
+  const preview = JSON.parse(s.output.at(-1)!) as { warning: string };
+  expect(preview).toMatchObject({ labels: ['backlog'], state: { to: 'backlog' } });
+  expect(preview.warning).toContain('Verified READY approval will be lost.');
+  expect(task.labels).toEqual([{ name: 'ready' }]);
+  await s.run(['--format', 'json'], args);
+  expect(JSON.parse(s.output.at(-1)!)).toHaveProperty('warning', preview.warning);
+  expect(task.labels).toEqual([{ name: 'backlog' }]);
+}
+
 function clearAssignment(s: ReturnType<typeof editing>) {
   const state = s.f.state();
   state.assignment = null;
   state.binding = null;
   state.progress = null;
   s.f.setState(state);
+}
+
+it.each(['stale', 'unavailable'])('warns when backlog removes READY with %s approval evidence', async history => {
+  const s = editing();
+  s.f.config.githubReadiness!.trustedApprovers = ['maintainer'];
+  files.writeFileSync(s.path, JSON.stringify(s.f.config));
+  const task = s.f.issues.get(8)!;
+  const time = '2026-12-07T09:59:58Z';
+  const graphql = githubGraphql.githubGraphqlRequest;
+  vi.spyOn(githubGraphql, 'githubGraphqlRequest').mockImplementation((query, ...args) => {
+    if (!query.includes('lastEditedAt')) return graphql(query, ...args);
+    if (history === 'unavailable') throw new Error('Timeline unavailable');
+    return readyHistory(task.body, time, time);
+  });
+  await s.run(['--state', 'backlog', '--dry-run']);
+  expect(s.output.at(-1)).toContain('READY approval was not verified.');
+  expect(task.labels).toEqual([{ name: 'ready' }]);
+});
+
+function readyHistory(body: string, lastEditedAt: string, createdAt: string) {
+  return { repository: { issue: { body, state: 'OPEN', lastEditedAt, timelineItems: {
+    pageInfo: { hasPreviousPage: false, startCursor: null },
+    nodes: [{ __typename: 'LabeledEvent', createdAt, label: { name: 'ready' }, actor: { login: 'maintainer' } }],
+  } } } };
 }

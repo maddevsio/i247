@@ -179,14 +179,15 @@ function completeEdit(edit: ReturnType<typeof prepareEdit>) {
 
 function editWithinWriter(context: ReturnType<typeof editInputs>, write: (text: string) => void) {
   let edit = observeEdit(context);
+  const warning = editStates.backlogWarning(edit.project, edit.original, edit.requestedState);
   if (!context.values['dry-run']) edit = completeEdit(prepareEdit(edit));
   const { state, body, labels, values, number } = edit;
   const result = editStates.editStateResult(edit.previousState, labels, edit.project.policy, edit.approvalGuidance);
   const configFlag = configCommandFlag(String(values.config));
   const next = state?.assignment
     ? `Owner must run i247 task-reconcile${configFlag} --role <owner-role> --session <assigned-thread> --issue ${number}`
-    : editStates.editAdmissionNext(result, configFlag, number);
-  write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, native: nativeTasks.taskNativeKey(edit.intent), changes: edit.nativeChanges, state: result, next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\nstate: ${result.from} -> ${result.to}: ${result.reason}\n${body}\nnext: ${next}\n`);
+    : editStates.editAdmissionNext(result, number);
+  write(values.format === 'json' ? `${JSON.stringify({ issue: number, body, labels, native: nativeTasks.taskNativeKey(edit.intent), changes: edit.nativeChanges, state: result, ...(warning ? { warning } : {}), next, dryRun: Boolean(values['dry-run']) })}\n` : `task-edit ${values['dry-run'] ? 'validated (dry run)' : 'updated'} #${number}\nstate: ${result.from} -> ${result.to}: ${result.reason}\n${warning ? `warning: ${warning}\n` : ''}${body}\nnext: ${next}\n`);
 }
 
 const issueSelectorSchema = z.coerce.number().int().positive();

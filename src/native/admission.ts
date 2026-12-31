@@ -9,6 +9,7 @@ export function requireNativeDependencies(issue: NativeIssue) {
   if (issue.state === 'CLOSED') throw new VerbRefusal('Only open native tasks may be admitted');
   requireNativeIssueType(issue);
   const dependencies = nativeDependencies(issue);
+  if (!dependencies.complete) throw new VerbRefusal('Native dependencies are incomplete; re-observe');
   const open = dependencies.items.filter(item => !item.satisfied);
   if (open.length) throw new VerbRefusal(`Open native dependencies: ${open.map(item => item.reference).join(', ')}`);
   return dependencies;

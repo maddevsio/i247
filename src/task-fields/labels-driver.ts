@@ -23,7 +23,7 @@ export function labelsDriver(base: TaskFieldsDriver, selection: TaskFieldsSelect
     return found;
   };
   const storage = 'state' in selection ? { ...selection.githubReadiness, installation: selection } : selection;
-  const readIssue: TaskFieldsDriver['readIssue'] = (repository, issue) => labelsReadIssue(repository, issue, storage);
+  const readIssue: TaskFieldsDriver['readIssue'] = (repository, issue, options) => labelsReadIssue(repository, issue, storage, options?.explainAdmission);
   const resolve: TaskFieldsDriver['resolveReference'] = reference => resolveNativeReference(reference, readIssue);
   const blocker = <Issue extends { number: number }>(values: FactoryConfig['priorities'], option: string | null, issues: Issue[], openPriority: (issue: Issue) => string | null) => {
     if (policy(values, option)?.blocksOtherDeliveries) return null;

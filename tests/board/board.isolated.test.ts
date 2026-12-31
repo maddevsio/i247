@@ -25,7 +25,7 @@ it('aggregates the complete workflow with one read per collection and unique CI 
   const board = projectBoard(boardState.config, 'example', Date.parse(bodyTime));
   board.tasks.sort((a, b) => a.issue - b.issue);
   expect(board.tasks.map(t => t.next.action)).toEqual(['Verify admission and assign implementer', 'Implement candidate', 'Publish task-impl (CI green)',
-    'Obtain independent review (reviewer)', 'Obtain independent acceptance (acceptor)', 'Run guarded deliver', 'Wait for dependencies; inspect task-status', 'Verify admission and assign implementer']);
+    'Obtain independent review (reviewer)', 'Obtain independent acceptance (acceptor)', 'Run guarded deliver', 'Verify closure of #8 (observed open).', 'Verify admission and assign implementer']);
   expect(board.tasks[6].dependencies.items[0].satisfied).toBe(false);
   expect(board.tasks[5].readiness?.blockers).toContainEqual(expect.objectContaining({ criterion: 'Base ancestry unknown' }));
   expect(boardState.calls).toHaveLength(3);
@@ -158,14 +158,17 @@ it('keeps retained head green available for decisions and leaves fresh CI to gua
   expect(ci.ciSnapshot).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ sha: asymmetric.any(String), pr: asymmetric.any(String) }));
 });
 
-it('gives an adoption command for an existing issue with no native type or metadata', () => {
+it('explains template adoption and missing native type for an existing issue', () => {
   boardState.config.workflow = deliveryWorkflowFixture();
   boardState.issues = [issue(50, null, null)];
   native(50).issueType = null;
   const task = projectBoard(boardState.config, 'example').tasks[0];
-  expect(task.next.actor).toBe('coordinator');
-  expect(task.next.action).toContain('i247 task-edit');
-  expect(task.next.action).toContain('--issue 50 --type <native-type> --priority <configured-priority> --state auto');
+  expect(task.next.actor).toBe('Task editor');
+  expect(task.next.action).toContain('repair the task template');
+  expect(task.facts.admissionBlockers.map(blocker => blocker.next)).toEqual([
+    expect.stringContaining('repair the task template'),
+    expect.stringContaining('set a configured GitHub issue type'),
+  ]);
   expect(task.actionable).toBe(false);
 });
 
