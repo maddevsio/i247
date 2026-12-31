@@ -57,7 +57,8 @@ it('assigns scoped work using separate stores on one personal labels repository'
   expect(projectBoard(alpha, alpha.id).tasks.map(task => task.issue)).toEqual([11]);
   expect(projectBoard(beta, beta.id).tasks.map(task => task.issue)).toEqual([12]);
   verifyOrphanedMarker(f, alpha, () => assign(alpha, first.number));
-  expect(projectTaskStatus({ ...alpha.githubReadiness!, installation: alpha, policy: alpha.policy }, first.number)).toBeDefined();
+  const settings = { ...alpha.githubReadiness!, installation: alpha, policy: alpha.policy, tasks: alpha.tasks, priorities: alpha.priorities };
+  expect(projectTaskStatus(settings, first.number)).toMatchObject({ nativeState: 'open' });
   transport.dropActive = true;
   expect(() => assign(alpha, first.number)).toThrow('routing marker update unverified');
   const retained = f.read(first.html_url, first.body)?.assignment?.id;

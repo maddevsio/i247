@@ -1,5 +1,6 @@
 import { readTrackedConfig } from '../../src/config/tracked-config.js';
 import { refreshOtherPrStateLabels } from '../../src/pr/base-labels.js';
+import { writePrStateLabel } from '../../src/pr/state-label.js';
 import { readinessForIssue } from '../../src/pr/observation.js';
 import { githubLabelsInputSchema, readGithubInput } from '../fixtures/input/github-request.js';
 import { refreshPullList, seedScopedPrAssociation } from '../fixtures/delivery/scoped-pr-association.js';
@@ -37,6 +38,8 @@ it('guards explicit PR and CI dispatch selectors with live route and local curre
   seedScopedPrAssociation(f);
   expect(() => requireCooperativePr(config, 17, 8)).not.toThrow();
   verifyScopedRefresh(f);
+  const contract = readinessForIssue({ ...config.githubReadiness!, policy: config.policy }, 8);
+  expect(() => writePrStateLabel(contract, 17, { ...contract.stateLabels!['needs-update'], labels: [], drift: true })).toThrow('require the configured installation');
   issue.labels = [{ name: 'alpha:ready' }];
   expect(() => requireCooperativePr(config, 17, 8)).toThrow('missing its active routing marker');
   issue.labels.push({ name: 'alpha:i247-active' });

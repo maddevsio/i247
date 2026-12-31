@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { z } from 'zod';
 import { expect, it, vi } from 'vitest';
+import { resolveLabelConfiguration } from '../../src/config/cooperative-labels.js';
 import { configuredLabels } from '../../src/bootstrap/config-labels.js';
 import { parseConfig } from '../../src/config/config.js';
 import { cooperativeOwners, publishScopedAdmission, requireIssueOwnership, syncCooperativeMarkers } from '../../src/task/cooperative-ownership.js';
@@ -26,6 +27,9 @@ it('resolves two namespaces independently and retains omitted-prefix names', () 
   const previous = owner();
   const logical = previous.policy.taskReadyLabel;
   expect(alpha.policy.taskReadyLabel).toBe('Alpha:' + logical);
+  expect(resolveLabelConfiguration({ ...previous.policy, labelPrefix: 'Alpha:' }, undefined, previous.tasks, previous.priorities)).toMatchObject({
+    policy: { taskReadyLabel: 'Alpha:' + logical }, readiness: undefined,
+  });
   expect(beta.policy.taskReadyLabel).toBe('beta:' + logical);
   expect(configuredLabels(alpha).has('Alpha:i247-active')).toBe(true);
   expect(configuredLabels(beta).has('beta:i247-managed')).toBe(true);
