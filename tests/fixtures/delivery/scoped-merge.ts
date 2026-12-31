@@ -167,6 +167,14 @@ export async function verifyScopedReplay(c: ReturnType<typeof wireMergeCandidate
   expect(writes(deferred)).toEqual([expect.stringContaining(readyLabel)]);
   const completed = execute.mock.calls.length;
   expect(await invoke()).toMatchObject({ merged: true, closed: true, head: c.head });
+  const labels = issue.labels;
+  issue.labels = [{ name: 'alpha:ready' }, { name: 'customer' }];
+  expect(await invoke()).toMatchObject({ merged: true, closed: true, refreshError: { target: 'issue' } });
+  expect(issue.labels).toEqual([{ name: 'alpha:ready' }, { name: 'customer' }]);
+  issue.labels = labels;
+  c.f.setState({ ...state, deliveryVerification: undefined });
+  expect(await invoke()).toMatchObject({ merged: true, closed: true, verification: null });
+  c.f.setState(state);
   expect(writes(completed)).toEqual([]);
   await verifyReplayRefusals(c, invoke);
   expect(execute.mock.calls.slice(deferred).some(([, args]) => args?.some(arg => arg.includes('/actions/') || arg === 'workflow'))).toBe(false);

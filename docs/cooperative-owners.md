@@ -99,6 +99,12 @@ would otherwise displace queued work. Each delivery uses the live target.
 After Alpha moves the base from B0 to B1, Beta must obtain current evidence
 for its own candidate on B1 before merging.
 
+For a closed issue with a recorded delivery, repeat the same `deliver`
+command with the original owner, issue and PR to recover deferred cleanup.
+The command checks exclusive routing and the merged PR against the stored head.
+It leaves CI, the merge and the active marker alone. A reopened issue needs
+a new delivery candidate.
+
 For migration or rollback, drain active work and reconcile unfinished receipts
 first. Stop both installations, inventory their labels and preserve their
 stores. Apply the new routing labels explicitly, then start the intended
