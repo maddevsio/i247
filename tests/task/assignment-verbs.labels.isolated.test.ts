@@ -198,7 +198,7 @@ it('refuses a pull request passed as a scoped issue to the canonical publisher',
 function scopedIssueFixture() {
   const f = labelsFixture();
   const config = scopedOwner(f.config, 'alpha:');
-  return { f, config, issue: f.add(11, ['alpha:ready']) };
+  return { f, config, issue: f.add(11, ['alpha:ready', 'alpha:type:Task', 'alpha:priority:high']) };
 }
 
 it('refuses routing publication when local assignment facts disappear before synchronization', () => {
