@@ -87,7 +87,8 @@ it('edits scoped type, priority and admission while retaining user labels', () =
   f.labels.add('alpha:priority:low');
   f.labels.add('alpha:type:Bug');
   f.controls.before = (endpoint, method, input) => respondToScopedIssueLabels(f, endpoint, method, input);
-  expect(f.command('task-edit', { issue: '1', role: 'coordinator', session: 'director', state: 'backlog', priority: 'low', type: 'Bug' })).toMatchObject({ issue: 1 });
+  expect(f.command('task-edit', { issue: '1', role: 'coordinator', session: 'director', state: 'backlog', priority: 'low', type: 'Bug', text: f.source.replace('Labels task.', 'Updated scoped task.') })).toMatchObject({ issue: 1 });
+  expect(issue.body).toContain('Updated scoped task.');
   expect(issue.labels.map(label => label.name).sort()).toEqual(['alpha:backlog', 'alpha:i247-managed', 'alpha:priority:low', 'alpha:type:Bug', 'customer']);
   expect(f.calls.filter(call => call.endpoint.endsWith('/issues/1')).every(call => !Object.hasOwn(call.input, 'labels'))).toBe(true);
 });

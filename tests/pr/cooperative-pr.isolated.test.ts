@@ -27,6 +27,8 @@ it('guards explicit PR and CI dispatch selectors with live route and local curre
     if (scoped !== undefined) return scoped;
     return respond(command, args, options);
   });
+  Object.assign(f.pull, { body: null });
+  expect(() => requireCooperativePr(config, 17, 8)).toThrow('exactly one owning issue');
   f.pull.body = 'Closes #8\nCloses #11';
   expect(() => requireCooperativePr(config, 17, 8)).toThrow('exactly one owning issue');
   f.pull.body = 'Closes #8';
@@ -36,6 +38,12 @@ it('guards explicit PR and CI dispatch selectors with live route and local curre
   verifyScopedRefresh(f);
   issue.labels = [{ name: 'alpha:ready' }];
   expect(() => requireCooperativePr(config, 17, 8)).toThrow('missing its active routing marker');
+  issue.labels.push({ name: 'alpha:i247-active' });
+  const delivered = f.state();
+  delivered.delivery = { pr: 17, sha: candidateSha, at: delivered.updatedAt };
+  f.setState(delivered);
+  issue.labels = [{ name: 'alpha:i247-managed' }];
+  expect(() => requireCooperativePr(config, 17, 8)).not.toThrow();
   issue.labels.push({ name: 'alpha:i247-active' });
   f.clearFacts(8);
   expect(() => requireCooperativePr(config, 17, 8)).toThrow('requires active local assignment evidence');

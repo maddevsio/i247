@@ -1,4 +1,5 @@
 import { labelsFixture, observeIssueComments, respondToScopedIssueLabels } from '../fixtures/task-fields/labels-fixture.js';
+import { renderBoard } from '../../src/board/render-board.js';
 import { projectBoard } from '../../src/board/board.js';
 import { resolveLabelConfiguration } from "../../src/config/cooperative-labels.js";
 import type { FactoryConfig } from "../../src/config/config.js";
@@ -111,7 +112,9 @@ function verifyConflictedRelease(f: ReturnType<typeof labelsFixture>, alpha: Fac
   expect(release).toThrow('routing owners alpha:, beta:');
   expect(f.calls.slice(call).every(request => request.method === 'GET')).toBe(true);
   expect(f.read(issue.html_url, issue.body)).toEqual(before);
-  expect(projectBoard(alpha, alpha.id).routingConflicts).toEqual([{ issue: 11, owners: ['alpha:', 'beta:'] }]);
+  const board = projectBoard(alpha, alpha.id);
+  expect(board.routingConflicts).toEqual([{ issue: 11, owners: ['alpha:', 'beta:'] }]);
+  expect(renderBoard(board)).toContain('#11 conflicting routing owners: alpha:, beta:');
   expect(issue.labels.map(label => label.name)).toContain('alpha:i247-active');
 
   issue.labels = issue.labels.filter(label => label.name !== 'beta:ready');

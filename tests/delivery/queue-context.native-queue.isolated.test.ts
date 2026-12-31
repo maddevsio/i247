@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { queueContext, type QueueContext } from '../../src/delivery/queue-context.js';
 import { queueCandidates } from '../../src/delivery/queue-selection.js';
+import { resolveLabelConfiguration } from '../../src/config/cooperative-labels.js';
 import { actors } from '../fixtures/fixture.js';
 import { nativeFixture } from '../fixtures/native-fixture.js';
 
@@ -37,4 +38,24 @@ it('orders approved queue candidates by native priority and refuses missing nati
   expect(queueCandidates(context).candidates.map(item => item.issue)).toEqual([1, 2, 3]);
   context.native.delete(2);
   expect(() => queueCandidates(context)).toThrow('native issue inventory incomplete');
+});
+
+it('filters peer issues and excludes pull requests from cooperative discovery', () => {
+  const config = queueState.config;
+  config.policy = resolveLabelConfiguration({ ...config.policy, labelPrefix: 'alpha:' }, config.githubReadiness, config.tasks, config.priorities).policy;
+  add(1, ['alpha:ready']);
+  add(2, ['beta:ready']);
+  add(3, ['alpha:ready']);
+  Object.assign(queueState.issues.get(3)!, { pull_request: {} });
+  const read = vi.mocked(execFileSync).getMockImplementation()!;
+  const inspected: number[] = [];
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    const match = /\/issues\/(\d+)\/labels\?/.exec(String(args?.[1]));
+    if (!match) return read(command, args, options);
+    const number = Number(match[1]);
+    inspected.push(number);
+    return JSON.stringify(queueState.issues.get(number)!.labels);
+  });
+  expect(queueContext(config, 'example', actors.coordinator).issues.map(issue => issue.number)).toEqual([1]);
+  expect(inspected).toEqual([1, 2]);
 });

@@ -49,6 +49,7 @@ it('detects later-page peer routing and ignores unrelated or field labels', () =
   const read = vi.mocked(execFileSync).mockReset();
   read.mockImplementation((_program, args) => JSON.stringify(String(args![1]).endsWith('page=1') ? first : [{ name: beta.policy.taskReadyLabel.toUpperCase() }]));
   expect(cooperativeOwners(alpha.policy, [{ name: 'alpha:type:Bug' }, { name: 'alpha:customer' }])).toEqual([]);
+  expect(cooperativeOwners(owner().policy, [{ name: 'alpha:ready' }])).toEqual([]);
   expect(() => requireIssueOwnership(alpha.policy, repository, 11)).toThrow('alpha:, beta:');
   expect(() => requireIssueOwnership(beta.policy, repository, 11)).toThrow('alpha:, beta:');
   expectReadOnly(4);
@@ -79,6 +80,7 @@ it('retains routing through marker changes and rejects peer writes until explici
     }
     return JSON.stringify([...labels].map(name => ({ name })));
   });
+  syncCooperativeMarkers(alpha.policy, repository, 11, true);
   syncCooperativeMarkers(alpha.policy, repository, 11, true);
   expect(() => syncCooperativeMarkers(beta.policy, repository, 11, true)).toThrow('alpha:');
   expect(writes).toEqual(['alpha:i247-managed', 'alpha:i247-active']);
