@@ -1,3 +1,4 @@
+import { withIssueWriter } from './issue-writer.js';
 import { syncCooperativeMarkers } from '../task/cooperative-ownership.js';
 import { issueProtocolState } from './github-issue-records.js';
 import { commitShaSchema } from '../model/commit-sha.js';
@@ -84,8 +85,7 @@ export function finishMutation(settings: ReadinessConfig, endpoint: string, requ
     const state = issueProtocolState(settings, observed)!;
     const receipt = state.requests.find(r => r.id === requestId)!;
     if (receipt.mutation && ['assign', 'release'].includes(receipt.mutation.action)) {
-      syncAssignmentRoute(settings, state.assignment?.active === true);
-      syncIssueStateLabel(settings);
+      syncAssignmentRoute(settings, endpoint);
     }
   }
   if (!complete) return result;
@@ -93,10 +93,17 @@ export function finishMutation(settings: ReadinessConfig, endpoint: string, requ
   return { ...result, version };
 }
 
-function syncAssignmentRoute(settings: ReadinessConfig, active: boolean) {
-  if (!settings.policy?.labelPrefix) return;
+function syncAssignmentRoute(settings: ReadinessConfig, endpoint: string) {
+  const policy = settings.policy;
+  if (!policy?.labelPrefix) return syncIssueStateLabel(settings);
   try {
-    syncCooperativeMarkers(settings.policy, settings.repository, settings.issue, active);
+    withIssueWriter(settings.repository, settings.issue, () => {
+      const observed = issueResponse.parse(github(endpoint));
+      const latest = issueProtocolState(settings, observed);
+      if (!latest) throw new VerbRefusal('Cannot synchronize routing without local assignment evidence');
+      syncCooperativeMarkers(policy, settings.repository, settings.issue, latest.assignment?.active === true);
+      syncIssueStateLabel(settings);
+    });
   } catch (error) {
     throw new VerbRefusal('Publication pending: routing marker update unverified; retry the same operation', { cause: error });
   }
