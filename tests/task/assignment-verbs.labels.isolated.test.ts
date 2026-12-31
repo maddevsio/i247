@@ -160,9 +160,7 @@ it('refuses a cooperative board response without a label pagination identity', (
 });
 
 it('drops a board issue that acquires another owner during label pagination', () => {
-  const f = labelsFixture();
-  const config = scopedOwner(f.config, 'alpha:');
-  const issue = f.add(11, ['alpha:ready']);
+  const { f, config, issue } = scopedIssueFixture();
   let labelPages = 0;
   f.controls.before = (endpoint, _method, input) => {
     if (endpoint !== 'graphql') return;
@@ -184,9 +182,7 @@ it('drops a board issue that acquires another owner during label pagination', ()
 });
 
 it('refuses a pull request passed as a scoped issue to the canonical publisher', () => {
-  const f = labelsFixture();
-  const config = scopedOwner(f.config, 'alpha:');
-  const issue = f.add(11, ['alpha:ready']);
+  const { f, config, issue } = scopedIssueFixture();
   issue.pull_request = {};
   f.controls.before = (endpoint, method, input) => respondToScopedIssueLabels(f, endpoint, method, input);
   expect(() => updateGithubTask(config, { role: 'coordinator', sessionId: 'coordinator-labels' }, {
@@ -194,3 +190,9 @@ it('refuses a pull request passed as a scoped issue to the canonical publisher',
   })).toThrow('Scoped issue operations require a task issue');
   expect(f.calls.every(call => call.method === 'GET')).toBe(true);
 });
+
+function scopedIssueFixture() {
+  const f = labelsFixture();
+  const config = scopedOwner(f.config, 'alpha:');
+  return { f, config, issue: f.add(11, ['alpha:ready']) };
+}
