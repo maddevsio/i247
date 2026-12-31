@@ -47,8 +47,9 @@ export function replayCompletedDelivery(settings: ReadinessConfig, state: BodySt
   if (!pull.merged || pull.head.sha !== delivery.sha || !pull.mergeCommit || forge.issue().state !== 'closed') {
     throw new VerbRefusal('Completed delivery no longer matches the closed issue and merged PR head');
   }
-  const verification = state.deliveryVerification ?? null;
-  if (verification && verification.mergeCommit !== pull.mergeCommit) throw new VerbRefusal('Completed delivery merge commit changed');
+  const retained = state.deliveryVerification;
+  if (retained && retained.mergeCommit !== pull.mergeCommit) throw new VerbRefusal('Completed delivery merge commit changed');
+  const verification = retained && retained.status !== 'pending' ? { ...retained, status: retained.status } : null;
   verifyBodyWriter(settings);
   publishDeliveryOutcome(settings, state, delivery.pr, delivery.sha, pull.mergeCommit);
   return finishDelivery(settings, delivery.pr, pull, verification, forge, true);

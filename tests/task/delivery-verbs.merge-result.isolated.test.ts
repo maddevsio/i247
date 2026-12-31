@@ -1,5 +1,5 @@
 import { fixtureFile, expectCoordinatorDelivery, assign, data, decide, mergeCalls, review, run, useDocumentedConfig, verbState } from '../fixtures/task-verb-fixture.js';
-import { completePeerDelivery, scopeDeliveryFixture } from '../fixtures/delivery/scoped-merge.js';
+import { completePeerDelivery, scopeDeliveryFixture, verifyReplayRefusals } from '../fixtures/delivery/scoped-merge.js';
 import { restoreLogicalLabels } from '../../src/config/cooperative-labels.js';
 import { githubRequest } from '../../src/github/request.js';
 import { runTaskVerb } from '../../src/task/verbs.js';
@@ -259,6 +259,8 @@ async function verifyScopedReplay(c: ReturnType<typeof candidate>) {
   expect(writes(deferred)).toEqual([expect.stringContaining(readyLabel)]);
   const completed = execute.mock.calls.length;
   expect(await invoke()).toMatchObject({ merged: true, closed: true, head: c.head });
+  expect(writes(completed)).toEqual([]);
+  await verifyReplayRefusals(c, invoke);
   expect(writes(completed)).toEqual([]);
   expect(c.f.state()).toEqual(state);
   expect(issue.labels).toEqual([{ name: 'alpha:i247-managed' }, { name: 'customer' }]);

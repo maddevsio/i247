@@ -121,3 +121,28 @@ function mutationTargets(calls: MockedFunction<typeof execFileSync>['mock']['cal
     return [args[0] === 'api' ? args[1] : args.slice(1, 3).join(' ')];
   });
 }
+
+export async function verifyReplayRefusals(c: ReturnType<typeof wireMergeCandidate>, invoke: () => Promise<unknown>) {
+  const { f } = c;
+  const issue = f.issues.get(8)!;
+  const labels = issue.labels;
+  const state = f.state();
+  issue.labels = [...labels, { name: 'beta:ready' }];
+  await expect(invoke()).rejects.toThrow('routing owners alpha:, beta:');
+  issue.labels = labels;
+  issue.state = 'open';
+  await expect(invoke()).rejects.toThrow('missing its active routing marker');
+  issue.state = 'closed';
+  f.setState({ ...state, delivery: undefined });
+  await expect(invoke()).rejects.toThrow('missing its active routing marker');
+  f.setState(state);
+  const pull = { ...f.pull, head: { ...f.pull.head } };
+  for (const mismatch of [{ merged: false }, { head: { ...pull.head, sha: 'f'.repeat(40) } }, { merge_commit_sha: null }]) {
+    Object.assign(f.pull, mismatch);
+    await expect(invoke()).rejects.toThrow('no longer matches the closed issue and merged PR head');
+    Object.assign(f.pull, pull);
+  }
+  f.pull.merge_commit_sha = 'f'.repeat(40);
+  await expect(invoke()).rejects.toThrow('merge commit changed');
+  Object.assign(f.pull, pull);
+}

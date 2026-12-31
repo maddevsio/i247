@@ -1,5 +1,6 @@
 import { requireCooperativePr } from '../pr/cooperative-pr.js';
 import { requireActiveRoute, requireIssueOwnership } from './cooperative-ownership.js';
+import type { BodyState } from '../publication/github-body.js';
 import { issueProtocolState } from '../publication/github-issue-records.js';
 import { selectedConfigSource } from '../config/source.js';
 import { readWorkflow } from '../config/workflow.js';
@@ -54,12 +55,21 @@ export function observeVerb(config: FactoryConfig, actor: Actor, input: ActiveVe
     if (refusal) throw new VerbRefusal(refusal);
   }
   const state = issueProtocolState(settings, issue);
-  const completedDelivery = Boolean(ownedLabels && input.command === 'deliver' && nativeState === 'closed' && state?.delivery?.pr === input.pr);
+  const completedDelivery = Boolean(ownedLabels) && closedDelivery(input, nativeState, state);
   if (!completedDelivery && state?.assignment?.active && !['task-assign', 'task-release'].includes(input.command)) requireActiveRoute(config.policy, ownedLabels, input.issue);
   if ('pr' in input) requireCooperativePr(config, input.pr, input.issue);
   const candidateFacts = decision && 'pr' in input ? githubObservation.observePr(settings, input.pr, issue) : undefined;
-  if (!completedDelivery) publicationState.supersedePublications(settings, state, candidateFacts ? number => number === candidateFacts.pull.number ? candidateFacts.pull : githubObservation.observePull(settings, number) : undefined, issue.body);
+  if (!completedDelivery) reconcileVerbPublications(settings, state, issue.body, candidateFacts);
   return { config, actor, input, decision, coordinator, settings, policies, purpose, policy, endpoint, labels, nativeState, issue, state, candidateFacts, completedDelivery };
+}
+
+function closedDelivery(input: ActiveVerbInput, nativeState: string, state: BodyState | null) {
+  return input.command === 'deliver' && nativeState === 'closed' && state?.delivery?.pr === input.pr;
+}
+
+function reconcileVerbPublications(settings: githubObservation.ReadinessConfig, state: BodyState | null, body: string, facts?: githubObservation.PrObservation) {
+  const candidate = facts ? (number: number) => number === facts.pull.number ? facts.pull : githubObservation.observePull(settings, number) : undefined;
+  publicationState.supersedePublications(settings, state, candidate, body);
 }
 
 function observeVerbIssue(config: FactoryConfig, repository: string, number: number, endpoint: string) {
