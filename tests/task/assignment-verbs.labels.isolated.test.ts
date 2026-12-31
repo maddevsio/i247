@@ -70,6 +70,10 @@ it('assigns scoped work using separate stores on one personal labels repository'
   expect(assign(structuredClone(alpha), first.number).result).toMatchObject({ status: 'recorded' });
   expect(f.read(first.html_url, first.body)?.assignment?.id).toBe(retained);
   expect(f.read(first.html_url, first.body)?.assignment?.active).toBe(true);
+  expect(assign(alpha, first.number).result).toMatchObject({ status: 'already assigned' });
+  first.labels = first.labels.filter(label => label.name !== 'alpha:i247-active');
+  expect(assign(alpha, first.number).result).toMatchObject({ status: 'recorded' });
+  expect(f.read(first.html_url, first.body)?.assignment?.id).toBe(retained);
   expect(betaStore.read(first.html_url, first.body)).toBeNull();
   expect(first.labels.map(label => label.name)).toEqual(expect.arrayContaining(['alpha:i247-active', 'alpha:i247-managed', 'customer']));
   expect(f.calls.filter(call => call.method !== 'GET').every(call => !call.endpoint.includes('/issues/12'))).toBe(true);

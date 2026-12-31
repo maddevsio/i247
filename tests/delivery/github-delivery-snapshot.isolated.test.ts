@@ -244,7 +244,7 @@ it('preserves direct legacy merge and close command bindings', () => {
   const contract = { ...settings(), installation: undefined };
   const transport = vi.mocked(child.execFileSync).mockReset().mockReturnValue('');
   const delivery = githubDelivery(contract, 17);
-  delivery.merge(f.pull.head.sha);
+  delivery.merge(f.pull.head.sha, f.pull.base.ref);
   delivery.close();
   expect(transport.mock.calls.map(([, args]) => args)).toEqual([
     ['pr', 'merge', '17', '--repo', contract.repository, '--squash', '--match-head-commit', f.pull.head.sha],
